@@ -40,7 +40,7 @@ All prices are tax-exclusive; Payment Links have `automatic_tax` on. Stripe coll
 - Plan B $99/mo + $299 setup: https://buy.stripe.com/5kQ9AScMe2m26584Gig3602 (prices `price_1UktKSD5K7qkLdipOhNnTR28` + `price_1UktKTD5K7qkLdipHupBsneg`)
 - Customer portal login: https://billing.stripe.com/p/login/cNi7sKh2ubWC5142yag3600 (config `bpc_1UktKUD5K7qkLdipOWYRqHvg`)
 - Webhook endpoint `we_1UktKUD5K7qkLdipzsl0lpQG`; `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` are set in Netlify (functions scope, production).
-- Tax head office is set in the Dashboard (Jennings, LA). No registrations yet.
+- Tax head office: 307 Rochelle Avenue, Monroe, LA 71201. No registrations yet.
 
 ## Webhook
 
