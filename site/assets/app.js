@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 // Ad/analytics IDs. Leave blank until the account exists; nothing loads while blank.
-var CFG={metaPixel:'',ga4:'',msUet:'',redditPixel:''};
+var CFG={metaPixel:'',ga4:'G-JBK7G517VY',msUet:'',redditPixel:''};
 window.dataLayer=window.dataLayer||[];
 function track(ev,p){window.dataLayer.push(Object.assign({event:ev},p||{}));
   if(window.fbq)fbq('track',ev==='generate_lead'?'Lead':ev==='form_start'?'InitiateCheckout':'ViewContent',p||{});

@@ -148,3 +148,6 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 .anybanner{margin-top:32px;display:flex;gap:24px;align-items:center;justify-content:space-between;background:#0b1b2b;color:#c9d5e1;border-radius:18px;padding:28px 32px}
 .anybanner h3{color:#fff;margin:0 0 6px;font-size:21px}.anybanner p{margin:0;max-width:680px}.anybanner .btn{flex:none}
 @media (max-width:760px){.anybanner{flex-direction:column;align-items:flex-start;padding:24px}}
+.guide-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:32px;align-items:start}.guide-grid p{max-width:640px}
+.guide-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}.guide-list li{background:#fff;border:1px solid #e3e8ee;border-radius:14px;padding:16px 18px}.guide-list b{display:block;color:#0b1b2b;margin-bottom:4px}
+@media (max-width:760px){.guide-grid{grid-template-columns:1fr}}
