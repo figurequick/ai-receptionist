@@ -151,3 +151,5 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 .guide-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:32px;align-items:start}.guide-grid p{max-width:640px}
 .guide-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}.guide-list li{background:#fff;border:1px solid #e3e8ee;border-radius:14px;padding:16px 18px}.guide-list b{display:block;color:#0b1b2b;margin-bottom:4px}
 @media (max-width:760px){.guide-grid{grid-template-columns:1fr}}
+.plan .amt .pv-a,.plan .amt .pv-b{font-size:inherit;color:inherit;font-weight:inherit;letter-spacing:inherit}
+.pv-b{display:none}html[data-pv=b] .pv-a{display:none}html[data-pv=b] .pv-b{display:revert}

@@ -3,7 +3,7 @@
 // Ad/analytics IDs. Leave blank until the account exists; nothing loads while blank.
 var CFG={metaPixel:'',ga4:'G-JBK7G517VY',msUet:'',redditPixel:''};
 window.dataLayer=window.dataLayer||[];
-function track(ev,p){window.dataLayer.push(Object.assign({event:ev},p||{}));
+function track(ev,p){p=Object.assign({price_variant:window.TT_PV||(function(){try{return localStorage.getItem('tt_pv')}catch(e){}})()||'a'},p);window.dataLayer.push(Object.assign({event:ev},p||{}));
   if(window.fbq)fbq('track',ev==='generate_lead'?'Lead':ev==='form_start'?'InitiateCheckout':'ViewContent',p||{});
   if(window.gtag)gtag('event',ev,p||{});
   if(window.uetq&&ev==='generate_lead')window.uetq.push('event','submit_lead_form',{});
@@ -85,7 +85,7 @@ try{attr=JSON.parse(sessionStorage.getItem('tt_attr')||'{}')}catch(e){}
 var cid=q.get('fbclid')||q.get('msclkid')||q.get('gclid')||q.get('rdt_cid');if(cid)attr.click_id=cid.slice(0,200);
 if(!attr.source_referrer)attr.source_referrer=document.referrer.slice(0,300)||'(direct)';if(!attr.landing_page)attr.landing_page=location.href.slice(0,300);
 try{sessionStorage.setItem('tt_attr',JSON.stringify(attr))}catch(e){}
-attr.page=document.body.getAttribute('data-page')||'';attr.headline_variant=window.TT_HV||'a';
+attr.page=document.body.getAttribute('data-page')||'';attr.headline_variant=window.TT_HV||'a';attr.price_variant=window.TT_PV||'a';
 Object.keys(attr).forEach(function(k){if(f.elements[k])f.elements[k].value=attr[k]});
 track('headline_view',{variant:attr.headline_variant,page:attr.page});
 var tradeSel=document.getElementById('trade');tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
@@ -115,7 +115,7 @@ function show(i){steps.forEach(function(s,j){s.hidden=j!==i});cur=i;back.hidden=
   track('form_step',{step:i+1});}
 function post(data){return fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data).toString()})}
 function savePartial(){var em=f.elements.email.value.trim().toLowerCase(),k='tt_start_'+em;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
-  var d={'form-name':'tool-start',email:em,trade:tradeSel.value};['page','headline_variant','utm_source','utm_campaign','utm_content','click_id','landing_page'].forEach(function(n){d[n]=f.elements[n].value});
+  var d={'form-name':'tool-start',email:em,trade:tradeSel.value};['page','headline_variant','price_variant','utm_source','utm_campaign','utm_content','click_id','landing_page'].forEach(function(n){d[n]=f.elements[n].value});
   post(d).catch(function(){});track('lead_email_captured',{trade:tradeSel.value});}
 next.addEventListener('click',function(){if(!check(cur))return;if(cur===0)savePartial();show(cur+1)});
 back.addEventListener('click',function(){show(cur-1)});
@@ -133,7 +133,7 @@ f.addEventListener('submit',function(e){e.preventDefault();if(sending)return;
   f.elements.submitted_at.value=new Date().toISOString();var sc=score();f.elements.lead_score.value=sc;
   post(new FormData(f)).then(function(r){if(!r.ok)throw new Error(r.status);
     var it=val('intent');
-    track('generate_lead',{lead_score:sc,trade:tradeSel.value,intent:it,variant:attr.headline_variant,value:29,currency:'USD'});
+    track('generate_lead',{lead_score:sc,trade:tradeSel.value,intent:it,variant:attr.headline_variant,value:attr.price_variant==='b'?99:29,currency:'USD'});
     try{sessionStorage.setItem('tt_lead',JSON.stringify({first:f.elements.name.value.split(' ')[0],intent:it}))}catch(x){}
     setTimeout(function(){location.href='/thanks.html'},250);
   }).catch(function(){sending=false;sub.disabled=false;sub.textContent='Send me my free plan';document.getElementById('formerr').classList.add('show')});

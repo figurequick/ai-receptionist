@@ -1,15 +1,18 @@
 """Builds site/index.html and one page per trade from content/*.json + templates/. Run: python3 tools/build.py"""
 import json, math, time, pathlib
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup, escape
 R = pathlib.Path(__file__).resolve().parent.parent
 site = json.loads((R/'content/site.json').read_text())
 data = json.loads((R/'content/trades.json').read_text())
 trades = data['trades']; bykey = {t['key']: t for t in trades}
 env = Environment(loader=FileSystemLoader(str(R/'templates')), autoescape=select_autoescape(['html', 'j2']))
+# Price A/B test: variant a = $29/month, variant b = $99/month + $299 setup. Visitors are assigned in the page <head> (?pv=a|b overrides).
+env.filters['pvp'] = lambda s: Markup(str(escape(s)).replace('$29/month', "<span class='pv-a'>$29/month</span><span class='pv-b'>$99/month</span>"))
 ver = str(int(time.time()))
 TRADE_OPTIONS_EXTRA = ['Roofing','HVAC','Plumbing','Electrical','Remodeling / general contractor','Landscaping / lawn care','Painting','Cleaning / janitorial','Pest control','Pool / spa','Flooring / tile','Fencing / decks','Other home service','Other (not a trade)']
-HIDDEN = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','click_id','source_referrer','landing_page','page','headline_variant','submitted_at','lead_score']
-START = ['email','trade','page','headline_variant','utm_source','utm_campaign','utm_content','click_id','landing_page']
+HIDDEN = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','click_id','source_referrer','landing_page','page','headline_variant','price_variant','submitted_at','lead_score']
+START = ['email','trade','page','headline_variant','price_variant','utm_source','utm_campaign','utm_content','click_id','landing_page']
 
 def price(d):
     """Mirror of the demo formula in assets/app.js."""

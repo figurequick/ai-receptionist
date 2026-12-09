@@ -17,6 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css?v={{ ver }}">
+<script>(function(){var v=(location.search.match(/[?&]pv=([ab])/)||[])[1];try{v=v||localStorage.getItem('tt_pv');if(!v)v=Math.random()<.5?'a':'b';localStorage.setItem('tt_pv',v)}catch(e){v=v||'a'}window.TT_PV=v;document.documentElement.setAttribute('data-pv',v)})();</script>
 <script type="application/ld+json">{{ jsonld|safe }}</script>
 </head>
 <body data-page="{{ p.slug or 'home' }}">
@@ -31,9 +32,9 @@
 <section class="hero"><div class="wrap">
   <div>
     <span class="eyebrow" id="eyebrow">{{ p.eyebrow }}</span>
-    <h1 id="h1" data-a="{{ p.h1a }} <em>{{ p.h1a_em }}</em>" data-b="{{ p.h1b }} <em>{{ p.h1b_em }}</em>">{{ p.h1a }} <em>{{ p.h1a_em }}</em></h1>
+    <h1 id="h1" data-a="{{ p.h1a }} <em>{{ p.h1a_em }}</em>" data-b="{{ p.h1b }} <em>{{ p.h1b_em|pvp }}</em>">{{ p.h1a }} <em>{{ p.h1a_em }}</em></h1>
     <script>(function(){var h=document.getElementById('h1'),q=(location.search.match(/[?&]h=([ab])/)||[])[1],v=q;try{v=v||localStorage.getItem('tt_hv');if(!v){v=Math.random()<.5?'a':'b';}localStorage.setItem('tt_hv',v)}catch(e){v=v||'a'}window.TT_HV=v;if(v==='b')h.innerHTML=h.getAttribute('data-b');})();</script>
-    <p class="lead">{{ p.lead }}</p>
+    <p class="lead">{{ p.lead|pvp }}</p>
     <p class="anyneed"><b>A tool for any need.</b> If a task in your business is slow, messy or getting missed, we can build a tool for it, even if it's not listed on this page.</p>
     <div class="ctas"><a class="btn btn-p" href="#start" data-cta="hero">Get my free tool plan</a><a class="btn btn-g" href="#demo" data-cta="hero-demo">Try the live demo</a></div>
     <ul class="assure">
@@ -103,10 +104,10 @@
   <p class="intro">We're opening 25 founding spots while we build our first tools for {{ p.plural or 'trade businesses' }}.</p>
   <div class="price">
     <div class="plan"><span class="badge">Founding member</span>
-      <div class="amt">$29<span> /month per tool</span></div>
+      <div class="amt"><span class="pv-a">$29</span><span class="pv-b">$99</span><span> /month per tool</span></div>
       <ul>
         <li>{{ otick|safe }}One custom tool built around your process</li>
-        <li>{{ otick|safe }}No setup fee (founding members only)</li>
+        <li>{{ otick|safe }}<span class="pv-a">No setup fee (founding members only)</span><span class="pv-b">$299 one-time setup, then $99/month</span></li>
         <li>{{ otick|safe }}Your logo and colors, works on any phone</li>
         <li>{{ otick|safe }}Hosting, security updates and daily backups</li>
         <li>{{ otick|safe }}Small changes included every month</li>
@@ -181,7 +182,7 @@
     <fieldset data-step="3" hidden>
       <legend>Last step</legend>
       <p class="help">No commitment. Honest answers help us prioritize.</p>
-      <div class="f" role="radiogroup" aria-labelledby="intent-l" aria-describedby="intent-e"><span class="lbl" id="intent-l">If we can build it for $29/month, you'd…</span>
+      <div class="f" role="radiogroup" aria-labelledby="intent-l" aria-describedby="intent-e"><span class="lbl" id="intent-l">If we can build it for <span class="pv-a">$29/month</span><span class="pv-b">$99/month plus $299 setup</span>, you'd…</span>
         <div class="chips">
           <label class="chip"><input type="radio" name="intent" value="Start right away" required><span>Start right away</span></label>
           <label class="chip"><input type="radio" name="intent" value="Probably start"><span>Probably start</span></label>
