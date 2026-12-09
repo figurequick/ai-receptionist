@@ -37,7 +37,7 @@ def jsonld(p, url):
            ("How much does it cost?", "$29 per month for one tool, including hosting, security updates, backups and small changes. Founding members pay no setup fee. Larger builds are quoted in writing before you pay anything."),
            ("What if it doesn't help?", site['guarantee_long'])]
     return json.dumps({"@context": "https://schema.org", "@graph": [
-        {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/favicon.svg"},
+        {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": f"Custom software tools for {p.get('plural') or 'trade and home-service businesses'}", "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
          "offers": {"@type": "Offer", "price": "29", "priceCurrency": "USD", "description": "Per month, one custom tool including hosting, support and small changes"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\\/')

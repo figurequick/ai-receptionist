@@ -10,6 +10,7 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);bac
 header.top .wrap{display:flex;align-items:center;gap:28px;height:68px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
 .logo .mark{width:34px;height:34px;border-radius:9px;background:var(--ink);display:grid;place-items:center}
+.logo .lo{color:#c2520f}
 nav.main{display:flex;gap:22px;margin-left:auto}nav.main a{color:var(--ink2);text-decoration:none;font-weight:500;font-size:15px}nav.main a:hover{color:var(--brand-d)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:14px 22px;font:inherit;font-weight:700;font-size:16px;cursor:pointer;text-decoration:none;transition:background .15s,transform .05s;min-height:48px}
 .btn:active{transform:translateY(1px)}.btn-p{background:var(--brand);color:#fff}.btn-p:hover{background:var(--brand-d);color:#fff}

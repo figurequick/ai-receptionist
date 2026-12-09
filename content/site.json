@@ -1,9 +1,10 @@
 {
   "base_url": "https://tradetoolsmith.com",
-  "founder_name": "",
+  "founder_name": "Jacob N. Levy",
   "founder_title": "Founder, Trade Toolsmith",
-  "founder_photo": "",
-  "phone": "",
+  "founder_photo": "/assets/founder.jpg",
+  "phone": "(337) 329-0173",
+  "phone_tel": "+13373290173",
   "booking_url": "/book",
   "guarantee_short": "First month free if it doesn't save you 2+ hours a week",
   "guarantee_long": "If your tool doesn't save you at least 2 hours a week in the first 30 days, tell us and we refund your first month.",
