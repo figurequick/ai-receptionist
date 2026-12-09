@@ -1,0 +1,3 @@
+# Headers live in site/_headers. Remove "X-Robots-Tag: noindex" there once the real domain is connected.
+[build]
+  publish = "site"
