@@ -1,6 +1,6 @@
 // Stripe webhook: verifies the signature, dedupes events, and emails the owner.
 const Stripe = require('stripe');
-const { getStore } = require('@netlify/blobs');
+const { getStore, connectLambda } = require('@netlify/blobs');
 const { send } = require('../lib/mail');
 
 const usd = (c) => `$${((c || 0) / 100).toFixed(2)}`;
@@ -61,6 +61,7 @@ exports.handler = async (event) => {
     return { statusCode: 400, body: 'bad signature' };
   }
 
+  connectLambda(event);
   const store = getStore('stripe-events');
   if (await store.get(evt.id)) return { statusCode: 200, body: 'duplicate' };
 
