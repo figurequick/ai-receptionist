@@ -33,7 +33,14 @@ All prices are tax-exclusive; Payment Links have `automatic_tax` on. Stripe coll
 - Plan B: https://buy.stripe.com/test_dRm9ATeVccxe09P1YMgbm02
 - Customer portal login: https://billing.stripe.com/p/login/test_6oU28r5kCeFm1dTgTGgbm00
 
-Live account `acct_1UfMzlAD93ecuaam` gets the same objects once payments are activated; then set `reserve_url` in `content/site.json`.
+## Live (acct_1Ukt6iD5K7qkLdip, "Trade Toolsmith")
+
+- Reservation (`reserve_url` in `content/site.json`): https://buy.stripe.com/cNi7sKh2ubWC5142yag3600 (price `price_1UktKSD5K7qkLdip9EpL3iWS`)
+- Plan A $29/mo: https://buy.stripe.com/dRmdR85jM9Ou5142yag3601 (price `price_1UktKSD5K7qkLdipak2n0jmG`)
+- Plan B $99/mo + $299 setup: https://buy.stripe.com/5kQ9AScMe2m26584Gig3602 (prices `price_1UktKSD5K7qkLdipOhNnTR28` + `price_1UktKTD5K7qkLdipHupBsneg`)
+- Customer portal login: https://billing.stripe.com/p/login/cNi7sKh2ubWC5142yag3600 (config `bpc_1UktKUD5K7qkLdipOWYRqHvg`)
+- Webhook endpoint `we_1UktKUD5K7qkLdipzsl0lpQG`; `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` are set in Netlify (functions scope, production).
+- Tax head office is set in the Dashboard (Jennings, LA). No registrations yet.
 
 ## Webhook
 

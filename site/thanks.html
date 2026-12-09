@@ -1,11 +1,17 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css?v=1796854918"><title>Request received | Trade Toolsmith</title><meta name="robots" content="noindex"></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css?v=1796855244"><title>Request received | Trade Toolsmith</title><meta name="robots" content="noindex"></head><body>
 <header class="top"><div class="wrap"><a class="logo" href="/"><span class="mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f26a1b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>Trade Toolsmith</a></div></header>
 <main id="main" class="legal" style="text-align:center;max-width:680px">
 <div style="width:64px;height:64px;border-radius:50%;background:#e8f5ef;display:grid;place-items:center;margin:20px auto 8px"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#13795b" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></div>
 <h1 id="h">Got it. Your request is in.</h1>
 <p style="font-size:18px">A real person will read it today. Your free written plan and mockup will arrive by email within <b>2 business days</b>. We may reply first with a quick question.</p>
 <p id="fast" hidden style="background:#fff4ec;border:1px solid #ffd2b5;border-radius:12px;padding:16px">You said you want to start right away. We'll put your plan at the front of the line.</p>
-
+<div id="reserve" style="text-align:left;background:#fff;border:2px solid #f26a1b;border-radius:14px;padding:24px;margin:0 0 28px">
+<h2 style="margin-top:0;font-size:21px">Skip the line: reserve your build for $49</h2>
+<p>Reserved builds are planned first and start as soon as you approve the plan. The $49 is credited toward your subscription.</p>
+<p style="margin:0 0 16px"><b>Fully refundable</b> if we can't build the tool you need. Just reply to any email from us.</p>
+<a class="btn btn-p" href="https://buy.stripe.com/cNi7sKh2ubWC5142yag3600" data-cta="reserve-49">Reserve my build ($49, refundable)</a>
+</div>
+<div id="reserved" hidden style="background:#e8f5ef;border:1px solid #9fd5bf;border-radius:12px;padding:16px;margin:0 0 28px"><b>Your build is reserved.</b> Your receipt is on its way by email. We'll contact you within 1 business day to plan it.</div>
 <div class="book">
   <h2>Want to talk it through sooner?</h2>
   <p>Pick a 15-minute call. We'll ask a few questions and you'll get a better plan, faster.</p>
@@ -19,6 +25,6 @@
 <p style="font-size:14px;color:#5b6b7b">Check your spam folder if nothing arrives in 2 business days.</p>
 </main>
 <footer class="ft"><div class="wrap"><div><b style="color:#fff">Trade Toolsmith</b><br>Custom tools for trade and home-service businesses.</div><nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav><div>© <span id="yr">2026</span> Trade Toolsmith</div></div></footer>
-<script src="/assets/app.js?v=1796854918" defer></script>
+<script src="/assets/app.js?v=1796855244" defer></script>
 <script>try{var l=JSON.parse(sessionStorage.getItem('tt_lead')||'null');if(l){if(l.first)document.getElementById('h').textContent='Thanks, '+l.first.slice(0,40)+'. Your request is in.';if(l.intent==='Start right away')document.getElementById('fast').hidden=false;}if(/[?&]reserved=1/.test(location.search)&&document.getElementById('reserved')){document.getElementById('reserved').hidden=false;document.getElementById('reserve').hidden=true;document.getElementById('h').textContent='You\'re reserved. Thank you.';document.addEventListener('DOMContentLoaded',function(){if(window.ttTrack)ttTrack('reservation_paid',{value:49,currency:'USD'})});}}catch(e){}</script>
 </body></html>
