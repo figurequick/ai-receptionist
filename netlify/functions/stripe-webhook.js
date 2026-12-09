@@ -50,6 +50,7 @@ async function describe(stripe, event) {
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'method not allowed' };
+  if (!process.env.STRIPE_API_KEY || !process.env.STRIPE_WEBHOOK_SECRET) return { statusCode: 503, body: 'not configured' };
   const sig = event.headers['stripe-signature'];
   const raw = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body || '';
   const stripe = client();
@@ -63,10 +64,15 @@ exports.handler = async (event) => {
   const store = getStore('stripe-events');
   if (await store.get(evt.id)) return { statusCode: 200, body: 'duplicate' };
 
-  const msg = await describe(stripe, evt);
-  if (msg && process.env.OWNER_EMAIL) {
-    const r = await send({ to: process.env.OWNER_EMAIL, subject: `[Stripe] ${msg.subject}`, text: msg.text });
-    if (r && r.ok === false) return { statusCode: 500, body: 'email failed' };
+  try {
+    const msg = await describe(stripe, evt);
+    if (msg && process.env.OWNER_EMAIL) {
+      const r = await send({ to: process.env.OWNER_EMAIL, subject: `[Stripe] ${msg.subject}`, text: msg.text });
+      if (r && r.ok === false) return { statusCode: 500, body: 'email failed' };
+    }
+  } catch (e) {
+    console.error('stripe webhook failed', evt.type, e.message);
+    return { statusCode: 500, body: 'error' };
   }
   await store.set(evt.id, evt.type);
   return { statusCode: 200, body: 'ok' };
