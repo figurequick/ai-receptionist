@@ -14,9 +14,9 @@
 <div id="reserved" hidden style="background:#e8f5ef;border:1px solid #9fd5bf;border-radius:12px;padding:16px;margin:0 0 28px"><b>Your build is reserved.</b> Your receipt is on its way by email. We'll contact you within 1 business day to plan it.</div>{% endif %}
 <div class="book">
   <h2>Want to talk it through sooner?</h2>
-  <p>Pick a 15-minute call. We'll ask a few questions and you'll get a better plan, faster.</p>
-  {% if site.booking_url %}<a class="btn btn-p" href="{{ site.booking_url }}" target="_blank" rel="noopener" data-cta="book-call">Pick a 15-minute call</a>
-  {% else %}<a class="btn btn-p" href="#" aria-disabled="true" data-cta="book-call">Pick a 15-minute call</a> <span class="placeholder" style="margin-left:8px">booking link needed</span>{% endif %}
+  <p>Pick a 30-minute call. We'll ask a few questions and you'll get a better plan, faster.</p>
+  {% if site.booking_url %}<a class="btn btn-p" href="{{ site.booking_url }}" target="_blank" rel="noopener" data-cta="book-call">Pick a 30-minute call</a>
+  {% else %}<a class="btn btn-p" href="#" aria-disabled="true" data-cta="book-call">Pick a 30-minute call</a> <span class="placeholder" style="margin-left:8px">booking link needed</span>{% endif %}
   {% if site.phone %}<p style="margin:14px 0 0">Or call or text <a href="tel:{{ site.phone|replace(' ','') }}" style="color:#ffb68a">{{ site.phone }}</a>.</p>{% endif %}
 </div>
 <div style="text-align:left;background:#f6f8fa;border:1px solid #e3e8ee;border-radius:14px;padding:24px;margin:0 0 28px">

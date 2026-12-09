@@ -9,7 +9,7 @@ exports.handler = async (event) => {
 
   const hot = d.intent === 'Start right away';
   const site = process.env.SITE_URL || process.env.URL || '';
-  const booking = process.env.BOOKING_URL ? `\nWant to talk it through sooner? Pick a 15-minute call: ${process.env.BOOKING_URL}\n` : '';
+  const booking = process.env.BOOKING_URL ? `\nWant to talk it through sooner? Pick a 30-minute call: ${process.env.BOOKING_URL}\n` : '';
 
   await send({
     to: d.email,
