@@ -1,6 +1,6 @@
 // Hourly: emails people who entered their email in step 1 but never finished, 60–120 minutes later.
 // Needs NETLIFY_API_TOKEN plus the email settings; does nothing until they are set.
-import mail from './_mail.js';
+import mail from '../lib/mail.js';
 const { enabled, send } = mail;
 
 export default async () => {

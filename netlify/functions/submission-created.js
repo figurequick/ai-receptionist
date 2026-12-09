@@ -1,5 +1,5 @@
 // Netlify runs this on every verified (non-spam) form submission.
-const { enabled, send, first } = require('./_mail');
+const { enabled, send, first } = require('../lib/mail');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
