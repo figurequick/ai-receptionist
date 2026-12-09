@@ -142,3 +142,9 @@ header.top .btn{padding:9px 14px;font-size:14px}}
 footer.ft .trades-ft{display:block;padding-bottom:28px;margin-bottom:28px;border-bottom:1px solid rgba(255,255,255,.1)}
 footer.ft .trades-ft nav{margin-top:12px;gap:10px 22px}
 footer.ft a[aria-current=page]{color:#fff;font-weight:700}
+
+.anyneed{margin:-12px 0 26px;max-width:600px;padding:12px 16px;border-left:3px solid #ff8a45;background:rgba(255,255,255,.05);border-radius:0 10px 10px 0;color:#e6edf3;font-size:15.5px}
+.anyneed b{color:#fff}
+.anybanner{margin-top:32px;display:flex;gap:24px;align-items:center;justify-content:space-between;background:#0b1b2b;color:#c9d5e1;border-radius:18px;padding:28px 32px}
+.anybanner h3{color:#fff;margin:0 0 6px;font-size:21px}.anybanner p{margin:0;max-width:680px}.anybanner .btn{flex:none}
+@media (max-width:760px){.anybanner{flex-direction:column;align-items:flex-start;padding:24px}}

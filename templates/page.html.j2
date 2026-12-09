@@ -34,6 +34,7 @@
     <h1 id="h1" data-a="{{ p.h1a }} <em>{{ p.h1a_em }}</em>" data-b="{{ p.h1b }} <em>{{ p.h1b_em }}</em>">{{ p.h1a }} <em>{{ p.h1a_em }}</em></h1>
     <script>(function(){var h=document.getElementById('h1'),q=(location.search.match(/[?&]h=([ab])/)||[])[1],v=q;try{v=v||localStorage.getItem('tt_hv');if(!v){v=Math.random()<.5?'a':'b';}localStorage.setItem('tt_hv',v)}catch(e){v=v||'a'}window.TT_HV=v;if(v==='b')h.innerHTML=h.getAttribute('data-b');})();</script>
     <p class="lead">{{ p.lead }}</p>
+    <p class="anyneed"><b>A tool for any need.</b> If a task in your business is slow, messy or getting missed, we can build a tool for it, even if it's not listed on this page.</p>
     <div class="ctas"><a class="btn btn-p" href="#start" data-cta="hero">Get my free tool plan</a><a class="btn btn-g" href="#demo" data-cta="hero-demo">Try the live demo</a></div>
     <ul class="assure">
       <li>{{ tick|safe }}Free written plan in 2 business days</li>
@@ -149,7 +150,7 @@
 
     <fieldset data-step="2" hidden>
       <legend>What's slow, messy or getting missed?</legend>
-      <p class="help">Write it the way you'd explain it to a friend. Messy is fine.</p>
+      <p class="help">Any need counts: quoting, scheduling, tracking, paperwork, follow-ups or something only your business does. Write it the way you'd explain it to a friend. Messy is fine.</p>
       <div class="f"><label for="problem">The problem</label>
         <textarea id="problem" name="problem" required minlength="20" maxlength="2000" aria-describedby="problem-h problem-e" placeholder="{{ placeholder }}"></textarea>
         <p class="help" id="problem-h" style="margin:6px 0 0">A sentence or two is plenty.</p><p class="err" id="problem-e">Please describe the problem in at least 20 characters.</p></div>

@@ -29,7 +29,8 @@ meta = {t['key']: {'eyebrow': t['eyebrow'], 'form_trade': t['form_trade'], 'plac
 demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).replace('</', '<\\/')
 
 def jsonld(p, url):
-    faq = [("What can you build?", "Web-based tools that run in a browser on any phone or computer: instant quote calculators, job costing and margin trackers, intake and booking forms with automatic replies, crew schedule boards, customer status pages, and replacements for spreadsheets."),
+    faq = [("Can you build a tool for any need?", "Yes. Every tool is custom, so if something in your business is slow, repetitive or getting missed, describe it and we'll plan a tool for it. If a tool isn't the right fix, we'll say so in the free plan and you pay nothing."),
+           ("What can you build?", "Web-based tools that run in a browser on any phone or computer: instant quote calculators, job costing and margin trackers, intake and booking forms with automatic replies, crew schedule boards, customer status pages, and replacements for spreadsheets."),
            ("How much does it cost?", "$29 per month for one tool, including hosting, security updates, backups and small changes. Founding members pay no setup fee. Larger builds are quoted in writing before you pay anything."),
            ("What if it doesn't help?", site['guarantee_long'])]
     return json.dumps({"@context": "https://schema.org", "@graph": [
