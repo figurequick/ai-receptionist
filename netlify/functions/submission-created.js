@@ -1,0 +1,23 @@
+// Netlify runs this on every verified (non-spam) form submission.
+const { enabled, send, first } = require('./_mail');
+
+exports.handler = async (event) => {
+  const { payload } = JSON.parse(event.body || '{}');
+  if (!payload || payload.form_name !== 'tool-request') return { statusCode: 200, body: 'ignored' };
+  const d = payload.data || {};
+  if (!enabled()) { console.log('email not configured; lead stored only'); return { statusCode: 200, body: 'stored' }; }
+
+  const hot = d.intent === 'Start right away';
+  const site = process.env.SITE_URL || process.env.URL || '';
+  const booking = process.env.BOOKING_URL ? `\nWant to talk it through sooner? Pick a 15-minute call: ${process.env.BOOKING_URL}\n` : '';
+
+  await send({
+    to: d.email,
+    subject: 'Got it: your free tool plan is in progress',
+    text: `Hi ${first(d.name)},\n\nThanks for telling us about the problem. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nA real person is reading it now. You'll get a written plan and mockup within 2 business days, and we may reply first with a quick question.\n${booking}\nIf anything else comes to mind (photos of your current spreadsheet or paper form help a lot), just reply to this email.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
+  });
+
+  const summary = `${hot ? 'HOT ' : ''}Lead ${d.lead_score || ''}: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone || d.email || ''}. ${String(d.problem || '').slice(0, 90)}`;
+  if (process.env.OWNER_SMS_EMAIL) await send({ to: process.env.OWNER_SMS_EMAIL, subject: hot ? 'HOT lead' : 'New lead', text: summary.slice(0, 300) });
+  return { statusCode: 200, body: 'ok' };
+};

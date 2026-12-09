@@ -28,10 +28,52 @@ if(anyTag){var c=null;try{c=localStorage.getItem('tt_consent')}catch(e){}
 var y=document.getElementById('yr');if(y)y.textContent=new Date().getFullYear();
 document.querySelectorAll('[data-cta]').forEach(function(a){a.addEventListener('click',function(){track('cta_click',{cta:a.getAttribute('data-cta')})})});
 var m=document.getElementById('mcta'),st=document.getElementById('start');
-if(m&&st&&'IntersectionObserver' in window){var past=false,inForm=false;
-  addEventListener('scroll',function(){past=scrollY>600;m.classList.toggle('show',past&&!inForm)},{passive:true});
-  new IntersectionObserver(function(e){inForm=e[0].isIntersecting;m.classList.toggle('show',past&&!inForm)}).observe(st);}
+if(m&&st){var upd=function(){var r=st.getBoundingClientRect(),inForm=r.top<innerHeight&&r.bottom>0;m.classList.toggle('show',scrollY>600&&!inForm)};
+  addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);}
 
+
+// ---- Live demo + trade picker ----
+var DJ=document.getElementById('demos'),D=DJ?JSON.parse(DJ.textContent):null,demo=document.getElementById('demo');
+function money(n){return '$'+Math.round(n).toLocaleString('en-US')}
+function calc(d,vals){var q=1,rate=null,mult=1,post=1,base=0,addq=0,add=0;
+  d.inputs.forEach(function(i){var v=vals[i.k];
+    if(i.role==='qty')q=v;else if(i.role==='rate')rate=(rate===null?1:rate)*v;else if(i.role==='mult')mult*=v;else if(i.role==='post')post*=v;
+    else if(i.role==='base')base+=v;else if(i.role==='addq')addq+=v;else if(i.role==='add')add+=v;});
+  var p=Math.max(d.min||0,(base+q*(rate===null?0:rate))*mult+q*addq+add)*post,st=p>=2000?100:5;
+  return {lo:Math.round(p*.92/st)*st,hi:Math.round(p*1.08/st)*st,q:q};}
+var demoTouched=false;
+function readDemo(){var key=demo.getAttribute('data-trade'),d=D.demos[key],vals={};
+  d.inputs.forEach(function(i){var el=demo.querySelector('[data-k="'+i.k+'"]');
+    if(i.options)vals[i.k]=i.options[+el.value][1];
+    else{var n=parseFloat(el.value);if(isNaN(n))n=i.value;vals[i.k]=Math.min(i.max,Math.max(i.min,n));}});
+  var r=calc(d,vals),range=money(r.lo)+' – '+money(r.hi);
+  document.getElementById('demo-out').innerHTML=range+(d.per?'<small>'+d.per+'</small>':'');
+  return {d:d,r:r,range:range};}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function renderDemo(key){var d=D.demos[key];demo.setAttribute('data-trade',key);
+  var h='<h3 id="demo-t">'+esc(d.title)+'</h3><p class="sub" id="demo-sub">Example tool for "'+esc(d.company)+'"</p><div class="dgrid">';
+  d.inputs.forEach(function(i){h+='<label>'+esc(i.label);
+    if(i.options){h+='<select data-k="'+i.k+'">'+i.options.map(function(o,n){return '<option value="'+n+'"'+(o.length>2?' selected':'')+'>'+esc(o[0])+'</option>'}).join('')+'</select>';}
+    else h+='<input data-k="'+i.k+'" type="number" inputmode="numeric" value="'+i.value+'" min="'+i.min+'" max="'+i.max+'" step="'+i.step+'">';
+    h+='</label>';});
+  h+='</div><div class="mres"><div><small>'+esc(d.result)+'</small><strong id="demo-out" aria-live="polite"></strong></div><button type="button" class="tag" id="demo-cta">'+esc(d.cta)+'</button></div><div class="mlead" id="demo-lead" hidden role="status"></div><p class="demo-note">Sample prices for this demo. Your tool uses your prices and rules.</p>';
+  document.getElementById('demo-body').innerHTML=h;readDemo();}
+if(demo&&D){
+  demo.addEventListener('input',function(e){if(e.target.matches('[data-k]')){readDemo();if(!demoTouched){demoTouched=true;track('demo_use',{trade:demo.getAttribute('data-trade')})}}});
+  demo.addEventListener('change',function(e){if(e.target.matches('[data-k]'))readDemo()});
+  demo.addEventListener('click',function(e){if(e.target.id!=='demo-cta')return;var x=readDemo(),l=document.getElementById('demo-lead');
+    l.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Owner gets a text: "'+esc(x.d.lead.replace('{range}',x.range).replace('{qty}',Number(x.r.q).toLocaleString('en-US')))+'"</span>';
+    l.hidden=false;track('demo_cta',{trade:demo.getAttribute('data-trade')});});
+  readDemo();
+  document.querySelectorAll('.picker button[data-trade]').forEach(function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-trade'),m=D.meta[k];
+    document.querySelectorAll('.picker button[data-trade]').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+    renderDemo(k);document.getElementById('eyebrow').textContent=m.eyebrow;
+    var t=document.getElementById('trade');if(t&&!t.dataset.touched)t.value=m.form_trade;
+    var pr=document.getElementById('problem');if(pr)pr.placeholder=m.placeholder;
+    track('trade_pick',{trade:k});});});
+}
+
+// ---- Lead form ----
 var f=document.getElementById('lead');if(!f)return;
 var q=new URLSearchParams(location.search),attr={};
 try{attr=JSON.parse(sessionStorage.getItem('tt_attr')||'{}')}catch(e){}
@@ -39,50 +81,55 @@ try{attr=JSON.parse(sessionStorage.getItem('tt_attr')||'{}')}catch(e){}
 var cid=q.get('fbclid')||q.get('msclkid')||q.get('gclid')||q.get('rdt_cid');if(cid)attr.click_id=cid.slice(0,200);
 if(!attr.source_referrer)attr.source_referrer=document.referrer.slice(0,300)||'(direct)';if(!attr.landing_page)attr.landing_page=location.href.slice(0,300);
 try{sessionStorage.setItem('tt_attr',JSON.stringify(attr))}catch(e){}
+attr.page=document.body.getAttribute('data-page')||'';attr.headline_variant=window.TT_HV||'a';
 Object.keys(attr).forEach(function(k){if(f.elements[k])f.elements[k].value=attr[k]});
+track('headline_view',{variant:attr.headline_variant,page:attr.page});
+var tradeSel=document.getElementById('trade');tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
 
 var steps=[].slice.call(f.querySelectorAll('fieldset[data-step]')),cur=0,started=false;
 var next=document.getElementById('next'),back=document.getElementById('back'),sub=document.getElementById('submit'),pl=document.getElementById('progl'),bars=f.querySelectorAll('.prog i');
-f.addEventListener('input',function(){if(!started){started=true;track('form_start')}},{once:false});
-function err(el,on){var id=(el.getAttribute('aria-describedby')||'').split(' ').filter(function(x){return /-e$/.test(x)})[0];
-  if(!id){var g=el.closest('[role=radiogroup]');if(g)id=(g.getAttribute('aria-describedby')||'')}
-  var e=id&&document.getElementById(id);if(e)e.classList.toggle('show',on);if(el.type!=='radio')el.setAttribute('aria-invalid',on?'true':'false');}
+f.addEventListener('input',function(){if(!started){started=true;track('form_start')}});
+function errEl(el){var g=el.closest('[role=radiogroup]');var ids=((g||el).getAttribute('aria-describedby')||'').split(' ');
+  for(var i=0;i<ids.length;i++){if(/-e$/.test(ids[i]))return document.getElementById(ids[i])}return null}
+function err(el,on){var e=errEl(el);if(e)e.classList.toggle('show',on);if(el.type!=='radio')el.setAttribute('aria-invalid',on?'true':'false');}
 function valid(el){var v=(el.value||'').trim();
   if(el.type==='radio')return !!f.querySelector('input[name="'+el.name+'"]:checked');
-  if(el.type==='checkbox')return el.checked;
   if(el.name==='phone')return !v||/^[+()\d\s.-]{7,30}$/.test(v)&&v.replace(/\D/g,'').length>=7;
   if(el.required&&!v)return false;
   if(el.type==='email')return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
   if(el.minLength>0&&v.length<el.minLength)return false;return true;}
 function check(i){var ok=true,first=null,seen={};
-  steps[i].querySelectorAll('input,select,textarea').forEach(function(el){if(el.type==='hidden'||seen[el.name])return;seen[el.name]=1;
+  steps[i].querySelectorAll('input,select,textarea').forEach(function(el){if(seen[el.name])return;seen[el.name]=1;
     if(!(el.required||el.name==='phone'))return;var g=valid(el);err(el,!g);if(!g&&ok){ok=false;first=el}});
   if(first)first.focus();return ok;}
-function live(e){var el=e.target;if(el.getAttribute('aria-invalid')==='true'||el.type==='radio'||el.type==='checkbox'){if(e.type==='change'||valid(el))err(el,!valid(el))}}
+function live(e){var el=e.target;if(!(el.required||el.name==='phone'))return;if(el.getAttribute('aria-invalid')==='true'||el.type==='radio'){if(e.type==='change'||valid(el))err(el,!valid(el))}}
 f.addEventListener('change',live);f.addEventListener('input',live);
 function show(i){steps.forEach(function(s,j){s.hidden=j!==i});cur=i;back.hidden=i===0;next.hidden=i===steps.length-1;sub.hidden=i!==steps.length-1;
   bars.forEach(function(b,j){b.classList.toggle('on',j<=i)});pl.textContent='Step '+(i+1)+' of '+steps.length;
   var l=steps[i].querySelector('legend');if(l){l.setAttribute('tabindex','-1');l.focus({preventScroll:true})}
   var r=f.getBoundingClientRect();if(r.top<0)f.scrollIntoView({behavior:'smooth',block:'start'});
   track('form_step',{step:i+1});}
-next.addEventListener('click',function(){if(check(cur))show(cur+1)});
+function post(data){return fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data).toString()})}
+function savePartial(){var em=f.elements.email.value.trim().toLowerCase(),k='tt_start_'+em;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
+  var d={'form-name':'tool-start',email:em,trade:tradeSel.value};['page','headline_variant','utm_source','utm_campaign','utm_content','click_id','landing_page'].forEach(function(n){d[n]=f.elements[n].value});
+  post(d).catch(function(){});track('lead_email_captured',{trade:tradeSel.value});}
+next.addEventListener('click',function(){if(!check(cur))return;if(cur===0)savePartial();show(cur+1)});
 back.addEventListener('click',function(){show(cur-1)});
 f.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName!=='TEXTAREA'&&cur<steps.length-1){e.preventDefault();next.click()}});
-function score(){var s=0,v=function(n){var x=f.querySelector('[name="'+n+'"]:checked')||f.elements[n];return x?x.value:''};
-  s+={'Start right away':40,'Probably start':25,'Need to see the plan':15,'Just exploring':0}[v('intent')]||0;
-  s+={'10+':25,'5–10':18,'2–5':10,'Under 2':3}[v('hours_per_week')]||0;
-  s+={'As soon as possible':20,'This month':15,'In 1–3 months':8,'No rush':0}[v('timeline')]||0;
-  s+={'2–5':10,'6–20':15,'21–50':12,'50+':8,'Just me':6}[v('team_size')]||0;return s;}
+function val(n){var x=f.querySelector('[name="'+n+'"]:checked');return x?x.value:''}
+function score(){var s=0;
+  s+={'Start right away':45,'Probably start':30,'Need to see the plan':15,'Just exploring':0}[val('intent')]||0;
+  s+={'10+':25,'5–10':18,'2–5':10,'Under 2':3}[val('hours_per_week')]||0;
+  s+={'Paper / whiteboard':10,'Spreadsheets':10,"Software that doesn't fit":12,'Memory / texts':8}[val('current_method')]||0;
+  if(f.elements.phone.value.trim())s+=10;if(f.elements.business.value.trim())s+=5;return Math.min(100,s);}
 var sending=false;
 f.addEventListener('submit',function(e){e.preventDefault();if(sending)return;
   for(var i=0;i<steps.length;i++){if(!check(i)){show(i);check(i);return}}
   sending=true;sub.disabled=true;sub.textContent='Sending…';document.getElementById('formerr').classList.remove('show');
   f.elements.submitted_at.value=new Date().toISOString();var sc=score();f.elements.lead_score.value=sc;
-  var site=f.elements.website;if(site.value&&!/^https?:\/\//i.test(site.value))site.value='https://'+site.value.trim();
-  var body=new URLSearchParams(new FormData(f)).toString();
-  fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body}).then(function(r){if(!r.ok)throw new Error(r.status);
-    var it=(f.querySelector('[name=intent]:checked')||{}).value||'';
-    track('generate_lead',{lead_score:sc,trade:f.elements.trade.value,intent:it,value:29,currency:'USD'});
+  post(new FormData(f)).then(function(r){if(!r.ok)throw new Error(r.status);
+    var it=val('intent');
+    track('generate_lead',{lead_score:sc,trade:tradeSel.value,intent:it,variant:attr.headline_variant,value:29,currency:'USD'});
     try{sessionStorage.setItem('tt_lead',JSON.stringify({first:f.elements.name.value.split(' ')[0],intent:it}))}catch(x){}
     setTimeout(function(){location.href='/thanks.html'},250);
   }).catch(function(){sending=false;sub.disabled=false;sub.textContent='Send me my free plan';document.getElementById('formerr').classList.add('show')});
