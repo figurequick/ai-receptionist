@@ -42,8 +42,8 @@
     </ul>
     {% if is_home %}
     <div class="picker" role="group" aria-labelledby="pick-l"><p id="pick-l">I run a…</p><div class="opts">
-      {% for t in trades %}<button type="button" data-trade="{{ t.key }}" aria-pressed="{{ 'true' if t.key == demo.key else 'false' }}">{{ t.chip }}</button>{% endfor %}
-      <a href="#start" data-cta="picker-other">Other trade</a>
+      {% for t in trades[:6] %}<button type="button" data-trade="{{ t.key }}" aria-pressed="{{ 'true' if t.key == demo.key else 'false' }}">{{ t.chip }}</button>{% endfor %}
+      <select id="more-trades" aria-label="More trades"><option value="">More trades ({{ trades|length - 6 }})…</option>{% for t in trades[6:]|sort(attribute='chip') %}<option value="{{ t.key }}">{{ t.chip }}</option>{% endfor %}</select>
     </div></div>
     {% endif %}
   </div>
@@ -60,7 +60,7 @@
           </label>
         {% endfor %}
         </div>
-        <div class="mres"><div><small>{{ demo.d.result }}</small><strong id="demo-out" aria-live="polite">{{ demo.out }}</strong></div><button type="button" class="tag" id="demo-cta">{{ demo.d.cta }}</button></div>
+        <div class="mres"><div><small>{{ demo.d.result }}</small><strong id="demo-out" aria-live="polite">{{ demo.out|safe }}</strong></div><button type="button" class="tag" id="demo-cta">{{ demo.d.cta }}</button></div>
         <div class="mlead" id="demo-lead" hidden role="status"></div>
         <p class="demo-note">Sample prices for this demo. Your tool uses your prices and rules.</p>
       </div>
@@ -196,9 +196,8 @@
 </main>
 
 <div class="mobilecta" id="mcta"><a class="btn btn-p" href="#start" data-cta="sticky">Get my free plan</a></div>
-<footer class="ft"><div class="wrap">
+<footer class="ft"><div class="wrap trades-ft"><b style="color:#fff">Tools for every trade</b><nav aria-label="Trades">{% for t in trades|sort(attribute='chip') %}<a href="/{{ t.slug }}.html"{% if t.key == p.key %} aria-current="page"{% endif %}>{{ t.chip }}</a>{% endfor %}</nav></div><div class="wrap">
   <div><b style="color:#fff">Trade Toolsmith</b><br>Custom tools for trade and home-service businesses.</div>
-  <nav aria-label="Trades">{% for t in trades %}<a href="/{{ t.slug }}.html">{{ t.chip }}</a>{% endfor %}</nav>
   <nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="#start">Contact</a></nav>
   <div>© <span id="yr">2026</span> Trade Toolsmith</div>
 </div></footer>

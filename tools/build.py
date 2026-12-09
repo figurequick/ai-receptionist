@@ -7,7 +7,7 @@ data = json.loads((R/'content/trades.json').read_text())
 trades = data['trades']; bykey = {t['key']: t for t in trades}
 env = Environment(loader=FileSystemLoader(str(R/'templates')), autoescape=select_autoescape(['html', 'j2']))
 ver = str(int(time.time()))
-TRADE_OPTIONS = ['Roofing','HVAC','Plumbing','Electrical','Remodeling / general contractor','Landscaping / lawn care','Painting','Cleaning / janitorial','Pest control','Pool / spa','Flooring / tile','Fencing / decks','Garage door / windows','Other home service','Other (not a trade)']
+TRADE_OPTIONS_EXTRA = ['Roofing','HVAC','Plumbing','Electrical','Remodeling / general contractor','Landscaping / lawn care','Painting','Cleaning / janitorial','Pest control','Pool / spa','Flooring / tile','Fencing / decks','Other home service','Other (not a trade)']
 HIDDEN = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','click_id','source_referrer','landing_page','page','headline_variant','submitted_at','lead_score']
 START = ['email','trade','page','headline_variant','utm_source','utm_campaign','utm_content','click_id','landing_page']
 
@@ -20,9 +20,10 @@ def price(d):
     rate = prod('rate') if any(role[k]=='rate' for k in v) else 0
     p = max(d.get('min',0), (base + q*rate)*prod('mult') + q*addq + add) * prod('post')
     step = 100 if p >= 2000 else 5
-    lo, hi = round(p*.92/step)*step, round(p*1.08/step)*step
+    lo, hi = math.floor(p*.92/step+.5)*step, math.floor(p*1.08/step+.5)*step
     return f"${lo:,.0f} – ${hi:,.0f}" + (f"<small>{d['per']}</small>" if d.get('per') else '')
 
+seen=set(); TRADE_OPTIONS=[x for x in [t['form_trade'] for t in trades]+TRADE_OPTIONS_EXTRA if not (x in seen or seen.add(x))]
 demos = {t['key']: t['demo'] for t in trades}
 meta = {t['key']: {'eyebrow': t['eyebrow'], 'form_trade': t['form_trade'], 'placeholder': t['placeholder']} for t in trades}
 demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).replace('</', '<\\/')

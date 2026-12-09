@@ -65,12 +65,16 @@ if(demo&&D){
     l.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Owner gets a text: "'+esc(x.d.lead.replace('{range}',x.range).replace('{qty}',Number(x.r.q).toLocaleString('en-US')))+'"</span>';
     l.hidden=false;track('demo_cta',{trade:demo.getAttribute('data-trade')});});
   readDemo();
-  document.querySelectorAll('.picker button[data-trade]').forEach(function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-trade'),m=D.meta[k];
-    document.querySelectorAll('.picker button[data-trade]').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+  var more=document.getElementById('more-trades'),btns=document.querySelectorAll('.picker button[data-trade]');
+  function pick(k,src){var m=D.meta[k];if(!m)return;
+    btns.forEach(function(x){x.setAttribute('aria-pressed',x.getAttribute('data-trade')===k?'true':'false')});
+    if(more){if(src!=='more')more.value='';more.classList.toggle('on',src==='more')}
     renderDemo(k);document.getElementById('eyebrow').textContent=m.eyebrow;
     var t=document.getElementById('trade');if(t&&!t.dataset.touched)t.value=m.form_trade;
     var pr=document.getElementById('problem');if(pr)pr.placeholder=m.placeholder;
-    track('trade_pick',{trade:k});});});
+    track('trade_pick',{trade:k});}
+  btns.forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-trade'),'btn')})});
+  if(more)more.addEventListener('change',function(){if(more.value)pick(more.value,'more')});
 }
 
 // ---- Lead form ----
