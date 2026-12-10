@@ -1,0 +1,48 @@
+// Handles the <Gather> result from twilio-voice: either an emergency keypad press
+// (connect straight to the owner) or a spoken sentence we transcribe into the SMS conversation.
+const { twiml, xmlEscape, sendSms } = require('../lib/twilio');
+const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
+const { think } = require('../lib/brain');
+
+exports.handler = async (event) => {
+  const params = new URLSearchParams(event.body || '');
+  const caller = params.get('From') || '';
+  const toNumber = params.get('To') || params.get('Called') || '';
+  const digits = params.get('Digits') || '';
+  const speech = (params.get('SpeechResult') || '').trim();
+  const client = await getClientByNumber(toNumber);
+  if (!client) {
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Say voice="alice">Thanks for calling.</Say><Hangup/>') };
+  }
+
+  // Emergency: connect caller straight to the owner's cell.
+  if (digits === '1' && client.owner_phone) {
+    return {
+      statusCode: 200, headers: { 'Content-Type': 'text/xml' },
+      body: twiml(`<Say voice="alice">Connecting you now.</Say><Dial callerId="${xmlEscape(toNumber)}" timeout="25">${xmlEscape(client.owner_phone)}</Dial><Say voice="alice">Sorry, nobody could pick up — but we've got you. Check your phone for our text.</Say><Hangup/>`)
+    };
+  }
+
+  // Spoken sentence: fold it into the conversation as their own words and answer with context.
+  if (speech) {
+    const now = new Date().toISOString();
+    let convo = await getConvo(client.id, caller) ||
+      { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
+    convo.messages.push({ direction: 'in', body: speech + ' [left by voice]', at: now });
+    const brain = await think(client, convo, speech);
+    if (brain.service) convo.service = brain.service;
+    if (brain.urgency) convo.urgency = brain.urgency;
+    if (brain.summary) convo.summary = brain.summary;
+    if (brain.reply) {
+      await sendSms(toNumber, caller, brain.reply);
+      convo.messages.push({ direction: 'out', body: brain.reply, at: new Date().toISOString(), auto: true });
+    }
+    await saveConvo(client.id, caller, convo);
+    return {
+      statusCode: 200, headers: { 'Content-Type': 'text/xml' },
+      body: twiml(`<Say voice="alice">Got it — I just sent you a text about exactly that. Reply there and we'll take care of you.</Say><Hangup/>`)
+    };
+  }
+
+  return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Say voice="alice">Check your phone — we just texted you.</Say><Hangup/>') };
+};

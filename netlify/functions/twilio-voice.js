@@ -45,6 +45,16 @@ exports.handler = async (event) => {
     }
   }
 
-  const body = twiml(`<Say voice="alice">${xmlEscape(greeting)}</Say><Hangup/>`);
+  // Instead of a dead hangup: let them say what's wrong in one sentence (we transcribe and reply by text
+  // with real context), or press 1 in an emergency to be connected straight through.
+  const action = `/.netlify/functions/twilio-voice-action`;
+  const prompt = `In one sentence, tell me what's going on and I'll make sure the right person sees it right now. If this is an emergency, press 1 and I'll try to connect you immediately.`;
+  const body = twiml(
+    `<Say voice="alice">${xmlEscape(greeting)}</Say>` +
+    `<Gather input="speech dtmf" numDigits="1" action="${action}" method="POST" speechTimeout="3" timeout="6" speechModel="phone_call">` +
+    `<Say voice="alice">${xmlEscape(prompt)}</Say>` +
+    `</Gather>` +
+    `<Say voice="alice">No problem — check your phone, we're texting you right now.</Say><Hangup/>`
+  );
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
 };
