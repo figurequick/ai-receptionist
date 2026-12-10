@@ -34,12 +34,12 @@ demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).repl
 def jsonld(p, url):
     faq = [("Can you build a tool for any need?", "Yes. Every tool is custom, so if something in your business is slow, repetitive or getting missed, describe it and we'll plan a tool for it. If a tool isn't the right fix, we'll say so in the free plan and you pay nothing."),
            ("What can you build?", "Web-based tools that run in a browser on any phone or computer: instant quote calculators, job costing and margin trackers, intake and booking forms with automatic replies, crew schedule boards, customer status pages, and replacements for spreadsheets."),
-           ("How much does it cost?", "$29 per month for one tool, including hosting, security updates, backups and small changes. Founding members pay no setup fee. Larger builds are quoted in writing before you pay anything."),
-           ("What if it doesn't help?", site['guarantee_long'])]
+           ("How much does it cost?", "Founding members pay $297 per month plus a one-time $1,000 setup for the full lead-response system, which includes the calculator, missed-call text-back, instant form response and a lead board."),
+           ("What if it doesn't help?", "If the system doesn't recover or book at least one job you would have lost in your first 60 days, we refund the entire setup fee.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": f"Custom software tools for {p.get('plural') or 'trade and home-service businesses'}", "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
-         "offers": {"@type": "Offer", "price": "29", "priceCurrency": "USD", "description": "Per month, one custom tool including hosting, support and small changes"}},
+         "offers": {"@type": "Offer", "price": "297", "priceCurrency": "USD", "description": "Per month plus one-time setup: lead-response system including quote calculator, missed-call text-back, instant form response and lead board"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\\/')
 
 def jsonld_home(url):

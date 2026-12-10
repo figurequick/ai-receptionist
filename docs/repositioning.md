@@ -58,3 +58,10 @@ SMS compliance: toll-free verification (free, no A2P campaign fees) for low volu
 - Domain, site infra, pixel, GA, consent, lead capture, booking calendar, Stripe account
 - The instant-quote calculator becomes a component of the package rather than the product
 - Founder positioning (Jacob, direct phone) — trust asset for local business owners
+
+## Stripe (live)
+
+- Product: prod_VmkVzXzZYhSyZ2 "Trade Toolsmith Lead Response System"
+- Monthly $297: price_1UlB0wD5K7qkLdipDhRa59sB
+- Setup $1,000: price_1UlB0wD5K7qkLdipYhRiL39B
+- Payment link (setup + subscription in one checkout): https://buy.stripe.com/14A4gydQi6Ci79cb4Gg3603
