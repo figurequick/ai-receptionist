@@ -1,10 +1,11 @@
 // Handles the <Gather> result from twilio-voice: either an emergency keypad press
 // (connect straight to the owner) or a spoken sentence we transcribe into the SMS conversation.
-const { twiml, xmlEscape, sendSms } = require('../lib/twilio');
+const { twiml, xmlEscape, sendSms, validSignature } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { think } = require('../lib/brain');
 
 exports.handler = async (event) => {
+  if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const caller = params.get('From') || '';
   const toNumber = params.get('To') || params.get('Called') || '';

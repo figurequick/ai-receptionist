@@ -17,4 +17,27 @@ async function sendSms(from, to, body) {
 const twiml = (inner) => `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 const xmlEscape = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-module.exports = { enabled, sendSms, twiml, xmlEscape };
+// Verify X-Twilio-Signature so only Twilio can invoke the webhooks.
+// Spec: HMAC-SHA1 of (url + sorted POST params concatenated) keyed with the auth token, base64.
+function validSignature(event) {
+  if (!enabled()) return true; // local/dev only; production always has the token
+  const crypto = require('crypto');
+  const sig = event.headers['x-twilio-signature'] || event.headers['X-Twilio-Signature'];
+  if (!sig) return false;
+  const host = event.headers['x-forwarded-host'] || event.headers.host || '';
+  const proto = event.headers['x-forwarded-proto'] || 'https';
+  const path = (event.rawUrl ? new URL(event.rawUrl).pathname : null) || event.path || '';
+  const candidates = [`${proto}://${host}${path}`];
+  if (host && !host.includes('tradetoolsmith.com')) candidates.push(`https://tradetoolsmith.com${path}`);
+  const params = new URLSearchParams(event.body || '');
+  const keys = [...params.keys()].sort();
+  for (const url of candidates) {
+    let data = url;
+    for (const k of keys) data += k + params.get(k);
+    const expected = crypto.createHmac('sha1', process.env.TWILIO_AUTH_TOKEN).update(data).digest('base64');
+    if (expected === sig) return true;
+  }
+  return false;
+}
+
+module.exports = { enabled, sendSms, twiml, xmlEscape, validSignature };

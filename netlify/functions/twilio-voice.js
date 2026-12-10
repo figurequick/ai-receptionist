@@ -1,11 +1,12 @@
 // Twilio voice webhook: fires when a missed call is forwarded to the system's number.
 // Plays a brief natural greeting, then triggers the text-back conversation.
-const { twiml, xmlEscape, sendSms } = require('../lib/twilio');
+const { twiml, xmlEscape, sendSms, validSignature } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
 
 exports.handler = async (event) => {
+  if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const caller = params.get('From') || '';
   const toNumber = params.get('To') || params.get('Called') || '';

@@ -48,17 +48,18 @@ h1{font-size:22px;margin-bottom:4px}
     document.getElementById('biz').textContent=d.business+' — lead board';
     if(!d.leads.length){list.innerHTML='<p class="empty">No leads yet. When someone reaches out, they\'ll appear here within seconds.</p>';return}
     list.innerHTML='';
+    var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
     d.leads.forEach(function(l){
       var el=document.createElement('div');el.className='lead';
       var badgeClass=l.status==='booked'?'booked':(l.status==='closed'?'closed':(l.urgency||'active'));
       var badgeText=l.status==='booked'?'booked':(l.status==='closed'?'closed':(l.urgency==='emergency'?'emergency':(l.qualified?'qualified':'active')));
       var when=l.updated_at?new Date(l.updated_at).toLocaleString():'';
-      el.innerHTML='<div class="top"><div><div class="who">'+(l.name||l.phone)+'<span class="when">'+when+'</span></div>'+
-        '<div class="svc">'+(l.service||'New lead')+(l.phone?' · '+l.phone:'')+'</div></div>'+
-        '<span class="badge '+badgeClass+'">'+badgeText+'</span></div>'+
-        (l.summary?'<p class="summary">'+l.summary+'</p>':'')+
+      el.innerHTML='<div class="top"><div><div class="who">'+esc(l.name||l.phone)+'<span class="when">'+esc(when)+'</span></div>'+
+        '<div class="svc">'+esc(l.service||'New lead')+(l.phone?' · '+esc(l.phone):'')+'</div></div>'+
+        '<span class="badge '+badgeClass+'">'+esc(badgeText)+'</span></div>'+
+        (l.summary?'<p class="summary">'+esc(l.summary)+'</p>':'')+
         '<span class="toggle">View conversation</span>'+
-        '<div class="msgs">'+l.messages.map(function(m){return '<div class="msg '+m.direction+'">'+m.body.replace(/</g,'&lt;')+'</div>'}).join('')+'</div>';
+        '<div class="msgs">'+l.messages.map(function(m){return '<div class="msg '+m.direction+'">'+esc(m.body)+'</div>'}).join('')+'</div>';
       el.querySelector('.toggle').addEventListener('click',function(ev){el.classList.toggle('open');ev.target.textContent=el.classList.contains('open')?'Hide conversation':'View conversation'});
       list.appendChild(el);
     });

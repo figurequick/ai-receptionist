@@ -1,11 +1,12 @@
 // Twilio inbound SMS webhook: the core conversation loop.
 // Receives a customer text, thinks, replies, qualifies, alerts the owner.
-const { sendSms } = require('../lib/twilio');
+const { sendSms, validSignature } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo, saveLead } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
 
 exports.handler = async (event) => {
+  if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const from = params.get('From') || '';
   const toNumber = params.get('To') || '';
