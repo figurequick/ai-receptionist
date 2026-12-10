@@ -1,10 +1,10 @@
 (function(){
 'use strict';
 // Ad/analytics IDs. Leave blank until the account exists; nothing loads while blank.
-var CFG={metaPixel:'',ga4:'G-JBK7G517VY',msUet:'',redditPixel:''};
+var CFG={metaPixel:'1092681333791241',ga4:'G-JBK7G517VY',msUet:'',redditPixel:''};
 window.dataLayer=window.dataLayer||[];
 function track(ev,p){p=Object.assign({price_variant:window.TT_PV||(function(){try{return localStorage.getItem('tt_pv')}catch(e){}})()||'a'},p);window.dataLayer.push(Object.assign({event:ev},p||{}));
-  if(window.fbq)fbq('track',ev==='generate_lead'?'Lead':ev==='form_start'?'InitiateCheckout':'ViewContent',p||{});
+  if(window.fbq){var std={generate_lead:'Lead',reservation_paid:'Purchase',lead_email_captured:'Contact'}[ev]||(ev==='cta_click'&&p.cta==='reserve-49'?'InitiateCheckout':0);if(std)fbq('track',std,p,{eventID:ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});else fbq('trackCustom',ev,p);}
   if(window.gtag)gtag('event',ev,p||{});
   if(window.uetq&&ev==='generate_lead')window.uetq.push('event','submit_lead_form',{});
   if(window.rdt&&ev==='generate_lead')rdt('track','Lead');}
