@@ -2,7 +2,18 @@
 // Stores: client configs, conversations, messages, leads.
 const { getStore } = require('@netlify/blobs');
 
-const store = () => getStore('lead-response');
+// Auto-config inside Netlify functions, with explicit fallback when the runtime context is missing.
+const store = () => {
+  try {
+    return getStore('lead-response');
+  } catch (e) {
+    return getStore({
+      name: 'lead-response',
+      siteID: process.env.NETLIFY_SITE_ID,
+      token: process.env.NETLIFY_API_TOKEN
+    });
+  }
+};
 
 async function getJson(key, fallback) {
   try {
