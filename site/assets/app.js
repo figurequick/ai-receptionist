@@ -83,10 +83,10 @@ var pdThread=document.getElementById('thread');
 if(pdThread){
   var PD=[
     {who:'out',t:'Hi! This is Acadiana Plumbing & HVAC — sorry we missed your call. What can we help you with?'},
-    {who:'in',t:'AC just died and it's 95 in the house, can someone come today?'},
-    {who:'out',t:'Sorry to hear that — let\'s get you taken care of. Is it a repair or a full replacement?'},
-    {who:'in',t:'not running at all, unit's about 12 years old'},
-    {who:'out',t:'Got it. Text a photo of the unit's model sticker if you can. We have a tech open today at 3 PM or 5:30 — which works better?'},
+    {who:'in',t:'AC just died and it is 95 degrees in the house, can someone come today?'},
+    {who:'out',t:'Sorry to hear that — we will get you taken care of fast. Is it blowing warm air, or not running at all?'},
+    {who:'in',t:'not running at all, the unit is about 12 years old'},
+    {who:'out',t:'Got it. Text a photo of the model sticker if you can. We have a tech open today at 3 PM or 5:30 — which works better?'},
     {who:'in',t:'5:30 works'},
     {who:'booked',t:'Booked: today 5:30 PM · Owner notified with photos and job details'}
   ];
