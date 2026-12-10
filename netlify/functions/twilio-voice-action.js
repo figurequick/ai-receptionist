@@ -16,7 +16,8 @@ exports.handler = async (event) => {
   }
 
   // Emergency: connect caller straight to the owner's cell.
-  if (digits === '1' && client.owner_phone) {
+  // Demo clients never forward — the "owner" is not a real business and the phone belongs to us.
+  if (digits === '1' && client.owner_phone && !client.demo) {
     return {
       statusCode: 200, headers: { 'Content-Type': 'text/xml' },
       body: twiml(`<Say voice="alice">Connecting you now.</Say><Dial callerId="${xmlEscape(toNumber)}" timeout="25">${xmlEscape(client.owner_phone)}</Dial><Say voice="alice">Sorry, nobody could pick up — but we've got you. Check your phone for our text.</Say><Hangup/>`)
@@ -44,5 +45,8 @@ exports.handler = async (event) => {
     };
   }
 
-  return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Say voice="alice">Check your phone — we just texted you.</Say><Hangup/>') };
+  const closing = digits === '1'
+    ? 'The owner is tied up on a job right this minute — but I just texted you, reply there and he will jump in personally.'
+    : 'Check your phone — we just texted you.';
+  return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="alice">${closing}</Say><Hangup/>`) };
 };
