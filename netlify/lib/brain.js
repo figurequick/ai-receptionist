@@ -60,6 +60,8 @@ async function think(client, convo, inboundBody) {
     if (merged.length && merged[merged.length - 1].role === 'user') merged[merged.length - 1].content += '\n' + inboundBody;
     else merged.push({ role: 'user', content: inboundBody });
   }
+  // Anthropic rejects empty message content
+  for (const m of merged) if (!m.content || !m.content.trim()) m.content = '(empty message)';
 
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -72,13 +74,17 @@ async function think(client, convo, inboundBody) {
   }
   const data = await r.json();
   const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
-  try {
-    const json = JSON.parse(text.replace(/```json|```/g, '').trim());
-    return json;
-  } catch (e) {
-    console.error('brain parse fail', text.slice(0, 200));
-    return { reply: `Thanks — got it. ${client.owner_first_name || 'The owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
-  }
+  const tryParse = (t) => {
+    const clean = t.replace(/```json|```/g, '').trim();
+    try { return JSON.parse(clean); } catch (e) { /* fallthrough */ }
+    const m = clean.match(/\{[\s\S]*\}/);
+    if (m) { try { return JSON.parse(m[0]); } catch (e) { /* fallthrough */ } }
+    return null;
+  };
+  const json = tryParse(text);
+  if (json) return json;
+  console.error('brain parse fail', text.slice(0, 200));
+  return { reply: `Thanks — got it. ${client.owner_first_name || 'The owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
 }
 
 module.exports = { enabled, think };
