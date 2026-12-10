@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lead board | Trade Toolsmith</title>
+<style>
+:root{--ink:#0b1b2b;--mut:#5b6b7c;--line:#e5eaf0;--bg:#f4f6f8;--accent:#f26a1b}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);padding:20px}
+h1{font-size:22px;margin-bottom:4px}
+.sub{color:var(--mut);font-size:14px;margin-bottom:20px}
+.lead{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.lead .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.lead .who{font-weight:800;font-size:16px}
+.lead .svc{color:var(--mut);font-size:13.5px;margin-top:2px}
+.badge{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em}
+.badge.emergency{background:#fde2e2;color:#b91c1c}
+.badge.soon{background:#fdeee2;color:#c9520c}
+.badge.booked{background:#eafaf2;color:#0e5c3c}
+.badge.active{background:#e8eef7;color:#1d4ed8}
+.badge.closed{background:#eceff3;color:#6b7a89}
+.badge.flexible{background:#eceff3;color:#6b7a89}
+.summary{font-size:14px;margin:10px 0;color:#33404f}
+.msgs{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;display:none}
+.lead.open .msgs{display:flex;flex-direction:column;gap:7px}
+.msg{max-width:85%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.4}
+.msg.in{align-self:flex-start;background:#eef1f5}
+.msg.out{align-self:flex-end;background:var(--ink);color:#fff}
+.toggle{font-size:13px;color:var(--accent);cursor:pointer;font-weight:700;margin-top:10px;display:inline-block}
+.empty{color:var(--mut);text-align:center;padding:60px 20px;font-size:15px}
+.when{font-size:12px;color:var(--mut);font-weight:400;margin-left:8px}
+</style>
+</head>
+<body>
+<h1 id="biz">Lead board</h1>
+<p class="sub" id="sub">Every lead, every conversation, in one place.</p>
+<div id="list"><p class="empty">Loading…</p></div>
+<script>
+(async function(){
+  var q=new URLSearchParams(location.search);
+  var list=document.getElementById('list');
+  try{
+    var r=await fetch('/.netlify/functions/board?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||''));
+    if(!r.ok){list.innerHTML='<p class="empty">This link is not valid. Ask us for a fresh one.</p>';return}
+    var d=await r.json();
+    document.getElementById('biz').textContent=d.business+' — lead board';
+    if(!d.leads.length){list.innerHTML='<p class="empty">No leads yet. When someone reaches out, they\'ll appear here within seconds.</p>';return}
+    list.innerHTML='';
+    d.leads.forEach(function(l){
+      var el=document.createElement('div');el.className='lead';
+      var badgeClass=l.status==='booked'?'booked':(l.status==='closed'?'closed':(l.urgency||'active'));
+      var badgeText=l.status==='booked'?'booked':(l.status==='closed'?'closed':(l.urgency==='emergency'?'emergency':(l.qualified?'qualified':'active')));
+      var when=l.updated_at?new Date(l.updated_at).toLocaleString():'';
+      el.innerHTML='<div class="top"><div><div class="who">'+(l.name||l.phone)+'<span class="when">'+when+'</span></div>'+
+        '<div class="svc">'+(l.service||'New lead')+(l.phone?' · '+l.phone:'')+'</div></div>'+
+        '<span class="badge '+badgeClass+'">'+badgeText+'</span></div>'+
+        (l.summary?'<p class="summary">'+l.summary+'</p>':'')+
+        '<span class="toggle">View conversation</span>'+
+        '<div class="msgs">'+l.messages.map(function(m){return '<div class="msg '+m.direction+'">'+m.body.replace(/</g,'&lt;')+'</div>'}).join('')+'</div>';
+      el.querySelector('.toggle').addEventListener('click',function(ev){el.classList.toggle('open');ev.target.textContent=el.classList.contains('open')?'Hide conversation':'View conversation'});
+      list.appendChild(el);
+    });
+  }catch(e){list.innerHTML='<p class="empty">Could not load the board. Try refreshing.</p>'}
+})();
+</script>
+</body>
+</html>

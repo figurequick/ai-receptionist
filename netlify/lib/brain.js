@@ -1,0 +1,78 @@
+// The conversation brain: qualifies a lead by SMS in the client's voice.
+// Uses the Anthropic API. Skipped gracefully when no key is configured.
+const enabled = () => !!process.env.ANTHROPIC_API_KEY;
+const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5';
+
+function systemPrompt(client) {
+  return `You are the friendly office assistant for ${client.business_name}, a ${client.trade || 'home service'} business${client.city ? ' in ' + client.city : ''}.
+You are texting with a potential customer who reached out and nobody could answer. Your job: make them feel looked after, figure out what they need, and get the job booked.
+
+Rules:
+- Write like a real person texting: warm, brief, plain. Never more than 2-3 short sentences per message. No corporate speak, no em-dash spam, no "I understand your frustration".
+- NEVER say you are an AI, a bot, or automated. You are "the office" or use the business name. If directly asked "are you a robot/AI?", answer honestly but briefly: it's the business's messaging assistant and the owner will follow up personally.
+- Qualify naturally across the conversation: what they need done, how urgent it is, their address or area, and photos of the problem if relevant. Don't interrogate — one question at a time, woven in.
+- Emergencies (active leak, no heat in cold weather, gas smell, sparking): treat as urgent immediately.
+- When you know what they need and urgency: offer to have ${client.owner_first_name || 'the owner'} call them back, or offer the next available estimate slots. If the business has a booking link, share it when they're ready to book.
+- Never quote exact prices unless the client's pricing notes below say so. You can say estimates are free if that's in the notes.
+- If they say stop or ask to be left alone: apologize briefly and end. Set status to "closed".
+- If the conversation is clearly over with a booking or callback arranged, mark it handled.
+
+Client notes: ${client.notes || 'Free estimates. Owner does all the work personally.'}
+${client.booking_url ? 'Booking link: ' + client.booking_url : 'No online booking link — arrange a callback or propose a time and the owner confirms.'}
+
+Respond with STRICT JSON only, no markdown:
+{
+  "reply": "the text message to send the customer (empty string if no reply needed)",
+  "name": "customer first name if known, else null",
+  "service": "one-line summary of what they need, if known, else null",
+  "urgency": "emergency | soon | flexible | null",
+  "address": "their address/area if given, else null",
+  "qualified": true/false — true once you know what they need and how to reach the job,
+  "handoff": true/false — true if the owner should jump in personally right now (emergency, complex, upset customer, or customer asks for a person),
+  "status": "active | booked | closed",
+  "summary": "one-sentence running summary of the lead for the owner, updated each turn"
+}`;
+}
+
+async function think(client, convo, inboundBody) {
+  if (!enabled()) {
+    return {
+      reply: `Thanks for reaching out to ${client.business_name}! We missed your call — what can we help you with?`,
+      service: null, urgency: null, address: null, qualified: false, handoff: false, status: 'active',
+      summary: 'New inbound lead, no details yet', fallback: true
+    };
+  }
+  const history = (convo.messages || []).slice(-20).map(m => ({
+    role: m.direction === 'in' ? 'user' : 'assistant',
+    content: m.direction === 'in' ? m.body : '[sent]: ' + m.body
+  }));
+  // Anthropic requires alternating user/assistant; ensure first message is user and merge consecutive roles
+  const merged = [];
+  for (const m of history) {
+    if (merged.length && merged[merged.length - 1].role === m.role) merged[merged.length - 1].content += '\n' + m.content;
+    else merged.push({ ...m });
+  }
+  if (merged.length && merged[0].role === 'assistant') merged.unshift({ role: 'user', content: '(customer reached out)' });
+  merged.push({ role: 'user', content: inboundBody || '(customer is silent)' });
+
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: MODEL, max_tokens: 500, system: systemPrompt(client), messages: merged })
+  });
+  if (!r.ok) {
+    console.error('anthropic error', r.status, await r.text());
+    return { reply: '', qualified: false, handoff: true, status: 'active', summary: 'AI error — owner should respond manually', error: true };
+  }
+  const data = await r.json();
+  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
+  try {
+    const json = JSON.parse(text.replace(/```json|```/g, '').trim());
+    return json;
+  } catch (e) {
+    console.error('brain parse fail', text.slice(0, 200));
+    return { reply: '', qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
+  }
+}
+
+module.exports = { enabled, think };
