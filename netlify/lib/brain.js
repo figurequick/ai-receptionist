@@ -1,7 +1,7 @@
 // The conversation brain: qualifies a lead by SMS in the client's voice.
 // Uses the Anthropic API. Skipped gracefully when no key is configured.
 const enabled = () => !!process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5';
+const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 
 function systemPrompt(client) {
   return `You are the friendly office assistant for ${client.business_name}, a ${client.trade || 'home service'} business${client.city ? ' in ' + client.city : ''}.
