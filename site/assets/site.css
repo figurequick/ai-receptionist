@@ -154,3 +154,44 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 @media (max-width:760px){.guide-grid{grid-template-columns:1fr}}
 .plan .amt .pv-a,.plan .amt .pv-b{font-size:inherit;color:inherit;font-weight:inherit;letter-spacing:inherit}
 .pv-b{display:none}html[data-pv=b] .pv-a{display:none}html[data-pv=b] .pv-b{display:revert}
+
+/* v3: repositioned homepage — phone demo, ROI calculator, hero stats */
+.herostats{display:flex;gap:26px;margin-top:30px;flex-wrap:wrap}
+.herostats>div{max-width:210px}
+.herostats b{font-size:30px;font-weight:850;color:#ff8a45;display:block;letter-spacing:-1px}
+.herostats span{font-size:13.5px;color:#c9d5e1;line-height:1.4;display:block;margin-top:2px}
+.phone{background:#f4f6f8;border-radius:34px;border:1px solid #d8dee6;box-shadow:0 24px 70px rgba(4,14,26,.35);max-width:350px;margin:0 auto;overflow:hidden}
+.phone-top{background:#fff;padding:16px 18px 12px;border-bottom:1px solid #e5e9ee;text-align:center}
+.phone-top span{font-weight:800;font-size:15px;color:#0b1b2b;display:block}
+.phone-top small{color:#8494a7;font-size:11.5px}
+.phone-thread{padding:16px 14px;min-height:340px;display:flex;flex-direction:column;gap:9px}
+.missed{display:flex;align-items:center;gap:7px;justify-content:center;font-size:12px;font-weight:700;color:#c9520c;background:#fdeee2;border-radius:999px;padding:6px 12px;margin:0 auto 4px;opacity:0;transform:translateY(-6px)}
+.bub{max-width:82%;padding:10px 14px;border-radius:18px;font-size:14.5px;line-height:1.4;opacity:0;transform:translateY(8px) scale(.97);transition:opacity .3s,transform .3s;color:#0b1b2b}
+.bub.in{align-self:flex-start;background:#e9edf2;border-bottom-left-radius:5px}
+.bub.out{align-self:flex-end;background:#0b1b2b;color:#fff;border-bottom-right-radius:5px}
+.bub.show,.missed.show{opacity:1;transform:none}
+.bub.booked{align-self:stretch;max-width:100%;background:#eafaf2;border:1px solid #b8e6cd;color:#0e5c3c;font-weight:700;text-align:center;border-radius:14px}
+.typing{align-self:flex-end;display:flex;gap:4px;padding:11px 14px;background:#0b1b2b;border-radius:18px;border-bottom-right-radius:5px;opacity:0;transition:opacity .2s}
+.typing.show{opacity:1}
+.typing i{width:6px;height:6px;border-radius:50%;background:#8fa5bb;animation:tp 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes tp{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+.phone-foot{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#fff;border-top:1px solid #e5e9ee}
+.phone-foot span{font-size:12px;color:#8494a7}
+.phone-foot .tag{font-size:12.5px;padding:7px 14px}
+.roi-box{display:grid;grid-template-columns:1fr 1fr;gap:34px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:34px;margin-top:30px;box-shadow:0 10px 40px rgba(4,14,26,.06)}
+.roi-in{display:flex;flex-direction:column;gap:18px}
+.roi-in .f label{font-weight:700;font-size:14.5px;display:block;margin-bottom:7px;color:#33404f}
+.roi-field{display:flex;align-items:center;gap:8px;background:#f4f6f8;border:1.5px solid #d8dee6;border-radius:12px;padding:4px 14px}
+.roi-field:focus-within{border-color:#f26a1b}
+.roi-field input{border:0;background:none;font:inherit;font-size:19px;font-weight:700;padding:9px 0;width:100%;outline:none;color:#0b1b2b}
+.roi-field span{font-size:17px;font-weight:700;color:#8494a7}
+.roi-field .suffix{font-size:14px}
+.roi-out{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.roi-out small{font-size:14px;font-weight:700;color:#8494a7;text-transform:uppercase;letter-spacing:.06em}
+.roi-out strong{font-size:52px;font-weight:850;color:#c9520c;letter-spacing:-2px;line-height:1}
+.roi-out p{font-size:14.5px;color:#33404f;max-width:300px;margin:0 0 10px}
+.setup-line{font-size:15px;color:#33404f;margin:2px 0 18px;font-weight:600}
+.setup-line .strike{text-decoration:line-through;color:#98a6b5;font-weight:500}
+@media (max-width:980px){.roi-box{grid-template-columns:1fr;padding:24px}.roi-out strong{font-size:44px}}
+@media (max-width:640px){.phone-thread{min-height:310px}.roi-box{padding:20px}}

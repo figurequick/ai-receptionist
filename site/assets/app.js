@@ -78,6 +78,64 @@ if(demo&&D){
   if(more)more.addEventListener('change',function(){if(more.value)pick(more.value,'more')});
 }
 
+// ---- Phone demo (repositioned homepage) ----
+var pdThread=document.getElementById('thread');
+if(pdThread){
+  var PD=[
+    {who:'out',t:'Hi! This is Ridgeline Roofing — sorry we missed your call. What can we help you with?'},
+    {who:'in',t:'need a quote on a roof leak, kind of urgent'},
+    {who:'out',t:'Sorry to hear that — let\'s get you taken care of. Is it a repair or a full replacement?'},
+    {who:'in',t:'repair i think, right over the garage'},
+    {who:'out',t:'Got it. Feel free to text a photo of the damage. Meanwhile, we have Thursday at 10 AM or 2 PM for a free inspection — which works better?'},
+    {who:'in',t:'2pm works'},
+    {who:'booked',t:'Booked: Thursday 2 PM · Owner notified with photos and job details'}
+  ];
+  var pdTimers=[],pdStarted=false,pdDone=false;
+  function pdClear(){pdTimers.forEach(clearTimeout);pdTimers=[];pdThread.querySelectorAll('.bub,.typing').forEach(function(x){x.remove()});}
+  function pdAfter(ms,fn){pdTimers.push(setTimeout(fn,ms));}
+  function pdPlay(){
+    if(pdStarted)return;pdStarted=true;pdClear();
+    var missed=document.getElementById('pd-missed'),status=document.getElementById('pd-status');
+    missed.classList.remove('show');
+    var at=300;
+    pdAfter(at,function(){missed.classList.add('show')});
+    at+=1100;
+    PD.forEach(function(m){
+      if(m.who==='out'){
+        var ty=document.createElement('div');ty.className='typing';ty.innerHTML='<i></i><i></i><i></i>';
+        pdAfter(at,function(){pdThread.appendChild(ty);ty.classList.add('show');pdThread.parentNode.scrollTop=1e6});
+        at+=900+Math.min(m.t.length*14,1400);
+        (function(ty,m){pdAfter(at,function(){ty.remove();var b=document.createElement('div');b.className='bub out';b.textContent=m.t;pdThread.appendChild(b);requestAnimationFrame(function(){b.classList.add('show')});pdThread.parentNode.scrollTop=1e6})})(ty,m);
+        at+=450;
+      }else{
+        (function(m){pdAfter(at,function(){var b=document.createElement('div');b.className='bub '+(m.who==='booked'?'booked':'in');b.textContent=m.t;pdThread.appendChild(b);requestAnimationFrame(function(){b.classList.add('show')});pdThread.parentNode.scrollTop=1e6})})(m);
+        at+=m.who==='booked'?600:1500;
+      }
+    });
+    pdAfter(at,function(){status.textContent='74 seconds. No apps. No missed job.';pdDone=true;track('demo_finish')});
+  }
+  document.getElementById('pd-replay').addEventListener('click',function(){pdStarted=false;pdDone=false;document.getElementById('pd-status').textContent='Watch a real sequence';pdPlay();track('demo_replay')});
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)pdPlay()})},{threshold:.35}).observe(pdThread);
+  }else pdPlay();
+}
+
+// ---- ROI calculator ----
+var roiV=document.getElementById('roi-val'),roiM=document.getElementById('roi-miss'),roiC=document.getElementById('roi-close'),roiO=document.getElementById('roi-lost');
+if(roiV&&roiM&&roiC&&roiO){
+  var roiNote=document.getElementById('roi-note');
+  function roiCalc(){
+    var v=Math.max(0,parseFloat(roiV.value)||0),m=Math.max(0,parseFloat(roiM.value)||0),c=Math.min(100,Math.max(1,parseFloat(roiC.value)||20))/100;
+    var monthly=v*m*4.33*c;
+    roiO.textContent='$'+Math.round(monthly).toLocaleString('en-US');
+    var ratio=monthly/297;
+    roiNote.textContent=ratio>=1?('That is about '+Math.round(ratio)+'x the cost of the system — every month.'):'Even one recovered job every few months covers the system many times over.';
+  }
+  var roiTracked=false;
+  [roiV,roiM,roiC].forEach(function(el){el.addEventListener('input',function(){roiCalc();if(!roiTracked){roiTracked=true;track('roi_use')}})});
+  roiCalc();
+}
+
 // ---- Lead form ----
 var f=document.getElementById('lead');if(!f)return;
 var q=new URLSearchParams(location.search),attr={};
@@ -89,15 +147,6 @@ try{sessionStorage.setItem('tt_attr',JSON.stringify(attr))}catch(e){}
 attr.page=document.body.getAttribute('data-page')||'';attr.headline_variant=window.TT_HV||'a';attr.price_variant=window.TT_PV||'a';
 Object.keys(attr).forEach(function(k){if(f.elements[k])f.elements[k].value=attr[k]});
 track('headline_view',{variant:attr.headline_variant,page:attr.page});
-var MM={
- late_quotes:{e:'Instant quote calculators for contractors',l:'Homeowners price the job themselves on your website, day or night. You get the lead the moment they do. Built on your own prices, live in about 7 days. '},
- spreadsheet:{e:'Spreadsheet replacements for contractors',l:'We turn the spreadsheet only you understand into a simple app your crew can open on any phone. Your logic, your process. Live in about 7 days. '},
- any_need:{e:'Custom tools for any trade, any need',l:'Custom software built around how your business already runs. If a task is slow, messy or getting missed, we can build a tool for it. Live in about 7 days. '}
-};
-var mmk=(attr.utm_content||'').replace(/-/g,'_').toLowerCase();
-if(MM[mmk]){var eb=document.getElementById('eyebrow');if(eb&&!eb.dataset.picked)eb.textContent=MM[mmk].e;
-  var ld=document.querySelector('.hero .lead');if(ld)ld.innerHTML=MM[mmk].l+"<span class='pv-a'>$29/month</span><span class='pv-b'>$99/month</span>.";}
-
 var tradeSel=document.getElementById('trade');tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
 
 var steps=[].slice.call(f.querySelectorAll('fieldset[data-step]')),cur=0,started=false;

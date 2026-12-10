@@ -42,14 +42,30 @@ def jsonld(p, url):
          "offers": {"@type": "Offer", "price": "29", "priceCurrency": "USD", "description": "Per month, one custom tool including hosting, support and small changes"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\\/')
 
+def jsonld_home(url):
+    faq = [("Do I have to change my business phone number?", "No. Your number stays exactly as it is. We set up conditional forwarding so that only calls you don't answer get picked up by the system."),
+           ("What if it doesn't book me anything?", "If the system doesn't recover or book at least one job you would have lost in your first 60 days, we refund the entire setup fee."),
+           ("How much does it cost?", "Founding members pay $297 per month plus a one-time $1,000 setup fee, covering missed-call text-back, instant form response, a quote calculator and a lead board."),
+           ("How is this different from an answering service?", "It answers in under a minute every time, qualifies the job, books directly into your calendar, and costs a flat monthly rate.")]
+    return json.dumps({"@context": "https://schema.org", "@graph": [
+        {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
+        {"@type": "Service", "name": "Lead response system for trade and home-service businesses", "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
+         "offers": {"@type": "Offer", "price": "297", "priceCurrency": "USD", "description": "Per month plus one-time setup: missed-call text-back, instant form response, quote calculator and lead board"}},
+        {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\/')
+
 tpl = env.get_template('page.html.j2')
+tpl_home = env.get_template('home.html.j2')
 pages = [(data['home'], 'index.html', True)] + [(t, f"{t['slug']}.html", False) for t in trades]
 for p, fn, is_home in pages:
     dk = p['demo'] if is_home else p['key']
     url = site['base_url'] + '/' + ('' if is_home else fn)
-    html = tpl.render(p=p, site=site, url=url, is_home=is_home, trades=trades, ver=ver, hidden=HIDDEN, start_fields=START,
+    if is_home:
+        html = tpl_home.render(p=p, site=site, url=url, trades=trades, ver=ver, hidden=HIDDEN, start_fields=START,
+                          jsonld=jsonld_home(url), trade_options=TRADE_OPTIONS)
+    else:
+        html = tpl.render(p=p, site=site, url=url, is_home=is_home, trades=trades, ver=ver, hidden=HIDDEN, start_fields=START,
                       demo={'key': dk, 'd': demos[dk], 'out': price(demos[dk])}, demos_json=demos_json, jsonld=jsonld(p, url),
-                      trade_options=TRADE_OPTIONS, placeholder=(bykey[dk]['placeholder'] if not is_home else "Example: I write every quote by hand at night. It takes 2 days to get back to people and I lose jobs to whoever answers first."))
+                      trade_options=TRADE_OPTIONS, placeholder=(bykey[dk]['placeholder'] if not is_home else ""))
     (R/'site'/fn).write_text(html)
 (R/'site/thanks.html').write_text(env.get_template('thanks.html.j2').render(site=site, ver=ver))
 urls = [site['base_url']+'/'] + [f"{site['base_url']}/{t['slug']}.html" for t in trades] + [site['base_url']+'/privacy.html', site['base_url']+'/terms.html']
