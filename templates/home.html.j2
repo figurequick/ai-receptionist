@@ -18,6 +18,18 @@
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/site.css?v={{ ver }}">
 <script type="application/ld+json">{{ jsonld|safe }}</script>
+<script>
+// Headline A/B: variant a = loss frame, b = outcome frame. Sticky per visitor, tracked in analytics + lead forms.
+(function(){try{
+var hv=localStorage.getItem('tt_hv');
+if(!hv){hv=Math.random()<0.5?'a':'b';localStorage.setItem('tt_hv',hv)}
+window.TT_HV=hv;
+if(hv==='b'){document.addEventListener('DOMContentLoaded',function(){
+var a=document.getElementById('h1a'),b=document.getElementById('h1b');
+if(a&&b){a.textContent='Turn missed calls into booked jobs.';b.textContent='Automatically, in under a minute.'}
+})}
+}catch(e){window.TT_HV='a'}})();
+</script>
 </head>
 <body data-page="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -31,7 +43,7 @@
 <section class="hero"><div class="wrap">
   <div>
     <span class="eyebrow" id="eyebrow">For contractors &amp; home-service pros</span>
-    <h1 id="h1">Every missed call is a job for your competitor. <em>We make sure it's you.</em></h1>
+    <h1 id="h1"><span id="h1a">Every missed call is a job for your competitor.</span> <em id="h1b">Never miss another one.</em></h1>
     <p class="lead">When a customer calls and nobody picks up — or fills out your form and waits — our system texts them back in under a minute, qualifies the job, and books it. You just show up and do the work.</p>
     <div class="ctas"><a class="btn btn-p" href="#start" data-cta="hero">Get my free plan</a><a class="btn btn-g" href="#phonedemo" data-cta="hero-demo">Watch it work</a></div>
     <ul class="assure">

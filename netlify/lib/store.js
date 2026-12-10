@@ -26,6 +26,9 @@ async function getJson(key, fallback) {
 async function putJson(key, value) {
   await store().setJSON(key, value);
 }
+async function deleteKey(key) {
+  try { await store().delete(key); } catch (e) { console.error('blob delete failed', key, e); }
+}
 
 // ---- clients (keyed by their assigned Twilio number, E.164) ----
 async function getClientByNumber(toNumber) {
@@ -86,4 +89,4 @@ async function listLeads(clientId) {
   return out;
 }
 
-module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson };
+module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, deleteKey };
