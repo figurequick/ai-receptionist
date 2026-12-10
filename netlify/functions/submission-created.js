@@ -14,7 +14,7 @@ exports.handler = async (event) => {
   await send({
     to: d.email,
     subject: 'Got it: your free tool plan is in progress',
-    text: `Hi ${first(d.name)},\n\nThanks for telling us about the problem. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nA real person is reading it now. You'll get a written plan and mockup within 2 business days, and we may reply first with a quick question.\n${booking}\nIf anything else comes to mind (photos of your current spreadsheet or paper form help a lot), just reply to this email.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
+    text: `Hi ${first(d.name)},\n\nThanks for telling us about the problem. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nA real person is reading it now. You'll get a written plan and mockup within 24 hours, and we may reply first with a quick question.\n${booking}\nIf anything else comes to mind (photos of your current spreadsheet or paper form help a lot), just reply to this email.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
   });
 
   const summary = `${hot ? 'HOT ' : ''}Lead ${d.lead_score || ''} [${d.price_variant === 'b' ? '$99+$299' : '$29'}]: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone || d.email || ''}. ${String(d.problem || '').slice(0, 90)}`;
