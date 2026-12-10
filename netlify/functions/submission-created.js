@@ -17,6 +17,17 @@ exports.handler = async (event) => {
     text: `Hi ${first(d.name)},\n\nThanks for telling us about the problem. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nA real person is reading it now. You'll get a written plan and mockup within 24 hours, and we may reply first with a quick question.\n${booking}\nIf anything else comes to mind (photos of your current spreadsheet or paper form help a lot), just reply to this email.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
   });
 
+  // Instant text-back to leads who gave a phone: the product demonstrating itself.
+  if (d.phone && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TT_DEMO_NUMBER) {
+    try {
+      const twilio = require('../lib/twilio');
+      const hi = first(d.name);
+      const prob = String(d.problem || '').split(/[.!\n]/)[0].slice(0, 90);
+      await twilio.sendSms(process.env.TT_DEMO_NUMBER, d.phone,
+        `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. I'm on your plan right now, you'll have it within 24 hours. Any photos of how you handle it today? Reply here anytime.`);
+    } catch (e) { console.error('lead sms failed', e); }
+  }
+
   const summary = `${hot ? 'HOT ' : ''}Lead ${d.lead_score || ''} [${d.price_variant === 'b' ? '$99+$299' : '$29'}]: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone || d.email || ''}. ${String(d.problem || '').slice(0, 90)}`;
   if (process.env.OWNER_SMS_EMAIL) await send({ to: process.env.OWNER_SMS_EMAIL, subject: hot ? 'HOT lead' : 'New lead', text: summary.slice(0, 300) });
   return { statusCode: 200, body: 'ok' };
