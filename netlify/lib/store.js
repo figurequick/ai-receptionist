@@ -66,12 +66,8 @@ async function saveConvo(clientId, phone, convo) {
 }
 async function listConvos(clientId) {
   const idx = (await getJson('convos-index/' + clientId, {})) || {};
-  const out = [];
-  for (const phone of Object.keys(idx)) {
-    const c = await getConvo(clientId, phone);
-    if (c) out.push(c);
-  }
-  return out.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  const convos = await Promise.all(Object.keys(idx).map(phone => getConvo(clientId, phone)));
+  return convos.filter(Boolean).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
 }
 
 // ---- leads (one per conversation, created when qualified) ----
@@ -81,12 +77,10 @@ async function saveLead(clientId, phone, lead) {
 }
 async function listLeads(clientId) {
   const convos = await listConvos(clientId);
-  const out = [];
-  for (const c of convos) {
+  return Promise.all(convos.map(async (c) => {
     const l = await getJson('leads/' + clientId + '/' + encodeURIComponent(c.customer_phone), null);
-    out.push({ phone: c.customer_phone, convo: c, lead: l });
-  }
-  return out;
+    return { phone: c.customer_phone, convo: c, lead: l };
+  }));
 }
 
 module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, deleteKey };
