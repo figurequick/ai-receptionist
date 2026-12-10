@@ -50,8 +50,17 @@ exports.handler = async (event) => {
   }
   await saveConvo(client.id, from, convo);
 
-  // Qualified or handoff → alert owner immediately
+  // Qualified or handoff → alert owner immediately, by text first (owners are on jobs, not in email)
   const newlyQualified = brain.qualified && !convo.owner_alerted;
+  if ((newlyQualified || brain.handoff) && client.owner_phone) {
+    try {
+      const urg = convo.urgency === 'emergency' || brain.handoff ? 'URGENT lead' : 'New qualified lead';
+      const line1 = `${urg} — ${convo.name || from}`;
+      const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
+      const line3 = (convo.summary || '').slice(0, 120);
+      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}`);
+    } catch (e) { console.error('owner sms alert failed', e); }
+  }
   if ((newlyQualified || brain.handoff) && mailEnabled() && client.owner_email) {
     const transcript = convo.messages.slice(-12).map(m => (m.direction === 'in' ? 'Customer: ' : 'You: ') + m.body).join('\n');
     await send({

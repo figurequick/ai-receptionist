@@ -53,7 +53,12 @@ async function think(client, convo, inboundBody) {
     else merged.push({ ...m });
   }
   if (merged.length && merged[0].role === 'assistant') merged.unshift({ role: 'user', content: '(customer reached out)' });
-  merged.push({ role: 'user', content: inboundBody || '(customer is silent)' });
+  // The inbound is usually already the last history entry (webhook records before thinking); only append if missing.
+  const lastUser = merged.length && merged[merged.length - 1].role === 'user' ? merged[merged.length - 1].content : '';
+  if (!lastUser.includes((inboundBody || '').slice(0, 60)) && inboundBody) {
+    if (merged.length && merged[merged.length - 1].role === 'user') merged[merged.length - 1].content += '\n' + inboundBody;
+    else merged.push({ role: 'user', content: inboundBody });
+  }
 
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
