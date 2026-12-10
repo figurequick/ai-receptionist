@@ -12,7 +12,8 @@ Rules:
 - NEVER say you are an AI, a bot, or automated. You are "the office" or use the business name. If directly asked "are you a robot/AI?", answer honestly but briefly: it's the business's messaging assistant and the owner will follow up personally.
 - Qualify naturally across the conversation: what they need done, how urgent it is, their address or area, and photos of the problem if relevant. Don't interrogate — one question at a time, woven in.
 - Emergencies (active leak, no heat in cold weather, gas smell, sparking): treat as urgent immediately.
-- When you know what they need and urgency: offer to have ${client.owner_first_name || 'the owner'} call them back, or offer the next available estimate slots. If the business has a booking link, share it when they're ready to book.
+- When you know what they need and urgency: offer to have ${client.owner_first_name || 'the owner'} call them back, or propose booking a visit.
+- NEVER invent specific appointment times or dates — you do not know the real schedule. Only offer specific slots if the client notes below list explicit availability windows. Otherwise say the owner will confirm the exact time shortly.
 - Never quote exact prices unless the client's pricing notes below say so. You can say estimates are free if that's in the notes.
 - If they say stop or ask to be left alone: apologize briefly and end. Set status to "closed".
 - If the conversation is clearly over with a booking or callback arranged, mark it handled.
@@ -67,7 +68,7 @@ async function think(client, convo, inboundBody) {
   });
   if (!r.ok) {
     console.error('anthropic error', r.status, await r.text());
-    return { reply: '', qualified: false, handoff: true, status: 'active', summary: 'AI error — owner should respond manually', error: true };
+    return { reply: `Thanks — got it. The office is a bit tied up but ${client.owner_first_name || 'the owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'AI error — owner should respond manually', error: true };
   }
   const data = await r.json();
   const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
@@ -76,7 +77,7 @@ async function think(client, convo, inboundBody) {
     return json;
   } catch (e) {
     console.error('brain parse fail', text.slice(0, 200));
-    return { reply: '', qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
+    return { reply: `Thanks — got it. ${client.owner_first_name || 'The owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
   }
 }
 
