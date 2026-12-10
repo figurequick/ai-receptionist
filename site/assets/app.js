@@ -20,15 +20,16 @@ var anyTag=CFG.metaPixel||CFG.ga4||CFG.msUet||CFG.redditPixel;
 if(anyTag){var c=null;try{c=localStorage.getItem('tt_consent')}catch(e){}
   if(c==='yes')loadTags();
   else if(c!=='no'){var b=document.createElement('div');b.setAttribute('role','region');b.setAttribute('aria-label','Cookie choices');
+    b.id='consent';
     b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:80;max-width:560px;margin:0 auto;background:#0b1b2b;color:#dbe5ee;padding:16px 18px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:14.5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
     b.innerHTML='<span style="flex:1 1 260px">We use cookies to measure our ads. <a href="/privacy.html" style="color:#ffb68a">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes">Accept</button>';
-    b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();if(v==='yes')loadTags();});
+    b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();if(v==='yes')loadTags();dispatchEvent(new Event('scroll'));});
     document.body.appendChild(b);}}
 
 var y=document.getElementById('yr');if(y)y.textContent=new Date().getFullYear();
 document.querySelectorAll('[data-cta]').forEach(function(a){a.addEventListener('click',function(){track('cta_click',{cta:a.getAttribute('data-cta')})})});
 var m=document.getElementById('mcta'),st=document.getElementById('start');
-if(m&&st){var upd=function(){var r=st.getBoundingClientRect(),inForm=r.top<innerHeight&&r.bottom>0;m.classList.toggle('show',scrollY>600&&!inForm)};
+if(m&&st){var upd=function(){var r=st.getBoundingClientRect(),inForm=r.top<innerHeight&&r.bottom>0;m.classList.toggle('show',scrollY>600&&!inForm&&!document.getElementById('consent'))};
   addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);}
 
 
@@ -88,6 +89,15 @@ try{sessionStorage.setItem('tt_attr',JSON.stringify(attr))}catch(e){}
 attr.page=document.body.getAttribute('data-page')||'';attr.headline_variant=window.TT_HV||'a';attr.price_variant=window.TT_PV||'a';
 Object.keys(attr).forEach(function(k){if(f.elements[k])f.elements[k].value=attr[k]});
 track('headline_view',{variant:attr.headline_variant,page:attr.page});
+var MM={
+ late_quotes:{e:'Instant quote calculators for contractors',l:'Homeowners price the job themselves on your website, day or night. You get the lead the moment they do. Built on your own prices, live in about 7 days. '},
+ spreadsheet:{e:'Spreadsheet replacements for contractors',l:'We turn the spreadsheet only you understand into a simple app your crew can open on any phone. Your logic, your process. Live in about 7 days. '},
+ any_need:{e:'Custom tools for any trade, any need',l:'Custom software built around how your business already runs. If a task is slow, messy or getting missed, we can build a tool for it. Live in about 7 days. '}
+};
+var mmk=(attr.utm_content||'').replace(/-/g,'_').toLowerCase();
+if(MM[mmk]){var eb=document.getElementById('eyebrow');if(eb&&!eb.dataset.picked)eb.textContent=MM[mmk].e;
+  var ld=document.querySelector('.hero .lead');if(ld)ld.innerHTML=MM[mmk].l+"<span class='pv-a'>$29/month</span><span class='pv-b'>$99/month</span>.";}
+
 var tradeSel=document.getElementById('trade');tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
 
 var steps=[].slice.call(f.querySelectorAll('fieldset[data-step]')),cur=0,started=false;
