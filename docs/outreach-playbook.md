@@ -25,37 +25,99 @@ what happens.** Nobody has to believe anything — they experience it in 30 seco
 - First 10 customers: founding terms on the table — if price is the objection, flex.
   Proof is worth more than revenue at this stage.
 
-## Cold call script (30–45 seconds)
+## Cold call script v2 — built backwards from the one moment that sells
 
-> "Hey, is this the owner? — My name's Jacob, I'm right here in Monroe, and I'll be
-> quick because I know you're probably on a job. I built something for shops like yours
-> and instead of pitching you, I want you to just try it for thirty seconds.
-> You know how when you're under a house and can't answer, that customer just calls the
-> next guy? — I built a system that texts them back in under a minute and books the job.
-> Can I text you a number right now so you can see it work? If it's not for you, no worries,
-> you've lost thirty seconds."
+The whole call exists to produce one event: **they text the demo while you're still on
+the line.** Everything is structured to maximize that. Key principles baked in:
 
-If yes → text the demo number immediately while on the phone, stay on the line:
-> "Text it anything — like 'AC's out, can someone come today' — and watch what comes back."
+1. **Use their name and business name.** "Is this the owner?" instantly flags a sales
+   call. Asking for a first name sounds like someone who knows them. The CSV has business
+   names — use them.
+2. **Permission-based opener.** Asking for 30 seconds — and meaning it — converts far
+   better than launching in, because it gives them control. Contractors respect directness.
+3. **Get them talking with a question before you pitch anything.** People who answer a
+   question stay on the phone; people who get monologued at hang up.
+4. **Never more than 2 sentences before they speak again.**
 
-If they object:
-- "How much?" → "Founding shops pay 297 a month flat, no contract, and if it doesn't book
-  you a job in 60 days the setup fee comes back. But don't think about price yet — just see
-  if it would catch your missed calls."
-- "I don't miss calls" → "You're rare then — most shops miss a third. Try calling your own
-  line tomorrow during a job and see what happens. That's what your customers experience."
-- "Not interested" → "No problem at all — if a busy week ever changes your mind, the demo
-  number is in the text I just sent. Good luck out there."
+### The script
 
-## Voicemail script (20 seconds)
+> **You:** "Hey, is this [first name / the owner of Business Name]?"
+>
+> **Them:** yes / speaking / who's asking
+>
+> **You:** "Hey [name] — Jacob Levy, I'm local, right here in Monroe. I'll be straight
+> with you: this is a cold call. Can I have 30 seconds, and if it's not relevant you hang
+> up on me? Fair?"
 
-> "Hey, this is Jacob in Monroe — no sales pitch, I promise. I built a system that answers
-> your missed calls by text in under a minute and books the job, and I'd rather show you
-> than tell you. I'm texting you a demo number right now — text it anything and watch.
-> If it's not for you, delete it. Thanks."
+*(The honesty opener is a pattern interrupt — almost nobody hangs up after agreeing to
+30 seconds, because now it's their decision, not your pitch.)*
 
-Immediately after the voicemail, text them the demo number with one line:
-"Jacob from Monroe — the voicemail I just left. Try it: text anything, like you were a customer."
+> **You:** "Quick question — when you're under a house or on a roof and a customer calls,
+> what happens to them right now?"
+>
+> **Them:** *(they answer — voicemail, call back later, whatever)*
+>
+> **You:** "Right — and most of those never call back, they just dial the next shop on
+> Google. So I built a system that texts them back in under a minute, figures out what
+> they need, and books the job — while you're still under the house. But here's the thing:
+> I don't want you to believe me. I want you to watch it work. Can I text you a number
+> right now — takes you 30 seconds, and you'll know immediately if it matters for
+> [Business Name]?"
+
+If yes — this is the moment, do not waste it:
+> "Sending it now. Got it? — text it something a customer would say, like 'AC died, can
+> anyone come today' — go ahead, I'll wait."
+
+Then **stay silent and let the product talk.** When they react (they always react):
+> "That's your business now, answering every call you can't. Took 30 seconds to prove it.
+> Want me to set yours up? Founding shops pay 297 flat, no contract — and if it doesn't
+> book you a job in 60 days the setup fee comes back, so you literally cannot lose money on it."
+
+### Objection handling v2
+
+- **"How much does it cost?"** → Don't dodge — dodging reads as expensive. Answer fast,
+  then reframe: "297 a month flat, no per-call charges, no contract — one average job pays
+  for about half a year of it. But honestly price is the wrong question until you've seen
+  it — let me text you the demo, 30 seconds, and then decide if it's even worth discussing."
+- **"I don't miss calls."** → Don't argue — use it: "You're ahead of most then. Tell you
+  what — tomorrow mid-job, call your own line from a number it doesn't know and see what
+  your customers actually get. If it's great, you never needed me. Either way the demo
+  number's in your texts if a slammed week ever hits."
+- **"I'm too busy right now."** → "That's exactly who this is for — busy people miss the
+  most calls. I won't keep you: I'm texting you the demo number. Try it tonight when things
+  slow down — if it's not impressive, delete it. Fair?"
+- **"How'd you get my number?"** → "Louisiana licensing board records — you're a licensed
+  contractor, it's public info. I'm local, not a call center — it's just me."
+- **"Not interested."** → Polite exit that plants the seed: "No problem — the number's in
+  your texts anyway. If a week ever gets away from you, try it then. Good luck out there, [name]."
+
+### The gatekeeper path (office manager / spouse answers)
+
+Don't pitch them — enlist them. They screen *for* the owner, so give them a reason to pass it along:
+> "Hey — maybe you can help me. I'm Jacob, local here in Monroe, and I built something for
+> [Business Name] that answers calls when [owner's first name] can't — it's not a sales
+> pitch, it's a 30-second demo he can try himself. Can I text it over, and if you think
+> it's worth his time, you hand it to him? Totally fine to say no."
+
+*(Office staff at small shops often answer customer calls themselves — they're secretly a
+user too, and "you'll never miss one on your watch either" resonates.)*
+
+## Voicemail script v2 (15 seconds — shorter beats longer, always)
+
+Hard truth first: most contractors don't listen to voicemail from unknown numbers. The
+voicemail's only real job is to make the **text** feel less random — the text is the
+payload. Keep the voicemail casual and short enough that the transcription preview
+(iPhone shows the first lines) carries the whole message:
+
+> "Hey, Jacob in Monroe — this is gonna sound like a sales call but it's a 30-second
+> thing you can try yourself instead. Check the text I'm sending right now. If it's not
+> for you, delete it. Thanks."
+
+Immediately after — the text, which does the real work:
+> "Jacob from Monroe — just left you a voicemail. I built a system that answers missed
+> calls by text in under a minute and books the job while you're on a job. Don't believe
+> me — watch it: text this number anything a customer would say: +1 (855) 679-5203.
+> Takes 30 seconds, delete me after if it's not impressive."
 
 ## Follow-up text (next day, only if they tried the demo)
 
