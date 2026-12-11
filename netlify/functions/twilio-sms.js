@@ -4,6 +4,7 @@ const { sendSms, validSignature } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo, saveLead } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
+const { ackUrl } = require('../lib/links');
 
 exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
@@ -109,7 +110,7 @@ exports.handler = async (event) => {
       const line1 = `${urg} — ${convo.name || from}`;
       const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
       const line3 = (convo.summary || '').slice(0, 120);
-      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}`);
+      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}`);
     } catch (e) { console.error('owner sms alert failed', e); }
   }
   if ((newlyQualified || newlyHandoff) && mailEnabled() && client.owner_email) {
@@ -117,13 +118,13 @@ exports.handler = async (event) => {
     await send({
       to: client.owner_email,
       subject: `${brain.handoff ? 'NEEDS YOU NOW' : 'Qualified lead'} — ${convo.name || from} — ${convo.service || 'new job'}`,
-      text: `${convo.summary || ''}\n\nCustomer: ${convo.name || ''} ${from}\nNeed: ${convo.service || 'unknown'}\nUrgency: ${convo.urgency || 'unknown'}\nArea: ${convo.address || 'not given yet'}\n\nRecent conversation:\n${transcript}\n\nReply by texting the customer back, or let the system keep going.`,
+      text: `${convo.summary || ''}\n\nCustomer: ${convo.name || ''} ${from}\nNeed: ${convo.service || 'unknown'}\nUrgency: ${convo.urgency || 'unknown'}\nArea: ${convo.address || 'not given yet'}\n\nRecent conversation:\n${transcript}\n\nCall or text them back within 10 minutes — that's what turns these into jobs.\nWhen you're on it, tap this link so the system stops reminding you:\n${ackUrl(client, from)}`,
       replyTo: undefined
     });
     await saveConvo(client.id, from, convo);
   }
   // Mark alerts as sent regardless of channel success — better a missed duplicate than owner spam.
-  if (newlyQualified && !convo.owner_alerted) { convo.owner_alerted = true; await saveConvo(client.id, from, convo); }
+  if (newlyQualified && !convo.owner_alerted) { convo.owner_alerted = true; convo.qualified_at = new Date().toISOString(); await saveConvo(client.id, from, convo); }
   if (newlyHandoff && !convo.handoff_alerted) { convo.handoff_alerted = true; await saveConvo(client.id, from, convo); }
 
   // Persist as a lead once qualified

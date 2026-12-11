@@ -24,6 +24,8 @@ exports.handler = async (event) => {
         summary: l.convo.summary || null,
         updated_at: l.convo.updated_at,
         qualified: !!l.lead,
+        outcome: (l.lead && l.lead.outcome) || l.convo.outcome || null,
+        acked: !!l.convo.owner_ack_at,
         messages: (l.convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
       }))
     })

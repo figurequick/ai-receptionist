@@ -31,6 +31,13 @@ h1{font-size:22px;margin-bottom:4px}
 .toggle{font-size:13px;color:var(--accent);cursor:pointer;font-weight:700;margin-top:10px;display:inline-block}
 .empty{color:var(--mut);text-align:center;padding:60px 20px;font-size:15px}
 .when{font-size:12px;color:var(--mut);font-weight:400;margin-left:8px}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;color:var(--ink)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.good{background:#0e5c3c;color:#fff;border-color:#0e5c3c}
+.btn.dim{color:var(--mut)}
+.btn.done{background:#eafaf2;color:#0e5c3c;border-color:#0e5c3c;cursor:default}
+.btn:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -51,16 +58,34 @@ h1{font-size:22px;margin-bottom:4px}
     var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
     d.leads.forEach(function(l){
       var el=document.createElement('div');el.className='lead';
-      var badgeClass=l.status==='booked'?'booked':(l.status==='closed'?'closed':(l.urgency||'active'));
-      var badgeText=l.status==='booked'?'booked':(l.status==='closed'?'closed':(l.urgency==='emergency'?'emergency':(l.qualified?'qualified':'active')));
+      var st=l.outcome==='booked'?'booked':l.status;
+      var badgeClass=st==='booked'?'booked':(st==='closed'?'closed':(l.urgency||'active'));
+      var badgeText=st==='booked'?'booked':(st==='closed'?'closed':(l.urgency==='emergency'?'emergency':(l.qualified?'qualified':'active')));
       var when=l.updated_at?new Date(l.updated_at).toLocaleString():'';
       el.innerHTML='<div class="top"><div><div class="who">'+esc(l.name||l.phone)+'<span class="when">'+esc(when)+'</span></div>'+
         '<div class="svc">'+esc(l.service||'New lead')+(l.phone?' · '+esc(l.phone):'')+'</div></div>'+
         '<span class="badge '+badgeClass+'">'+esc(badgeText)+'</span></div>'+
         (l.summary?'<p class="summary">'+esc(l.summary)+'</p>':'')+
+        '<div class="actions">'+
+        (l.qualified&&!l.outcome?'<button class="btn good act-booked">Booked it</button><button class="btn dim act-lost">Lost it</button>':(l.outcome?'<button class="btn done" disabled>'+(l.outcome==='booked'?'Booked':'Marked lost')+'</button>':''))+
+        '</div>'+
         '<span class="toggle">View conversation</span>'+
         '<div class="msgs">'+l.messages.map(function(m){return '<div class="msg '+m.direction+'">'+esc(m.body)+'</div>'}).join('')+'</div>';
       el.querySelector('.toggle').addEventListener('click',function(ev){el.classList.toggle('open');ev.target.textContent=el.classList.contains('open')?'Hide conversation':'View conversation'});
+      var mark=function(outcome,btn){
+        btn.disabled=true;btn.textContent='Saving…';
+        fetch('/.netlify/functions/lead-outcome?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||'')+'&phone='+encodeURIComponent(l.phone)+'&outcome='+outcome+'&json=1')
+          .then(function(r){if(!r.ok)throw 0;
+            var acts=el.querySelector('.actions');
+            acts.innerHTML='<button class="btn done" disabled>'+(outcome==='booked'?'Booked':'Marked lost')+'</button>';
+            var b=el.querySelector('.badge');
+            if(outcome==='booked'){b.className='badge booked';b.textContent='booked'}
+          })
+          .catch(function(){btn.disabled=false;btn.textContent='Try again'})
+      };
+      var bb=el.querySelector('.act-booked'),lb=el.querySelector('.act-lost');
+      if(bb)bb.addEventListener('click',function(){mark('booked',bb)});
+      if(lb)lb.addEventListener('click',function(){mark('lost',lb)});
       list.appendChild(el);
     });
   }catch(e){list.innerHTML='<p class="empty">Could not load the board. Try refreshing.</p>'}
