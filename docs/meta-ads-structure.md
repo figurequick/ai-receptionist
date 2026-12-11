@@ -49,3 +49,12 @@ recorded via playwright, re-record after any edit). Meta video id 98824150410384
 |---|---|---|
 | TT cold 4 - catch video | 120248932189800108 | cold adset, mm=demo |
 | TT RT 3 - catch video | 120248932191160108 | RT adset, mm=demo |
+
+## Founder video ad (added 2026-12-11)
+founder-ad.mp4 (46s, 1080x1350, source edit in session: clips IMG_0005 base take + captionless catch-video b-roll 23.66-32.34 + endcard freeze).
+Meta video id 2062577284432547.
+| Ad | ID | Where |
+|---|---|---|
+| TT cold 5 - founder video | 120248933111990108 | cold adset, mm=guarantee |
+| TT RT 4 - founder video | 120248933112690108 | RT adset, mm=guarantee |
+Edit notes: single continuous take for authenticity, biggest pause tightened, graded (highlight compression + skin warmth), loudnorm -14 LUFS, 2-3 word burned captions, b-roll proof cutaway while voice continues.
