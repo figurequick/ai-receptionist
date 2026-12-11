@@ -140,11 +140,23 @@
     return { called: 1, demo: 2, followup: 3, new: 4, won: 5, lost: 6 };
   }
 
+  function icpScore(p){
+    var m = /ICP [A-D]\/(\d+)/.exec(p.notes || '');
+    return m ? parseInt(m[1], 10) : -1;
+  }
+  function icpTier(p){
+    var m = /ICP ([A-D])\//.exec(p.notes || '');
+    return m ? m[1] : '';
+  }
+  function byIcp(a,b){ return icpScore(b) - icpScore(a); }
+
   function renderList(){
     renderStats();
     var list = prospects.filter(matches);
     if(curTab === 'all'){
-      list.sort(function(a,b){ return (stageOrder()[a.stage]||9) - (stageOrder()[b.stage]||9); });
+      list.sort(function(a,b){ return (stageOrder()[a.stage]||9) - (stageOrder()[b.stage]||9) || byIcp(a,b); });
+    } else {
+      list.sort(byIcp);
     }
     var el = document.getElementById('list');
     if(!list.length){ el.innerHTML = '<div class="empty">Nothing here yet.</div>'; return; }
@@ -155,6 +167,7 @@
       html += '<div class="meta">' + esc(p.city) + (p.parish ? ', ' + esc(p.parish) : '') + ' — ' + esc(p.trades) + '</div>';
       html += '<a class="phone-link" href="' + telLink(p.phone) + '" onclick="event.stopPropagation()">' + esc(p.phone) + '</a>';
       html += '<div class="badges">';
+      if(icpTier(p)) html += '<span class="badge" style="background:' + ({A:'#1a7f37',B:'#9a6700'}[icpTier(p)] || '#6e7781') + ';color:#fff">ICP ' + icpTier(p) + '</span>';
       if(isDue(p)) html += '<span class="badge due">follow up ' + esc(p.follow_up) + '</span>';
       else if(p.follow_up) html += '<span class="badge soon">' + esc(p.follow_up) + '</span>';
       if(p.touches && p.touches.length) html += '<span class="badge touch">' + p.touches.length + ' touch' + (p.touches.length>1?'es':'') + '</span>';
