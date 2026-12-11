@@ -52,7 +52,7 @@ recorded via playwright, re-record after any edit). Meta video id 98824150410384
 
 ## Founder video ad (added 2026-12-11)
 founder-ad.mp4 (46s, 1080x1350, source edit in session: clips IMG_0005 base take + captionless catch-video b-roll 23.66-32.34 + endcard freeze).
-Meta video id 2062577284432547.
+Meta video id 1546754407511570 (v2, full conversation arc in b-roll; supersedes 2062577284432547).
 | Ad | ID | Where |
 |---|---|---|
 | TT cold 5 - founder video | 120248933111990108 | cold adset, mm=guarantee |
