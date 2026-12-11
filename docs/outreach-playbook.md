@@ -24,6 +24,12 @@ what happens.** Nobody has to believe anything — they experience it in 30 seco
   inbound calls to it forward straight to Jacob's cell, inbound texts get forwarded to his
   email and phone within seconds, so nothing is ever missed. It costs ~$2/month of insurance
   on the entire customer-acquisition engine.
+- **TEXTING GOES LIVE only when the A2P campaign is approved** (in review as of Dec 11 —
+  error 30034 hard-blocks outbound texts from unregistered numbers; calls are unaffected and
+  work today). Until Devin confirms the campaign is live: cold CALLS only, and if a prospect
+  asks you to text them the demo, do it from the demo conversation itself or send it during
+  the call verbally. After approval, one-to-one follow-up texts are fully legal under the
+  registered campaign — but bulk/unsolicited texting is never part of the plan regardless.
 - Volume discipline is what keeps the number clean: max ~20-25 cold calls and ~10 one-to-one
   texts per day, never automated bulk SMS. 5–10 personal outreaches a day beats 100 spammy
   ones — Jobber won with a handful of real conversations a week. Vary the text wording slightly
