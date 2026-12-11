@@ -68,10 +68,22 @@ If yes — this is the moment, do not waste it:
 > "Sending it now. Got it? — text it something a customer would say, like 'AC died, can
 > anyone come today' — go ahead, I'll wait."
 
-Then **stay silent and let the product talk.** When they react (they always react):
-> "That's your business now, answering every call you can't. Took 30 seconds to prove it.
-> Want me to set yours up? Founding shops pay 297 flat, no contract — and if it doesn't
-> book you a job in 60 days the setup fee comes back, so you literally cannot lose money on it."
+Then **stay silent and let the product talk.** When they react (they always react),
+deploy the closer — the personalized demo:
+> "Now here's the part that gets people. Tell it your business name and trade — go ahead,
+> text it 'my business is [Business Name]' — then text it again like you're your own customer."
+
+*(The demo literally becomes THEIR company on the spot. Watching "Boudreaux Plumbing"
+catch a lead is a completely different feeling than watching a stranger's company do it —
+this is the moment most yeses happen.)*
+
+Then close:
+> "That's your business now, answering every call you can't — with your name on it.
+> Founding shops pay 297 flat, no contract — and if it doesn't book you a job in 60 days
+> the setup fee comes back, so you literally cannot lose money on it. Want me to set yours up?"
+
+And the line that keeps working after you hang up:
+> "One more thing — text it tonight at 2 AM. It answers. That's the whole point."
 
 ### Objection handling v2
 
