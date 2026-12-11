@@ -41,3 +41,11 @@ price test (tt_pv). Attribution captured per lead: utm_content carries the ad sl
 ## Known gaps
 - FB-page-engager custom audience: API rejects rule format (error 2654). Not blocking.
 - Ad review: ads enter review when the campaign is activated; they join delivery as they clear.
+
+## Video creative (added 2026-12-11)
+catch-video.mp4 (53s, 1080x1350 vertical, source tools/ads/catch-video.html — timeline-driven HTML animation
+recorded via playwright, re-record after any edit). Meta video id 2367991143999814.
+| Ad | ID | Where |
+|---|---|---|
+| TT cold 4 - catch video | 120248932189800108 | cold adset, mm=demo |
+| TT RT 3 - catch video | 120248932191160108 | RT adset, mm=demo |

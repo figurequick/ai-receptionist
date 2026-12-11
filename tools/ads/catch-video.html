@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { width: 1080px; height: 1350px; background: linear-gradient(160deg, #0b1b2b 0%, #16335a 100%); font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; overflow: hidden; position: relative; }
+
+  /* captions / narration bar */
+  #caption { position: absolute; top: 56px; left: 0; right: 0; text-align: center; color: #fff; font-size: 44px; font-weight: 800; letter-spacing: -0.5px; opacity: 0; transition: opacity .4s; padding: 0 70px; line-height: 1.15; }
+  #caption.show { opacity: 1; }
+  #caption .accent { color: #ff8a45; }
+
+  /* logo */
+  #logo { position: absolute; top: 130px; left: 0; right: 0; text-align: center; color: #7a93ad; font-size: 26px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; opacity: 0; transition: opacity .5s; }
+  #logo.show { opacity: 1; }
+
+  /* phone */
+  #phone { position: absolute; left: 50%; top: 210px; transform: translateX(-50%); width: 720px; height: 1010px; background: #000; border-radius: 54px; border: 10px solid #2a3f55; box-shadow: 0 40px 90px rgba(0,0,0,.6); overflow: hidden; opacity: 0; transition: opacity .5s; }
+  #phone.show { opacity: 1; }
+  #notch { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 200px; height: 26px; background: #000; border-radius: 14px; z-index: 5; }
+
+  /* call screen (incoming/missed) */
+  #callscreen { position: absolute; inset: 0; background: linear-gradient(180deg, #1c2b3a, #0d1620); display: flex; flex-direction: column; align-items: center; padding-top: 150px; transition: opacity .5s; }
+  #callscreen .caller { color: #fff; font-size: 44px; font-weight: 700; }
+  #callscreen .callsub { color: #8fa5bb; font-size: 27px; margin-top: 10px; }
+  #callscreen .avatar { width: 170px; height: 170px; border-radius: 50%; background: #31465e; display: flex; align-items: center; justify-content: center; font-size: 74px; color: #7e96af; margin-bottom: 34px; font-weight: 700; }
+  #ringing { margin-top: 60px; color: #f0b04a; font-size: 30px; font-weight: 600; }
+  #missedbanner { margin-top: 30px; background: #c0392b; color: #fff; padding: 16px 40px; border-radius: 30px; font-size: 30px; font-weight: 800; opacity: 0; transform: scale(.8); transition: all .4s; }
+  #missedbanner.show { opacity: 1; transform: scale(1); }
+
+  /* messages screen */
+  #msgs { position: absolute; inset: 0; background: #0d1620; display: flex; flex-direction: column; opacity: 0; transition: opacity .5s; }
+  #msgs.show { opacity: 1; }
+  #msghead { background: #16232f; padding: 64px 30px 20px; border-bottom: 1px solid #243747; }
+  #msghead .biz { color: #fff; font-size: 32px; font-weight: 700; }
+  #msghead .num { color: #6d839b; font-size: 22px; margin-top: 4px; }
+  #thread { flex: 1; padding: 26px 24px; overflow: hidden; }
+  .bubble { max-width: 78%; padding: 17px 22px; border-radius: 24px; font-size: 27px; line-height: 1.35; margin-bottom: 16px; opacity: 0; transform: translateY(14px); transition: all .35s; clear: both; }
+  .bubble.show { opacity: 1; transform: translateY(0); }
+  .bubble.in { background: #263a4e; color: #fff; float: left; border-bottom-left-radius: 6px; }
+  .bubble.out { background: #f26a1b; color: #fff; float: right; border-bottom-right-radius: 6px; }
+  .bubble .time { display: block; font-size: 18px; opacity: .65; margin-top: 6px; }
+  .sysline { text-align: center; color: #6d839b; font-size: 21px; margin: 8px 0 16px; clear: both; opacity: 0; transition: opacity .4s; }
+  .sysline.show { opacity: 1; }
+  #typing { color: #8fa5bb; font-size: 24px; padding: 4px 24px 10px; clear: both; display: none; }
+  #typing.show { display: block; }
+
+  /* owner alert overlay */
+  #owner { position: absolute; inset: 0; background: rgba(4,10,17,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity .5s; z-index: 8; padding: 40px; }
+  #owner.show { opacity: 1; }
+  #owner .otitle { color: #f0b04a; font-size: 26px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 24px; }
+  #ownercard { background: #16232f; border: 1px solid #2e4658; border-radius: 26px; padding: 34px 38px; width: 100%; }
+  #ownercard h3 { color: #fff; font-size: 32px; margin-bottom: 18px; }
+  .oline { color: #c4d3e2; font-size: 26px; padding: 9px 0; border-bottom: 1px solid #22374a; }
+  .oline b { color: #fff; }
+  .oline.urgent { color: #ff8a45; font-weight: 700; border-bottom: none; }
+
+  /* end card */
+  #endcard { position: absolute; inset: 0; background: linear-gradient(160deg, #0b1b2b, #16335a); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s; z-index: 10; padding: 60px; text-align: center; }
+  #endcard.show { opacity: 1; }
+  #endcard h2 { color: #fff; font-size: 62px; font-weight: 850; line-height: 1.1; letter-spacing: -1.5px; }
+  #endcard h2 span { color: #ff8a45; display: block; }
+  #endcard p { color: #c4d3e2; font-size: 32px; margin-top: 26px; line-height: 1.4; }
+  #endcard .cta { margin-top: 46px; background: #f26a1b; color: #fff; font-size: 34px; font-weight: 800; padding: 24px 54px; border-radius: 18px; }
+  #endcard .guar { margin-top: 30px; color: #5fd0a5; font-size: 26px; font-weight: 600; }
+
+  /* progress timer bar at very bottom */
+  #prog { position: absolute; bottom: 0; left: 0; height: 8px; background: #f26a1b; width: 0%; z-index: 20; }
+</style>
+</head>
+<body>
+<div id="caption"></div>
+<div id="logo">Trade Toolsmith</div>
+<div id="phone">
+  <div id="notch"></div>
+  <div id="callscreen">
+    <div class="avatar">JW</div>
+    <div class="caller">Jimmy Waters</div>
+    <div class="callsub">mobile · (318) 555-0142</div>
+    <div id="ringing">ringing…</div>
+    <div id="missedbanner">MISSED CALL</div>
+  </div>
+  <div id="msgs">
+    <div id="msghead">
+      <div class="biz">Acadiana Plumbing &amp; HVAC</div>
+      <div class="num">business line · text conversation</div>
+    </div>
+    <div id="thread"></div>
+    <div id="typing">Acadiana Plumbing &amp; HVAC is typing…</div>
+  </div>
+  <div id="owner">
+    <div class="otitle">Meanwhile — the owner's phone</div>
+    <div id="ownercard">
+      <h3>New qualified lead</h3>
+      <div class="oline urgent">URGENT — no cooling, 95° indoors</div>
+      <div class="oline"><b>Jimmy Waters</b> · (318) 555-0142</div>
+      <div class="oline">AC not cooling, fan runs, no cold air</div>
+      <div class="oline">1140 Pecan St, West Monroe</div>
+      <div class="oline">Wants someone <b>tonight if possible</b></div>
+    </div>
+  </div>
+<div id="endcard">
+    <h2>Every missed call,<span>answered in under a minute.</span></h2>
+    <p>Qualified. Booked. On your phone.<br>While you're under a house.</p>
+    <div class="cta">tradetoolsmith.com</div>
+    <div class="guar">Books you a job in 60 days or your setup fee back</div>
+  </div>
+</div>
+<div id="prog"></div>
+<script>
+// Timeline-driven animation, ~52 seconds. Each entry: [timeMs, action]
+var thread = document.getElementById('thread');
+var caption = document.getElementById('caption');
+function cap(html) { caption.innerHTML = html; caption.classList.add('show'); }
+function uncap() { caption.classList.remove('show'); }
+function addBubble(cls, text, time) {
+  var d = document.createElement('div');
+  d.className = 'bubble ' + cls;
+  d.innerHTML = text + '<span class="time">' + time + '</span>';
+  thread.appendChild(d);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ d.classList.add('show'); }); });
+}
+function addSys(text) {
+  var d = document.createElement('div');
+  d.className = 'sysline';
+  d.textContent = text;
+  thread.appendChild(d);
+  setTimeout(function(){ d.classList.add('show'); }, 30);
+}
+function typing(on) { document.getElementById('typing').classList.toggle('show', on); }
+
+var T = [
+  [300,  function(){ cap('9:47 PM. A customer calls.'); }],
+  [600,  function(){ document.getElementById('phone').classList.add('show'); document.getElementById('logo').classList.add('show'); }],
+  [3200, function(){ document.getElementById('ringing').textContent = 'no one can pick up…'; }],
+  [4800, function(){ document.getElementById('missedbanner').classList.add('show'); cap('Nobody answers. <span class="accent">Job lost?</span>'); }],
+  [6400, function(){ document.getElementById('callscreen').style.opacity = '0'; document.getElementById('msgs').classList.add('show'); cap('74 seconds later — <span class="accent">the system texts him.</span>'); }],
+  [7200, function(){ addSys('Today 9:48 PM'); addBubble('out', 'Sorry we missed your call! This is Acadiana Plumbing &amp; HVAC. What can we help with?', '9:48 PM'); }],
+  [9500, function(){ addBubble('in', "AC died and it's 95° in the house. Can someone come tonight??", '9:49 PM'); }],
+  [11500,function(){ typing(true); }],
+  [13000,function(){ typing(false); addBubble('out', "Sorry to hear that — let's get you help fast. Is it blowing warm air, or not running at all?", '9:49 PM'); }],
+  [15500,function(){ addBubble('in', 'Fan runs but no cold air', '9:50 PM'); }],
+  [17200,function(){ typing(true); }],
+  [18700,function(){ typing(false); addBubble('out', 'Got it. And what\'s the address? I\'ll make sure a tech gets the details right now.', '9:50 PM'); }],
+  [21000,function(){ addBubble('in', '1140 Pecan St, West Monroe', '9:50 PM'); }],
+  [22800,function(){ uncap(); cap('<span class="accent">Job qualified. 2 minutes.</span> Nobody lifted a finger.'); }],
+  [23500,function(){ typing(true); }],
+  [24800,function(){ typing(false); addBubble('out', "You're all set, Jimmy — details are with the on-call tech now, and you'll hear back within the hour. Anything else tonight?", '9:51 PM'); }],
+  [27500,function(){ addBubble('in', "No that's perfect, thank you so much", '9:51 PM'); }],
+  [29500,function(){ cap('Meanwhile — <span class="accent">the owner knows.</span>'); }],
+  [30500,function(){ document.getElementById('owner').classList.add('show'); }],
+  [37000,function(){ document.getElementById('owner').classList.remove('show'); uncap(); }],
+  [37800,function(){ document.getElementById('endcard').classList.add('show'); }],
+  [50000,function(){}],
+];
+T.forEach(function(e){ setTimeout(e[1], e[0]); });
+
+// progress bar over 52s
+var start = null;
+function tick(ts) {
+  if (!start) start = ts;
+  var pct = Math.min(100, (ts - start) / 52000 * 100);
+  document.getElementById('prog').style.width = pct + '%';
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
