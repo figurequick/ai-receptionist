@@ -30,5 +30,35 @@ exports.handler = async (event) => {
 
   const summary = `${hot ? 'HOT ' : ''}Lead [intent: ${d.intent || '?'}]: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone || d.email || ''}. Misses/wk: ${d.hours_per_week || '?'}, today: ${d.current_method || '?'}. ${String(d.problem || '').slice(0, 90)}`;
   if (process.env.OWNER_SMS_EMAIL) await send({ to: process.env.OWNER_SMS_EMAIL, subject: hot ? 'HOT lead' : 'New lead', text: summary.slice(0, 300) });
+
+  // Meta Conversions API: server-side Lead event, deduped with the browser pixel via shared event_id.
+  if (process.env.META_CAPI_TOKEN && process.env.META_PIXEL_ID) {
+    try {
+      const crypto = require('crypto');
+      const sha = (v) => crypto.createHash('sha256').update(String(v || '').trim().toLowerCase()).digest('hex');
+      const phoneDigits = String(d.phone || '').replace(/\D/g, '');
+      const userData = {};
+      if (d.email) userData.em = [sha(d.email)];
+      if (phoneDigits.length >= 10) userData.ph = [sha(phoneDigits.length === 10 ? '1' + phoneDigits : phoneDigits)];
+      if (d.fbp) userData.fbp = d.fbp;
+      if (d.fbc) userData.fbc = d.fbc;
+      if (d.ua) userData.client_user_agent = d.ua;
+      const body = {
+        data: [{
+          event_name: 'Lead',
+          event_time: Math.floor(Date.now() / 1000),
+          event_id: d.lead_event_id || undefined,
+          action_source: 'website',
+          event_source_url: d.landing_page || undefined,
+          user_data: userData,
+          custom_data: { content_name: 'tool-request', currency: 'USD', value: 0 }
+        }]
+      };
+      const r = await fetch(`https://graph.facebook.com/v21.0/${process.env.META_PIXEL_ID}/events?access_token=${process.env.META_CAPI_TOKEN}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      if (!r.ok) console.error('capi failed', r.status, (await r.text()).slice(0, 200));
+    } catch (e) { console.error('capi error', e); }
+  }
   return { statusCode: 200, body: 'ok' };
 };
