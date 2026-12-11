@@ -39,3 +39,13 @@ numbers may hit their own verification friction, and the same decision tree appl
 Per the onboarding manual: submit verification/registration the SAME HOUR a number is
 bought, every time. Verification lead time is the only long pole in provisioning, and it
 must never sit in a queue waiting for someone to remember it exists.
+
+## Registration state as of 2026-12-11 (update)
+
+- Primary compliance profile: BUdbae39dd8a7ef296494e150ecb2ed81d (individual, twilio-approved) — already existed.
+- A2P Brand: BNdff3b3fb1198c1080b9b12bc64b9bd99 — SOLE_PROPRIETOR, APPROVED same-day after Jacob confirmed the TCR OTP text.
+- Messaging Service: MGa0a45f8bb6982bd69adf686be09962e2 — outreach number +13185158267 attached; inbound webhook -> outreach-sms function.
+- Campaign: QE2c6890da8086d771620e9b13fadeba0b — IN_PROGRESS (TCR review). Sole prop = 1 campaign / 1 number only.
+- Toll-free verification #1 (demo line +18556795203) was TWILIO_REJECTED on 30536 "privacy policy URL missing" — FIXED and resubmitted with privacy/terms/website URLs; edit-and-resubmit happens automatically on POST update, status back to PENDING_REVIEW.
+- Lesson burned in: always include PrivacyPolicyUrl, TermsAndConditionsUrl, BusinessWebsite in the initial toll-free submission — their absence is an automatic rejection.
+- Twilio console login (needed for brand/campaign work) is in the vault: TWILIO_CONSOLE_EMAIL/TWILIO_CONSOLE_PASSWORD + TWILIO_RECOVERY_CODE. MFA is SMS to Jacob's phone.
