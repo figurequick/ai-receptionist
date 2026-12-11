@@ -63,17 +63,35 @@ async function think(client, convo, inboundBody) {
   // Anthropic rejects empty message content
   for (const m of merged) if (!m.content || !m.content.trim()) m.content = '(empty message)';
 
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2000, system: systemPrompt(client), messages: merged })
-  });
-  if (!r.ok) {
-    console.error('anthropic error', r.status, await r.text());
+  // Force strict JSON: prefill the assistant turn with "{" so the model can only continue a JSON object,
+  // temperature 0 for determinism, and one retry on any failure before falling back.
+  const callOnce = async () => {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL, max_tokens: 2000, temperature: 0, system: systemPrompt(client),
+        messages: [...merged, { role: 'assistant', content: '{' }]
+      })
+    });
+    if (!r.ok) {
+      console.error('anthropic error', r.status, await r.text());
+      return null;
+    }
+    const data = await r.json();
+    const raw = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
+    return '{' + raw; // re-attach the prefilled brace
+  };
+
+  let text = await callOnce();
+  if (text == null) {
+    console.error('anthropic first call failed, retrying once');
+    await new Promise(res => setTimeout(res, 800));
+    text = await callOnce();
+  }
+  if (text == null) {
     return { reply: `Thanks — got it. The office is a bit tied up but ${client.owner_first_name || 'the owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'AI error — owner should respond manually', error: true };
   }
-  const data = await r.json();
-  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
   const tryParse = (t) => {
     const clean = t.replace(/```json|```/g, '').trim();
     try { return JSON.parse(clean); } catch (e) { /* fallthrough */ }
@@ -81,9 +99,14 @@ async function think(client, convo, inboundBody) {
     if (m) { try { return JSON.parse(m[0]); } catch (e) { /* fallthrough */ } }
     return null;
   };
-  const json = tryParse(text);
+  let json = tryParse(text);
+  if (!json) {
+    console.error('brain parse fail, retrying once:', text.slice(0, 200));
+    const again = await callOnce();
+    if (again != null) json = tryParse(again);
+  }
   if (json) return json;
-  console.error('brain parse fail', text.slice(0, 200));
+  console.error('brain parse fail after retry');
   return { reply: `Thanks — got it. ${client.owner_first_name || 'The owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
 }
 
