@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Welcome to Trade Toolsmith — Your Complete Guide</title>
+<style>
+@page { size: letter; margin: 20mm 18mm; }
+* { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c2530; line-height: 1.6; font-size: 10.5pt; margin: 0; }
+.navy { color: #0b1b2b; }
+h2 { font-size: 16pt; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 3px solid #f26a1b; color: #0b1b2b; }
+h3 { font-size: 12pt; margin: 18px 0 6px; color: #0b1b2b; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 5px 0; }
+.section { page-break-before: always; }
+.small { font-size: 9pt; color: #5b6b7c; }
+
+/* Cover */
+.cover { page-break-after: always; text-align: center; padding-top: 130px; }
+.cover .logo-box { display: inline-block; background: #0b1b2b; border-radius: 18px; padding: 20px 26px; margin-bottom: 34px; }
+.cover .logo-box svg { vertical-align: middle; }
+.cover .wordmark { color: #fff; font-size: 20pt; font-weight: 800; vertical-align: middle; margin-left: 12px; letter-spacing: -0.01em; }
+.cover .wordmark .tl { color: #ff8a45; }
+.cover h1 { font-size: 27pt; color: #0b1b2b; margin: 0 0 12px; letter-spacing: -0.02em; }
+.cover .sub { font-size: 13pt; color: #5b6b7c; line-height: 1.5; }
+.cover .badge-line { margin-top: 46px; font-size: 10pt; color: #8896a5; }
+
+/* Header strip on content pages */
+.pagehead { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px solid #e5eaf0; }
+.pagehead .mini { background: #0b1b2b; border-radius: 8px; padding: 4px 8px; display: flex; align-items: center; }
+.pagehead .mini svg { display: block; }
+.pagehead .wm { font-weight: 800; color: #0b1b2b; font-size: 11pt; }
+.pagehead .wm span { color: #f26a1b; }
+
+/* Content components */
+.steps { counter-reset: stepnum; margin: 12px 0; }
+.step-item { display: flex; margin: 12px 0; page-break-inside: avoid; }
+.step-item::before { counter-increment: stepnum; content: counter(stepnum); min-width: 30px; height: 30px; background: #f26a1b; color: #fff; font-weight: 800; border-radius: 50%; text-align: center; line-height: 30px; margin-right: 12px; font-size: 11pt; flex-shrink: 0; }
+.step-item .body { flex: 1; padding-top: 3px; }
+.step-item .body b { display: block; color: #0b1b2b; }
+
+.callout { background: #fff4ec; border-left: 4px solid #f26a1b; border-radius: 0 8px 8px 0; padding: 12px 16px; margin: 14px 0; }
+.callout.blue { background: #eef4fb; border-left-color: #0b1b2b; }
+.callout.green { background: #eafaf2; border-left-color: #0e5c3c; }
+.callout b { color: #0b1b2b; }
+
+.example { background: #f4f6f8; border: 1px solid #e5eaf0; border-radius: 10px; padding: 14px 18px; margin: 12px 0; font-size: 10pt; }
+.example .bubble { background: #0b1b2b; color: #fff; border-radius: 12px 12px 12px 3px; padding: 9px 13px; margin: 6px 0; max-width: 85%; font-size: 9.5pt; line-height: 1.45; }
+.example .bubble.cust { background: #e5eaf0; color: #1c2530; border-radius: 12px 12px 3px 12px; margin-left: auto; }
+.example .lbl { font-size: 8pt; color: #8896a5; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; margin-bottom: 2px; }
+
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 10pt; }
+th, td { border: 1px solid #dde3ea; padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: #0b1b2b; color: #fff; font-size: 9.5pt; }
+tr:nth-child(even) td { background: #f8fafc; }
+
+.faq-item { margin: 14px 0; page-break-inside: avoid; }
+.faq-item .q { font-weight: 800; color: #0b1b2b; margin-bottom: 3px; font-size: 10.5pt; }
+.faq-item .a { color: #33404f; }
+
+.support-card { background: #0b1b2b; border-radius: 14px; color: #fff; padding: 24px 26px; margin: 16px 0; }
+.support-card h3 { color: #ff8a45; margin-top: 0; font-size: 13pt; }
+.support-card .big { font-size: 19pt; font-weight: 800; letter-spacing: 0.01em; margin: 8px 0; }
+.support-card p { color: #c9d5e1; margin: 6px 0; }
+.support-card .em { color: #ff8a45; font-weight: 700; }
+
+.checklist { list-style: none; padding-left: 4px; }
+.checklist li { padding-left: 28px; position: relative; margin: 8px 0; }
+.checklist li::before { content: "☐"; position: absolute; left: 0; font-size: 14pt; color: #f26a1b; line-height: 1.2; }
+
+.guarantee-box { border: 2.5px solid #0e5c3c; border-radius: 14px; padding: 18px 22px; margin: 14px 0; background: #f6fdf9; }
+.guarantee-box h3 { color: #0e5c3c; margin-top: 0; }
+
+.quickref { background: #f4f6f8; border-radius: 14px; padding: 20px 24px; }
+.quickref h3 { margin-top: 0; }
+.quickref table { font-size: 9.5pt; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="cover">
+  <div class="logo-box"><svg width="44" height="44" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg><span class="wordmark">Trade<span class="tl">Toolsmith</span></span></div>
+  <h1>Welcome aboard.<br>Here's everything you need.</h1>
+  <div class="sub">Your complete guide to the system that catches every lead you can't answer —<br>what happens next, how it works, and how to get the most out of it.</div>
+  <div class="badge-line">Keep this document. Most answers you'll ever need are in it.</div>
+</div>
+
+<!-- ============ WHAT YOU HAVE ============ -->
+<div class="section">
+<div class="pagehead"><div class="mini"><svg width="16" height="16" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div><span class="wm">Trade<span>Toolsmith</span></span></div>
+
+<h2>What you have now, in plain terms</h2>
+
+<p>When somebody calls your business and you can't pick up — you're under a house, on a roof,
+elbow-deep in a water heater — they don't get voicemail anymore. Within seconds, they get a
+text from your business. It answers their questions, finds out what they need, and gets their
+details. You get an alert with everything ready: who they are, what they need, how urgent it is.</p>
+
+<p><b>You don't install anything. You don't learn software. You don't change your phone number.</b>
+You just call people back fast — and book the jobs that used to call your competitor instead.</p>
+
+<div class="callout green">
+<b>The guarantee, in writing:</b> if your system doesn't put a real, bookable job in front of you
+within 60 days of going live, you get your money back. All of it. You carry zero risk here.
+</div>
+
+<h3>What happens the moment you miss a call</h3>
+<div class="steps">
+  <div class="step-item"><div class="body"><b>The customer calls. Nobody picks up.</b> Happens to every shop, every day. Usually that customer hangs up and dials the next company on Google. Not anymore.</div></div>
+  <div class="step-item"><div class="body"><b>Seconds later, their phone buzzes with a text from your business.</b> Friendly, human, in your company's voice. They reply — because texting is easy and they need help now.</div></div>
+  <div class="step-item"><div class="body"><b>The system talks with them.</b> What do they need? How urgent? Where are they? It gathers everything you'd ask — naturally, one question at a time, like a good office person would.</div></div>
+  <div class="step-item"><div class="body"><b>You get an alert with the whole story.</b> Text and email: their name, number, the job, the urgency. You call back knowing exactly what you're walking into — while they're still warm.</div></div>
+</div>
+
+<div class="example">
+<div class="lbl">What the customer sees — a real example</div>
+<div class="bubble">Hi, this is Acme Plumbing — sorry we missed your call! What can we help you with?</div>
+<div class="bubble cust">Water heater is leaking all over my garage</div>
+<div class="bubble">Oh no — we'll get you taken care of. First things first: if you can safely reach it, shut off the cold water valve on top of the heater. Is the leak active right now?</div>
+<div class="bubble cust">Yes its dripping steady. I'm at 412 Oak Lane</div>
+<div class="bubble">Got it — and can I get your first name? The owner will personally get back to you within minutes.</div>
+</div>
+<p class="small">That conversation took under two minutes. The customer never felt ignored — and the owner got the whole story in one alert.</p>
+</div>
+
+<!-- ============ WHAT HAPPENS NEXT ============ -->
+<div class="section">
+<div class="pagehead"><div class="mini"><svg width="16" height="16" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div><span class="wm">Trade<span>Toolsmith</span></span></div>
+
+<h2>What happens next — your first week</h2>
+
+<p>You don't set anything up yourself. We do the work. Here's exactly how it goes:</p>
+
+<table>
+<tr><th>When</th><th>What happens</th><th>What you do</th></tr>
+<tr><td><b>Today</b></td><td>We collect a few details about your business (the short list below) and build your system — your texting number, your voice, your alerts.</td><td>Answer a few quick questions. About 10 minutes.</td></tr>
+<tr><td><b>Setup day</b></td><td>We connect your phone line with a simple forwarding setting, then test everything live with you on the phone: you'll watch a test call turn into a text conversation and an alert on your own phone.</td><td>One short call with us, about 15 minutes, plus a 2-minute settings change on your phone line (we walk you through it).</td></tr>
+<tr><td><b>Go-live</b></td><td>Your system is on. Every missed call now gets caught. You get your lead board link — keep it bookmarked.</td><td>Nothing new to learn. Just call back fast when alerts come in.</td></tr>
+<tr><td><b>First week</b></td><td>We check in with you every day. Was anything confusing? Did alerts make sense? Did you book anything? We tune the system's voice and behavior to your shop.</td><td>Just use it and tell us honestly what's working.</td></tr>
+<tr><td><b>Every Monday</b></td><td>You get a simple email: what the system caught for you last week — leads, emergencies, what turned into jobs.</td><td>Read it over coffee. Tap a button to mark which leads became jobs.</td></tr>
+</table>
+
+<h3>The short list of what we'll ask you</h3>
+<ul class="checklist">
+<li>Your business name exactly as customers know it</li>
+<li>The best cell number for your alerts (usually your own)</li>
+<li>The best email for your alerts and weekly report</li>
+<li>Your service area — the towns you actually work in</li>
+<li>Anything you never want the system to say or promise</li>
+<li>Whether you offer free estimates (so it answers honestly)</li>
+</ul>
+<p class="small">That's genuinely it. No logins, no passwords, no software training, nothing to install.</p>
+
+<div class="callout">
+<b>About the phone forwarding part — don't worry.</b> Your number stays exactly the same.
+Customers still call the same number they always have. The only change is a small setting on your
+line that says "if nobody answers, ring the system instead of voicemail." We walk you through it
+on the phone in about two minutes, and we test it together before anything goes live.
+</div>
+</div>
+
+<!-- ============ YOUR PART ============ -->
+<div class="section">
+<div class="pagehead"><div class="mini"><svg width="16" height="16" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div><span class="wm">Trade<span>Toolsmith</span></span></div>
+
+<h2>Your part — the one habit that makes this pay</h2>
+
+<p>Here's the honest truth about how this works. The system is excellent at one job: it catches
+people you'd have lost and keeps them talking until you can take over. But it can't do the part
+only you can do — actually calling them back.</p>
+
+<div class="callout">
+<b>The whole game in one sentence: when you get an alert, call back within 10 minutes.</b>
+The research on this is brutal — a lead called back within minutes books; the same lead called
+an hour later has usually already hired someone else. The system buys you those minutes. Spend them well.
+</div>
+
+<h3>When an alert comes in</h3>
+<div class="steps">
+  <div class="step-item"><div class="body"><b>Read the alert.</b> Name, number, what they need, how urgent. Ten seconds.</div></div>
+  <div class="step-item"><div class="body"><b>Tap the "I'm on it" link.</b> One tap — tells the system you're handling it so it stops reminding you. (If you don't tap anything within 15 minutes, it'll nudge you again — because every minute genuinely matters.)</div></div>
+  <div class="step-item"><div class="body"><b>Call or text the customer back.</b> You already know their whole situation — you're not calling cold, you're calling as the hero who has the answer.</div></div>
+  <div class="step-item"><div class="body"><b>Later, mark what happened.</b> On your lead board, one tap: "Booked it" or "Lost it." This is how your Monday report stays honest — and how we both know the system is earning its keep.</div></div>
+</div>
+
+<h3>Your lead board</h3>
+<p>Your board is one link — bookmark it on your phone. No password ever. It shows every lead,
+every conversation, live. You can read exactly what was said, see what's urgent, and mark outcomes
+with one tap. If you ever lose the link, just contact support and we'll send it fresh.</p>
+
+<div class="callout blue">
+<b>Emergencies jump the line.</b> When someone's water heater is flooding their garage or their
+heat is out in a freeze, the system knows — your alert says URGENT, and if it's severe and you're
+reachable, the caller can even be connected straight through to you. Treat those alerts as drop-everything.
+They're also your highest-value jobs.
+</div>
+
+<h3>What the system will never do</h3>
+<ul>
+<li>It will never quote prices or invent appointment times — it promises a fast callback, nothing more.</li>
+<li>It will never pretend to be human if asked directly — it says it's your business's messaging assistant and that you'll follow up personally. (Customers don't mind. They mind being ignored, not being texted.)</li>
+<li>It will never argue, get rude, or go off-script with difficult people — it exits gracefully and hands off to you.</li>
+<li>It will never text someone who asked it to stop. Ever.</li>
+</ul>
+</div>
+
+<!-- ============ BILLING + GUARANTEE ============ -->
+<div class="section">
+<div class="pagehead"><div class="mini"><svg width="16" height="16" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div><span class="wm">Trade<span>Toolsmith</span></span></div>
+
+<h2>The money part — simple and in writing</h2>
+
+<table>
+<tr><th>What</th><th>How much</th><th>When</th></tr>
+<tr><td>Setup — we build your system, connect your line, test it live with you</td><td>$1,000 one-time</td><td>Once, at the start</td></tr>
+<tr><td>Your system running — every missed call caught, every alert, every report</td><td>$297 per month</td><td>Monthly, same card</td></tr>
+</table>
+
+<p>No per-text fees, no per-lead fees, no surprise add-ons. Whether it catches 5 leads or 50,
+the price is the price. One booked water-heater job pays for months of this — you know your
+margins better than we do.</p>
+
+<div class="guarantee-box">
+<h3>The 60-day guarantee, exactly as it works</h3>
+<p>If your system doesn't put at least one real, bookable job in front of you within your first
+60 days of going live, tell us and we refund what you've paid. No forms, no fight, no fine print
+beyond this: a "real, bookable job" means a genuine customer in your service area with a genuine
+need — not your cousin testing it. That's the whole guarantee. We can offer it because the system
+works.</p>
+</div>
+
+<h3>Billing questions you'll have</h3>
+<div class="faq-item"><div class="q">How do I update my card?</div><div class="a">Contact support (last page) and we'll send you a secure link. Takes two minutes.</div></div>
+<div class="faq-item"><div class="q">Is there a contract?</div><div class="a">No. Month to month. If it's not earning its keep, you can cancel — though we'd rather fix whatever isn't working first.</div></div>
+<div class="faq-item"><div class="q">What happens if I cancel?</div><div class="a">The system switches off at the end of your paid month and your missed calls go back to voicemail like before. Your lead history is yours — ask us and we'll send you the records.</div></div>
+<div class="faq-item"><div class="q">My phone line / number — does any of it change?</div><div class="a">No. Customers call the same number they always have. Nothing to port, nothing to reprint on your trucks.</div></div>
+</div>
+
+<!-- ============ FAQ ============ -->
+<div class="section">
+<div class="pagehead"><div class="mini"><svg width="16" height="16" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div><span class="wm">Trade<span>Toolsmith</span></span></div>
+
+<h2>Every question customers ask us</h2>
+
+<div class="faq-item"><div class="q">Will my customers know it's automated?</div>
+<div class="a">Most never ask — the texts read like a good office person wrote them. If someone asks directly, the system answers honestly and briefly, then gets back to helping them. What customers care about is being answered in seconds instead of ignored for hours.</div></div>
+
+<div class="faq-item"><div class="q">What if I'm already texting with a customer myself?</div>
+<div class="a">The system handles the first part — catching them and gathering details. Once you're in the conversation personally, you're in charge. Think of it as your front desk, not your replacement.</div></div>
+
+<div class="faq-item"><div class="q">What happens with spam calls and robocalls?</div>
+<div class="a">They don't engage with texts the way real customers do, and the system doesn't waste your alerts on them. Real people with real problems are what reach you.</div></div>
+
+<div class="faq-item"><div class="q">What if someone gets rude or abusive with it?</div>
+<div class="a">It exits gracefully and closes the conversation. It never argues, never gets flustered, never says anything that could embarrass your business.</div></div>
+
+<div class="faq-item"><div class="q">Can it book jobs directly onto my calendar?</div>
+<div class="a">It arranges the callback or visit in principle and you confirm the exact time — because it deliberately doesn't guess at your real schedule. What it never does is double-book you or promise a Tuesday when you're already slammed. If you use an online booking link, we can include that in the conversations.</div></div>
+
+<div class="faq-item"><div class="q">What if I want it to say something different?</div>
+<div class="a">Tell us — that's exactly what the first week is for. The system's voice, what it promises, how it handles emergencies: all tuned to your shop. This is your front door and it should sound like you.</div></div>
+
+<div class="faq-item"><div class="q">What about after-hours calls?</div>
+<div class="a">That's where this pays for itself fastest. Evenings and weekends are exactly when nobody answers — and exactly when homeowners with burst pipes are searching. The system works 24/7. You decide when you personally call back.</div></div>
+
+<div class="faq-item"><div class="q">What if my phone is off or I'm on vacation?</div>
+<div class="a">The system keeps catching and the alerts keep landing — they'll be waiting when you're back. For true time off, tell us and we can adjust what customers are told about timing.</div></div>
+
+<div class="faq-item"><div class="q">What happens if the technology ever goes down?</div>
+<div class="a">The system is monitored around the clock — if anything breaks, we typically know before you do, and your calls simply behave like they used to (ringing your phone normally) until it's fixed. Nothing ever gets silently lost: conversations are recorded the moment they start.</div></div>
+
+<div class="faq-item"><div class="q">Can my office manager / wife / dispatcher get the alerts too?</div>
+<div class="a">Yes — alerts can go to more than one person. Tell us who and we'll set it up.</div></div>
+
+<div class="faq-item"><div class="q">Is my customers' information safe?</div>
+<div class="a">Conversations and lead details are stored securely, never sold, never shared, and used only to run your system. Your board link is the only key — treat it like a key to your office.</div></div>
+
+<div class="faq-item"><div class="q">What if I already have a different answering service?</div>
+<div class="a">Most customers cancel it within a month or two — an answering service takes a message; this system conducts the whole conversation and hands you a ready-to-close lead. There's no rule against running both while you compare.</div></div>
+</div>
+
+<!-- ============ SUPPORT ============ -->
+<div class="section">
+<div class="pagehead"><div class="mini"><svg width="16" height="16" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div><span class="wm">Trade<span>Toolsmith</span></span></div>
+
+<h2>When you need us — support</h2>
+
+<div class="support-card">
+<h3>Call or text support anytime</h3>
+<div class="big">(318) 374-6366</div>
+<p>This line is run by our own product — the same system that runs yours. If we can't pick up,
+you'll get a text back right away and a real person will follow up fast. We eat our own cooking.</p>
+<p style="margin-top:12px"><span class="em">Anything urgent about your system being down gets priority.</span>
+For everything else, expect a real response within a few hours during the work day, first thing next morning otherwise.</p>
+</div>
+
+<h3>Worth contacting us about</h3>
+<ul>
+<li>Anything acting strange — texts that read wrong, alerts not arriving, odd conversations</li>
+<li>Changes to your business — new service area, new person who should get alerts, seasonal hours</li>
+<li>Your board link lost or shared with someone it shouldn't be</li>
+<li>Billing — card updates, invoices, questions about a charge</li>
+<li>Ideas — if you wish it did something, tell us. Customers who ask shape what gets built next</li>
+</ul>
+
+<h3>Your quick-reference card</h3>
+<div class="quickref">
+<table>
+<tr><th>Thing</th><th>What you need to know</th></tr>
+<tr><td>When a lead alert hits</td><td>Tap "I'm on it," then call the customer within 10 minutes</td></tr>
+<tr><td>Your lead board</td><td>One bookmarked link — every lead, every conversation, live</td></tr>
+<tr><td>After a job outcome</td><td>One tap on the board: "Booked it" or "Lost it"</td></tr>
+<tr><td>Every Monday morning</td><td>Your weekly report email — what the system caught for you</td></tr>
+<tr><td>If you ignore an alert</td><td>The system nudges you at 15 minutes — it knows leads are perishable</td></tr>
+<tr><td>Support</td><td>Call or text <b>(318) 374-6366</b> anytime</td></tr>
+<tr><td>The guarantee</td><td>No bookable job in 60 days → full refund</td></tr>
+<tr><td>The one habit</td><td>Fast callback. That's the whole game.</td></tr>
+</table>
+</div>
+
+<p class="small" style="margin-top:24px;text-align:center">Trade Toolsmith — never lose another lead.<br>This document is yours to keep. Share it with whoever answers leads for your shop.</p>
+</div>
+
+</body>
+</html>

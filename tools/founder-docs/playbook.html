@@ -8,8 +8,8 @@
 * { box-sizing: border-box; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #16181d; line-height: 1.5; font-size: 10.5pt; margin: 0; }
 h1 { font-size: 22pt; margin: 0 0 4px; }
-h2 { font-size: 15pt; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2.5px solid #1a7f37; }
-h3 { font-size: 11.5pt; margin: 16px 0 6px; color: #1a7f37; }
+h2 { font-size: 15pt; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2.5px solid #0b1b2b; }
+h3 { font-size: 11.5pt; margin: 16px 0 6px; color: #0b1b2b; }
 h4 { font-size: 10.5pt; margin: 12px 0 4px; }
 p { margin: 6px 0; }
 ul, ol { margin: 6px 0 6px 0; padding-left: 20px; }
@@ -21,13 +21,13 @@ li { margin: 4px 0; }
 .cover .conf { margin-top: 60px; font-size: 10pt; color: #999; }
 .toc { page-break-after: always; }
 .toc-item { display: flex; margin: 10px 0; font-size: 11pt; }
-.toc-item .num { width: 40px; font-weight: 700; color: #1a7f37; }
-.script { background: #f0f9f2; border-left: 4px solid #1a7f37; padding: 10px 14px; margin: 8px 0; border-radius: 0 6px 6px 0; font-style: italic; }
+.toc-item .num { width: 40px; font-weight: 700; color: #0b1b2b; }
+.script { background: #eef4fb; border-left: 4px solid #f26a1b; padding: 10px 14px; margin: 8px 0; border-radius: 0 6px 6px 0; font-style: italic; }
 .script b { font-style: normal; }
 .note { background: #fff8e6; border-left: 4px solid #e6a700; padding: 8px 12px; margin: 8px 0; font-size: 9.5pt; border-radius: 0 6px 6px 0; }
 .warn { background: #fdecec; border-left: 4px solid #c9302c; padding: 8px 12px; margin: 8px 0; font-size: 9.5pt; border-radius: 0 6px 6px 0; }
 .step { display: flex; margin: 10px 0; page-break-inside: avoid; }
-.step .n { min-width: 34px; height: 24px; font-weight: 800; color: #fff; background: #1a7f37; border-radius: 5px; text-align: center; line-height: 24px; margin-right: 10px; font-size: 10pt; }
+.step .n { min-width: 34px; height: 24px; font-weight: 800; color: #fff; background: #0b1b2b; border-radius: 5px; text-align: center; line-height: 24px; margin-right: 10px; font-size: 10pt; }
 .step .body { flex: 1; }
 .step .body b.t { display: block; margin-bottom: 2px; }
 table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 9.5pt; }
@@ -36,11 +36,11 @@ th { background: #f0f0f0; }
 .cb { font-family: 'DejaVu Sans', sans-serif; }
 code { background: #f0f1f3; padding: 1px 5px; border-radius: 3px; font-size: 9pt; }
 .flow { background: #f6f7f9; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin: 10px 0; font-size: 9.5pt; }
-.flow b { color: #1a7f37; }
+.flow b { color: #0b1b2b; }
 .small { font-size: 9pt; color: #555; }
 .kv { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .kv div { background: #f6f7f9; border-radius: 6px; padding: 8px 12px; font-size: 9.5pt; flex: 1; min-width: 140px; }
-.kv b { display: block; font-size: 11pt; color: #1a7f37; }
+.kv b { display: block; font-size: 11pt; color: #0b1b2b; }
 .avoid-break { page-break-inside: avoid; }
 </style>
 </head>
@@ -48,10 +48,10 @@ code { background: #f0f1f3; padding: 1px 5px; border-radius: 3px; font-size: 9pt
 
 <!-- ============ COVER ============ -->
 <div class="cover">
-  <h1>Trade Toolsmith</h1>
-  <div class="sub">Company Playbook</div>
-  <div class="sub" style="font-size:11pt;margin-top:6px">Everything needed to run the business — repeatable, step by step</div>
-  <div class="conf">INTERNAL DOCUMENT — do not share outside the company<br>Version 1.0 · December 2026</div>
+  <div style="display:inline-block;background:#0b1b2b;border-radius:18px;padding:20px 26px;margin-bottom:30px"><svg width="44" height="44" viewBox="7 8 52 43" style="vertical-align:middle"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg><span style="color:#fff;font-size:20pt;font-weight:800;vertical-align:middle;margin-left:12px">Trade<span style="color:#ff8a45">Toolsmith</span></span></div>
+  <h1>Company Playbook</h1>
+  <div class="sub">Everything needed to run the business — repeatable, step by step</div>
+  <div class="conf" style="border-top:2px solid #f26a1b;display:inline-block;padding-top:14px">INTERNAL DOCUMENT — do not share outside the company<br>Version 1.1 · December 2026</div>
 </div>
 
 <!-- ============ TOC ============ -->
