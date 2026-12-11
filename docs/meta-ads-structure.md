@@ -1,0 +1,43 @@
+# Meta ads structure (built 2026-12-10/11, all PAUSED — Jacob activates)
+
+## Campaigns
+| Campaign | ID | Budget | Purpose |
+|---|---|---|---|
+| TT – Leads – Never miss (v2) | 120248920480050108 | $30/day | Cold prospecting |
+| TT – Retargeting – warm visitors | 120248922510660108 | $5/day | Retargeting site visitors |
+
+## Cold ad set: 120248920488360108
+US, 25-65, interests HVAC/home improvement/construction/plumbing, advantage audience on,
+optimization OFFSITE_CONVERSIONS → Lead event on pixel 1443347537882599.
+
+| Ad | ID | Image hash | Landing |
+|---|---|---|---|
+| missed call pain | 120248925549290108 | e8268a86d3cb3b4f68439b9098cf9e54 | /?utm_campaign=tt-cold-v2 (default hero) |
+| the math | 120248925585270108 | 5525d1e74750e602affec2a179da7ead | &mm=math |
+| flat rate vs answering | 120248925612230108 | 7a78367909a31516a99f4c731f0a3526 | &mm=answering |
+
+## Retargeting ad set: 120248922510780108
+Custom audience: TT – All website visitors 180d (120248922509320108, 1000+ people).
+
+| Ad | ID | Image hash | Landing |
+|---|---|---|---|
+| guarantee | 120248925628690108 | 64193d6ab2a0c90d0023924292b9e296 | &mm=guarantee |
+| watch it work | 120248925640980108 | e8268a86d3cb3b4f68439b9098cf9e54 | &mm=demo |
+
+## Message-match angles (templates/home.html.j2)
+mm = math | guarantee | demo | night | answering. Swaps #h1a/#h1b/.hero .lead on load,
+persisted into lead attribution as hidden field `mm`.
+
+## Creative pipeline
+Images: tools/ads/*.html rendered to 1080x1080 PNGs via headless chrome
+(`--screenshot --window-size=1080,1080`), uploaded to act_1812365770184379/adimages.
+Founder video: becomes lead creative when delivered — upload via advideos, then new
+creative with video_data, placed as additional ad in the cold ad set (do NOT pause existing).
+
+## A/B structure
+3-level: creative-level in ad set (Meta auto-optimizes), on-page headline test (tt_hv),
+price test (tt_pv). Attribution captured per lead: utm_content carries the ad slug.
+
+## Known gaps
+- FB-page-engager custom audience: API rejects rule format (error 2654). Not blocking.
+- Ad review: ads enter review when the campaign is activated; they join delivery as they clear.
