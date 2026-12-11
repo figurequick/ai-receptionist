@@ -5,6 +5,7 @@
 <title>Trade Toolsmith — Company Playbook</title>
 <style>
 @page { size: letter; margin: 18mm 16mm; }
+@page :first { margin: 0; }
 * { box-sizing: border-box; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #16181d; line-height: 1.5; font-size: 10.5pt; margin: 0; }
 h1 { font-size: 22pt; margin: 0 0 4px; }
@@ -15,10 +16,22 @@ p { margin: 6px 0; }
 ul, ol { margin: 6px 0 6px 0; padding-left: 20px; }
 li { margin: 4px 0; }
 .section { page-break-before: always; }
-.cover { page-break-after: always; text-align: center; padding-top: 200px; }
-.cover h1 { font-size: 30pt; }
-.cover .sub { font-size: 13pt; color: #555; margin-top: 10px; }
-.cover .conf { margin-top: 60px; font-size: 10pt; color: #999; }
+.cover { page-break-after: always; width: 100%; height: 100vh; background: #0b1b2b; position: relative; overflow: hidden; }
+.cover .accent-bar { position: absolute; top: 0; left: 0; right: 0; height: 10px; background: linear-gradient(90deg, #f26a1b, #ff8a45); }
+.cover .glow { position: absolute; top: -140px; right: -140px; width: 480px; height: 480px; border-radius: 50%; background: radial-gradient(circle, rgba(242,106,27,0.18), transparent 65%); }
+.cover .glow2 { position: absolute; bottom: -200px; left: -160px; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(circle, rgba(255,138,69,0.10), transparent 65%); }
+.cover .inner { position: relative; padding: 120px 70px 0; }
+.cover .logo-lockup { display: flex; align-items: center; gap: 16px; margin-bottom: 100px; }
+.cover .logo-lockup .mark { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 10px 12px; display: flex; }
+.cover .logo-lockup .wm { color: #fff; font-size: 19pt; font-weight: 800; letter-spacing: -0.01em; }
+.cover .logo-lockup .wm span { color: #ff8a45; }
+.cover .doc-kicker { color: #ff8a45; font-size: 10pt; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; margin-bottom: 18px; }
+.cover h1 { font-size: 34pt; color: #fff; margin: 0 0 20px; letter-spacing: -0.02em; line-height: 1.15; font-weight: 800; }
+.cover .sub { font-size: 13pt; color: #9fb3c8; line-height: 1.6; max-width: 480px; }
+.cover .meta { position: absolute; bottom: 60px; left: 70px; right: 70px; display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(255,255,255,0.14); padding-top: 20px; }
+.cover .meta .block { color: #9fb3c8; font-size: 9pt; line-height: 1.55; }
+.cover .meta .block b { color: #fff; display: block; font-size: 9.5pt; margin-bottom: 2px; letter-spacing: 0.04em; }
+.cover .meta .tag { background: rgba(201,48,44,0.18); border: 1px solid rgba(201,48,44,0.55); color: #ff9191; font-size: 8.5pt; font-weight: 800; letter-spacing: 0.14em; padding: 7px 14px; border-radius: 999px; text-transform: uppercase; }
 .toc { page-break-after: always; }
 .toc-item { display: flex; margin: 10px 0; font-size: 11pt; }
 .toc-item .num { width: 40px; font-weight: 700; color: #0b1b2b; }
@@ -48,10 +61,23 @@ code { background: #f0f1f3; padding: 1px 5px; border-radius: 3px; font-size: 9pt
 
 <!-- ============ COVER ============ -->
 <div class="cover">
-  <div style="display:inline-block;background:#0b1b2b;border-radius:18px;padding:20px 26px;margin-bottom:30px"><svg width="44" height="44" viewBox="7 8 52 43" style="vertical-align:middle"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg><span style="color:#fff;font-size:20pt;font-weight:800;vertical-align:middle;margin-left:12px">Trade<span style="color:#ff8a45">Toolsmith</span></span></div>
-  <h1>Company Playbook</h1>
-  <div class="sub">Everything needed to run the business — repeatable, step by step</div>
-  <div class="conf" style="border-top:2px solid #f26a1b;display:inline-block;padding-top:14px">INTERNAL DOCUMENT — do not share outside the company<br>Version 1.1 · December 2026</div>
+  <div class="accent-bar"></div>
+  <div class="glow"></div>
+  <div class="glow2"></div>
+  <div class="inner">
+    <div class="logo-lockup">
+      <div class="mark"><svg width="34" height="34" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div>
+      <span class="wm">Trade<span>Toolsmith</span></span>
+    </div>
+    <div class="doc-kicker">Company Playbook</div>
+    <h1>Everything needed<br>to run the business.</h1>
+    <div class="sub">Repeatable, step by step — outreach, onboarding, operations, product architecture, and every client-facing script. Readable start to finish by a new hire on day one.</div>
+  </div>
+  <div class="meta">
+    <div class="block"><b>Version</b>1.1 · December 2026</div>
+    <div class="block"><b>Owner</b>Jacob — Trade Toolsmith</div>
+    <div class="tag">Internal — do not share</div>
+  </div>
 </div>
 
 <!-- ============ TOC ============ -->
