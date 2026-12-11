@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the System Works — Plain-Language Product Manual | Trade Toolsmith</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f6f7f9;margin:0;color:#1a1d23;line-height:1.65}
+.docwrap{max-width:720px;margin:0 auto;padding:24px 20px 80px}
+.doccard{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:32px 28px;margin-top:20px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:34px 0 10px;padding-top:18px;border-top:1px solid #eee}
+h2:first-of-type{border-top:none}
+p{margin:10px 0;font-size:16px}
+li{margin:6px 0;font-size:16px}
+blockquote{border-left:4px solid #1a7f37;background:#f0f9f2;margin:14px 0;padding:12px 16px;border-radius:0 8px 8px 0;font-size:16px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}
+th,td{border:1px solid #e3e6ea;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f6f7f9}
+code{background:#f0f1f3;padding:2px 6px;border-radius:4px;font-size:14px}
+pre{background:#f6f7f9;padding:14px;border-radius:8px;overflow-x:auto;font-size:13px}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 0 0}
+.brand img{width:28px;height:28px}
+.brand span{font-weight:700;font-size:17px}
+.back{display:inline-block;margin-top:22px;color:#1a7f37;text-decoration:none;font-size:15px}
+em{color:#5c6470}
+</style>
+</head>
+<body>
+<div class="docwrap">
+<div class="brand"><img src="/assets/favicon.svg" alt=""><span>Trade Toolsmith</span></div>
+<div class="doccard">
+<h1>How the System Works — Plain-Language Product Manual</h1>
+<p><em>Internal reference. Written so anyone — a future hire, a future you at 2 AM — can
+understand the whole machine in 15 minutes without reading code.</em></p>
+<hr />
+<h2>The big picture</h2>
+<p>A customer calls a shop. Nobody answers. Our system catches that caller by text,
+talks to them like the shop's office would, sizes up the job, and hands the owner
+a ready-to-close lead. The owner never touches software beyond reading texts and
+looking at one web page.</p>
+<p>Five moving parts. That's all:</p>
+<ol>
+<li><strong>The phone numbers</strong> (Twilio) — one per customer, plus our own lines</li>
+<li><strong>The webhooks</strong> (Netlify functions) — little programs that fire when calls/texts arrive</li>
+<li><strong>The brain</strong> (Anthropic AI) — writes the replies, judges urgency, decides when to alert</li>
+<li><strong>The memory</strong> (Netlify blob store) — customer records, conversations, leads</li>
+<li><strong>The alerts</strong> (Resend email + Twilio SMS) — how owners hear about leads</li>
+</ol>
+<hr />
+<h2>What happens, step by step</h2>
+<p><strong>Someone calls the shop's number and nobody picks up:</strong>
+1. The call forwards to our Twilio number (the customer set this up once, at onboarding).
+2. Twilio fires the <code>twilio-voice</code> webhook.
+3. A natural woman's voice answers: thanks them, says we're texting right now.
+   She also offers: say one sentence about what's wrong, or press 1 in an emergency
+   to try the owner directly.
+4. At the same moment, the system texts the caller: the conversation starts.
+5. The owner gets an email: "Missed call answered — [number]."</p>
+<p><strong>Someone texts the number (or answers the text-back):</strong>
+1. Twilio fires the <code>twilio-sms</code> webhook.
+2. We check the signature — only real Twilio traffic gets in. Fakes get a 403.
+3. We check for duplicates — if Twilio delivers the same text twice, we answer once.
+4. The brain reads the conversation so far and writes the next reply.
+   It also decides: what do they need? how urgent? do we know enough to alert the owner?
+5. The reply goes out by text. Everything is saved to memory.
+6. When the lead is qualified — we know what they need and where — the owner gets
+   ONE text and ONE email. Never more than once per lead.</p>
+<p><strong>Rules the machine always follows:</strong>
+- STOP means stop. Forever. The assistant goes silent and stays silent.
+- After 40 AI replies in one conversation, or a rapid-fire burst, it steps out
+  and hands everything to the owner — protects against loops and runaway costs.
+- If the brain ever glitches, the customer gets a graceful human-sounding reply
+  and the owner is told to jump in. The customer never sees an error.
+- Each client only ever sees their own calls, texts, and leads. Numbers route
+  to the right shop automatically.</p>
+<hr />
+<h2>The pieces in detail</h2>
+<h3>Phone numbers (Twilio)</h3>
+<ul>
+<li><strong>Customer numbers</strong>: one per shop, bought at onboarding, voice + SMS webhooks wired in.</li>
+<li><strong>+1 (855) 679-5203</strong>: the demo line. Pretend customer line for "Acadiana Plumbing &amp; HVAC" —
+  the fictional company prospects test-drive.</li>
+<li><strong>+1 (844) 335-1865</strong>: our own sales line — sells Trade Toolsmith itself by text.</li>
+<li><strong>+1 (318) 515-8267</strong>: the outreach line. Cold-call follow-ups come here; inbound texts
+  forward to Jacob by email instantly, inbound calls ring his cell directly.</li>
+</ul>
+<h3>The brain</h3>
+<ul>
+<li>Model: Anthropic Claude (fast/cheap tier — plenty for texting).</li>
+<li>Input: the shop's instructions (emergency definitions, never-say rules, service area)
+  plus the last 20 messages.</li>
+<li>Output: strict JSON — the reply text plus what it learned (name, job, urgency, address,
+  whether to alert the owner).</li>
+<li>Guardrails: replies capped at 2-3 short sentences. No invented prices. No invented
+  appointment times. Honest if asked directly whether it's a robot. Retries once on
+  any API or parse failure before falling back.</li>
+</ul>
+<h3>Memory</h3>
+<p>Everything lives in one blob store:
+- <code>clients/</code> — one record per shop (name, owner contacts, their rules, their number)
+- <code>convos/</code> — every conversation, keyed by shop + customer phone
+- <code>leads/</code> — created when a conversation qualifies
+- <code>sms-seen/</code> — dedup markers so retries never double-reply
+- <code>pipeline/</code> — the outreach hit list</p>
+<h3>The board</h3>
+<p><code>board.html</code> + a token in the URL. No login — the link is the key. Shows the shop's
+leads, newest first, with full conversations. Jacob can regenerate a link anytime
+(old one dies instantly).</p>
+<h3>Money and marketing plumbing</h3>
+<ul>
+<li><code>submission-created</code> — website form entries: instant text-back to the lead,
+  owner alert, Meta conversion event. Works even if email is down (stores everything).</li>
+<li><code>stripe-webhook</code> — payment events (paid, failed, canceled, disputed) email Jacob.
+  Signature-verified, duplicates ignored.</li>
+<li><code>followup-partials</code> — hourly job: someone started the form but didn't finish,
+  they get one gentle email nudge 60-120 minutes later. Once.</li>
+<li><code>outreach-sms</code> / <code>outreach-voice</code> — the outreach line's inbound handling above.</li>
+<li><code>pipeline</code> — the hit-list tracker API behind <code>pipeline.html</code>.</li>
+<li><code>client-admin</code> — protected admin API: onboard shops, backup/restore everything,
+  delete data.</li>
+<li><code>health</code> — uptime probe. UptimeRobot hits it; if it's not 200, we're down.</li>
+</ul>
+<hr />
+<h2>What can go wrong and what happens</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>What the system does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Anthropic API down</td>
+<td>Graceful fallback reply, owner told to jump in manually</td>
+</tr>
+<tr>
+<td>Twilio retries a webhook</td>
+<td>Deduped — customer never gets double texts</td>
+</tr>
+<tr>
+<td>Customer says STOP</td>
+<td>Immediate silence, permanent. Inbound still logged for the owner</td>
+</tr>
+<tr>
+<td>Troll/abuse/prompt injection</td>
+<td>Deflects, exits gracefully, closes the conversation</td>
+</tr>
+<tr>
+<td>Runaway conversation</td>
+<td>Cap kicks in, owner takes over</td>
+</tr>
+<tr>
+<td>Owner never acts on alerts</td>
+<td>Nothing breaks — lead just sits on the board (this is a churn signal, watch for it)</td>
+</tr>
+<tr>
+<td>Email service down</td>
+<td>Lead data is still stored; SMS alerts still attempt; nothing is lost</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>Cost shape (so nothing surprises you)</h2>
+<p>Per conversation, roughly: a few cents of Twilio SMS + a few cents of AI.
+The caps and dedupes exist so no single weird conversation can ever cost real money.
+The Twilio usage trigger emails Jacob if daily spend crosses the threshold.</p>
+<hr />
+<h2>Where the detailed test evidence lives</h2>
+<p><code>docs/qa-audit-plan.md</code> — every layer of this system with its test results.
+<code>docs/onboarding-manual.md</code> — the exact process for adding a new customer.
+<code>docs/owner-guide.md</code> — what customers receive.</p>
+</div>
+
+</div>
+</body>
+</html>
