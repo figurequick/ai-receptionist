@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Outreach Pipeline</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; padding-bottom: 90px; }
+  header { position: sticky; top: 0; background: #0f172a; z-index: 10; padding: 12px 16px 8px; border-bottom: 1px solid #1e293b; }
+  h1 { font-size: 1.15rem; margin-bottom: 8px; }
+  .stats { display: flex; gap: 12px; font-size: .8rem; color: #94a3b8; flex-wrap: wrap; }
+  .stats b { color: #e2e8f0; }
+  .due-badge { background: #dc2626; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: .75rem; font-weight: 700; }
+  .search { width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 1rem; }
+  nav.tabs { display: flex; overflow-x: auto; gap: 6px; padding: 10px 16px; border-bottom: 1px solid #1e293b; background: #0f172a; position: sticky; top: 0; }
+  .tab { flex: 0 0 auto; padding: 7px 14px; border-radius: 20px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-size: .85rem; cursor: pointer; white-space: nowrap; }
+  .tab.active { background: #f59e0b; color: #0f172a; border-color: #f59e0b; font-weight: 700; }
+  .list { padding: 12px 16px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; cursor: pointer; }
+  .card .biz { font-weight: 700; font-size: 1rem; }
+  .card .meta { color: #94a3b8; font-size: .82rem; margin-top: 3px; }
+  .card .badges { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: .72rem; border-radius: 8px; padding: 2px 8px; }
+  .badge.due { background: #dc2626; color: #fff; font-weight: 700; }
+  .badge.soon { background: #92400e; color: #fde68a; }
+  .badge.touch { background: #334155; color: #94a3b8; }
+  .card a.phone-link { color: #f59e0b; text-decoration: none; font-size: .9rem; display: inline-block; margin-top: 5px; }
+  .empty { color: #64748b; text-align: center; padding: 40px 20px; }
+  /* detail sheet */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20; display: none; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; background: #1e293b; border-radius: 16px 16px 0 0; padding: 18px 18px 30px; z-index: 21; display: none; }
+  .sheet h2 { font-size: 1.1rem; margin-bottom: 2px; }
+  .sheet .sub { color: #94a3b8; font-size: .85rem; margin-bottom: 12px; }
+  .sheet a.bigcall { display: block; text-align: center; background: #16a34a; color: #fff; font-weight: 700; padding: 13px; border-radius: 10px; text-decoration: none; font-size: 1.05rem; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .btn { flex: 1 1 auto; padding: 11px 8px; border-radius: 9px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: .88rem; cursor: pointer; text-align: center; }
+  .btn.primary { background: #f59e0b; color: #0f172a; border-color: #f59e0b; font-weight: 700; }
+  .btn.sel { outline: 2px solid #f59e0b; }
+  label { display: block; font-size: .78rem; color: #94a3b8; margin: 10px 0 4px; }
+  input[type=text], input[type=date], textarea { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: 1rem; }
+  textarea { min-height: 60px; resize: vertical; }
+  .touches { margin-top: 12px; }
+  .tlog { font-size: .8rem; color: #94a3b8; border-left: 2px solid #334155; padding: 3px 0 3px 10px; margin-bottom: 6px; }
+  .tlog b { color: #cbd5e1; }
+  .close-x { float: right; color: #64748b; font-size: 1.5rem; cursor: pointer; line-height: 1; padding: 4px; }
+  .savebar { position: sticky; bottom: 0; margin-top: 14px; }
+  .savebar .btn { width: 100%; padding: 13px; }
+  .addbtn { position: fixed; right: 16px; bottom: 18px; width: 54px; height: 54px; border-radius: 50%; background: #f59e0b; color: #0f172a; font-size: 1.8rem; font-weight: 700; border: none; cursor: pointer; z-index: 15; line-height: 1; }
+  .toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #16a34a; color: #fff; padding: 9px 18px; border-radius: 20px; font-size: .88rem; z-index: 30; display: none; }
+  .del { color: #ef4444; background: none; border: none; font-size: .8rem; cursor: pointer; margin-top: 12px; text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Outreach Pipeline</h1>
+  <div class="stats" id="stats"></div>
+  <input class="search" id="search" type="text" placeholder="Search name, city, phone..." autocomplete="off">
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div class="list" id="list"><div class="empty">Loading...</div></div>
+<button class="addbtn" id="addbtn" title="Add prospect">+</button>
+<div class="sheet-bg" id="sheetbg"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var token = q.get('token') || '';
+  var STAGES = [
+    ['due', 'Due today'],
+    ['new', 'New'],
+    ['called', 'Called'],
+    ['demo', 'Demoed'],
+    ['followup', 'Follow-up'],
+    ['won', 'Won'],
+    ['lost', 'Lost'],
+    ['all', 'All']
+  ];
+  var prospects = [], curTab = 'due', curId = null, search = '';
+
+  function todayStr(){ return new Date().toISOString().slice(0,10); }
+  function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function telLink(phone){ return 'tel:+1' + String(phone||'').replace(/\D/g,''); }
+  function isDue(p){ return p.follow_up && p.follow_up <= todayStr() && p.stage !== 'won' && p.stage !== 'lost'; }
+
+  function api(method, body){
+    if(method === 'GET'){
+      return fetch('/.netlify/functions/pipeline?token=' + encodeURIComponent(token)).then(function(r){ return r.json(); });
+    }
+    body = body || {}; body.token = token;
+    return fetch('/.netlify/functions/pipeline', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); });
+  }
+
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    setTimeout(function(){ t.style.display = 'none'; }, 1400);
+  }
+
+  function renderStats(){
+    var due = 0, counts = {};
+    prospects.forEach(function(p){
+      counts[p.stage] = (counts[p.stage]||0) + 1;
+      if(isDue(p)) due++;
+    });
+    var html = '<span><span class="due-badge">' + due + '</span> due today</span>';
+    html += '<span><b>' + (counts['new']||0) + '</b> new</span>';
+    html += '<span><b>' + (counts['demo']||0) + '</b> demoed</span>';
+    html += '<span><b>' + (counts['won']||0) + '</b> won</span>';
+    html += '<span><b>' + prospects.length + '</b> total</span>';
+    document.getElementById('stats').innerHTML = html;
+  }
+
+  function renderTabs(){
+    var html = '';
+    STAGES.forEach(function(s){
+      html += '<div class="tab' + (curTab===s[0]?' active':'') + '" data-tab="' + s[0] + '">' + s[1] + '</div>';
+    });
+    document.getElementById('tabs').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(el){
+      el.onclick = function(){ curTab = el.getAttribute('data-tab'); renderTabs(); renderList(); };
+    });
+  }
+
+  function matches(p){
+    if(search){
+      var hay = (p.business + ' ' + p.city + ' ' + p.phone + ' ' + p.trades).toLowerCase();
+      if(hay.indexOf(search.toLowerCase()) === -1) return false;
+    }
+    if(curTab === 'all') return true;
+    if(curTab === 'due') return isDue(p);
+    return p.stage === curTab;
+  }
+
+  function stageOrder(){
+    return { called: 1, demo: 2, followup: 3, new: 4, won: 5, lost: 6 };
+  }
+
+  function renderList(){
+    renderStats();
+    var list = prospects.filter(matches);
+    if(curTab === 'all'){
+      list.sort(function(a,b){ return (stageOrder()[a.stage]||9) - (stageOrder()[b.stage]||9); });
+    }
+    var el = document.getElementById('list');
+    if(!list.length){ el.innerHTML = '<div class="empty">Nothing here yet.</div>'; return; }
+    var html = '';
+    list.slice(0, 200).forEach(function(p){
+      html += '<div class="card" data-id="' + p.id + '">';
+      html += '<div class="biz">' + esc(p.business) + '</div>';
+      html += '<div class="meta">' + esc(p.city) + (p.parish ? ', ' + esc(p.parish) : '') + ' — ' + esc(p.trades) + '</div>';
+      html += '<a class="phone-link" href="' + telLink(p.phone) + '" onclick="event.stopPropagation()">' + esc(p.phone) + '</a>';
+      html += '<div class="badges">';
+      if(isDue(p)) html += '<span class="badge due">follow up ' + esc(p.follow_up) + '</span>';
+      else if(p.follow_up) html += '<span class="badge soon">' + esc(p.follow_up) + '</span>';
+      if(p.touches && p.touches.length) html += '<span class="badge touch">' + p.touches.length + ' touch' + (p.touches.length>1?'es':'') + '</span>';
+      if(curTab === 'all') html += '<span class="badge touch">' + esc(p.stage) + '</span>';
+      html += '</div></div>';
+    });
+    if(list.length > 200) html += '<div class="empty">Showing first 200 — use search to narrow.</div>';
+    el.innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.card'), function(c){
+      c.onclick = function(){ openSheet(c.getAttribute('data-id')); };
+    });
+  }
+
+  function openSheet(id){
+    curId = id;
+    var p = prospects.find(function(x){ return x.id === id; });
+    if(!p) return;
+    var html = '<span class="close-x" id="closex">&times;</span>';
+    html += '<h2>' + esc(p.business) + '</h2>';
+    html += '<div class="sub">' + esc(p.city) + (p.parish?', '+esc(p.parish):'') + ' — ' + esc(p.trades) + '</div>';
+    html += '<a class="bigcall" href="' + telLink(p.phone) + '">Call ' + esc(p.phone) + '</a>';
+    html += '<label>Log a touch</label><div class="row">';
+    [['called','Called'],['text','Texted'],['demo','Demoed'],['note','Note']].forEach(function(t){
+      html += '<button class="btn touchbtn" data-type="' + t[0] + '">' + t[1] + '</button>';
+    });
+    html += '</div>';
+    html += '<label>Note (what happened)</label><textarea id="note" placeholder="e.g. no answer, voicemail left / spoke to Mike, try again Friday"></textarea>';
+    html += '<label>Next follow-up date</label><input type="date" id="followup" value="' + esc(p.follow_up||'') + '">';
+    html += '<label>Stage</label><div class="row">';
+    [['new','New'],['called','Called'],['demo','Demoed'],['followup','Follow-up'],['won','Won'],['lost','Lost']].forEach(function(s){
+      html += '<button class="btn stagebtn' + (p.stage===s[0]?' sel':'') + '" data-stage="' + s[0] + '">' + s[1] + '</button>';
+    });
+    html += '</div>';
+    html += '<label>Notes (persistent)</label><textarea id="notes">' + esc(p.notes||'') + '</textarea>';
+    if(p.touches && p.touches.length){
+      html += '<div class="touches"><label>History</label>';
+      p.touches.slice().reverse().slice(0, 12).forEach(function(t){
+        html += '<div class="tlog"><b>' + esc(t.type) + '</b> ' + esc((t.ts||'').slice(0,10)) + (t.note ? ' — ' + esc(t.note) : '') + '</div>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="savebar"><button class="btn primary" id="savebtn">Save</button></div>';
+    html += '<button class="del" id="delbtn">remove from list</button>';
+    document.getElementById('sheet').innerHTML = html;
+    document.getElementById('sheetbg').style.display = 'block';
+    document.getElementById('sheet').style.display = 'block';
+
+    var selStage = p.stage;
+    Array.prototype.forEach.call(document.querySelectorAll('.stagebtn'), function(b){
+      b.onclick = function(){
+        selStage = b.getAttribute('data-stage');
+        Array.prototype.forEach.call(document.querySelectorAll('.stagebtn'), function(x){ x.classList.remove('sel'); });
+        b.classList.add('sel');
+      };
+    });
+    var touchType = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.touchbtn'), function(b){
+      b.onclick = function(){
+        touchType = b.getAttribute('data-type');
+        Array.prototype.forEach.call(document.querySelectorAll('.touchbtn'), function(x){ x.classList.remove('sel'); });
+        b.classList.add('sel');
+      };
+    });
+    document.getElementById('closex').onclick = closeSheet;
+    document.getElementById('savebtn').onclick = function(){
+      var note = document.getElementById('note').value.trim();
+      var fu = document.getElementById('followup').value;
+      var notes = document.getElementById('notes').value;
+      var jobs = [];
+      if(touchType){
+        jobs.push({ action: 'touch', id: p.id, type: touchType, note: note, follow_up: fu, stage: selStage });
+      } else {
+        jobs.push({ action: 'update', id: p.id, fields: { stage: selStage, follow_up: fu || null } });
+      }
+      jobs.push({ action: 'update', id: p.id, fields: { notes: notes } });
+      // chain the calls sequentially
+      var chain = Promise.resolve();
+      jobs.forEach(function(j){
+        chain = chain.then(function(){ return api('POST', j); });
+      });
+      chain.then(function(){
+        toast('Saved');
+        closeSheet();
+        return api('GET');
+      }).then(function(d){
+        prospects = d.prospects || [];
+        renderList();
+      });
+    };
+    document.getElementById('delbtn').onclick = function(){
+      if(!confirm('Remove ' + p.business + ' from the list?')) return;
+      api('POST', { action: 'delete', id: p.id }).then(function(d){
+        prospects = d.prospects || [];
+        closeSheet(); renderList(); toast('Removed');
+      });
+    };
+  }
+
+  function closeSheet(){
+    document.getElementById('sheetbg').style.display = 'none';
+    document.getElementById('sheet').style.display = 'none';
+    curId = null;
+  }
+  document.getElementById('sheetbg').onclick = closeSheet;
+
+  document.getElementById('search').oninput = function(e){
+    search = e.target.value;
+    renderList();
+  };
+
+  document.getElementById('addbtn').onclick = function(){
+    var html = '<span class="close-x" id="closex">&times;</span>';
+    html += '<h2>Add prospect</h2><div class="sub">manual entry</div>';
+    html += '<label>Business name</label><input type="text" id="f-biz">';
+    html += '<label>Phone</label><input type="text" id="f-phone" placeholder="(318) 555-0100">';
+    html += '<label>City</label><input type="text" id="f-city">';
+    html += '<label>Trades</label><input type="text" id="f-trades" placeholder="plumbing, hvac">';
+    html += '<div class="savebar"><button class="btn primary" id="addsave">Add</button></div>';
+    document.getElementById('sheet').innerHTML = html;
+    document.getElementById('sheetbg').style.display = 'block';
+    document.getElementById('sheet').style.display = 'block';
+    document.getElementById('closex').onclick = closeSheet;
+    document.getElementById('addsave').onclick = function(){
+      var biz = document.getElementById('f-biz').value.trim();
+      if(!biz){ toast('Need a business name'); return; }
+      api('POST', { action: 'add', prospect: {
+        business: biz,
+        phone: document.getElementById('f-phone').value.trim(),
+        city: document.getElementById('f-city').value.trim(),
+        trades: document.getElementById('f-trades').value.trim()
+      }}).then(function(d){
+        prospects = d.prospects || [];
+        closeSheet(); renderList(); toast('Added');
+      });
+    };
+  };
+
+  if(!token){
+    document.getElementById('list').innerHTML = '<div class="empty">Missing token. Use your bookmarked link.</div>';
+    return;
+  }
+  api('GET').then(function(d){
+    if(!d.prospects){
+      document.getElementById('list').innerHTML = '<div class="empty">Access denied.</div>';
+      return;
+    }
+    prospects = d.prospects;
+    renderTabs();
+    renderList();
+  }).catch(function(){
+    document.getElementById('list').innerHTML = '<div class="empty">Failed to load — check connection.</div>';
+  });
+})();
+</script>
+</body>
+</html>
