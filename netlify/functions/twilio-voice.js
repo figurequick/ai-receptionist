@@ -14,7 +14,7 @@ exports.handler = async (event) => {
 
   if (!client) {
     console.error('no client for number', toNumber);
-    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="alice">Thanks for calling. Please try again in a moment.</Say><Hangup/>`) };
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="Google.en-US-Neural2-F">Thanks for calling. Please try again in a moment.</Say><Hangup/>`) };
   }
 
   const now = new Date().toISOString();
@@ -51,11 +51,11 @@ exports.handler = async (event) => {
   const action = `/.netlify/functions/twilio-voice-action`;
   const prompt = `In one sentence, tell me what's going on and I'll make sure the right person sees it right now. If this is an emergency, press 1 and I'll try to connect you immediately.`;
   const body = twiml(
-    `<Say voice="alice">${xmlEscape(greeting)}</Say>` +
+    `<Say voice="Google.en-US-Neural2-F">${xmlEscape(greeting)}</Say>` +
     `<Gather input="speech dtmf" numDigits="1" action="${action}" method="POST" speechTimeout="3" timeout="6" speechModel="phone_call">` +
-    `<Say voice="alice">${xmlEscape(prompt)}</Say>` +
+    `<Say voice="Google.en-US-Neural2-F">${xmlEscape(prompt)}</Say>` +
     `</Gather>` +
-    `<Say voice="alice">No problem — check your phone, we're texting you right now.</Say><Hangup/>`
+    `<Say voice="Google.en-US-Neural2-F">No problem — check your phone, we're texting you right now.</Say><Hangup/>`
   );
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
 };

@@ -13,7 +13,7 @@ exports.handler = async (event) => {
   const speech = (params.get('SpeechResult') || '').trim();
   const client = await getClientByNumber(toNumber);
   if (!client) {
-    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Say voice="alice">Thanks for calling.</Say><Hangup/>') };
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Say voice="Google.en-US-Neural2-F">Thanks for calling.</Say><Hangup/>') };
   }
 
   // Emergency: connect caller straight to the owner's cell.
@@ -21,7 +21,7 @@ exports.handler = async (event) => {
   if (digits === '1' && client.owner_phone && !client.demo) {
     return {
       statusCode: 200, headers: { 'Content-Type': 'text/xml' },
-      body: twiml(`<Say voice="alice">Connecting you now.</Say><Dial callerId="${xmlEscape(toNumber)}" timeout="25">${xmlEscape(client.owner_phone)}</Dial><Say voice="alice">Sorry, nobody could pick up — but we've got you. Check your phone for our text.</Say><Hangup/>`)
+      body: twiml(`<Say voice="Google.en-US-Neural2-F">Connecting you now.</Say><Dial callerId="${xmlEscape(toNumber)}" timeout="25">${xmlEscape(client.owner_phone)}</Dial><Say voice="Google.en-US-Neural2-F">Sorry, nobody could pick up — but we've got you. Check your phone for our text.</Say><Hangup/>`)
     };
   }
 
@@ -42,12 +42,12 @@ exports.handler = async (event) => {
     await saveConvo(client.id, caller, convo);
     return {
       statusCode: 200, headers: { 'Content-Type': 'text/xml' },
-      body: twiml(`<Say voice="alice">Got it — I just sent you a text about exactly that. Reply there and we'll take care of you.</Say><Hangup/>`)
+      body: twiml(`<Say voice="Google.en-US-Neural2-F">Got it — I just sent you a text about exactly that. Reply there and we'll take care of you.</Say><Hangup/>`)
     };
   }
 
   const closing = digits === '1'
     ? 'The owner is tied up on a job right this minute — but I just texted you, reply there and he will jump in personally.'
     : 'Check your phone — we just texted you.';
-  return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="alice">${closing}</Say><Hangup/>`) };
+  return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="Google.en-US-Neural2-F">${closing}</Say><Hangup/>`) };
 };
