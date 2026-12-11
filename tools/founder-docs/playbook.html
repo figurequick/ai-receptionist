@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trade Toolsmith — Company Playbook</title>
+<style>
+@page { size: letter; margin: 18mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #16181d; line-height: 1.5; font-size: 10.5pt; margin: 0; }
+h1 { font-size: 22pt; margin: 0 0 4px; }
+h2 { font-size: 15pt; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2.5px solid #1a7f37; }
+h3 { font-size: 11.5pt; margin: 16px 0 6px; color: #1a7f37; }
+h4 { font-size: 10.5pt; margin: 12px 0 4px; }
+p { margin: 6px 0; }
+ul, ol { margin: 6px 0 6px 0; padding-left: 20px; }
+li { margin: 4px 0; }
+.section { page-break-before: always; }
+.cover { page-break-after: always; text-align: center; padding-top: 200px; }
+.cover h1 { font-size: 30pt; }
+.cover .sub { font-size: 13pt; color: #555; margin-top: 10px; }
+.cover .conf { margin-top: 60px; font-size: 10pt; color: #999; }
+.toc { page-break-after: always; }
+.toc-item { display: flex; margin: 10px 0; font-size: 11pt; }
+.toc-item .num { width: 40px; font-weight: 700; color: #1a7f37; }
+.script { background: #f0f9f2; border-left: 4px solid #1a7f37; padding: 10px 14px; margin: 8px 0; border-radius: 0 6px 6px 0; font-style: italic; }
+.script b { font-style: normal; }
+.note { background: #fff8e6; border-left: 4px solid #e6a700; padding: 8px 12px; margin: 8px 0; font-size: 9.5pt; border-radius: 0 6px 6px 0; }
+.warn { background: #fdecec; border-left: 4px solid #c9302c; padding: 8px 12px; margin: 8px 0; font-size: 9.5pt; border-radius: 0 6px 6px 0; }
+.step { display: flex; margin: 10px 0; page-break-inside: avoid; }
+.step .n { min-width: 34px; height: 24px; font-weight: 800; color: #fff; background: #1a7f37; border-radius: 5px; text-align: center; line-height: 24px; margin-right: 10px; font-size: 10pt; }
+.step .body { flex: 1; }
+.step .body b.t { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 9.5pt; }
+th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+.cb { font-family: 'DejaVu Sans', sans-serif; }
+code { background: #f0f1f3; padding: 1px 5px; border-radius: 3px; font-size: 9pt; }
+.flow { background: #f6f7f9; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin: 10px 0; font-size: 9.5pt; }
+.flow b { color: #1a7f37; }
+.small { font-size: 9pt; color: #555; }
+.kv { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.kv div { background: #f6f7f9; border-radius: 6px; padding: 8px 12px; font-size: 9.5pt; flex: 1; min-width: 140px; }
+.kv b { display: block; font-size: 11pt; color: #1a7f37; }
+.avoid-break { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="cover">
+  <h1>Trade Toolsmith</h1>
+  <div class="sub">Company Playbook</div>
+  <div class="sub" style="font-size:11pt;margin-top:6px">Everything needed to run the business — repeatable, step by step</div>
+  <div class="conf">INTERNAL DOCUMENT — do not share outside the company<br>Version 1.0 · December 2026</div>
+</div>
+
+<!-- ============ TOC ============ -->
+<div class="toc">
+  <h2>Contents</h2>
+  <div class="toc-item"><span class="num">1</span><span>The business at a glance — what we sell, what it costs, the promise</span></div>
+  <div class="toc-item"><span class="num">2</span><span>Product architecture — every piece of the machine and how they connect</span></div>
+  <div class="toc-item"><span class="num">3</span><span>Outreach SOP — the complete step-by-step sales procedure</span></div>
+  <div class="toc-item"><span class="num">4</span><span>Onboarding SOP — from "yes" to live system, every step</span></div>
+  <div class="toc-item"><span class="num">5</span><span>Daily &amp; weekly operations — the rhythm that keeps customers forever</span></div>
+  <div class="toc-item"><span class="num">6</span><span>Billing, referrals &amp; cancellations</span></div>
+  <div class="toc-item"><span class="num">7</span><span>Troubleshooting — what breaks and exactly what to do</span></div>
+  <div class="toc-item"><span class="num">8</span><span>Message templates — copy-paste scripts for every situation</span></div>
+</div>
+
+<!-- ============ SECTION 1 ============ -->
+<div class="section">
+<h2>1 · The business at a glance</h2>
+
+<h3>What we sell</h3>
+<p>A lead-response system for plumbing, HVAC, and other home-service shops. When a customer
+calls and nobody can answer, our system texts them back in under a minute, figures out what
+they need in the shop's own voice, gets their details, and hands the owner a ready-to-close
+lead — by text, email, and a simple one-link lead board.</p>
+
+<div class="kv">
+  <div><b>$1,000</b>one-time setup (standard terms)</div>
+  <div><b>$297/mo</b>flat subscription, no contract, cancel anytime</div>
+  <div><b>60 days</b>book-a-job guarantee or setup fee refunded</div>
+  <div><b>~15 min</b>of the customer's time to go live — total</div>
+</div>
+
+<h3>The founding terms (first 3 customers only)</h3>
+<p>Nothing due up front — no setup fee, no first month. Payment only comes due after the system
+books their first real job. Deploy this ONLY when interest is real but money is the hesitation —
+it is the close, never the opener. It exists because proof is worth more than revenue right now.</p>
+
+<h3>Who we sell to (the ideal customer)</h3>
+<ul>
+<li><b>Size:</b> 2–15 truck operations. Owner or small office juggling everything. Solo operators
+have thin budgets; big franchises have call centers — skip both.</li>
+<li><b>Spending on ads:</b> anyone paying for Google/LSA/Yelp leads bleeds cash on every missed call
+and knows it. Hottest prospects alive.</li>
+<li><b>Proven pain:</b> reviews complaining "never called back" / "hard to reach" — public proof
+their current setup leaks money.</li>
+<li><b>Geography:</b> Monroe/West Monroe first (you're local — it opens doors), then Shreveport/Bossier,
+then the rest of Louisiana.</li>
+</ul>
+
+<h3>The pitch in one sentence</h3>
+<div class="script">"When you can't answer, your customer gets a text in under a minute — it figures out what
+they need and books the job while you're still on the job. Don't believe me — watch it work."</div>
+
+<h3>Honest conversion math (so expectations stay sane)</h3>
+<table>
+<tr><th>Step</th><th>Rate</th><th>Meaning</th></tr>
+<tr><td>Cold call → owner actually reached</td><td>~30–50%</td><td>owners answer between jobs</td></tr>
+<tr><td>Reached → tries the demo live</td><td>~20–40%</td><td>curiosity is high in the trades</td></tr>
+<tr><td>Demo → serious conversation</td><td>~25%</td><td>the demo is the proof engine</td></tr>
+<tr><td>Serious → customer</td><td>~25–50%</td><td>with founding terms</td></tr>
+<tr><td><b>Net</b></td><td colspan="2"><b>roughly 1 customer per 20–40 owner conversations — a customer every 1–2 weeks at 5 calls/day, compounding as referrals start</b></td></tr>
+</table>
+</div>
+
+<!-- ============ SECTION 2 ============ -->
+<div class="section">
+<h2>2 · Product architecture — the whole machine</h2>
+<p>Five moving parts. Everything else is detail.</p>
+
+<div class="flow">
+<b>1 · Phone numbers</b> (Twilio) → <b>2 · Webhooks</b> (small programs on Netlify that fire when calls/texts arrive) →
+<b>3 · The brain</b> (AI that writes replies and judges urgency) → <b>4 · Memory</b> (stored conversations, leads, customer records) →
+<b>5 · Alerts</b> (texts + emails to the owner)
+</div>
+
+<h3>2.1 The phone numbers</h3>
+<table>
+<tr><th>Number</th><th>What it's for</th></tr>
+<tr><td>One per customer shop</td><td>Their missed calls forward here. The system answers in their company's name.</td></tr>
+<tr><td>+1 (855) 679-5203</td><td>The DEMO line — a fictional shop ("Acadiana Plumbing &amp; HVAC") prospects test-drive during sales calls</td></tr>
+<tr><td>+1 (844) 335-1865</td><td>Our own sales line — texts prospects about Trade Toolsmith itself</td></tr>
+<tr><td>+1 (318) 515-8267</td><td>The outreach line — cold calls come from here; replies forward to Jacob instantly</td></tr>
+</table>
+
+<h3>2.2 What happens when a customer calls a shop (the core flow)</h3>
+<div class="step"><div class="n">1</div><div class="body">The shop owner can't answer. Their phone forwards the call to our Twilio number (set up once at onboarding).</div></div>
+<div class="step"><div class="n">2</div><div class="body">Twilio fires the voice webhook. A natural woman's voice answers: thanks them, says we're texting right now, offers "tell me what's wrong in one sentence" or "press 1 in an emergency to reach the owner directly."</div></div>
+<div class="step"><div class="n">3</div><div class="body">At the same moment, the system texts the caller — the conversation begins by text.</div></div>
+<div class="step"><div class="n">4</div><div class="body">The brain reads each message and replies like the shop's office would: brief, warm, one question at a time. It learns what they need, how urgent, their name and address.</div></div>
+<div class="step"><div class="n">5</div><div class="body">When the lead is qualified — or it's an emergency — the owner gets ONE text and ONE email with everything. Never more than once per lead.</div></div>
+<div class="step"><div class="n">6</div><div class="body">The lead appears on the owner's board (one link, no login) with the full conversation.</div></div>
+
+<h3>2.3 The brain — rules it always follows</h3>
+<ul>
+<li>Replies are 2–3 short sentences max, plain and warm — never corporate.</li>
+<li>Never invents prices. Never invents appointment times ("the owner will confirm").</li>
+<li>Never says it's a robot — unless directly asked, then honest and brief.</li>
+<li>Never books outside the shop's service area. Never says what the shop told it never to say.</li>
+<li>Emergencies (active leak, no heat in cold, gas smell, sparking) escalate immediately.</li>
+<li>STOP means stop forever — the assistant goes permanently silent for that customer.</li>
+<li>After 40 AI replies in one conversation (or a rapid-fire burst), it steps out and hands
+everything to the owner — protects against loops and runaway cost.</li>
+<li>If the AI ever glitches, the customer gets a graceful human reply and the owner is alerted —
+the customer never sees an error.</li>
+<li>Duplicate text deliveries are ignored — customers never get double replies.</li>
+</ul>
+
+<h3>2.4 Memory — what's stored where</h3>
+<table>
+<tr><th>Store</th><th>Contents</th></tr>
+<tr><td>clients/</td><td>One record per shop: name, owner contacts, their rules, their number, board token</td></tr>
+<tr><td>convos/</td><td>Every conversation, keyed by shop + customer phone</td></tr>
+<tr><td>leads/</td><td>Created when a conversation qualifies</td></tr>
+<tr><td>sms-seen/</td><td>Dedup markers (retry protection)</td></tr>
+<tr><td>pipeline/</td><td>The outreach hit list (480 prospects, ICP-scored)</td></tr>
+</table>
+
+<h3>2.5 The supporting plumbing</h3>
+<table>
+<tr><th>Component</th><th>Job</th></tr>
+<tr><td>Lead board (board.html)</td><td>Customer-facing lead list. Token in URL = the key. No login.</td></tr>
+<tr><td>submission-created</td><td>Website form entries: instant text-back to the lead, owner alert, ad-conversion event</td></tr>
+<tr><td>stripe-webhook</td><td>Payment events (paid/failed/canceled/disputed) email Jacob. Signature-verified.</td></tr>
+<tr><td>followup-partials</td><td>Hourly job: started-but-unfinished forms get one gentle nudge email</td></tr>
+<tr><td>outreach-sms / outreach-voice</td><td>Outreach line inbound: texts forward to Jacob's email instantly, calls ring his cell</td></tr>
+<tr><td>pipeline.html</td><td>The hit-list tracker — tap-to-call, stage tracking, ICP tiers</td></tr>
+<tr><td>client-admin</td><td>Protected admin API: onboard shops, backup/restore, delete data</td></tr>
+<tr><td>health</td><td>Uptime probe — if it's not 200, we know within minutes</td></tr>
+<tr><td>usage-alert</td><td>Twilio spending threshold emails Jacob — runaway cost protection</td></tr>
+</table>
+
+<h3>2.6 What happens when things break</h3>
+<table>
+<tr><th>Problem</th><th>System behavior</th></tr>
+<tr><td>AI service down</td><td>Graceful fallback reply; owner told to jump in manually. Nothing is lost.</td></tr>
+<tr><td>Twilio retries a webhook</td><td>Deduped — customer never gets double texts</td></tr>
+<tr><td>Customer says STOP</td><td>Permanent silence. Inbound still logged for the owner.</td></tr>
+<tr><td>Troll/abuse/injection</td><td>Deflects, exits gracefully, closes conversation</td></tr>
+<tr><td>Email service down</td><td>Everything still stored; nothing lost; alerts resume when it recovers</td></tr>
+</table>
+<p class="small">Full test evidence for every claim above: docs/qa-audit-plan.md (internal repo).</p>
+</div>
+
+<!-- ============ SECTION 3 ============ -->
+<div class="section">
+<h2>3 · Outreach SOP — the complete sales procedure</h2>
+<p><b>Goal of every call: the prospect texts the demo while you're on the phone.</b>
+Everything in this section exists to produce that one event. The demo closes; you just deliver people to it.</p>
+
+<h3>3.1 Before you dial (2 minutes, once per session)</h3>
+<div class="step"><div class="n">1</div><div class="body"><b class="t">Open the pipeline tracker</b>(pipeline.html — bookmark it on your phone). Work the top of the list: A-tier first, home turf first.</div></div>
+<div class="step"><div class="n">2</div><div class="body"><b class="t">Read the prospect's notes before dialing</b>10 seconds per prospect: business name, city, any review complaints. Use their actual first name and business name — "is this the owner?" flags a sales call instantly.</div></div>
+<div class="step"><div class="n">3</div><div class="body"><b class="t">Check the clock</b>Call 8–9 AM or 4–5 PM — owners answer between jobs. Midday they're under houses; lunch hour they're eating.</div></div>
+
+<h3>3.2 The call — exact script</h3>
+<div class="script"><b>You:</b> "Hey, is this [first name]?"</div>
+<div class="script"><b>You:</b> "Hey [name] — Jacob Levy, I'm local, right here in Monroe. I'll be straight with you: this is a cold call. Can I have 30 seconds, and if it's not relevant you hang up on me? Fair?"</div>
+<p class="small">The honesty opener is a pattern interrupt — almost nobody hangs up after agreeing to 30 seconds, because now it's their decision, not your pitch.</p>
+<div class="script"><b>You:</b> "Quick question — when you're under a house or on a roof and a customer calls, what happens to them right now?"</div>
+<p class="small">STOP TALKING. Let them answer. Whatever they say — voicemail, call back later — that's your opening. Never more than 2 sentences before they speak again.</p>
+<div class="script"><b>You:</b> "Right — and most of those never call back, they just dial the next shop on Google. So I built a system that texts them back in under a minute, figures out what they need, and books the job — while you're still under the house. But here's the thing: I don't want you to believe me. I want you to watch it work. Can I text you a number right now — takes you 30 seconds, and you'll know immediately if it matters for [Business Name]?"</div>
+
+<h3>3.3 If they say yes — the demo moment (do not waste it)</h3>
+<div class="script">"Sending it now. Got it? — text it something a customer would say, like 'AC died, can anyone come today' — go ahead, I'll wait."</div>
+<p><b>Then stay silent. Let the product talk.</b> When they react — they always react — deploy the closer:</p>
+<div class="script">"Now here's the part that gets people. Tell it your business name and trade — go ahead, text it 'my business is [Business Name]' — then text it again like you're your own customer."</div>
+<p class="small">The demo literally becomes THEIR company on the spot. Watching "Boudreaux Plumbing" catch a lead is a completely different feeling than watching a stranger's company do it — this is the moment most yeses happen.</p>
+
+<h3>3.4 The close</h3>
+<div class="script">"That's your business now, answering every call you can't — with your name on it. Founding shops pay 297 flat, no contract — and if it doesn't book you a job in 60 days the setup fee comes back, so you literally cannot lose money on it. Want me to set yours up?"</div>
+<div class="warn"><b>Money hesitation only — the founding close (first 3 customers):</b><br>
+"Tell you what — you're exactly the shop I want proving this thing. Here's what I'll do for the first three shops only: you pay nothing up front. No setup fee, no first month — nothing comes due until it books you your first job. Once you've seen a job land on the board that you would have lost, then we talk about the invoice. Deal?"</div>
+<div class="script"><b>Always end with:</b> "One more thing — text it tonight at 2 AM. It answers. That's the whole point."</div>
+
+<h3>3.5 Objection handling — exact responses</h3>
+<table>
+<tr><th>They say</th><th>You say</th></tr>
+<tr><td>"How much does it cost?"</td><td>Answer fast — dodging reads as expensive: "297 a month flat, no contract — one average job pays for about half a year of it. But honestly price is the wrong question until you've seen it — let me text you the demo, 30 seconds, then decide if it's even worth discussing."</td></tr>
+<tr><td>"I don't miss calls."</td><td>Don't argue — use it: "You're ahead of most then. Tell you what — tomorrow mid-job, call your own line from a number it doesn't know and see what your customers actually get. Either way the demo number's in your texts if a slammed week ever hits."</td></tr>
+<tr><td>"I'm too busy right now."</td><td>"That's exactly who this is for — busy people miss the most calls. I won't keep you: I'm texting you the demo number. Try it tonight when things slow down — if it's not impressive, delete it. Fair?"</td></tr>
+<tr><td>"How'd you get my number?"</td><td>"Louisiana licensing board records — you're a licensed contractor, it's public info. I'm local, not a call center — it's just me."</td></tr>
+<tr><td>"Not interested."</td><td>"No problem — the number's in your texts anyway. If a week ever gets away from you, try it then. Good luck out there, [name]."</td></tr>
+<tr><td>"I already pay an answering service."</td><td>"Can I ask what you're paying? …Right — here's the difference. They take a message; mine qualifies the job, gets the details, and texts them back in under a minute so they don't call your competitor while someone's writing down their name. And it's flat-rate — no per-minute charges that spike in your busy season. Don't take my word for it — text this number and compare."</td></tr>
+</table>
+
+<h3>3.6 Gatekeepers (office manager / spouse answers)</h3>
+<div class="script">"Hey — maybe you can help me. I'm Jacob, local here in Monroe, and I built something for [Business Name] that answers calls when [owner's first name] can't — it's not a sales pitch, it's a 30-second demo he can try himself. Can I text it over, and if you think it's worth his time, you hand it to him? Totally fine to say no."</div>
+<p class="small">Don't pitch them — enlist them. Office staff often answer customer calls themselves, so they're secretly users too.</p>
+
+<h3>3.7 Voicemail (15 seconds — the text is the payload)</h3>
+<div class="script">"Hey, Jacob in Monroe — this is gonna sound like a sales call but it's a 30-second thing you can try yourself instead. Check the text I'm sending right now. If it's not for you, delete it. Thanks."</div>
+<p>Immediately after — the text, which does the real work:</p>
+<div class="script">"Jacob from Monroe — just left you a voicemail. I built a system that answers missed calls by text in under a minute and books the job while you're on a job. Don't believe me — watch it: text this number anything a customer would say: +1 (855) 679-5203. Takes 30 seconds, delete me after if it's not impressive."</div>
+
+<h3>3.8 After every call — logging (30 seconds, non-negotiable)</h3>
+<div class="step"><div class="n">1</div><div class="body">Tap the outcome in the pipeline tracker: contacted / demo tried / follow-up date / dead.</div></div>
+<div class="step"><div class="n">2</div><div class="body">If they tried the demo: set follow-up for next day. If "not now": follow-up in 2–3 days. Every non-close gets the demo text anyway — seeds sprout later.</div></div>
+<div class="step"><div class="n">3</div><div class="body">Never more than 3 touches per prospect. After 3, they're dead or they'll come to you.</div></div>
+
+<h3>3.9 Follow-up texts (exact wording)</h3>
+<div class="script"><b>Day after demo:</b> "So what'd you think? If that was answering your line last month, how many jobs would it have caught? Happy to set yours up this week — takes 15 minutes of your time, total."</div>
+<div class="script"><b>Day 3, last touch:</b> "Last one from me — the 5-minute version: most shops your size lose 5–15 calls a week to voicemail. Even 1 job a month pays for this ten times over, and the guarantee means you can't lose money on it. Want me to write up what it'd look like for [business name] specifically? Free, no obligation."</div>
+
+<h3>3.10 The daily routine (15 minutes total)</h3>
+<ul>
+<li>5 cold calls in a calling window (8–9 or 4–5)</li>
+<li>Log every outcome same-day</li>
+<li>Send due follow-ups — check the Due tab each morning</li>
+<li>That's it. Consistency beats intensity: 5 a day, every day, beats 25 on Monday.</li>
+</ul>
+</div>
+
+<!-- ============ SECTION 4 ============ -->
+<div class="section">
+<h2>4 · Onboarding SOP — from "yes" to live</h2>
+<p>Every customer gets an identical, professional onboarding. Nothing is improvised.
+Time budget: 15 minutes of the customer's time, total.</p>
+
+<h3>Phase 0 — within 1 hour of the yes</h3>
+<div class="step"><div class="n">1</div><div class="body"><b class="t">Send the welcome text (Section 8, template T1)</b>It asks the 7 setup questions: alert cell, board email, emergency definitions, never-say rules, estimate policy, service area, logo.</div></div>
+<div class="step"><div class="n">2</div><div class="body"><b class="t">Record the close in the pipeline</b>Close date, terms type (standard / founding-deferred), then copy the per-customer template (Section 8, template T5) into your tracker.</div></div>
+
+<h3>Phase 1 — provisioning (same business day, technical — Jacob/Devin)</h3>
+<div class="step"><div class="n">1</div><div class="body">Buy their number in Twilio — local area code if available (customers trust local).</div></div>
+<div class="step"><div class="n">2</div><div class="body"><b class="t">Immediately submit toll-free verification or A2P registration</b><span class="warn" style="display:block;margin:4px 0">DO NOT defer this — it was our own launch blocker and costs days. Submit the same hour.</span></div></div>
+<div class="step"><div class="n">3</div><div class="body">Create the client record: business name/trade/city exactly as they say them, owner contacts, their rules written as explicit instructions using their own words, phonetic respelling of hard-to-pronounce names for the voice greeting.</div></div>
+<div class="step"><div class="n">4</div><div class="body">Wire voice + SMS webhooks. Generate board link. Verify it loads.</div></div>
+<div class="step"><div class="n">5</div><div class="body">Machine test: simulated inbound — one emergency scenario, one routine. Brain must respond in their voice, correct trade language.</div></div>
+<div class="step"><div class="n">6</div><div class="body">Run a backup snapshot.</div></div>
+
+<h3>Phase 2 — the rehearsal call (15 minutes, next business day)</h3>
+<table>
+<tr><th>Time</th><th>What you do</th></tr>
+<tr><td>2 min</td><td><b>Live demo of THEIR system:</b> "I'm going to call your new line right now and play a customer — watch what happens." They watch their own system work before it's even live. This is the moment buyer's remorse dies — do not skip it.</td></tr>
+<tr><td>3 min</td><td>Tune in real time: "Did anything sound off?" Apply changes, retest one exchange.</td></tr>
+<tr><td>5 min</td><td><b>Call forwarding setup</b> — the ONLY technical thing they ever do. Walk them through it live for their exact phone/carrier (star codes in Section 8, template T6).</td></tr>
+<tr><td>2 min</td><td><b>GO/NO-GO:</b> they call their own business number, don't answer — forward must fire, greeting plays, text arrives. Do not end the call without this passing.</td></tr>
+<tr><td>2 min</td><td>Home-screen the board on their phone: "That's your app."</td></tr>
+<tr><td>1 min</td><td>Set expectations: "Leads alert you by text instantly. I personally review your first week of conversations. You can text me anytime — you will never file a ticket."</td></tr>
+</table>
+
+<h3>Phase 3 — first-week hypercare (the churn-prevention week)</h3>
+<table>
+<tr><th>Day</th><th>Action</th></tr>
+<tr><td>1 evening</td><td>Read their first real conversations. Tune anything off-brand same-night. Text the owner ONE line: "saw your first conversations come through — looking good." Proactive contact on day 1 is worth more than any feature.</td></tr>
+<tr><td>3</td><td>Short check-in: "How's it feeling? Anything sound wrong?" — even if everything is fine. Silence reads as indifference; attention reads as premium.</td></tr>
+<tr><td>7</td><td>First weekly summary: missed calls caught, conversations started, leads qualified, jobs they confirm booked. Ask THE question: "Has it caught anything yet that would have been lost?" — their answer is either the retention lock or the earliest churn warning there is.</td></tr>
+</table>
+<div class="warn"><b>Zero conversations in week 1?</b> Their forwarding is wrong or they get few calls.
+Test-call their line yourself immediately; fix forwarding before anything else.</div>
+
+<h3>Phase 4 — steady state (week 2+)</h3>
+<ul>
+<li>Weekly summary every Monday.</li>
+<li>Monthly: read 5 random transcripts per customer, tighten their notes.</li>
+<li>Day 45 guarantee check: no booked job visible yet → escalate attention NOW, not at day 60.
+The guarantee is a promise we intend never to pay out — the fix is upstream attention.</li>
+<li>First confirmed caught job → send the referral ask THE SAME DAY (Section 6).</li>
+</ul>
+</div>
+
+<!-- ============ SECTION 5 ============ -->
+<div class="section">
+<h2>5 · Daily &amp; weekly operations</h2>
+
+<h3>The daily 20 minutes</h3>
+<table>
+<tr><th>When</th><th>What</th><th>Time</th></tr>
+<tr><td>Morning</td><td>Check the Due tab in the pipeline — send every due follow-up before anything else</td><td>5 min</td></tr>
+<tr><td>Calling window</td><td>5 cold calls (8–9 or 4–5)</td><td>10 min</td></tr>
+<tr><td>After calls</td><td>Log every outcome. Set follow-up dates. Done.</td><td>5 min</td></tr>
+<tr><td>Anytime</td><td>Owner alert emails from customer systems — if a customer texts YOU about their system, same-day response, always</td><td>as needed</td></tr>
+</table>
+
+<h3>The weekly rhythm</h3>
+<ul>
+<li><b>Monday:</b> weekly summaries to every active customer.</li>
+<li><b>Midweek:</b> review new conversations for every customer in their first month. Tune notes where off.</li>
+<li><b>Friday:</b> pipeline hygiene — every prospect has a stage and a next action or is dead. No orphans.</li>
+</ul>
+
+<h3>The numbers to watch</h3>
+<table>
+<tr><th>Metric</th><th>Healthy</th><th>Action if not</th></tr>
+<tr><td>Conversations per customer per week</td><td>2+</td><td>Zero week-1 convos → forwarding broken, fix it today</td></tr>
+<tr><td>Owner engagement (do they act on alerts?)</td><td>Fast</td><td>Slow owners churn — coach them on the 10-minute rule</td></tr>
+<tr><td>Demo tries per week</td><td>5+</td><td>Below 3 → sharpen opener or list quality</td></tr>
+<tr><td>Days 45 guarantee runway</td><td>booked job visible</td><td>Escalate attention immediately</td></tr>
+</table>
+</div>
+
+<!-- ============ SECTION 6 ============ -->
+<div class="section">
+<h2>6 · Billing, referrals &amp; cancellations</h2>
+
+<h3>Billing</h3>
+<ul>
+<li><b>Standard customers:</b> Stripe subscription created at signup.</li>
+<li><b>Founding-deferred:</b> they pay NOTHING before the first booked job. When the first job lands and they confirm it's real — send the payment link with a congratulations note. The ask is framed as a celebration, never an invoice.</li>
+<li><b>Failed payment:</b> Stripe retries automatically + personal text at day 3. Never a dunning robot.</li>
+</ul>
+
+<h3>The referral machine — systematized, never hoped for</h3>
+<p>Contractors talk to each other constantly, and a caught-lead story is the most naturally
+shareable thing in the trade — but referrals never happen by accident.</p>
+<div class="step"><div class="n">1</div><div class="body"><b class="t">The moment: the first time a customer confirms the system caught a real job</b>(usually week 1–2). That's the emotional peak — send the referral text (template T3) the same day.</div></div>
+<div class="step"><div class="n">2</div><div class="body"><b class="t">Ask ONCE per customer</b>Never nag. No response in 3 days = zero follow-up on it. The ask must never cost goodwill.</div></div>
+<div class="step"><div class="n">3</div><div class="body"><b class="t">Reward instantly</b>If a referral converts, confirm their free month credit in writing the same day. The reward must be instant and visible or the machine stops.</div></div>
+<p class="small">Referred owners close at multiples of the cold-call rate — even one per customer halves acquisition cost forever.</p>
+
+<h3>Cancellation</h3>
+<ul>
+<li>Any cancel request → same-day personal call: "What's not working?" Fix it within 48 hours or let them go gracefully. Graceful exits become referrals; trapped customers become enemies.</li>
+<li>Same-day: pause subscription, export their data and offer it to them.</li>
+<li>Ask the exit question, log the answer — every churn reason is product gold.</li>
+<li>Remove their client record only after 30 days (regret window).</li>
+</ul>
+</div>
+
+<!-- ============ SECTION 7 ============ -->
+<div class="section">
+<h2>7 · Troubleshooting — what breaks and what to do</h2>
+<table>
+<tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr>
+<tr><td>Customer reports no texts going out</td><td>Forwarding not set or broken</td><td>Test-call their line yourself; walk them through forwarding again live</td></tr>
+<tr><td>Customer says the AI "said something wrong"</td><td>Notes need tuning</td><td>Read the transcript same-day, update their rules, confirm the fix with them</td></tr>
+<tr><td>Owner not responding to alerts</td><td>Alert fatigue or disengagement</td><td>Personal call — churn warning. Coach the 10-minute rule.</td></tr>
+<tr><td>Customer got double texts</td><td>Should be impossible (dedup) — report to Devin immediately</td><td>Log the MessageSid</td></tr>
+<tr><td>Someone complains about texts</td><td>STOP is automatic and permanent</td><td>Apologize, confirm they won't hear from the system again, alert owner to handle manually</td></tr>
+<tr><td>Demo line not responding</td><td>Carrier verification pending or system issue</td><td>Check health endpoint; check Twilio console; escalate to Devin</td></tr>
+<tr><td>Anything you can't explain</td><td>—</td><td>Text Devin the details: which customer, what happened, when. Every conversation is logged — everything is diagnosable.</td></tr>
+</table>
+
+<div class="warn"><b>The one rule:</b> never improvise a fix you can't verify. A wrong fix erodes more trust
+than a slow correct one. "Let me check exactly what happened and get back to you today" is always an acceptable answer.</div>
+</div>
+
+<!-- ============ SECTION 8 ============ -->
+<div class="section">
+<h2>8 · Message templates — copy-paste ready</h2>
+
+<h3>T1 — Welcome text (send within 1 hour of the yes)</h3>
+<div class="script">"Welcome aboard, [first name] — genuinely glad to have [Business Name] as a founding shop. Here's what happens next: I need about 15 minutes of info from you, then we build and test everything within 1 business day. You change exactly one setting on your phone at the end, and you're live.
+1. Best cell for lead alerts? (the phone you actually carry)
+2. Best email for the weekly summary and your lead board link?
+3. What counts as an emergency for you — what should make us escalate immediately?
+4. Anything the system should NEVER say?
+5. Free estimates — and anything you always want mentioned?
+6. What areas do you serve?
+7. Send your logo if you want it on your board (optional).
+Terms recap as promised: [standard / founding terms here]."</div>
+
+<h3>T2 — Day-1 hypercare text</h3>
+<div class="script">"Saw your first conversations come through — looking good. [Tweaked X to sound more like you / everything sounds right]. You know where to find me."</div>
+
+<h3>T3 — Referral ask (the day they confirm the first caught job)</h3>
+<div class="script">"Love that it caught one for you. Quick ask — who's one other owner you know who's always slammed? I'll set them up on the same terms you got, and you get a free month for the intro. Even just a name and a number."</div>
+
+<h3>T4 — Guarantee-runway check-in (day 45, only if no booked job yet)</h3>
+<div class="script">"Checking in honestly — we're at day 45 and I want to make sure this thing earns its keep for you. I reviewed your conversations this morning: [what you found]. Here's what I think we should tune: [specific]. Anything on your end feel off?"</div>
+
+<h3>T5 — Per-customer master template (copy per customer into tracker)</h3>
+<div class="flow" style="font-family:monospace;font-size:8.5pt;white-space:pre-wrap">CUSTOMER: _______________  SLUG: _______________  CLOSE DATE: _______
+TERMS: standard / founding-deferred (#_ of 3)
+Owner cell: _______________  Email: _______________
+Number provisioned: _______________  Board link delivered: Y/N
+Emergencies defined as: _____________________________________________
+Never-say rules: ____________________________________________________
+Service area: _______________________________________________________
+Free estimates? ____  Always-mention: _______________________________
+<span class="cb">☐</span> provisioned  <span class="cb">☐</span> verified/A2P submitted  <span class="cb">☐</span> machine-tested
+<span class="cb">☐</span> rehearsal done  <span class="cb">☐</span> forwarding verified live  <span class="cb">☐</span> board on home screen
+<span class="cb">☐</span> day-1 text  <span class="cb">☐</span> day-3 check-in  <span class="cb">☐</span> day-7 summary  <span class="cb">☐</span> first booked job
+NOTES/TUNING LOG:</div>
+
+<h3>T6 — Call forwarding star codes (read aloud during rehearsal)</h3>
+<table>
+<tr><th>Situation</th><th>Code (AT&amp;T/T-Mobile families)</th><th>Verizon</th></tr>
+<tr><td>No answer</td><td>*61*[their new number]#</td><td>*71[their new number]</td></tr>
+<tr><td>Busy</td><td>*67*[their new number]#</td><td>*71 + *90 variants — confirm with carrier</td></tr>
+<tr><td>Unreachable</td><td>*62*[their new number]#</td><td>confirm with carrier</td></tr>
+</table>
+<p class="small">Confirm exact codes per their carrier during the call — they type them, done in 90 seconds.
+iPhone alternative: Settings → Apps → Phone → Call Forwarding (all calls — usually NOT what we want;
+conditional forwarding keeps their phone ringing first). Landlines: same star codes or carrier call.
+Google Voice/VOIP: forward in the provider dashboard.</p>
+
+<h3>T7 — Exit interview question (cancellation)</h3>
+<div class="script">"Totally understand — no hard feelings either way. One question that genuinely helps me: what's the one thing that didn't work the way you hoped? Honest answer is worth more to me than the save."</div>
+
+<div class="note" style="margin-top:24px"><b>Document control:</b> this playbook is the process. When reality and the document
+disagree, one of them is wrong — fix the document, not just the instance. Version 1.0, December 2026.</div>
+</div>
+
+</body>
+</html>
