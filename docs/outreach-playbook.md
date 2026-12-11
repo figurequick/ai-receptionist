@@ -22,7 +22,10 @@ what happens.** Nobody has to believe anything — they experience it in 30 seco
   beats 100 spammy ones — Jobber won with a handful of real conversations a week.
 - Goal of the first contact is never the sale. It's getting them to try the demo line.
   The demo does the selling; the follow-up does the closing.
-- First 10 customers: founding terms on the table — if price is the objection, flex.
+- **Founding terms, first 3 customers only: setup fee FULLY DEFERRED — they pay $0 up
+  front. The $1,000 setup and even the first $297 month only come due after the system
+  books their first job.** After customer 3, terms revert to standard. Never lead with
+  this — it's the close, deployed when interest is real but money is the hesitation.
   Proof is worth more than revenue at this stage.
 
 ## Cold call script v2 — built backwards from the one moment that sells
@@ -77,10 +80,18 @@ deploy the closer — the personalized demo:
 catch a lead is a completely different feeling than watching a stranger's company do it —
 this is the moment most yeses happen.)*
 
-Then close:
+Then close — standard first:
 > "That's your business now, answering every call you can't — with your name on it.
 > Founding shops pay 297 flat, no contract — and if it doesn't book you a job in 60 days
 > the setup fee comes back, so you literally cannot lose money on it. Want me to set yours up?"
+
+**If money is the hesitation — deploy the founding close (first 3 customers only):**
+> "Tell you what — you're exactly the shop I want proving this thing. Here's what I'll do
+> for the first three shops only: you pay nothing up front. No setup fee, no first month —
+> nothing comes due until it books you your first job. Once you've seen a job land on the
+> board that you would have lost, then we talk about the invoice. Deal?"
+*(They cannot lose. There is no rational objection left — the only possible answer to a
+no is "I don't believe you," and the guarantee + deferred terms cover that too.)*
 
 And the line that keeps working after you hang up:
 > "One more thing — text it tonight at 2 AM. It answers. That's the whole point."
