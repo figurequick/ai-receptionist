@@ -17,9 +17,17 @@ what happens.** Nobody has to believe anything — they experience it in 30 seco
 
 ## Rules of the game
 
-- These are calls and one-to-one texts from Jacob's personal phone, never automated bulk SMS.
-  B2B or not, bulk cold texting burns the number and the brand. 5–10 personal outreaches a day
-  beats 100 spammy ones — Jobber won with a handful of real conversations a week.
+- **All outreach runs through the dedicated line: (318) 515-8267 — never Jacob's personal cell.**
+  Cold calls and texts to strangers get numbers flagged; once a number shows "Scam Likely" or
+  its texts stop delivering, it's nearly unrecoverable — and if that's your personal number it's
+  a life problem, not just a business problem. The 318 number is a local Monroe-area line:
+  inbound calls to it forward straight to Jacob's cell, inbound texts get forwarded to his
+  email and phone within seconds, so nothing is ever missed. It costs ~$2/month of insurance
+  on the entire customer-acquisition engine.
+- Volume discipline is what keeps the number clean: max ~20-25 cold calls and ~10 one-to-one
+  texts per day, never automated bulk SMS. 5–10 personal outreaches a day beats 100 spammy
+  ones — Jobber won with a handful of real conversations a week. Vary the text wording slightly
+  every few messages — identical repeated texts are what carrier filters key on.
 - Goal of the first contact is never the sale. It's getting them to try the demo line.
   The demo does the selling; the follow-up does the closing.
 - **Founding terms, first 3 customers only: setup fee FULLY DEFERRED — they pay $0 up
@@ -113,6 +121,33 @@ And the line that keeps working after you hang up:
   contractor, it's public info. I'm local, not a call center — it's just me."
 - **"Not interested."** → Polite exit that plants the seed: "No problem — the number's in
   your texts anyway. If a week ever gets away from you, try it then. Good luck out there, [name]."
+
+## The displacement pitch — shops already paying for an answering service
+
+Counterintuitive but true: **a contractor already paying $200-400/month for Ruby, PATLive,
+or a call center is the hottest prospect alive.** Proven budget, proven awareness that
+missed calls cost money — zero market education needed. The pitch is pure arithmetic:
+
+> "Can I ask what you're paying for the answering service? ... Right — and here's the
+> difference. They take a message. Mine qualifies the job, gets the details, and texts
+> them back in under a minute so they don't call your competitor while someone's writing
+> down their name. Yours is a note-taker; this is the person who saves the job. And it's
+> flat-rate — no per-minute or per-call charges that spike in your busy season. Don't
+> take my word for it — text this number right now and watch it work. Then compare what
+> you just saw to what your message service actually does for you."
+
+Key facts to use honestly: answering services mostly take messages (the customer still
+waits for a callback — and meanwhile often dials the next shop); they charge per minute
+or per call, so cost scales UP exactly when business is best; their staff follows a
+generic script for dozens of industries. Ours texts back inside a minute, qualifies in
+the trade's own language, and costs the same in a slammed month as a slow one.
+Don't trash their vendor — the comparison does the work.
+
+Same logic for the GoHighLevel DIY crowd: they're paying ~$100+/month for a platform
+they mostly use just for missed-call-text-back, and they had to build and maintain it
+themselves. Pitch: "You know the value already — you built it yourself. Mine's smarter
+(it actually qualifies the job, not just 'sorry we missed you'), it's flat-rate, and
+you never touch a workflow builder again. Try the demo."
 
 ### The gatekeeper path (office manager / spouse answers)
 

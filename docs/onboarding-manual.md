@@ -110,6 +110,20 @@ Script for the call:
 
 ## PHASE 4 — Steady state (week 2+)
 
+- **The referral machine — systematized, never hoped for.** Contractors talk to each other
+  constantly, and a caught-lead story is the most naturally shareable thing in the trade —
+  but referrals never happen by accident. The exact moment: **the first time a customer
+  confirms the system caught a real job** (usually inside week 1-2). That's the emotional
+  peak — send this text the same day:
+  > "Love that it caught one for you. Quick ask — who's one other owner you know who's
+  > always slammed? I'll set them up on the same terms you got, and you get a free month
+  > for the intro. Even just a name and a number."
+  Rules: ask ONCE per customer at the moment of maximum proof, never nag. A customer who
+  doesn't respond in 3 days gets zero follow-up on it — the ask must never cost goodwill.
+  Log every referral in the outreach CSV as its own source; referred owners close at
+  multiples of the cold-call rate, so even one per customer halves acquisition cost forever.
+  If a referral converts: confirm the free month credit in writing the same day — the
+  reward must be instant and visible or the machine stops.
 - Weekly summary every Monday (automate later; manual is fine at <10 customers).
 - Monthly tune review: read 5 random transcripts per customer, tighten notes.
 - Guarantee tracking: day 45 check-in — if no booked job visible by day 45, escalate
