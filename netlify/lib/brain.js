@@ -69,18 +69,14 @@ async function think(client, convo, inboundBody) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: MODEL, max_tokens: 2000, temperature: 0, system: systemPrompt(client),
-        messages: [...merged, { role: 'assistant', content: '{' }]
-      })
+      body: JSON.stringify({ model: MODEL, max_tokens: 2000, system: systemPrompt(client), messages: merged })
     });
     if (!r.ok) {
       console.error('anthropic error', r.status, await r.text());
       return null;
     }
     const data = await r.json();
-    const raw = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
-    return '{' + raw; // re-attach the prefilled brace
+    return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
   };
 
   let text = await callOnce();

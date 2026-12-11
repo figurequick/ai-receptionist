@@ -4,7 +4,7 @@ import mail from '../lib/mail.js';
 const { enabled, send } = mail;
 
 export default async () => {
-  const token = process.env.NETLIFY_API_TOKEN, site = process.env.SITE_ID;
+  const token = process.env.NETLIFY_API_TOKEN, site = process.env.NETLIFY_SITE_ID || process.env.SITE_ID;
   if (!enabled() || !token || !site) { console.log('follow-ups not configured'); return new Response('off'); }
   const api = (p) => fetch(`https://api.netlify.com/api/v1/${p}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
   const forms = await api(`sites/${site}/forms`);

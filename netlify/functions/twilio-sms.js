@@ -74,9 +74,11 @@ exports.handler = async (event) => {
   }
   await saveConvo(client.id, from, convo);
 
-  // Qualified or handoff → alert owner immediately, by text first (owners are on jobs, not in email)
+  // Qualified or handoff → alert owner immediately, by text first (owners are on jobs, not in email).
+  // Each alert type fires ONCE per conversation — an emergency convo must not spam the owner every turn.
   const newlyQualified = brain.qualified && !convo.owner_alerted;
-  if ((newlyQualified || brain.handoff) && client.owner_phone) {
+  const newlyHandoff = brain.handoff && !convo.handoff_alerted;
+  if ((newlyQualified || newlyHandoff) && client.owner_phone) {
     try {
       const urg = convo.urgency === 'emergency' || brain.handoff ? 'URGENT lead' : 'New qualified lead';
       const line1 = `${urg} — ${convo.name || from}`;
@@ -85,7 +87,7 @@ exports.handler = async (event) => {
       await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}`);
     } catch (e) { console.error('owner sms alert failed', e); }
   }
-  if ((newlyQualified || brain.handoff) && mailEnabled() && client.owner_email) {
+  if ((newlyQualified || newlyHandoff) && mailEnabled() && client.owner_email) {
     const transcript = convo.messages.slice(-12).map(m => (m.direction === 'in' ? 'Customer: ' : 'You: ') + m.body).join('\n');
     await send({
       to: client.owner_email,
@@ -93,9 +95,11 @@ exports.handler = async (event) => {
       text: `${convo.summary || ''}\n\nCustomer: ${convo.name || ''} ${from}\nNeed: ${convo.service || 'unknown'}\nUrgency: ${convo.urgency || 'unknown'}\nArea: ${convo.address || 'not given yet'}\n\nRecent conversation:\n${transcript}\n\nReply by texting the customer back, or let the system keep going.`,
       replyTo: undefined
     });
-    convo.owner_alerted = true;
     await saveConvo(client.id, from, convo);
   }
+  // Mark alerts as sent regardless of channel success — better a missed duplicate than owner spam.
+  if (newlyQualified && !convo.owner_alerted) { convo.owner_alerted = true; await saveConvo(client.id, from, convo); }
+  if (newlyHandoff && !convo.handoff_alerted) { convo.handoff_alerted = true; await saveConvo(client.id, from, convo); }
 
   // Persist as a lead once qualified
   if (brain.qualified) {
