@@ -13,6 +13,19 @@ exports.handler = async (event) => {
   const body = (params.get('Body') || '').trim();
   const numMedia = parseInt(params.get('NumMedia') || '0', 10);
   const hasPhotos = numMedia > 0;
+  const messageSid = params.get('MessageSid') || '';
+
+  // Twilio retries webhooks that error or time out, re-delivering the same MessageSid.
+  // Without dedup a retry means the customer gets every reply twice.
+  if (messageSid) {
+    const seenKey = 'sms-seen/' + messageSid;
+    const { getJson, putJson } = require('../lib/store');
+    if (await getJson(seenKey, null)) {
+      console.log('duplicate delivery suppressed', messageSid);
+      return { statusCode: 200, body: 'duplicate' };
+    }
+    await putJson(seenKey, { at: new Date().toISOString() });
+  }
 
   const client = await getClientByNumber(toNumber);
   if (!client) { console.error('sms to unknown number', toNumber); return { statusCode: 200, body: 'ok' }; }
@@ -31,6 +44,18 @@ exports.handler = async (event) => {
     convo.status = 'closed';
     await saveConvo(client.id, from, convo);
     return { statusCode: 200, body: 'ok' };
+  }
+
+  // Strict consent posture: once a conversation is closed (STOP or natural end), the assistant
+  // stays silent even if the customer texts again — a closed door stays closed until the owner
+  // re-opens it manually. We still record the inbound so the owner sees it on the board.
+  if (convo.status === 'closed') {
+    if (!convo.closed_alerted && client.owner_phone) {
+      try { await sendSms(toNumber, client.owner_phone, `Opted-out customer texted again: ${from} — "${body.slice(0, 120)}". System is staying silent per compliance. Reply manually only if appropriate.`); } catch (e) { console.error(e); }
+      convo.closed_alerted = true;
+    }
+    await saveConvo(client.id, from, convo);
+    return { statusCode: 200, body: 'closed-silent' };
   }
 
   // Runaway/abuse guardrails: cap total AI replies per conversation and per-hour burst.
