@@ -1,0 +1,131 @@
+# How the System Works — Plain-Language Product Manual
+
+*Internal reference. Written so anyone — a future hire, a future you at 2 AM — can
+understand the whole machine in 15 minutes without reading code.*
+
+---
+
+## The big picture
+
+A customer calls a shop. Nobody answers. Our system catches that caller by text,
+talks to them like the shop's office would, sizes up the job, and hands the owner
+a ready-to-close lead. The owner never touches software beyond reading texts and
+looking at one web page.
+
+Five moving parts. That's all:
+
+1. **The phone numbers** (Twilio) — one per customer, plus our own lines
+2. **The webhooks** (Netlify functions) — little programs that fire when calls/texts arrive
+3. **The brain** (Anthropic AI) — writes the replies, judges urgency, decides when to alert
+4. **The memory** (Netlify blob store) — customer records, conversations, leads
+5. **The alerts** (Resend email + Twilio SMS) — how owners hear about leads
+
+---
+
+## What happens, step by step
+
+**Someone calls the shop's number and nobody picks up:**
+1. The call forwards to our Twilio number (the customer set this up once, at onboarding).
+2. Twilio fires the `twilio-voice` webhook.
+3. A natural woman's voice answers: thanks them, says we're texting right now.
+   She also offers: say one sentence about what's wrong, or press 1 in an emergency
+   to try the owner directly.
+4. At the same moment, the system texts the caller: the conversation starts.
+5. The owner gets an email: "Missed call answered — [number]."
+
+**Someone texts the number (or answers the text-back):**
+1. Twilio fires the `twilio-sms` webhook.
+2. We check the signature — only real Twilio traffic gets in. Fakes get a 403.
+3. We check for duplicates — if Twilio delivers the same text twice, we answer once.
+4. The brain reads the conversation so far and writes the next reply.
+   It also decides: what do they need? how urgent? do we know enough to alert the owner?
+5. The reply goes out by text. Everything is saved to memory.
+6. When the lead is qualified — we know what they need and where — the owner gets
+   ONE text and ONE email. Never more than once per lead.
+
+**Rules the machine always follows:**
+- STOP means stop. Forever. The assistant goes silent and stays silent.
+- After 40 AI replies in one conversation, or a rapid-fire burst, it steps out
+  and hands everything to the owner — protects against loops and runaway costs.
+- If the brain ever glitches, the customer gets a graceful human-sounding reply
+  and the owner is told to jump in. The customer never sees an error.
+- Each client only ever sees their own calls, texts, and leads. Numbers route
+  to the right shop automatically.
+
+---
+
+## The pieces in detail
+
+### Phone numbers (Twilio)
+- **Customer numbers**: one per shop, bought at onboarding, voice + SMS webhooks wired in.
+- **+1 (855) 679-5203**: the demo line. Pretend customer line for "Acadiana Plumbing & HVAC" —
+  the fictional company prospects test-drive.
+- **+1 (844) 335-1865**: our own sales line — sells Trade Toolsmith itself by text.
+- **+1 (318) 515-8267**: the outreach line. Cold-call follow-ups come here; inbound texts
+  forward to Jacob by email instantly, inbound calls ring his cell directly.
+
+### The brain
+- Model: Anthropic Claude (fast/cheap tier — plenty for texting).
+- Input: the shop's instructions (emergency definitions, never-say rules, service area)
+  plus the last 20 messages.
+- Output: strict JSON — the reply text plus what it learned (name, job, urgency, address,
+  whether to alert the owner).
+- Guardrails: replies capped at 2-3 short sentences. No invented prices. No invented
+  appointment times. Honest if asked directly whether it's a robot. Retries once on
+  any API or parse failure before falling back.
+
+### Memory
+Everything lives in one blob store:
+- `clients/` — one record per shop (name, owner contacts, their rules, their number)
+- `convos/` — every conversation, keyed by shop + customer phone
+- `leads/` — created when a conversation qualifies
+- `sms-seen/` — dedup markers so retries never double-reply
+- `pipeline/` — the outreach hit list
+
+### The board
+`board.html` + a token in the URL. No login — the link is the key. Shows the shop's
+leads, newest first, with full conversations. Jacob can regenerate a link anytime
+(old one dies instantly).
+
+### Money and marketing plumbing
+- `submission-created` — website form entries: instant text-back to the lead,
+  owner alert, Meta conversion event. Works even if email is down (stores everything).
+- `stripe-webhook` — payment events (paid, failed, canceled, disputed) email Jacob.
+  Signature-verified, duplicates ignored.
+- `followup-partials` — hourly job: someone started the form but didn't finish,
+  they get one gentle email nudge 60-120 minutes later. Once.
+- `outreach-sms` / `outreach-voice` — the outreach line's inbound handling above.
+- `pipeline` — the hit-list tracker API behind `pipeline.html`.
+- `client-admin` — protected admin API: onboard shops, backup/restore everything,
+  delete data.
+- `health` — uptime probe. UptimeRobot hits it; if it's not 200, we're down.
+
+---
+
+## What can go wrong and what happens
+
+| Problem | What the system does |
+|---|---|
+| Anthropic API down | Graceful fallback reply, owner told to jump in manually |
+| Twilio retries a webhook | Deduped — customer never gets double texts |
+| Customer says STOP | Immediate silence, permanent. Inbound still logged for the owner |
+| Troll/abuse/prompt injection | Deflects, exits gracefully, closes the conversation |
+| Runaway conversation | Cap kicks in, owner takes over |
+| Owner never acts on alerts | Nothing breaks — lead just sits on the board (this is a churn signal, watch for it) |
+| Email service down | Lead data is still stored; SMS alerts still attempt; nothing is lost |
+
+---
+
+## Cost shape (so nothing surprises you)
+
+Per conversation, roughly: a few cents of Twilio SMS + a few cents of AI.
+The caps and dedupes exist so no single weird conversation can ever cost real money.
+The Twilio usage trigger emails Jacob if daily spend crosses the threshold.
+
+---
+
+## Where the detailed test evidence lives
+
+`docs/qa-audit-plan.md` — every layer of this system with its test results.
+`docs/onboarding-manual.md` — the exact process for adding a new customer.
+`docs/owner-guide.md` — what customers receive.
