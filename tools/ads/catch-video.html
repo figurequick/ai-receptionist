@@ -35,7 +35,7 @@
   #msghead { background: #16232f; padding: 64px 30px 20px; border-bottom: 1px solid #243747; }
   #msghead .biz { color: #fff; font-size: 32px; font-weight: 700; }
   #msghead .num { color: #6d839b; font-size: 22px; margin-top: 4px; }
-  #thread { flex: 1; padding: 26px 24px; overflow: hidden; }
+  #thread { flex: 1; padding: 26px 24px 60px; overflow: hidden; scroll-behavior: smooth; }
   .bubble { max-width: 78%; padding: 17px 22px; border-radius: 24px; font-size: 27px; line-height: 1.35; margin-bottom: 16px; opacity: 0; transform: translateY(14px); transition: all .35s; clear: both; }
   .bubble.show { opacity: 1; transform: translateY(0); }
   .bubble.in { background: #263a4e; color: #fff; float: left; border-bottom-left-radius: 6px; }
@@ -119,14 +119,16 @@ function addBubble(cls, text, time) {
   d.className = 'bubble ' + cls;
   d.innerHTML = text + '<span class="time">' + time + '</span>';
   thread.appendChild(d);
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){ d.classList.add('show'); }); });
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ d.classList.add('show'); thread.scrollTop = thread.scrollHeight; }); });
+  setTimeout(function(){ thread.scrollTop = thread.scrollHeight; }, 400);
 }
 function addSys(text) {
   var d = document.createElement('div');
   d.className = 'sysline';
   d.textContent = text;
   thread.appendChild(d);
-  setTimeout(function(){ d.classList.add('show'); }, 30);
+  setTimeout(function(){ d.classList.add('show'); thread.scrollTop = thread.scrollHeight; }, 30);
+  setTimeout(function(){ thread.scrollTop = thread.scrollHeight; }, 400);
 }
 function typing(on) { document.getElementById('typing').classList.toggle('show', on); }
 
@@ -144,7 +146,7 @@ var T = [
   [17200,function(){ typing(true); }],
   [18700,function(){ typing(false); addBubble('out', 'Got it. And what\'s the address? I\'ll make sure a tech gets the details right now.', '9:50 PM'); }],
   [21000,function(){ addBubble('in', '1140 Pecan St, West Monroe', '9:50 PM'); }],
-  [22800,function(){ uncap(); cap('<span class="accent">Job qualified. 2 minutes.</span> Nobody lifted a finger.'); }],
+  [22800,function(){ uncap(); cap('<span class="accent">Job qualified.</span> Zero effort.'); }],
   [23500,function(){ typing(true); }],
   [24800,function(){ typing(false); addBubble('out', "You're all set, Jimmy — details are with the on-call tech now, and you'll hear back within the hour. Anything else tonight?", '9:51 PM'); }],
   [27500,function(){ addBubble('in', "No that's perfect, thank you so much", '9:51 PM'); }],
