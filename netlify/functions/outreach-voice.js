@@ -7,5 +7,7 @@ const OWNER_PHONE = process.env.OWNER_PHONE || '+13373290173';
 exports.handler = async () => ({
   statusCode: 200,
   headers: { 'Content-Type': 'text/xml' },
-  body: twiml(`<Dial callerId="${process.env.OUTREACH_NUMBER || ''}"><Number>${OWNER_PHONE}</Number></Dial>`)
+  // No callerId override: Twilio passes the original caller's number through,
+  // so Jacob sees who's actually calling, not the outreach line itself.
+  body: twiml(`<Dial><Number>${OWNER_PHONE}</Number></Dial>`)
 });
