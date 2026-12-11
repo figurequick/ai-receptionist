@@ -33,6 +33,29 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: 'ok' };
   }
 
+  // Runaway/abuse guardrails: cap total AI replies per conversation and per-hour burst.
+  // Beyond the cap the AI stops spending money and the owner takes over manually.
+  const AI_CAP = 40;
+  const aiReplies = convo.messages.filter(m => m.direction === 'out' && m.auto).length;
+  const tenMinAgo = Date.now() - 10 * 60 * 1000;
+  const recentInbound = convo.messages.filter(m => m.direction === 'in' && new Date(m.at).getTime() > tenMinAgo).length;
+  const runaway = recentInbound > 12;
+  if ((aiReplies >= AI_CAP || runaway) && !convo.cap_alerted) {
+    convo.cap_alerted = true;
+    convo.status = convo.status === 'active' ? 'active' : convo.status;
+    await sendSms(toNumber, from, "Thanks — I'm getting the owner to jump in personally here. He'll text you back himself very shortly.");
+    convo.messages.push({ direction: 'out', body: '[cap handoff message sent]', at: new Date().toISOString(), auto: true });
+    if (client.owner_phone) {
+      try { await sendSms(toNumber, client.owner_phone, `NEEDS YOU NOW — ${convo.name || from} has a long/rapid conversation the assistant stepped out of. Jump in personally: ${from}`); } catch (e) { console.error('cap owner alert failed', e); }
+    }
+    await saveConvo(client.id, from, convo);
+    return { statusCode: 200, body: 'capped' };
+  }
+  if (aiReplies >= AI_CAP || runaway) {
+    await saveConvo(client.id, from, convo);
+    return { statusCode: 200, body: 'capped-silent' };
+  }
+
   // Think
   const brain = await think(client, convo, hasPhotos ? body + '\n(customer attached ' + numMedia + ' photo(s))' : body);
 

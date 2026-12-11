@@ -1,0 +1,159 @@
+# Customer Onboarding Operations Manual — Trade Toolsmith
+
+Purpose: every customer gets an identical, professional, no-improvisation onboarding.
+Jacob executes the human steps; Devin executes the technical steps. Nothing is done
+from memory — this document IS the process. If a step is wrong or incomplete, fix the
+document, not just the instance.
+
+Time budget: ~15 minutes of the customer's time total. Everything else is ours.
+
+---
+
+## PHASE 0 — Sale closed (T-minus setup)
+
+Trigger: customer says yes (any terms — standard or founding-deferred).
+
+Within 1 hour of the yes, send this exact text/email (fill brackets):
+
+> Welcome aboard, [first name] — genuinely glad to have [Business Name] as a founding
+> shop. Here's what happens next: I need about 15 minutes of info from you (below),
+> then we build and test everything within 1 business day. You change exactly one
+> setting on your phone at the end, and you're live.
+>
+> 1. What's the best cell for lead alerts? (the phone you actually carry)
+> 2. Best email for the weekly summary and your lead board link?
+> 3. What counts as an emergency for you — what should make us escalate immediately?
+>    (examples: burst pipe / no heat / no AC in extreme weather / sewage / gas smell)
+> 4. Anything the system should NEVER say? (exact prices? specific services you don't do?)
+> 5. Do you offer free estimates — and is there anything you always want mentioned?
+> 6. What areas do you serve? (so it never books outside your range)
+> 7. Send me your logo if you want it on your lead board (optional).
+>
+> Terms recap, in writing as promised: [standard: $1,000 setup + $297/month, cancel
+> anytime, 60-day book-a-job-or-setup-fee-back guarantee] / [founding: nothing due
+> until your first booked job, then standard terms, same guarantee].
+
+Record in the CRM column of the outreach CSV: CLOSE DATE, TERMS TYPE, and the
+customer's answers when they arrive.
+
+---
+
+## PHASE 1 — Provisioning (Devin, same business day)
+
+Checklist — execute in order, check each box:
+
+- [ ] 1. Buy their number: Twilio console/API, local area code matching their service
+  area if available (customers trust local numbers). Toll-free fallback if no local inventory.
+- [ ] 2. **Immediately submit toll-free/local verification or A2P registration as
+  applicable** — do not skip or defer; this was our own launch blocker and costs days.
+  If toll-free: submit verification the same hour the number is bought.
+- [ ] 3. Create the client record (client-admin) with:
+  - id: lowercase-dash business slug (e.g. `boudreaux-plumbing`)
+  - business_name, trade, city exactly as the customer says them
+  - owner_first_name, owner_phone (their carried cell), owner_email
+  - twilio_number from step 1
+  - notes: their emergency definitions, never-say rules, estimate policy, service
+    area — written as explicit instructions, using their answers verbatim where possible
+  - voice_greeting: natural spoken version of their business name — test how unusual
+    names sound (respell phonetically if needed, e.g. "Boudreaux" → "Boo-dro")
+  - booking_url if they use one (most won't)
+- [ ] 4. Wire the number's voice + SMS webhooks to the functions (same as demo).
+- [ ] 5. Generate their board link (returned by client-admin) — verify it loads.
+- [ ] 6. Run the machine test: signed simulated inbound SMS → verify brain responds
+  in their voice, correct trade language, correct emergency behavior. Test one
+  emergency scenario and one routine scenario minimum.
+- [ ] 7. Run backup snapshot after provisioning (tools/backup.py).
+
+## PHASE 2 — Rehearsal with the customer (15-minute call, next business day)
+
+Script for the call:
+
+1. (2 min) "I'm going to call your new line right now and play a customer — watch what
+   happens." Perform a live test call + text exchange while they're on the phone.
+   They watch their own system work before it's even live. This is the moment
+   buyer's remorse dies — do not skip it.
+2. (3 min) Tune in real time: "Did anything sound off? Should it say that differently?"
+   Apply changes to notes immediately, retest one exchange.
+3. (5 min) The forwarding setup — the ONLY technical thing they ever do. Walk them
+   through it live on the call, step by step, for their exact phone type:
+   - iPhone: Settings → Apps → Phone → Call Forwarding — OR carrier conditional
+     forwarding codes (this is the correct method for missed-call-only forwarding):
+     *61*[their new number]# for no-answer, *67* for busy, *62* unreachable (AT&T/T-Mobile
+     families; Verizon: *71 no-answer). Confirm exact codes per their carrier during
+     the call — read them aloud, they type them, done in 90 seconds.
+   - Landline/business line: same star codes from the carrier, or we conference-call
+     the carrier with them if needed.
+   - Google Voice / VOIP shops: forward in the provider dashboard.
+4. (2 min) Live verification: they call their own business number from a second phone
+   (or you call it), don't answer — confirm forward fires, greeting plays, text arrives.
+   THIS IS THE GO/NO-GO MOMENT. Do not end the call without it passing.
+5. (2 min) Home-screen the board: open their board link on their phone → Add to Home
+   Screen → show them the icon. "That's your app."
+6. (1 min) Set expectations: "Leads alert you by text instantly. I personally review
+   your first week of conversations and tune anything that's off. You can text me
+   anytime — you will never file a ticket."
+
+## PHASE 3 — First week hypercare (the churn-prevention week)
+
+- Day 1 evening: check their first real interactions. If the AI said anything even
+  slightly off-brand, tune notes same-night. Text the owner ONE line: "saw your first
+  conversations come through — looking good / tweaked X to sound more like you."
+  Proactive contact on day 1 is worth more than any feature.
+- Day 3: short check-in text: "How's it feeling? Anything sound wrong?" — even if
+  everything is fine. Silence reads as indifference; attention reads as premium.
+- Day 7: first weekly summary (manual at this stage): number of missed calls caught,
+  conversations started, leads qualified, jobs they confirm booked. Ask the one
+  question that matters: "Has it caught anything yet that would have been lost?"
+  Their answer is either the retention lock or the earliest churn warning there is.
+- If ZERO real conversations in week 1: their forwarding is wrong or they get few
+  calls. Test-call their line yourself immediately; fix forwarding before anything else.
+
+## PHASE 4 — Steady state (week 2+)
+
+- Weekly summary every Monday (automate later; manual is fine at <10 customers).
+- Monthly tune review: read 5 random transcripts per customer, tighten notes.
+- Guarantee tracking: day 45 check-in — if no booked job visible by day 45, escalate
+  attention rather than waiting for day 60. The guarantee is a promise we intend
+  never to pay out — the fix is upstream attention, not refund processing.
+- Cancellation-save playbook: any cancel request → same-day personal call from Jacob.
+  "What's not working?" — fix the thing within 48h or let them go gracefully.
+  Graceful exits become referrals; trapped customers become enemies.
+
+## Billing operations
+
+- Standard: Stripe subscription created at signup; the payment link is sent after
+  rehearsal success for founding customers (they pay NOTHING before first booked job).
+- Founding-deferred: when the first job lands on the board and the customer confirms
+  it's real, send the payment link with a congratulations note — the ask is framed
+  as a celebration, not an invoice.
+- Failed payment: retry logic in Stripe + personal text at day 3, not a dunning robot.
+
+## Cancellation (hopefully never, but it's part of the manual)
+
+- Same-day: pause the subscription in Stripe, forward their number gracefully,
+  export their data (tools/backup.py) and offer it to them.
+- Ask the exit question and log the answer in the outreach CSV — every churn reason
+  is product gold.
+- Remove their client record only after 30 days (regret window).
+
+---
+
+## The master per-customer template (copy for each new customer)
+
+```
+CUSTOMER: _______________  SLUG: _______________  CLOSE DATE: _______
+TERMS: standard / founding-deferred (#_ of 3)
+Owner cell: _______________  Email: _______________
+Their number (provisioned): _______________  Board link delivered: Y/N
+Emergencies defined as: _____________________________________________
+Never-say rules: ____________________________________________________
+Service area: _______________________________________________________
+Free estimates? ____  Always-mention: _______________________________
+[ ] provisioned  [ ] verified/A2P submitted  [ ] machine-tested
+[ ] rehearsal call done  [ ] forwarding verified live  [ ] board on home screen
+[ ] day-1 text sent  [ ] day-3 check-in  [ ] day-7 summary  [ ] first booked job
+NOTES/TUNING LOG:
+```
+
+Print or copy this block per customer into the outreach CSV workbook. When every box
+is checked without a single improvised decision, the process is working.
