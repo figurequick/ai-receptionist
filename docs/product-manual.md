@@ -176,3 +176,15 @@ Audit of brain.js against model-reliability best practices — found two phantom
 **Version locking** — MODEL constant pinned with an explicit comment: never bump without running the 9-scenario demo-line regression against qa-audit-plan.md baselines. ANTHROPIC_MODEL env var can override for testing but production deploys carry the pin.
 
 Smoke test evidence (2026-12-12): live API call with emergency scenario returned correct schema, urgency=emergency, handoff=true, natural 164-char reply. The backoff path itself was validated live when the temperature-deprecated error fired all three attempts in sequence.
+
+## Backend resilience audit (added 2026-12-12)
+
+Load test results against the production blob store (30 concurrent conversation write+read cycles): zero failures, 6.1s wall for 30 parallel = ~204ms effective per cycle. Serverless functions scale horizontally by platform design; at realistic volume (single-digit concurrent conversations even at 10x projections) the backend is not the bottleneck — Anthropic API latency is, and it's degraded-safe.
+
+**Stateless**: inherent — every function is stateless, all state lives in Netlify Blobs. No session affinity exists to break.
+
+**Idempotent**: SMS webhook dedup by MessageSid, voice webhook dedup by CallSid. Repeated carrier events cannot create duplicate texts.
+
+**Race condition found and fixed**: concurrent webhook invocations on the SAME conversation (customer double-texting; voice+SMS arriving together) used blind last-write-wins PUTs — load-test probe confirmed lost updates. saveConvo now does merge-on-write: re-reads immediately before writing and unions messages, shrinks the race window from the full AI-think latency (seconds) to the blob roundtrip (~100ms). Verified: 3/3 realistic staggered collisions (400ms–1.5s) now preserve both messages. RESIDUAL EDGE CASE (documented, accepted): two invocations colliding inside the same ~100ms window can still lose one transcript line. Impact assessment: both customers still get correct replies in real time — the loss is one line of context in later turns, frequency rare (requires sub-100ms simultaneous delivery), cost of a distributed lock (blobs have no CAS — verified: onlyIfNew flag is silently ignored in blobs 10.7.13) exceeds the cost of the residual. Revisit if a real incident ever traces here.
+
+**Logging**: pipeline events log to Netlify function logs (per-invocation traces), conversations carry full message-level transcripts with timestamps and fallback flags (fallback:true, ai_degraded) — every degradation is visible in the conversation record itself. The reconcile cron is the cross-check layer.

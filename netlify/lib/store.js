@@ -56,8 +56,31 @@ const convoKey = (clientId, phone) => 'convos/' + clientId + '/' + encodeURIComp
 async function getConvo(clientId, phone) {
   return getJson(convoKey(clientId, phone), null);
 }
+// Merge-on-write: concurrent webhook invocations (a customer double-texting, or voice+SMS
+// arriving together) each read-modify-write the same conversation. A blind last-write-wins PUT
+// loses whichever message the other invocation appended — verified in load testing 2026-12-12.
+// Re-reading immediately before write and unioning messages shrinks the race window from the
+// full AI-think latency (seconds) to the blob roundtrip (~100ms). Message identity is
+// at+body+direction; scalar fields prefer the incoming version.
 async function saveConvo(clientId, phone, convo) {
   convo.updated_at = new Date().toISOString();
+  const existing = await getJson(convoKey(clientId, phone), null);
+  if (existing && Array.isArray(existing.messages) && Array.isArray(convo.messages)) {
+    const seen = new Set();
+    const union = [...existing.messages, ...convo.messages].filter(m => {
+      const k = (m.at || '') + '|' + (m.direction || '') + '|' + (m.body || '');
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    union.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+    convo.messages = union;
+    // alert flags must never regress — a lost true means the owner never got told
+    for (const f of ['owner_alerted', 'handoff_alerted', 'cap_alerted', 'closed_alerted', 'degrade_alerted']) {
+      if (existing[f] && !convo[f]) convo[f] = existing[f];
+    }
+    if (!convo.created_at && existing.created_at) convo.created_at = existing.created_at;
+  }
   await putJson(convoKey(clientId, phone), convo);
   const idxKey = 'convos-index/' + clientId;
   const idx = (await getJson(idxKey, {})) || {};
