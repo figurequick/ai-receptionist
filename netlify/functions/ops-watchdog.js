@@ -44,6 +44,10 @@ exports.handler = async () => {
     alerts.push(`${t.webhook_rejected} bad-signature webhook hits today — misconfiguration or probing; verify nothing legitimate is being rejected`);
   }
 
+  if (alerts.length) {
+    const { alert: recordAlert } = require('../lib/metrics');
+    for (const a of alerts) await recordAlert('warning', a);
+  }
   if (alerts.length && mailEnabled()) {
     await send({
       to: OWNER_ALERT_EMAIL,

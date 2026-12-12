@@ -31,6 +31,10 @@ exports.handler = async (event) => {
   }
 
   // Filtering-specific failures alert immediately — every minute of silent filtering is dead leads.
+  if ((status === 'undelivered' || status === 'failed') && ALERT_CODES[err]) {
+    const { alert: recordAlert } = require('../lib/metrics');
+    await recordAlert('critical', `Carrier filtering hit: ${err} (${ALERT_CODES[err]}) texting ${to}`);
+  }
   if ((status === 'undelivered' || status === 'failed') && ALERT_CODES[err] && mailEnabled()) {
     await send({
       to: OWNER_ALERT_EMAIL,
