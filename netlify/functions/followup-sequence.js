@@ -12,8 +12,8 @@
 //  - If the customer replies, the clock resets but the sequence position is kept
 //  - Once the owner acknowledges the lead, the engine stands down permanently
 //  - Anything ambiguous or handed off stays silent — the owner owns those
-import store from '../lib/store.js';
-import twilio from '../lib/twilio.js';
+const store = require('../lib/store.js');
+const twilio = require('../lib/twilio.js');
 
 const { listClients, listConvos, saveConvo } = store;
 const { sendSms } = twilio;
@@ -65,7 +65,7 @@ function followupText(convo, client, n) {
   return `Hi${name} — last note from ${biz}. If the timing wasn't right, no worries at all. If you still need help, just reply and we'll jump on it.`;
 }
 
-export default async () => {
+async function run() {
   // heartbeat before anything else — proof of scheduler execution even in quiet hours
   try {
     const { getJson, putJson } = store;
@@ -118,4 +118,7 @@ export default async () => {
   return new Response(JSON.stringify({ sent, held, skipped, report }));
 };
 
-export const config = { schedule: '*/30 * * * *' };
+// v1 classic format — required because Netlify cannot execute streaming-mode
+// (v2) functions on a schedule; v1 handlers run in buffered mode.
+exports.handler = run;
+exports.config = { schedule: '*/30 * * * *' };

@@ -1,10 +1,10 @@
 // Every 15 minutes: if an owner hasn't acknowledged a qualified lead within 15 minutes,
 // nudge them again. The lead is perishable — this is the retention system's core loop.
 // Max 2 nudges per lead, only within 3 hours of qualifying (after that it's cold anyway).
-import store from '../lib/store.js';
-import mail from '../lib/mail.js';
-import twilio from '../lib/twilio.js';
-import links from '../lib/links.js';
+const store = require('../lib/store.js');
+const mail = require('../lib/mail.js');
+const twilio = require('../lib/twilio.js');
+const links = require('../lib/links.js');
 
 const { listClients, listConvos, saveConvo, getJson, putJson } = store;
 const { send, enabled: mailEnabled } = mail;
@@ -14,7 +14,7 @@ const MIN15 = 15 * 60e3;
 const MAX_AGE = 3 * 3600e3;
 const MAX_NUDGES = 2;
 
-export default async () => {
+async function run() {
   try {
     const beats = (await getJson('system/cron-heartbeats', {})) || {};
     beats['owner-nudge'] = new Date().toISOString();
@@ -60,4 +60,7 @@ export default async () => {
   return new Response(`nudged ${nudged}`);
 };
 
-export const config = { schedule: '*/15 * * * *' };
+// v1 classic format — required because Netlify cannot execute streaming-mode
+// (v2) functions on a schedule; v1 handlers run in buffered mode.
+exports.handler = run;
+exports.config = { schedule: '*/15 * * * *' };

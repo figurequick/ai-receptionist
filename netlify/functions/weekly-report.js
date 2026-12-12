@@ -1,9 +1,9 @@
 // Monday mornings: every active customer gets a plain-language report of what the
 // system caught for them last week. This is the proof-of-value artifact — renewal
 // insurance in writing — plus one-tap outcome links that feed the numbers.
-import store from '../lib/store.js';
-import mail from '../lib/mail.js';
-import links from '../lib/links.js';
+const store = require('../lib/store.js');
+const mail = require('../lib/mail.js');
+const links = require('../lib/links.js');
 
 const { listClients, listConvos, getJson, putJson } = store;
 const { send, enabled } = mail;
@@ -16,7 +16,7 @@ const fmtPhone = (p) => {
   return n.length === 10 ? `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}` : p;
 };
 
-export default async () => {
+async function run() {
   try {
     const beats = (await getJson('system/cron-heartbeats', {})) || {};
     beats['weekly-report'] = new Date().toISOString();
@@ -94,4 +94,8 @@ export default async () => {
 };
 
 // Monday 7am Central (13:00 UTC in winter)
-export const config = { schedule: '0 13 * * 1' };
+
+// v1 classic format — required because Netlify cannot execute streaming-mode
+// (v2) functions on a schedule; v1 handlers run in buffered mode.
+exports.handler = run;
+exports.config = { schedule: '0 13 * * 1' };
