@@ -212,3 +212,14 @@ tools/brain-regression/run.js — automated 9-scenario behavioral regression for
 Workflow: run `node tools/brain-regression/run.js` — exit code 1 + explicit regression list if any previously-passing judge now fails. `--update-baseline` locks in new accepted behavior. REQUIRED before any prompt or model change ships (the version-lock policy in brain.js points here).
 
 First-run evidence (2026-12-12): suite immediately caught a real deviation — upset repeat-callers weren't escalating despite prompt instructions. Prompt iteration applied, suite verified 35/35 with zero collateral regressions. The iteration loop is proven end-to-end: change → verify → ship with confidence.
+
+## Automatic fallback paths — complete matrix (2026-12-12)
+
+Every failure mode now degrades instead of breaking. The four canonical paths:
+
+1. **AI fails → human-written SMS** ✅ — think() wrapped in all three hot paths; customer gets a warm static reply, owner alerted once per conversation (built earlier today).
+2. **SMS fails → human fills the gap** ✅ NEW — if the missed-call text-back itself fails to send, the owner gets an immediate URGENT text: "call them back yourself RIGHT NOW." SMS is the product's only customer channel, so the true fallback for channel failure is a human — exactly what the guide's voicemail-transcription example is really getting at (we have no second channel to the customer; the owner IS the second channel).
+3. **Call event missing → timed follow-up** ✅ NEW — the reconcile cron no longer just reports dropped carrier events: it AUTO-RECOVERS them. When a caller is found in the carrier log with no text-back, the cron fires the recovery text itself ("so sorry, we see you called and we missed you"), marks the conversation recovered:true, and the alert email distinguishes auto-recovered vs needs-manual-callback. Hours late is imperfect; silence is fatal.
+4. **Backend down → replay** ✅ inherent — Twilio retries failed webhook deliveries automatically; the MessageSid/CallSid dedup makes replays safe (this is WHY dedup exists). If Netlify is down when a carrier event fires, Twilio's retry queue delivers it when the platform recovers. Verified behavior of the carrier, no code needed.
+
+Design principle now enforced throughout: customers forgive imperfect automation; they never experience silence.

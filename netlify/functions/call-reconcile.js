@@ -5,7 +5,8 @@
 // inbound calls per client number straight from the Twilio call log (the carrier-side truth),
 // and compares each caller against our conversations. Any caller with no text-back recorded
 // is a dropped event: we alert Jacob with the details so the customer can be recovered manually.
-const { listClients, listConvos } = require('../lib/store');
+const { listClients, listConvos, getConvo } = require('../lib/store');
+const { sendSms } = require('../lib/twilio');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
@@ -63,12 +64,32 @@ exports.handler = async () => {
       // Owner's own phone and system test numbers aren't leads — skip if it matches the owner.
       if (client.owner_phone && normalize(client.owner_phone) === callerNorm) continue;
       if (!engaged.has(callerNorm)) {
+        // AUTO-RECOVERY: the timed follow-up path. A dropped carrier event means this caller
+        // has heard nothing since they called. Fire the text-back now — hours late is imperfect,
+        // silence is fatal. Skip demo clients (nobody real to recover) and mark the recovery
+        // in the conversation so the owner sees what happened.
+        let recovered = false;
+        if (!client.demo && call.status === 'no-answer' || (!client.demo && call.status === 'completed') || (!client.demo && call.status === 'busy')) {
+          try {
+            const recoveryText = `Hi, this is ${client.business_name} — so sorry, we see you called and we missed you! What can we help you with?`;
+            const r = await sendSms(number, call.from, recoveryText);
+            if (r && r.ok) {
+              recovered = true;
+              const convo = (await getConvo(client.id, call.from)) ||
+                { client_id: client.id, customer_phone: call.from, channel: 'sms', status: 'active', messages: [], created_at: new Date().toISOString() };
+              convo.messages.push({ direction: 'out', body: recoveryText, at: new Date().toISOString(), auto: true, recovered: true });
+              const { saveConvo } = require('../lib/store');
+              await saveConvo(client.id, call.from, convo);
+            }
+          } catch (e) { console.error('auto-recovery failed for', call.from, e); }
+        }
         gaps.push({
           business: client.business_name || client.id,
           number, caller: call.from,
           at: call.start_time,
           duration: call.duration,
-          status: call.status
+          status: call.status,
+          recovered
         });
       }
     }
@@ -76,7 +97,7 @@ exports.handler = async () => {
 
   if (gaps.length && mailEnabled()) {
     const lines = gaps.map(g =>
-      `• ${g.caller} called ${g.business} (${g.number}) at ${g.at} — call status ${g.status}, ${g.duration}s — NO text-back on record`
+      `• ${g.caller} called ${g.business} (${g.number}) at ${g.at} — ${g.recovered ? 'AUTO-RECOVERED: late text-back sent by reconcile' : 'NOT RECOVERED — needs manual callback NOW'}`
     ).join('\n');
     await send({
       to: OWNER_ALERT_EMAIL,

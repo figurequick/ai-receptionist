@@ -53,7 +53,17 @@ exports.handler = async (event) => {
       console.error('voice think() failed, using fallback opener', e);
       firstText = `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
     }
-    await sendSms(toNumber, caller, firstText);
+    // If the text-back itself fails to send, the customer is heading toward silence —
+    // the one unforgivable outcome. Escalate straight to the owner so a HUMAN fills the gap.
+    let sent = { ok: false };
+    try { sent = await sendSms(toNumber, caller, firstText); } catch (e) { console.error('voice text-back threw', e); }
+    if (!sent || sent.ok === false) {
+      console.error('TEXT-BACK FAILED for caller', caller);
+      try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
+      if (client.owner_phone) {
+        try { await sendSms(toNumber, client.owner_phone, `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`) ; } catch (e) { console.error('owner escalation also failed', e); }
+      }
+    }
     convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true });
     await saveConvo(client.id, caller, convo);
 
