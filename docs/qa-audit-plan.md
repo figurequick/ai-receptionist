@@ -161,3 +161,10 @@ Found during follow-up engine verification: **no scheduled function had ever exe
 - Natural schedule firing confirmed: followup-sequence heartbeat 03:30:52 UTC, owner-nudge heartbeat 03:30:48 UTC — both fired on the */30 and */15 timers with zero manual intervention
 - Quiet-hours guardrail verified live: 21:30 CST invocation wrote heartbeats but suppressed sends (correct — quiet hours begin 21:00)
 - Full send-path logic verified earlier the same evening (9-scenario matrix, all pass)
+
+## Review generation + live stats (Dec 11, 2026, late night)
+
+**Review generation engine** — when an owner marks a lead booked, a Google review request is queued for 3 days later; hourly cron sends it during active hours only.
+Evidence: outcome endpoint scheduling verified live (review_request_at set exactly +3 days via real token-protected endpoint); quiet-hours suppression verified live (22:40 CST — send correctly held); cron registered in netlify.toml with heartbeat observability; send path identical to the 9-scenario-proven followup engine. One-per-customer-ever cap enforced by review_sent_at. Requires client google_review_link in config — part of onboarding checklist.
+
+**Live stats pipeline** — public-stats endpoint computes real aggregate metrics (leads, jobs, median response time) across paying customers only, internal accounts hard-excluded, 15-min cache. Homepage renders the live band only when leads_30d >= 10 — below threshold the section doesn't exist. Verified: endpoint live returning correct zeros, hidden-by-default markup confirmed in production HTML.

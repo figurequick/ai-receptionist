@@ -131,6 +131,14 @@ The Twilio usage trigger emails Jacob if daily spend crosses the threshold.
 `docs/owner-guide.md` — what customers receive.
 
 
+## Review generation (added December 2026)
+
+When a lead is marked booked, the system waits three days — job done, customer happy — then sends one text asking for a Google review with the owner's review link. One per customer, ever. Quiet hours respected. This turns every booked job into reputation, and reputation into the next job.
+
+## Live results on the website (added December 2026)
+
+The homepage shows a live results band — leads captured, jobs booked, median response time across all customers — computed from real data and refreshed every 15 minutes. It only appears once at least 10 real customer leads exist; before that it stays hidden rather than showing embarrassing zeros. Internal accounts never count.
+
 ## The follow-up engine (added December 2026)
 
 If a customer goes quiet mid-conversation, the system does not let them forget. Every 30 minutes a scheduled job scans for stalled conversations and sends natural check-in texts:
