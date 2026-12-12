@@ -149,3 +149,15 @@ Additional verification: quiet-hours calculation correct for America/Chicago (te
 - **Tier 2a: AI-written follow-ups** — brain-generated per-touch messages in full conversation context, with template fallback on parse failure. Build when message volume justifies it.
 - **Tier 2b: Response-window optimization** — send touches at proven reply times (late morning, early evening) instead of pure elapsed time. Needs volume to measure.
 - **Tier 3: Per-client performance learning** — which touches produce replies per trade; requires months of outcome data (tracking infrastructure already live).
+
+## Cron execution root-cause fix (Dec 11, 2026, late evening)
+
+Found during follow-up engine verification: **no scheduled function had ever executed** — all v2 `.mjs` crons deployed in streaming invocation mode (`im: stream`), which Netlify cannot run on a schedule. Affected: owner-nudge, weekly-report, followup-partials, followup-sequence.
+
+**Fix**: converted all four to classic buffered handlers, schedules declared in netlify.toml.
+
+**Evidence**:
+- Invocation mode in production changed `stream → buffered` for all four crons (Netlify API, deploy 03:21:54 UTC)
+- Natural schedule firing confirmed: followup-sequence heartbeat 03:30:52 UTC, owner-nudge heartbeat 03:30:48 UTC — both fired on the */30 and */15 timers with zero manual intervention
+- Quiet-hours guardrail verified live: 21:30 CST invocation wrote heartbeats but suppressed sends (correct — quiet hours begin 21:00)
+- Full send-path logic verified earlier the same evening (9-scenario matrix, all pass)
