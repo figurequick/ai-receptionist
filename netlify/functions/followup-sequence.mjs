@@ -6,6 +6,7 @@
 //  - Never follow up a closed, booked, or outcome-marked conversation
 //  - Never follow up someone who has not replied at least once (no cold pestering)
 //  - Never more than 3 follow-ups per conversation, ever
+//  - Timing adapts to urgency: emergencies compress to +30min/+6h/+24h, flexible jobs relax
 //  - Quiet hours 9pm-8am America/Chicago: due follow-ups wait for morning
 //  - Every touch is one short human-sounding text, personalized with what they needed
 //  - If the customer replies, the clock resets but the sequence position is kept
@@ -18,8 +19,15 @@ const { listClients, listConvos, saveConvo } = store;
 const { sendSms } = twilio;
 
 const HOUR = 3600e3;
-const TOUCHES = [2 * HOUR, 24 * HOUR, 72 * HOUR];
-const MAX_TOUCHES = TOUCHES.length;
+// Timing adapts to urgency: an emergency gone quiet compresses (someone in trouble
+// gets a fast check-in), routine quote conversations breathe a little longer.
+const TOUCHES_BY_URGENCY = {
+  emergency: [0.5 * HOUR, 6 * HOUR, 24 * HOUR],
+  soon:      [2 * HOUR,   24 * HOUR, 72 * HOUR],
+  flexible:  [4 * HOUR,   48 * HOUR, 96 * HOUR],
+};
+const DEFAULT_TOUCHES = TOUCHES_BY_URGENCY.soon;
+const MAX_TOUCHES = 3;
 
 // Central time quiet hours, independent of server timezone.
 function centralHour() {
@@ -76,6 +84,7 @@ export default async () => {
 
       const n = convo.followup_count || 0;
       if (n >= MAX_TOUCHES) { skipped++; continue; }
+      const TOUCHES = TOUCHES_BY_URGENCY[convo.urgency] || DEFAULT_TOUCHES;
 
       // timing: due when last activity is older than the nth touch threshold,
       // measured from the customer's last inbound OR the previous follow-up, whichever is newer
