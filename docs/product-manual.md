@@ -223,3 +223,16 @@ Every failure mode now degrades instead of breaking. The four canonical paths:
 4. **Backend down → replay** ✅ inherent — Twilio retries failed webhook deliveries automatically; the MessageSid/CallSid dedup makes replays safe (this is WHY dedup exists). If Netlify is down when a carrier event fires, Twilio's retry queue delivers it when the platform recovers. Verified behavior of the carrier, no code needed.
 
 Design principle now enforced throughout: customers forgive imperfect automation; they never experience silence.
+
+## Chaos testing (added 2026-12-12)
+
+tools/brain-regression/chaos-test.js — intentional failure injection against the REAL handlers. "If you haven't tested it breaking, you haven't tested it." 11/11 checks passing:
+
+1. **AI downtime** (invalid key injected): think() returns the fallback object, never throws; customer-sendable reply carries the business name (fixed during this test — original fallback dropped it); handoff flag set so owner is pulled in.
+2. **Duplicate webhooks**: same MessageSid twice — both invocations complete without crash, second suppressed.
+3. **Blob/store failure**: getJson degrades to fallback values instead of throwing.
+4. **Slow responses**: AI roundtrip measured inside Twilio's webhook timeout budget.
+5. **Malformed inputs**: empty strings, emoji-only, 4000-char payloads, injection attempts — handler survives all.
+6. **High-volume spike**: 20 concurrent webhook invocations, zero crashes, zero 5xx.
+
+Test data hygiene: harness convos (+1555xxxx numbers) cleaned from the store after the run.
