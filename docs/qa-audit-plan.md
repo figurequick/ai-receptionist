@@ -143,3 +143,9 @@ Live end-to-end verification against production state. Nine seeded conversation 
 | 9 | Unqualified but engaged, stalled 3.5h | Touch 1 fires | **PASS** |
 
 Additional verification: quiet-hours calculation correct for America/Chicago (tested 19:xx active, logic blocks 21:00-08:00); cron endpoint registered and schedule-protected in production (direct hits return 403 as designed); all test data cleaned after verification. Message content verified: customer first name, business name, and service context all personalized correctly per touch number.
+
+## Backlog — follow-up engine future tiers
+
+- **Tier 2a: AI-written follow-ups** — brain-generated per-touch messages in full conversation context, with template fallback on parse failure. Build when message volume justifies it.
+- **Tier 2b: Response-window optimization** — send touches at proven reply times (late morning, early evening) instead of pure elapsed time. Needs volume to measure.
+- **Tier 3: Per-client performance learning** — which touches produce replies per trade; requires months of outcome data (tracking infrastructure already live).
