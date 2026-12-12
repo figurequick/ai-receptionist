@@ -58,3 +58,26 @@ Meta video id 2356484558468634 (v3, RESHOOT take IMG_0017 — proper lighting, f
 | TT cold 5 - founder video | 120248933111990108 | cold adset, mm=guarantee |
 | TT RT 4 - founder video | 120248933112690108 | RT adset, mm=guarantee |
 Edit notes: single continuous take for authenticity, biggest pause tightened, graded (highlight compression + skin warmth), loudnorm -14 LUFS, 2-3 word burned captions, b-roll proof cutaway while voice continues.
+
+## v3 founder-ad campaign build (2026-12-12)
+
+New produced creative package (karaoke captions, cold-open demo-first structure, music bed, notification SFX, end card):
+- Meta video 1197273886053113 — 63s variant A (self-frame hook "WHEN YOU CAN'T ANSWER, THIS HAPPENS INSTEAD")
+- Meta video 1721377629608681 — 63s variant B (competitor hook "YOUR COMPETITOR ANSWERED THIS CALL")
+- Meta video 1156689423738986 — 28.8s cutdown
+- Cover image hash 53e85921748fe468a1edd0b253f13117 — custom thumbnail (founder-ad-cover.jpg) used on all video ads
+
+New ads (all ACTIVE at ad level; campaigns still PAUSED — Jacob activates):
+- Cold adset: 120248945096790108 (63s hookA, mm=guarantee), 120248945096990108 (63s hookB, mm=guarantee), 120248945097230108 (30s cutdown, mm=demo)
+- RT adset: 120248945097600108 (30s cutdown), 120248945098010108 (63s full)
+- Hook A/B: variants A and B in same cold adset — Meta allocates to winner. utm_content=founder63a/founder63b/founder30/rt30/rt63.
+- All prior ads (v1/v2 statics, old founder/catch videos) remain individually PAUSED: activation of either campaign runs ONLY the v3 creative. To add static-image variety later, unpause selectively.
+
+Structural changes:
+- Cold adset now EXCLUDES the RT audience (TT – All website visitors 180d) so cold budget never buys warm impressions.
+- Copy rewritten: cold primary text mirrors the video script verbatim-narrative (consistency between ad copy and video); RT copy is deferral/guarantee-led for warm objections.
+- Both adsets: OUTCOME_LEADS, OFFSITE_CONVERSIONS, pixel 1443347537882599, Lead event. Advantage+ audience on.
+
+Known remaining item: video-viewer engagement custom audience (25%+, 30d) cannot be created via API on this app version (error 1870049 — legacy format also rejected). Create manually in Ads Manager > Audiences > Video engagement if a video-engager retargeting pool is wanted; audience then slots into the RT adset custom_audiences list.
+
+Activation sequence (Jacob): 1) flip cold campaign ACTIVE, 2) flip RT campaign ACTIVE once the visitor audience has fresh traffic (it needs recent pixel fires to deliver), 3) watch frequency on RT — cap mentally at ~4/wk; if higher, trim budget.
