@@ -188,3 +188,15 @@ Load test results against the production blob store (30 concurrent conversation 
 **Race condition found and fixed**: concurrent webhook invocations on the SAME conversation (customer double-texting; voice+SMS arriving together) used blind last-write-wins PUTs — load-test probe confirmed lost updates. saveConvo now does merge-on-write: re-reads immediately before writing and unions messages, shrinks the race window from the full AI-think latency (seconds) to the blob roundtrip (~100ms). Verified: 3/3 realistic staggered collisions (400ms–1.5s) now preserve both messages. RESIDUAL EDGE CASE (documented, accepted): two invocations colliding inside the same ~100ms window can still lose one transcript line. Impact assessment: both customers still get correct replies in real time — the loss is one line of context in later turns, frequency rare (requires sub-100ms simultaneous delivery), cost of a distributed lock (blobs have no CAS — verified: onlyIfNew flag is silently ignored in blobs 10.7.13) exceeds the cost of the residual. Revisit if a real incident ever traces here.
 
 **Logging**: pipeline events log to Netlify function logs (per-invocation traces), conversations carry full message-level transcripts with timestamps and fallback flags (fallback:true, ai_degraded) — every degradation is visible in the conversation record itself. The reconcile cron is the cross-check layer.
+
+## Monitoring & alerting (added 2026-12-12)
+
+**Live dashboard**: https://tradetoolsmith.com/.netlify/functions/monitor — auto-refreshing 7-day table: call events, SMS in/out, failure rates, AI call count, error %, avg latency, degraded events, rejected webhooks. Counts only, no customer data.
+
+**Metrics pipeline** (netlify/lib/metrics.js): fire-and-forget counters in daily blob buckets. Hard rule enforced in code: instrumentation can never throw into the hot path — a lost data point never costs a customer reply. Counters have the documented blob race (approximate counts) — acceptable for rate-based alerting.
+
+**Instrumented**: sendSms API success/fail (delivery proxy — true carrier delivery receipts are a Twilio status-callback feature, documented future upgrade), brain latency + error on all three exit paths, inbound SMS/voice event counts, bad-signature webhook rejections, degraded fallbacks.
+
+**ops-watchdog cron** (hourly) alerts by email on: SMS failure rate >10% (volume ≥5), AI error rate >25%, avg AI latency >8s, event-drop detection (zero inbound events after 1pm CT weekday while yesterday had 3+, paying clients only — the carrier-silence canary), webhook rejection spike >5/day.
+
+**Queue backlog**: no-op by architecture — there is no queue. Webhooks process synchronously inside Twilio's timeout budget; the 30-concurrent load test showed no bottleneck. If a queue is ever introduced, backlog alerting belongs in the watchdog.
