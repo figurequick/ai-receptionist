@@ -6,7 +6,7 @@ import mail from '../lib/mail.js';
 import twilio from '../lib/twilio.js';
 import links from '../lib/links.js';
 
-const { listClients, listConvos, saveConvo } = store;
+const { listClients, listConvos, saveConvo, getJson, putJson } = store;
 const { send, enabled: mailEnabled } = mail;
 const { sendSms } = twilio;
 
@@ -15,6 +15,11 @@ const MAX_AGE = 3 * 3600e3;
 const MAX_NUDGES = 2;
 
 export default async () => {
+  try {
+    const beats = (await getJson('system/cron-heartbeats', {})) || {};
+    beats['owner-nudge'] = new Date().toISOString();
+    await putJson('system/cron-heartbeats', beats);
+  } catch (e) {}
   const clients = await listClients();
   let nudged = 0;
   for (const client of clients) {

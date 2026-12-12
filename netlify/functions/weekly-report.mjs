@@ -5,7 +5,7 @@ import store from '../lib/store.js';
 import mail from '../lib/mail.js';
 import links from '../lib/links.js';
 
-const { listClients, listConvos, getJson } = store;
+const { listClients, listConvos, getJson, putJson } = store;
 const { send, enabled } = mail;
 
 const WEEK = 7 * 24 * 3600e3;
@@ -17,6 +17,11 @@ const fmtPhone = (p) => {
 };
 
 export default async () => {
+  try {
+    const beats = (await getJson('system/cron-heartbeats', {})) || {};
+    beats['weekly-report'] = new Date().toISOString();
+    await putJson('system/cron-heartbeats', beats);
+  } catch (e) {}
   if (!enabled()) { console.log('mail not configured'); return new Response('off'); }
   const clients = await listClients();
   let sent = 0;

@@ -66,6 +66,13 @@ function followupText(convo, client, n) {
 }
 
 export default async () => {
+  // heartbeat before anything else — proof of scheduler execution even in quiet hours
+  try {
+    const { getJson, putJson } = store;
+    const beats = (await getJson('system/cron-heartbeats', {})) || {};
+    beats['followup-sequence'] = new Date().toISOString();
+    await putJson('system/cron-heartbeats', beats);
+  } catch (e) { /* heartbeat must never block the engine */ }
   if (quietHours()) return new Response('quiet hours');
   const clients = await listClients();
   let sent = 0, held = 0, skipped = 0;
