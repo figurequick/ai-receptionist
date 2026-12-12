@@ -6,7 +6,7 @@ const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
+  if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const caller = params.get('From') || '';
   const toNumber = params.get('To') || params.get('Called') || '';
@@ -23,6 +23,7 @@ exports.handler = async (event) => {
     await putJson(seenKey, { at: new Date().toISOString() });
   }
 
+  try { require('../lib/metrics').voiceEvent(); } catch (e) {}
   const client = await getClientByNumber(toNumber);
 
   if (!client) {

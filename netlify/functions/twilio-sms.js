@@ -7,7 +7,7 @@ const { think } = require('../lib/brain');
 const { ackUrl } = require('../lib/links');
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
+  if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const from = params.get('From') || '';
   const toNumber = params.get('To') || '';
@@ -28,6 +28,7 @@ exports.handler = async (event) => {
     await putJson(seenKey, { at: new Date().toISOString() });
   }
 
+  try { require('../lib/metrics').smsInbound(); } catch (e) {}
   const client = await getClientByNumber(toNumber);
   if (!client) { console.error('sms to unknown number', toNumber); return { statusCode: 200, body: 'ok' }; }
 
@@ -99,6 +100,7 @@ exports.handler = async (event) => {
     try { await sendSms(toNumber, from, fallback); } catch (e) { console.error('fallback sms failed', e); }
     convo.messages.push({ direction: 'out', body: fallback, at: new Date().toISOString(), auto: true, fallback: true });
     convo.ai_degraded = true;
+    try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
     if (client.owner_phone && !convo.degrade_alerted) {
       convo.degrade_alerted = true;
       try { await sendSms(toNumber, client.owner_phone, `HEADS UP — the AI assistant hit an error texting ${from}, so it sent a basic reply instead. Worth jumping in personally: ${from}`); } catch (e) { console.error(e); }

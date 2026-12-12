@@ -9,7 +9,12 @@ async function sendSms(from, to, body) {
     headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ From: from, To: to, Body: body }).toString()
   });
-  if (!r.ok) console.error('twilio sms failed', r.status, await r.text());
+  if (!r.ok) {
+    console.error('twilio sms failed', r.status, await r.text());
+    try { require('./metrics').smsFailed(); } catch (e) {}
+  } else {
+    try { require('./metrics').smsSent(); } catch (e) {}
+  }
   return { ok: r.ok };
 }
 

@@ -23,3 +23,6 @@
 
 [functions."call-reconcile"]
   schedule = "0 14 * * *"
+
+[functions."ops-watchdog"]
+  schedule = "@hourly"

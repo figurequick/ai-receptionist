@@ -38,6 +38,8 @@ Respond with STRICT JSON only, no markdown:
 }
 
 async function think(client, convo, inboundBody) {
+  const _t0 = Date.now();
+  const _metrics = () => { try { return require('./metrics'); } catch (e) { return null; } };
   if (!enabled()) {
     return {
       reply: `Thanks for reaching out to ${client.business_name}! We missed your call — what can we help you with?`,
@@ -90,6 +92,7 @@ async function think(client, convo, inboundBody) {
     text = await callOnce();
   }
   if (text == null) {
+    const m = _metrics(); if (m) m.aiResult(Date.now() - _t0, true, false);
     return { reply: `Thanks — got it. The office is a bit tied up but ${client.owner_first_name || 'the owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'AI error — owner should respond manually', error: true };
   }
   const tryParse = (t) => {
@@ -122,8 +125,9 @@ async function think(client, convo, inboundBody) {
     const again = await callOnce();
     if (again != null) json = validate(tryParse(again));
   }
-  if (json) return json;
+  if (json) { const m = _metrics(); if (m) m.aiResult(Date.now() - _t0, false, false); return json; }
   console.error('brain parse/schema fail after retry');
+  const m2 = _metrics(); if (m2) m2.aiResult(Date.now() - _t0, true, false);
   return { reply: `Thanks — got it. ${client.owner_first_name || 'The owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
 }
 

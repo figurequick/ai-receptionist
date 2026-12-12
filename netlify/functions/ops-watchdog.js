@@ -1,0 +1,56 @@
+// Hourly watchdog — turns metrics into alerts before customers notice problems.
+// Alert conditions (email to owner):
+//  1. SMS failure rate > 10% with volume — Twilio account/carrier trouble
+//  2. AI error rate > 25% — Anthropic outage or a bad deploy
+//  3. Avg AI latency > 8s — model degradation, customers waiting
+//  4. Event-drop detection: zero inbound events today after 2pm CT on a weekday
+//     while yesterday had 3+ — carrier events may not be reaching us
+//  5. Webhook rejection spike (>5/day) — misconfiguration or hostile probing
+const { getJson, listClients } = require('../lib/store');
+const { send, enabled: mailEnabled } = require('../lib/mail');
+
+const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
+
+exports.handler = async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const t = (await getJson('metrics/' + today, {})) || {};
+  const y = (await getJson('metrics/' + yesterday, {})) || {};
+  const alerts = [];
+
+  const smsTotal = (t.sms_sent || 0) + (t.sms_fail || 0);
+  if (smsTotal >= 5 && (t.sms_fail || 0) / smsTotal > 0.10) {
+    alerts.push(`SMS failure rate ${Math.round(100 * t.sms_fail / smsTotal)}% today (${t.sms_fail}/${smsTotal}) — check Twilio account health`);
+  }
+  if ((t.ai_calls || 0) >= 3 && (t.ai_errors || 0) / t.ai_calls > 0.25) {
+    alerts.push(`AI error rate ${Math.round(100 * t.ai_errors / t.ai_calls)}% today (${t.ai_errors}/${t.ai_calls}) — Anthropic outage or bad deploy; fallbacks are absorbing it but quality is degraded`);
+  }
+  if ((t.ai_calls || 0) >= 3) {
+    const avg = (t.ai_latency_total_ms || 0) / t.ai_calls;
+    if (avg > 8000) alerts.push(`AI avg latency ${Math.round(avg)}ms today — customers waiting on replies; consider model swap or investigation`);
+  }
+  // drop detection: weekday, after 2pm CT (19:00 UTC), zero events today but yesterday was active
+  const nowUtc = new Date();
+  const weekday = nowUtc.getUTCDay() >= 1 && nowUtc.getUTCDay() <= 5;
+  const eventsToday = (t.voice_events || 0) + (t.sms_inbound || 0);
+  const eventsYesterday = (y.voice_events || 0) + (y.sms_inbound || 0);
+  if (weekday && nowUtc.getUTCHours() >= 19 && eventsToday === 0 && eventsYesterday >= 3) {
+    const clients = await listClients();
+    if (clients.some(c => !c.demo)) {
+      alerts.push(`EVENT DROP: zero inbound events today vs ${eventsYesterday} yesterday — carrier webhooks may not be reaching us. Check Twilio webhook config + Netlify function health NOW`);
+    }
+  }
+  if ((t.webhook_rejected || 0) > 5) {
+    alerts.push(`${t.webhook_rejected} bad-signature webhook hits today — misconfiguration or probing; verify nothing legitimate is being rejected`);
+  }
+
+  if (alerts.length && mailEnabled()) {
+    await send({
+      to: OWNER_ALERT_EMAIL,
+      subject: `OPS ALERT: ${alerts.length} issue(s) in the lead-response system`,
+      text: alerts.map(a => '• ' + a).join('\n') + `\n\nDashboard: https://tradetoolsmith.com/.netlify/functions/monitor`
+    });
+  }
+  console.log('watchdog run:', alerts.length ? alerts : 'all clear');
+  return { statusCode: 200, body: JSON.stringify({ alerts: alerts.length }) };
+};
