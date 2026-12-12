@@ -201,7 +201,9 @@ the customer never sees an error.</li>
 <tr><td>Lead board (board.html)</td><td>Customer-facing lead list. Token in URL = the key. No login.</td></tr>
 <tr><td>submission-created</td><td>Website form entries: instant text-back to the lead, owner alert, ad-conversion event</td></tr>
 <tr><td>stripe-webhook</td><td>Payment events (paid/failed/canceled/disputed) email Jacob. Signature-verified.</td></tr>
-<tr><td>followup-partials</td><td>Hourly job: started-but-unfinished forms get one gentle nudge email</td></tr>
+<tr><td>followup-sequence (every 30 min)</td>
+    <td>Multi-touch re-engagement: stalled conversations get natural check-in texts at +2h, +24h, +72h after the customer's last message. Hard guardrails: never closed/booked/handoff convos, never non-repliers, max 3 touches, quiet hours 9pm-8am. This is the conversion engine — 80% of jobs need 5+ touches.</td></tr>
+  <tr><td>followup-partials</td><td>Hourly job: started-but-unfinished forms get one gentle nudge email</td></tr>
 <tr><td>outreach-sms / outreach-voice</td><td>Outreach line inbound: texts forward to Jacob's email instantly, calls ring his cell</td></tr>
 <tr><td>pipeline.html</td><td>The hit-list tracker — tap-to-call, stage tracking, ICP tiers</td></tr>
 <tr><td>client-admin</td><td>Protected admin API: onboard shops, backup/restore, delete data</td></tr>

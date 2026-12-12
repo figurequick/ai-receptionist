@@ -122,3 +122,24 @@ API in the loop, state inspected via backup API, emails verified in Resend.
 
 - Outbound SMS delivery (30032/30034): toll-free verification + A2P campaign in Twilio review.
   Monitor polls every 3 hours; everything downstream verified ready.
+
+
+---
+
+## Sweep addendum — multi-touch follow-up engine (Dec 11, 2026, evening)
+
+Live end-to-end verification against production state. Nine seeded conversation scenarios, real function execution, real blob state inspection:
+
+| # | Scenario | Expected | Result |
+|---|---|---|---|
+| 1 | Qualified lead stalled 3h | Touch 1 fires, personalized | **PASS** — "Hi Test01 — Acadiana Plumbing & HVAC again. Still happy to help with the water heater leak…" |
+| 2 | Fresh convo (30 min) | Held, nothing sent | **PASS** |
+| 3 | Closed conversation | Never touched | **PASS** |
+| 4 | Booked outcome | Never touched | **PASS** |
+| 5 | Customer never replied | Never pestered | **PASS** |
+| 6 | Already 3 touches | Hard cap, nothing more | **PASS** |
+| 7 | Owner-handled emergency | Never double-texted | **PASS** |
+| 8 | 26h stalled, touch 1 already sent | Escalates to touch 2 (not restart) | **PASS** — correct day-2 wording |
+| 9 | Unqualified but engaged, stalled 3.5h | Touch 1 fires | **PASS** |
+
+Additional verification: quiet-hours calculation correct for America/Chicago (tested 19:xx active, logic blocks 21:00-08:00); cron endpoint registered and schedule-protected in production (direct hits return 403 as designed); all test data cleaned after verification. Message content verified: customer first name, business name, and service context all personalized correctly per touch number.

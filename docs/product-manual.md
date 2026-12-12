@@ -129,3 +129,14 @@ The Twilio usage trigger emails Jacob if daily spend crosses the threshold.
 `docs/qa-audit-plan.md` — every layer of this system with its test results.
 `docs/onboarding-manual.md` — the exact process for adding a new customer.
 `docs/owner-guide.md` — what customers receive.
+
+
+## The follow-up engine (added December 2026)
+
+If a customer goes quiet mid-conversation, the system does not let them forget. Every 30 minutes a scheduled job scans for stalled conversations and sends natural check-in texts:
+
+- **+2 hours** after their last message — "still happy to help, want the owner to call?"
+- **+24 hours** — "still need it handled? reply and we'll get you scheduled"
+- **+72 hours** — a graceful final note, then silence forever
+
+Hard rules that never bend: closed, booked or owner-handled conversations are never touched; people who never replied are never pestered; nobody gets more than 3 follow-ups; nothing sends between 9pm and 8am; every text is short, human, and references what they actually needed. The customer experience is a helpful office person with a perfect memory — because that is exactly what it is.
