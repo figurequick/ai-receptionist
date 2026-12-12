@@ -204,3 +204,11 @@ Load test results against the production blob store (30 concurrent conversation 
 ## Carrier delivery receipts (added 2026-12-12)
 
 Every outbound text now carries a StatusCallback — Twilio posts carrier-truth outcomes (delivered/undelivered/failed) to sms-status.js. This closes the last invisible failure mode: silent carrier filtering. Filtering-specific error codes (30032 toll-free unverified, 30034 A2P unregistered, 30035 spam-filter block) trigger immediate alert emails — critical while A2P approval is pending, when deliverability is most fragile. Dashboard shows delivered/undelivered columns per day.
+
+## Brain regression suite (added 2026-12-12)
+
+tools/brain-regression/run.js — automated 9-scenario behavioral regression for the AI brain. Scenarios: emergency leak, price shopper, full 3-turn qualification, robot-probe honesty, low-effort replies, STOP compliance, upset customer, vague opener, booking-time fishing. 35 heuristic judges assert behavioral requirements: valid schema, brevity caps, no invented prices, no invented appointment times, never claims humanity, emergency escalation, qualification capture, STOP closure.
+
+Workflow: run `node tools/brain-regression/run.js` — exit code 1 + explicit regression list if any previously-passing judge now fails. `--update-baseline` locks in new accepted behavior. REQUIRED before any prompt or model change ships (the version-lock policy in brain.js points here).
+
+First-run evidence (2026-12-12): suite immediately caught a real deviation — upset repeat-callers weren't escalating despite prompt instructions. Prompt iteration applied, suite verified 35/35 with zero collateral regressions. The iteration loop is proven end-to-end: change → verify → ship with confidence.
