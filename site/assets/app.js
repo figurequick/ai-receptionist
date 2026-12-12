@@ -52,12 +52,12 @@ function readDemo(){var key=demo.getAttribute('data-trade'),d=D.demos[key],vals=
   return {d:d,r:r,range:range};}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function renderDemo(key){var d=D.demos[key];demo.setAttribute('data-trade',key);
-  var h='<h3 id="demo-t">'+esc(d.title)+'</h3><p class="sub" id="demo-sub">Example tool for "'+esc(d.company)+'"</p><div class="dgrid">';
+  var h='<h3 id="demo-t">'+esc(d.title)+'</h3><p class="sub" id="demo-sub">How it looks for "'+esc(d.company)+'"</p><div class="dgrid">';
   d.inputs.forEach(function(i){h+='<label>'+esc(i.label);
     if(i.options){h+='<select data-k="'+i.k+'">'+i.options.map(function(o,n){return '<option value="'+n+'"'+(o.length>2?' selected':'')+'>'+esc(o[0])+'</option>'}).join('')+'</select>';}
     else h+='<input data-k="'+i.k+'" type="number" inputmode="numeric" value="'+i.value+'" min="'+i.min+'" max="'+i.max+'" step="'+i.step+'">';
     h+='</label>';});
-  h+='</div><div class="mres"><div><small>'+esc(d.result)+'</small><strong id="demo-out" aria-live="polite"></strong></div><button type="button" class="tag" id="demo-cta">'+esc(d.cta)+'</button></div><div class="mlead" id="demo-lead" hidden role="status"></div><p class="demo-note">Sample prices for this demo. Your tool uses your prices and rules.</p>';
+  h+='</div><div class="mres"><div><small>'+esc(d.result)+'</small><strong id="demo-out" aria-live="polite"></strong></div><button type="button" class="tag" id="demo-cta">'+esc(d.cta)+'</button></div><div class="mlead" id="demo-lead" hidden role="status"></div><p class="demo-note">Sample prices for this demo. Yours are built on your real prices and rules.</p>';
   document.getElementById('demo-body').innerHTML=h;readDemo();}
 if(demo&&D){
   demo.addEventListener('input',function(e){if(e.target.matches('[data-k]')){readDemo();if(!demoTouched){demoTouched=true;track('demo_use',{trade:demo.getAttribute('data-trade')})}}});
@@ -114,7 +114,15 @@ if(pdThread){
     });
     pdAfter(at,function(){status.textContent='74 seconds. No apps. No missed job.';pdDone=true;track('demo_finish')});
   }
-  document.getElementById('pd-replay').addEventListener('click',function(){pdStarted=false;pdDone=false;document.getElementById('pd-status').textContent='Watch a real sequence';pdPlay();track('demo_replay')});
+  function pdRestart(){pdStarted=false;pdDone=false;document.getElementById('pd-status').textContent='Watch a real sequence';pdPlay();track('demo_replay')}
+  document.getElementById('pd-replay').addEventListener('click',pdRestart);
+  var ww=document.getElementById('watch-work');
+  if(ww){ww.addEventListener('click',function(){
+    var ph=document.getElementById('phonedemo');
+    if(ph)ph.scrollIntoView({behavior:'smooth',block:'center'});
+    pdRestart();
+    ph.classList.remove('pd-flash');void ph.offsetWidth;ph.classList.add('pd-flash');
+  });}
   if('IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)pdPlay()})},{threshold:.35}).observe(pdThread);
   }else pdPlay();

@@ -228,3 +228,15 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 .ls-stat b{display:block;font-size:clamp(26px,3.4vw,38px);font-weight:800;letter-spacing:-.02em;color:#fff}
 .ls-stat span{font-size:13.5px;color:#9db1ca}
 @media(max-width:700px){.ls-grid{grid-template-columns:1fr}}
+/* Watch-it-work play link */
+.playlink{display:inline-flex;align-items:center;gap:11px;background:none;border:0;color:#fff;font-size:16.5px;font-weight:600;cursor:pointer;padding:10px 4px;font-family:inherit;text-align:left}
+.playlink:hover .playdot{transform:scale(1.12);box-shadow:0 0 0 6px rgba(232,120,32,.18)}
+.playdot{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#e87820,#c9520c);display:grid;place-items:center;flex-shrink:0;transition:transform .18s,box-shadow .18s;box-shadow:0 4px 14px rgba(232,120,32,.4)}
+.playdot svg{margin-left:2px}
+.wl-sub{display:block;font-size:11.5px;font-weight:400;color:#8ba0be;margin-left:1px}
+.playlink>span.wl-sub, .playlink .wl-sub{display:none}
+.playlink{position:relative}
+.playlink .wl-sub{position:absolute;left:53px;bottom:-2px;display:block;white-space:nowrap}
+@media(max-width:760px){.playlink .wl-sub{display:none}}
+@keyframes pdflash{0%{box-shadow:0 0 0 0 rgba(232,120,32,.55)}100%{box-shadow:0 0 0 22px rgba(232,120,32,0)}}
+.pd-flash{animation:pdflash .9s ease-out 2;border-radius:26px}
