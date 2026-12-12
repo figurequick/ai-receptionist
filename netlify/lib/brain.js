@@ -1,6 +1,8 @@
 // The conversation brain: qualifies a lead by SMS in the client's voice.
 // Uses the Anthropic API. Skipped gracefully when no key is configured.
 const enabled = () => !!process.env.ANTHROPIC_API_KEY;
+// VERSION LOCKED: never bump this without running the demo-line regression first
+// (call the demo number, run the 9-scenario convo suite, compare against qa-audit-plan.md baselines).
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 
 function systemPrompt(client) {
@@ -76,13 +78,15 @@ async function think(client, convo, inboundBody) {
       return null;
     }
     const data = await r.json();
-    return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || '';
+    const body = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    return body || '';
   };
 
   let text = await callOnce();
-  if (text == null) {
-    console.error('anthropic first call failed, retrying once');
-    await new Promise(res => setTimeout(res, 800));
+  for (const wait of [800, 2400]) {
+    if (text != null) break;
+    console.error('anthropic call failed, backing off', wait, 'ms');
+    await new Promise(res => setTimeout(res, wait));
     text = await callOnce();
   }
   if (text == null) {
@@ -95,14 +99,31 @@ async function think(client, convo, inboundBody) {
     if (m) { try { return JSON.parse(m[0]); } catch (e) { /* fallthrough */ } }
     return null;
   };
-  let json = tryParse(text);
+  // Strict schema gate: a parseable-but-wrong shape is as dangerous as no parse.
+  // Validate types, coerce what's safely coercible, reject anything else for a retry.
+  const validate = (j) => {
+    if (!j || typeof j !== 'object') return null;
+    if (typeof j.reply !== 'string') return null; // the one field that must exist
+    return {
+      reply: j.reply.slice(0, 900), // hard cap — a rambling model must never text an essay
+      name: typeof j.name === 'string' ? j.name : null,
+      service: typeof j.service === 'string' ? j.service : null,
+      urgency: ['emergency', 'soon', 'flexible'].includes(j.urgency) ? j.urgency : null,
+      address: typeof j.address === 'string' ? j.address : null,
+      qualified: j.qualified === true,
+      handoff: j.handoff === true,
+      status: ['active', 'booked', 'closed'].includes(j.status) ? j.status : 'active',
+      summary: typeof j.summary === 'string' ? j.summary : null
+    };
+  };
+  let json = validate(tryParse(text));
   if (!json) {
-    console.error('brain parse fail, retrying once:', text.slice(0, 200));
+    console.error('brain parse/schema fail, retrying once:', text.slice(0, 200));
     const again = await callOnce();
-    if (again != null) json = tryParse(again);
+    if (again != null) json = validate(tryParse(again));
   }
   if (json) return json;
-  console.error('brain parse fail after retry');
+  console.error('brain parse/schema fail after retry');
   return { reply: `Thanks — got it. ${client.owner_first_name || 'The owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
 }
 

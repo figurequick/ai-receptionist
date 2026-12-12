@@ -162,3 +162,17 @@ Four-layer hardening of the missed-call pipeline, per carrier-reliability best p
 **4. Multi-carrier redundancy — assessed, deliberately deferred.** Honest position: a second carrier (e.g. bandwidth/telnyx) with failover routing doubles telecom cost, doubles the webhook surface, and adds a state-sync problem (which provider owns the conversation?) — negative ROI pre-revenue. The realistic carrier-failure modes are (a) webhook drops — covered by reconciliation, (b) AI outage — covered by degradation, (c) full Twilio outage — rare (Twilio publishes >99.95% uptime), time-bounded, and affects every competitor equally. Revisit when MRR justifies it (~$3k+/month). Documented decision, not an oversight.
 
 **Staged rollout practice** — already in place: every client activation goes demo-line-first, then live-forward with a hypercare week (onboarding-manual.md). No big-bang launches.
+
+## AI-layer stabilization (added 2026-12-12)
+
+Audit of brain.js against model-reliability best practices — found two phantom safeties (comments claimed temperature-0 and JSON prefill; neither existed in the actual request) and fixed the real gaps:
+
+**Strict output schema** — validate() gate now enforces the shape: reply must be a string (hard-capped at 900 chars so a rambling model can never text an essay), urgency coerced to the enum or null, status to active/booked/active, booleans strict-true only. Parseable-but-wrong output is treated as failure and triggers the retry path, same as unparseable output. NOTE: claude-haiku-5-5 rejects both temperature param and assistant prefill (smoke-tested 2026-12-12) — schema enforcement is instruction + validation + retry, not prefill.
+
+**Exponential backoff** — API failures now retry with 800ms then 2400ms backoff (was: single fixed 800ms). Total worst-case added latency ~3.2s before degradation — acceptable inside Twilio's webhook timeout budget.
+
+**Shadow mode** — the demo line IS the shadow deployment: full production brain, real carrier traffic, zero customer exposure. Every prompt/model change must pass the demo-line regression before touching a paying client's number. This is policy now, not aspiration.
+
+**Version locking** — MODEL constant pinned with an explicit comment: never bump without running the 9-scenario demo-line regression against qa-audit-plan.md baselines. ANTHROPIC_MODEL env var can override for testing but production deploys carry the pin.
+
+Smoke test evidence (2026-12-12): live API call with emergency scenario returned correct schema, urgency=emergency, handoff=true, natural 164-char reply. The backoff path itself was validated live when the temperature-deprecated error fired all three attempts in sequence.
