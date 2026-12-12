@@ -78,6 +78,6 @@ Structural changes:
 - Copy rewritten: cold primary text mirrors the video script verbatim-narrative (consistency between ad copy and video); RT copy is deferral/guarantee-led for warm objections.
 - Both adsets: OUTCOME_LEADS, OFFSITE_CONVERSIONS, pixel 1443347537882599, Lead event. Advantage+ audience on.
 
-Known remaining item: video-viewer engagement custom audience (25%+, 30d) cannot be created via API on this app version (error 1870049 — legacy format also rejected). Create manually in Ads Manager > Audiences > Video engagement if a video-engager retargeting pool is wanted; audience then slots into the RT adset custom_audiences list.
+Video-viewer engagement audience RESOLVED 2026-12-12: Jacob created "TT – Video viewers 25%+ 30d" (120248947551550108) manually in Ads Manager; wired into RT adset targeting via API — RT adset now includes both website-visitors-180d AND video-viewers-25percent audiences (OR logic).
 
 Activation sequence (Jacob): 1) flip cold campaign ACTIVE, 2) flip RT campaign ACTIVE once the visitor audience has fresh traffic (it needs recent pixel fires to deliver), 3) watch frequency on RT — cap mentally at ~4/wk; if higher, trim budget.
