@@ -82,8 +82,30 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: 'capped-silent' };
   }
 
-  // Think
-  const brain = await think(client, convo, hasPhotos ? body + '\n(customer attached ' + numMedia + ' photo(s))' : body);
+  // Think — with graceful degradation: if the AI brain fails (Anthropic outage, timeout,
+  // bad response), the customer still gets a human-sounding fallback instead of silence,
+  // and the owner is alerted so they can jump in. Never let an AI failure become a dead lead.
+  const inboundText = hasPhotos ? body + '\n(customer attached ' + numMedia + ' photo(s))' : body;
+  let brain;
+  try {
+    brain = await think(client, convo, inboundText);
+  } catch (e) {
+    console.error('think() failed, using fallback', e);
+    brain = null;
+  }
+  if (!brain || !brain.reply) {
+    const fallback = brain && brain.reply ? brain.reply :
+      `Hi, this is ${client.business_name} — thanks for reaching out! What can we help you with today?`;
+    try { await sendSms(toNumber, from, fallback); } catch (e) { console.error('fallback sms failed', e); }
+    convo.messages.push({ direction: 'out', body: fallback, at: new Date().toISOString(), auto: true, fallback: true });
+    convo.ai_degraded = true;
+    if (client.owner_phone && !convo.degrade_alerted) {
+      convo.degrade_alerted = true;
+      try { await sendSms(toNumber, client.owner_phone, `HEADS UP — the AI assistant hit an error texting ${from}, so it sent a basic reply instead. Worth jumping in personally: ${from}`); } catch (e) { console.error(e); }
+    }
+    await saveConvo(client.id, from, convo);
+    return { statusCode: 200, body: 'degraded' };
+  }
 
   // Update convo state
   if (brain.name) convo.name = brain.name;

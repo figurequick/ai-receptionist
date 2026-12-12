@@ -31,7 +31,25 @@ exports.handler = async (event) => {
     let convo = await getConvo(client.id, caller) ||
       { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
     convo.messages.push({ direction: 'in', body: speech + ' [left by voice]', at: now });
-    const brain = await think(client, convo, speech);
+    let brain;
+    try {
+      brain = await think(client, convo, speech);
+    } catch (e) {
+      console.error('voice-action think() failed', e);
+      brain = null;
+    }
+    if (!brain) {
+      try { await sendSms(toNumber, caller, `Thanks — got it. The team at ${client.business_name} has your message and will take care of you. What else can we help with?`); } catch (e2) { console.error(e2); }
+      convo.messages.push({ direction: 'out', body: '[fallback reply — AI error]', at: new Date().toISOString(), auto: true, fallback: true });
+      if (client.owner_phone) {
+        try { await sendSms(toNumber, client.owner_phone, `HEADS UP — AI error replying to ${from}'s voicemail. Jump in personally: ${from}`); } catch (e3) { console.error(e3); }
+      }
+      await saveConvo(client.id, caller, convo);
+      return {
+        statusCode: 200, headers: { 'Content-Type': 'text/xml' },
+        body: twiml(`<Say voice="Google.en-US-Neural2-F">Got it — I just texted you. Reply there and we'll take care of you.</Say><Hangup/>`)
+      };
+    }
     if (brain.service) convo.service = brain.service;
     if (brain.urgency) convo.urgency = brain.urgency;
     if (brain.summary) convo.summary = brain.summary;

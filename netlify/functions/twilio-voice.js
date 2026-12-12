@@ -10,6 +10,19 @@ exports.handler = async (event) => {
   const params = new URLSearchParams(event.body || '');
   const caller = params.get('From') || '';
   const toNumber = params.get('To') || params.get('Called') || '';
+  const callSid = params.get('CallSid') || '';
+
+  // Dedup retried voice webhooks — a retry must not re-send the opening text or owner alerts.
+  if (callSid) {
+    const { getJson, putJson } = require('../lib/store');
+    const seenKey = 'voice-seen/' + callSid;
+    if (await getJson(seenKey, null)) {
+      console.log('duplicate voice delivery suppressed', callSid);
+      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Hangup/>') };
+    }
+    await putJson(seenKey, { at: new Date().toISOString() });
+  }
+
   const client = await getClientByNumber(toNumber);
 
   if (!client) {
@@ -29,9 +42,16 @@ exports.handler = async (event) => {
     `Hi, thanks for calling ${client.business_name}! We're on a job right now — hang tight and we'll text you back in just a few seconds.`;
 
   // Trigger the first text asynchronously; voice calls can't wait long.
+  // think() failure must never dead-end the caller — fall back to a static opener.
   if (!convo.messages.length) {
-    const brain = await think(client, convo, '(customer just called and we could not answer — open the conversation)');
-    const firstText = brain.reply || `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
+    let firstText;
+    try {
+      const brain = await think(client, convo, '(customer just called and we could not answer — open the conversation)');
+      firstText = brain.reply || `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
+    } catch (e) {
+      console.error('voice think() failed, using fallback opener', e);
+      firstText = `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
+    }
     await sendSms(toNumber, caller, firstText);
     convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true });
     await saveConvo(client.id, caller, convo);

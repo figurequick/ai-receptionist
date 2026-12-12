@@ -148,3 +148,17 @@ If a customer goes quiet mid-conversation, the system does not let them forget. 
 - **+72 hours** — a graceful final note, then silence forever
 
 Hard rules that never bend: closed, booked or owner-handled conversations are never touched; people who never replied are never pestered; nobody gets more than 3 follow-ups; nothing sends between 9pm and 8am; every text is short, human, and references what they actually needed. The customer experience is a helpful office person with a perfect memory — because that is exactly what it is.
+
+## Reliability architecture (added 2026-12-12)
+
+Four-layer hardening of the missed-call pipeline, per carrier-reliability best practices:
+
+**1. Webhook idempotency** — inbound SMS dedup by MessageSid existed; voice webhooks now dedup by CallSid too (twilio-voice.js). Twilio retries any webhook that errors or times out; without dedup every retry means duplicate customer texts and owner alerts.
+
+**2. Graceful degradation on AI failure** — think() calls in all three hot paths (twilio-sms, twilio-voice, twilio-voice-action) are now wrapped. If Anthropic errors/times out: customer still receives a human-sounding static reply within seconds, conversation records `ai_degraded`, owner gets a one-time "jump in personally" SMS per conversation. An AI outage now degrades the product to plain missed-call text-back instead of silence. CRITICAL BUG FIXED: previously the SMS dedup marker was written before think() ran, so an AI failure plus Twilio retry meant the retry was suppressed as a duplicate — permanent silence on that message. The fallback closes that hole regardless of ordering.
+
+**3. Call-event reconciliation** — call-reconcile.js cron (daily 14:00 UTC) pulls yesterday's inbound calls per client number directly from the Twilio carrier log (the ground truth) and diffs against recorded conversations. Any caller with no text-back on record is a dropped carrier event: owner alert email fires with caller number, time, and recovery instructions. This catches the exact failure the product sells against — silently missed webhook events.
+
+**4. Multi-carrier redundancy — assessed, deliberately deferred.** Honest position: a second carrier (e.g. bandwidth/telnyx) with failover routing doubles telecom cost, doubles the webhook surface, and adds a state-sync problem (which provider owns the conversation?) — negative ROI pre-revenue. The realistic carrier-failure modes are (a) webhook drops — covered by reconciliation, (b) AI outage — covered by degradation, (c) full Twilio outage — rare (Twilio publishes >99.95% uptime), time-bounded, and affects every competitor equally. Revisit when MRR justifies it (~$3k+/month). Documented decision, not an oversight.
+
+**Staged rollout practice** — already in place: every client activation goes demo-line-first, then live-forward with a hypercare week (onboarding-manual.md). No big-bang launches.
