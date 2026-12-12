@@ -20,7 +20,13 @@ async function applyOutcome(client, phone, outcome) {
   if (convo) {
     convo.outcome = outcome;
     convo.outcome_at = new Date().toISOString();
-    if (outcome === 'booked') convo.status = 'closed';
+    if (outcome === 'booked') {
+      convo.status = 'closed';
+      // review generation: queue a Google review request for 3 days after the job
+      if (!convo.review_sent_at && client.google_review_link) {
+        convo.review_request_at = new Date(Date.now() + 3 * 24 * 3600e3).toISOString();
+      }
+    }
     await saveConvo(client.id, phone, convo);
   }
   return !!(lead || convo);

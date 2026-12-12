@@ -17,3 +17,6 @@
 
 [functions."followup-partials"]
   schedule = "@hourly"
+
+[functions."review-requests"]
+  schedule = "@hourly"

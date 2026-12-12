@@ -136,6 +136,21 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
   </div>
 </div></section>
 
+<section aria-label="Live results" id="livestats" hidden><div class="wrap">
+  <div class="livestats-band">
+    <div class="ls-head">
+      <span class="ls-live"><span class="ls-dot"></span>LIVE</span>
+      <h2>Real numbers. Updating right now.</h2>
+      <p>Across every business running this system in the last 30 days — not projections, not studies of other companies.</p>
+    </div>
+    <div class="ls-grid">
+      <div class="ls-stat"><b id="ls-leads">—</b><span>leads captured and answered</span></div>
+      <div class="ls-stat"><b id="ls-jobs">—</b><span>jobs booked through the system</span></div>
+      <div class="ls-stat"><b id="ls-speed">—</b><span>median response time</span></div>
+    </div>
+  </div>
+</div></section>
+
 <section aria-label="Our guarantee"><div class="wrap">
   <div class="guarantee-band">
     <svg class="shield" viewBox="0 0 110 110" fill="none" aria-hidden="true">
@@ -328,6 +343,21 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
   </form>
   <form name="tool-start" data-netlify="true" netlify-honeypot="company_url" hidden aria-hidden="true">{% for h in start_fields %}<input type="hidden" name="{{ h }}">{% endfor %}<input name="company_url"></form>
 </div></section>
+
+<script>
+(function(){
+  var THRESHOLD = 10;
+  fetch('/.netlify/functions/public-stats').then(function(r){return r.json()}).then(function(d){
+    if (!d || (d.leads_30d||0) < THRESHOLD) return;
+    var el = document.getElementById('livestats');
+    document.getElementById('ls-leads').textContent = d.leads_30d.toLocaleString();
+    document.getElementById('ls-jobs').textContent = (d.jobs_booked_30d||0).toLocaleString();
+    document.getElementById('ls-speed').textContent = d.median_response_seconds ? (d.median_response_seconds < 60 ? d.median_response_seconds + ' sec' : Math.round(d.median_response_seconds/60*10)/10 + ' min') : '—';
+    el.hidden = false;
+    if (window.gtag) gtag('event','livestats_shown');
+  }).catch(function(){});
+})();
+</script>
 </main>
 
 <div class="mobilecta" id="mcta"><a class="btn btn-p" href="#start" data-cta="sticky">Get my free plan</a></div>
