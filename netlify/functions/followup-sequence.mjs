@@ -9,6 +9,7 @@
 //  - Quiet hours 9pm-8am America/Chicago: due follow-ups wait for morning
 //  - Every touch is one short human-sounding text, personalized with what they needed
 //  - If the customer replies, the clock resets but the sequence position is kept
+//  - Once the owner acknowledges the lead, the engine stands down permanently
 //  - Anything ambiguous or handed off stays silent — the owner owns those
 import store from '../lib/store.js';
 import twilio from '../lib/twilio.js';
@@ -69,6 +70,7 @@ export default async () => {
       if (convo.status !== 'active') { skipped++; continue; }
       if (convo.outcome) { skipped++; continue; }
       if (convo.handoff_alerted) { skipped++; continue; } // handed to the owner personally — never double-text
+      if (convo.owner_ack_at) { skipped++; continue; } // owner tapped "I'm on it" — they own the conversation now
       const inboundCount = (convo.messages || []).filter(m => m.direction === 'in').length;
       if (!inboundCount) { skipped++; continue; } // never replied — no pestering
 

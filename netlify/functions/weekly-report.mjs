@@ -37,6 +37,13 @@ export default async () => {
     const booked = leads.filter(l => l.lead && l.lead.outcome === 'booked').length;
     const lost = leads.filter(l => l.lead && l.lead.outcome === 'lost').length;
     const awaiting = qualified.filter(l => !l.lead.outcome);
+    const followupsSent = active.reduce((n, l) => n + (l.convo.followup_count || 0), 0);
+    const reengaged = active.filter(l => (l.convo.followup_count || 0) > 0 && (() => {
+      const msgs = l.convo.messages || [];
+      const lastFu = msgs.filter(m => m.followup).slice(-1)[0];
+      if (!lastFu) return false;
+      return msgs.some(m => m.direction === 'in' && Date.parse(m.at || 0) > Date.parse(lastFu.at || 0));
+    })()).length;
 
     const name = (client.business_name || 'your shop').trim();
     const lines = [];
@@ -45,6 +52,8 @@ export default async () => {
     lines.push(`People who reached out: ${leads.length}`);
     lines.push(`Ready-to-close leads handed to you: ${qualified.length}`);
     if (urgent) lines.push(`Emergencies caught: ${urgent}`);
+    if (followupsSent) lines.push(`Follow-up texts sent to quiet leads: ${followupsSent}`);
+    if (reengaged) lines.push(`Quiet leads who came back after a follow-up: ${reengaged}`);
     if (booked) lines.push(`Marked as booked jobs: ${booked}`);
     if (lost) lines.push(`Marked as lost: ${lost}`);
     lines.push('');
