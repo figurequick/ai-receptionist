@@ -200,3 +200,7 @@ Load test results against the production blob store (30 concurrent conversation 
 **ops-watchdog cron** (hourly) alerts by email on: SMS failure rate >10% (volume ≥5), AI error rate >25%, avg AI latency >8s, event-drop detection (zero inbound events after 1pm CT weekday while yesterday had 3+, paying clients only — the carrier-silence canary), webhook rejection spike >5/day.
 
 **Queue backlog**: no-op by architecture — there is no queue. Webhooks process synchronously inside Twilio's timeout budget; the 30-concurrent load test showed no bottleneck. If a queue is ever introduced, backlog alerting belongs in the watchdog.
+
+## Carrier delivery receipts (added 2026-12-12)
+
+Every outbound text now carries a StatusCallback — Twilio posts carrier-truth outcomes (delivered/undelivered/failed) to sms-status.js. This closes the last invisible failure mode: silent carrier filtering. Filtering-specific error codes (30032 toll-free unverified, 30034 A2P unregistered, 30035 spam-filter block) trigger immediate alert emails — critical while A2P approval is pending, when deliverability is most fragile. Dashboard shows delivered/undelivered columns per day.

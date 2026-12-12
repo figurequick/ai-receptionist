@@ -7,7 +7,11 @@ async function sendSms(from, to, body) {
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`, {
     method: 'POST',
     headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ From: from, To: to, Body: body }).toString()
+    body: new URLSearchParams({
+      From: from, To: to, Body: body,
+      // Carrier delivery truth — Twilio posts queued/sent/delivered/undelivered/failed back to us.
+      StatusCallback: 'https://tradetoolsmith.com/.netlify/functions/sms-status'
+    }).toString()
   });
   if (!r.ok) {
     console.error('twilio sms failed', r.status, await r.text());
@@ -15,7 +19,9 @@ async function sendSms(from, to, body) {
   } else {
     try { require('./metrics').smsSent(); } catch (e) {}
   }
-  return { ok: r.ok };
+  let sid = null;
+  if (r.ok) { try { sid = (await r.clone().json()).sid; } catch (e) {} }
+  return { ok: r.ok, sid };
 }
 
 // TwiML helpers
