@@ -40,6 +40,9 @@ exports.handler = async () => {
       alerts.push(`EVENT DROP: zero inbound events today vs ${eventsYesterday} yesterday — carrier webhooks may not be reaching us. Check Twilio webhook config + Netlify function health NOW`);
     }
   }
+  if ((t.guardrail_trips || 0) >= 3) {
+    alerts.push(`GUARDRAIL DRIFT: ${t.guardrail_trips} guardrail interventions today — the model is attempting out-of-bounds behavior (invented prices/human claims). Investigate prompt drift or a silent model update`);
+  }
   if ((t.webhook_rejected || 0) > 5) {
     alerts.push(`${t.webhook_rejected} bad-signature webhook hits today — misconfiguration or probing; verify nothing legitimate is being rejected`);
   }

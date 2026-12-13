@@ -1,6 +1,10 @@
 // The conversation brain: qualifies a lead by SMS in the client's voice.
 // Uses the Anthropic API. Skipped gracefully when no key is configured.
 const enabled = () => !!process.env.ANTHROPIC_API_KEY;
+// PROMPT_VERSION history — bump on every prompt edit; regression suite must pass 35/35 before shipping.
+// 1.0  initial production prompt
+// 1.1  2026-12-12 frustrated-repeat-caller escalation strengthening (suite caught deviation)
+const PROMPT_VERSION = '1.1';
 // VERSION LOCKED: never bump this without running the demo-line regression first
 // (call the demo number, run the 9-scenario convo suite, compare against qa-audit-plan.md baselines).
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
@@ -103,6 +107,32 @@ async function think(client, convo, inboundBody) {
     if (m) { try { return JSON.parse(m[0]); } catch (e) { /* fallthrough */ } }
     return null;
   };
+  // Behavioral guardrails — invariant rules that hold regardless of prompt drift or model updates.
+  // These are independent of the prompt text: even if someone edits the prompt badly, the model
+  // physically cannot send a customer a message violating these. Violations are silently repaired
+  // (never thrown) because a degraded reply beats silence.
+  const guardrail = (j) => {
+    if (!j) return j;
+    let r = j.reply || '';
+    // never claim to be human
+    if (/\bi('m| am) (a )?(real )?(person|human)\b/i.test(r)) {
+      console.error('GUARDRAIL: human-claim stripped');
+      try { require('./metrics').incr({ guardrail_trips: 1 }); } catch (e) {}
+      r = `Thanks for reaching out to ${client.business_name} — how can we help?`;
+      j.handoff = true;
+    }
+    // never invent exact prices unless client notes explicitly include dollar figures
+    const clientQuotesPrices = /\$\d/.test(client.notes || '');
+    if (!clientQuotesPrices && /\$\s?\d/.test(r)) {
+      console.error('GUARDRAIL: invented price stripped');
+      try { require('./metrics').incr({ guardrail_trips: 1 }); } catch (e) {}
+      r = r.replace(/[^.!?]*\$\s?\d[^.!?]*[.!?]?/g, '').trim() || `Estimates are free — ${client.owner_first_name || 'the owner'} will confirm exact pricing after taking a look.`;
+    }
+    // never exceed hard length cap even if schema slice was bypassed
+    if (r.length > 900) r = r.slice(0, 897) + '...';
+    j.reply = r;
+    return j;
+  };
   // Strict schema gate: a parseable-but-wrong shape is as dangerous as no parse.
   // Validate types, coerce what's safely coercible, reject anything else for a retry.
   const validate = (j) => {
@@ -120,13 +150,13 @@ async function think(client, convo, inboundBody) {
       summary: typeof j.summary === 'string' ? j.summary : null
     };
   };
-  let json = validate(tryParse(text));
+  let json = guardrail(validate(tryParse(text)));
   if (!json) {
     console.error('brain parse/schema fail, retrying once:', text.slice(0, 200));
     const again = await callOnce();
-    if (again != null) json = validate(tryParse(again));
+    if (again != null) json = guardrail(validate(tryParse(again)));
   }
-  if (json) { const m = _metrics(); if (m) m.aiResult(Date.now() - _t0, false, false); return json; }
+  if (json) { const m = _metrics(); if (m) m.aiResult(Date.now() - _t0, false, false); json.prompt_version = PROMPT_VERSION; return json; }
   console.error('brain parse/schema fail after retry');
   const m2 = _metrics(); if (m2) m2.aiResult(Date.now() - _t0, true, false);
   return { reply: `Thanks for reaching out to ${client.business_name} — ${client.owner_first_name || 'the owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
