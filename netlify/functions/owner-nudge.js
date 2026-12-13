@@ -26,7 +26,7 @@ async function run() {
     if (client.demo || !client.owner_phone) continue;
     const convos = await listConvos(client.id);
     for (const convo of convos) {
-      if (!convo.owner_alerted || convo.owner_ack_at) continue;
+      if (!convo.owner_alerted || convo.outcome) continue;
       const qualifiedAt = Date.parse(convo.qualified_at || convo.updated_at || 0);
       if (!qualifiedAt) continue;
       const age = Date.now() - qualifiedAt;
@@ -37,18 +37,18 @@ async function run() {
       if (Date.now() - lastNudge < MIN15) continue;
 
       const mins = Math.round(age / 60e3);
-      const ack = links.ackUrl(client, convo.customer_phone);
+      const board = links.boardUrl(client);
       const who = convo.name || convo.customer_phone;
       const what = convo.service || 'new job';
       try {
         await sendSms(client.twilio_number, client.owner_phone,
-          `Still waiting — ${who} (${what}) reached out ${mins} min ago and hasn't heard back. Every minute costs you the job.\nCustomer: ${convo.customer_phone}\nOn it? Tap: ${ack}`);
+          `Still waiting — ${who} (${what}) reached out ${mins} min ago and hasn't heard back. Every minute costs you the job.\nCustomer: ${convo.customer_phone}\nUpdate your board: ${board}`);
       } catch (e) { console.error('nudge sms failed', e); }
       if (mailEnabled() && client.owner_email) {
         await send({
           to: client.owner_email,
           subject: `${mins} minutes and counting — ${who} is waiting`,
-          text: `${who} reached out about ${what} ${mins} minutes ago. Leads that get a call back within 15 minutes book. Leads that wait an hour usually don't.\n\nCustomer number: ${convo.customer_phone}\nNeed: ${what}\nUrgency: ${convo.urgency || 'unknown'}\n\nWhen you're on it, tap this link so the system knows:\n${ack}`
+          text: `${who} reached out about ${what} ${mins} minutes ago. Leads that get a call back within 15 minutes book. Leads that wait an hour usually don't.\n\nCustomer number: ${convo.customer_phone}\nNeed: ${what}\nUrgency: ${convo.urgency || 'unknown'}\n\nYour lead board:\n${board}`
         });
       }
       // Keeping-warm text to the CUSTOMER — once per lead, when the owner is slow.
