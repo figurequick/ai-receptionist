@@ -31,6 +31,13 @@
 13. **Eval-before-finetune pipeline** — regression suite becomes eval harness, conversation corpus
     becomes training data. Trigger: fine-tuning ever seriously considered (volume + cost pressure).
 14. **GitHub Actions CI** — full push-to-deploy pipeline. Trigger: second engineer/operator joins.
+15. **Calendar/availability booking automation** — real-time availability, automatic calendar
+    booking from text conversation, optionally deposit collection via SMS (Stripe infra exists).
+    Trigger: a live client explicitly asks for calendar booking during onboarding/hypercare,
+    or maintains a real digital calendar. NOT before — most beachhead shops run on memory,
+    and booking into a nonexistent calendar books nothing.
+16. **Smart routing / multi-tech dispatch** — closest-tech assignment. Trigger: a client with
+    20+ trucks or multiple dedicated techs signs on. Above beachhead segment by design.
 
 ## Completed (remove on next review)
 - Automated weekly blob backup — DONE 2026-12-12 (data-backup cron, 4-week retention)
