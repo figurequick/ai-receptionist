@@ -228,7 +228,6 @@ header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
         '<span class="badge '+badgeClass+'">'+badgeText+'</span></div>'+
         '<div class="meta">'+phoneSvg.replace('width="15" height="15"','width="11" height="11"')+' '+esc(l.phone)+'<span class="dot">·</span>'+esc(relTime(l.updated_at))+'</div>'+
         (l.address?'<a class="addr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.address)+'" target="_blank" rel="noopener" style="margin-top:7px">'+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'+'<span>'+esc(l.address)+'</span><span style="margin-left:auto;font-size:11px;color:var(--blue);font-weight:700">NAVIGATE →</span></a>':'')+
-        (l.address?'<a class="addr" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.address)+'" target="_blank" rel="noopener">' + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' + '<span>'+esc(l.address)+'</span><span style="margin-left:auto;font-size:11px;color:var(--blue);font-weight:700">NAVIGATE →</span></a>':'')+
         (l.summary?'<p class="summary">'+esc(l.summary)+'</p>':'')+
         actionsHtml+
         '<div class="toggle">View conversation<span class="arr">▼</span></div>'+
