@@ -236,3 +236,15 @@ tools/brain-regression/chaos-test.js — intentional failure injection against t
 6. **High-volume spike**: 20 concurrent webhook invocations, zero crashes, zero 5xx.
 
 Test data hygiene: harness convos (+1555xxxx numbers) cleaned from the store after the run.
+
+## MLOps discipline (added 2026-12-12)
+
+**Deployment pipeline**: tools/deploy-prod.sh is the ONLY supported deploy path for system changes. Gate 1: brain regression suite must pass 35/35 (mandatory when brain.js changed — hard-blocked without it). Gate 2: syntax check on all functions. Post-deploy smoke checks verify site + monitor live. Validation runs BEFORE deploy, never after.
+
+**CI/CD**: deploys are CLI-driven by design (Netlify continuous deployment is disconnected — preview control matters more than convenience at this stage). GitHub-Actions CI is gold-plating when the gated script exists; revisit if a second engineer joins.
+
+**Drift detection**: live — outcome-distribution alerts + guardrail trips (see monitoring section).
+
+**Performance dashboards**: live — monitor endpoint.
+
+**Safe deployment strategy — honest architectural note**: classic canary releases don't map cleanly here because functions deploy atomically for all clients. The effective equivalents: (1) regression gate = pre-release canary, (2) demo line = permanent shadow environment on real carrier traffic, (3) per-client blast radius is inherently limited because clients onboard one at a time, (4) rollback is git revert + redeploy in under 5 minutes. At multi-client scale, consider per-client prompt pinning (client.prompt_version) as a true canary mechanism — backlogged.
