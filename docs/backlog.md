@@ -36,6 +36,11 @@
     Trigger: a live client explicitly asks for calendar booking during onboarding/hypercare,
     or maintains a real digital calendar. NOT before — most beachhead shops run on memory,
     and booking into a nonexistent calendar books nothing.
+17. **Ecosystem integrations** — the "layer on top" play: QuickBooks/Square job export,
+    Google Business Profile deep-link (review flow exists; direct GBP messaging integration
+    is the upgrade), CallRail passthrough formalization. Trigger: first client asks "does it
+    connect to X" during onboarding — capture the specific X, build only that. Integration
+    breadth before demand is how startups die of a thousand API maintenance cuts.
 16. **Smart routing / multi-tech dispatch** — closest-tech assignment. Trigger: a client with
     20+ trucks or multiple dedicated techs signs on. Above beachhead segment by design.
 
