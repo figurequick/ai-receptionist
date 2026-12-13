@@ -16,5 +16,21 @@
 ## Growth backlog (carried)
 
 8. AI-written follow-ups (tier 2 followup optimization)
-9. Reply-window optimization + per-client learning (tier 3)
+9. Reply-window optimization + per-client learning (tier 3) — EXTENDED: conversation-outcome
+   feedback loop (correlate brain behavior with owner-marked booked/lost outcomes — the ground
+   truth quality signal). Trigger: ~50+ marked outcomes exist.
 10. Case-study capture after first customer volume
+
+## MLOps scale upgrades (deferred 2026-12-12, triggers explicit)
+
+11. **Per-client prompt pinning with staged rollout** — true canary: new PROMPT_VERSION activates
+    on demo line + one client, promotes fleet-wide after clean days. Trigger: 3+ paying clients live.
+12. **LLM-as-judge production sampling** — weekly automation reads random sample of real convos,
+    scores helpfulness/qualification/tone with a strong model, trends over time. Catches quality rot
+    heuristics miss. Trigger: real conversation volume exists (10+ convos/week).
+13. **Eval-before-finetune pipeline** — regression suite becomes eval harness, conversation corpus
+    becomes training data. Trigger: fine-tuning ever seriously considered (volume + cost pressure).
+14. **GitHub Actions CI** — full push-to-deploy pipeline. Trigger: second engineer/operator joins.
+
+## Completed (remove on next review)
+- Automated weekly blob backup — DONE 2026-12-12 (data-backup cron, 4-week retention)
