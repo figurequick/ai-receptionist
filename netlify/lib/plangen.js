@@ -42,7 +42,7 @@ Write the plan JSON for this specific owner. Their verbatim words are the most i
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 2200, system,
+      model: MODEL, max_tokens: 4000, system,
       messages: [{ role: 'user', content: user }]
     })
   });
@@ -50,7 +50,17 @@ Write the plan JSON for this specific owner. Their verbatim words are the most i
   const data = await r.json();
   const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
   const cleaned = text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch (e) {
+    // truncated output: drop back to the last complete top-level field and close the object
+    const cut = cleaned.lastIndexOf('",');
+    if (cut > 0) {
+      const repaired = cleaned.slice(0, cut + 1) + '\n}';
+      try { return JSON.parse(repaired); } catch (e2) {}
+    }
+    throw e;
+  }
 }
 
 function esc(s) {
