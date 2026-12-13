@@ -38,7 +38,8 @@ Respond with STRICT JSON only, no markdown:
   "qualified": true/false — true once you know what they need and how to reach the job,
   "handoff": true/false — true if the owner should jump in personally right now (emergency, complex, upset customer, or customer asks for a person),
   "status": "active | booked | closed",
-  "summary": "one-sentence running summary of the lead for the owner, updated each turn"
+  "summary": "one-sentence running summary of the lead for the owner, updated each turn",
+  "confidence": "high | medium | low — how confident are you that you understood the customer correctly and your reply is appropriate. low when the message is garbled, ambiguous, or outside normal plumbing/HVAC scope"
 }`;
 }
 
@@ -128,6 +129,12 @@ async function think(client, convo, inboundBody) {
       try { require('./metrics').incr({ guardrail_trips: 1 }); } catch (e) {}
       r = r.replace(/[^.!?]*\$\s?\d[^.!?]*[.!?]?/g, '').trim() || `Estimates are free — ${client.owner_first_name || 'the owner'} will confirm exact pricing after taking a look.`;
     }
+    // low-confidence variance tolerance: if the model itself reports uncertainty, prefer
+    // escalating to the owner over guessing wrong — wrong guesses lose jobs, handoffs don't.
+    if (j.confidence === 'low' && !j.qualified) {
+      console.error('low-confidence turn — biasing toward handoff');
+      j.handoff = true;
+    }
     // never exceed hard length cap even if schema slice was bypassed
     if (r.length > 900) r = r.slice(0, 897) + '...';
     j.reply = r;
@@ -147,7 +154,8 @@ async function think(client, convo, inboundBody) {
       qualified: j.qualified === true,
       handoff: j.handoff === true,
       status: ['active', 'booked', 'closed'].includes(j.status) ? j.status : 'active',
-      summary: typeof j.summary === 'string' ? j.summary : null
+      summary: typeof j.summary === 'string' ? j.summary : null,
+      confidence: ['high', 'medium', 'low'].includes(j.confidence) ? j.confidence : 'medium'
     };
   };
   let json = guardrail(validate(tryParse(text)));
