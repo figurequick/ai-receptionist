@@ -33,6 +33,49 @@ exports.handler = async (event) => {
   if (!client) { console.error('sms to unknown number', toNumber); return { statusCode: 200, body: 'ok' }; }
 
   const now = new Date().toISOString();
+  // Owner command channel: if the OWNER texts the business number, it's never a customer
+  // conversation — it's a control message. Single-letter outcome marking: the alert text
+  // they're replying to carries the context. Zero-board-required by design.
+  if (client.owner_phone && from.replace(/\D/g,'').slice(-10) === client.owner_phone.replace(/\D/g,'').slice(-10)) {
+    const cmd = body.trim().toUpperCase();
+    if (cmd === 'B' || cmd === 'L' || cmd.startsWith('B ') || cmd.startsWith('L ')) {
+      const { listConvos, getConvo: gc, saveConvo: sc, getJson: gj, putJson: pj } = require('../lib/store');
+      const outcome = cmd[0] === 'B' ? 'booked' : 'lost';
+      const phoneArg = cmd.length > 2 ? cmd.slice(2).replace(/\D/g,'') : null;
+      const convos = await listConvos(client.id);
+      let target2 = null;
+      if (phoneArg && phoneArg.length >= 7) {
+        target2 = convos.find(c => c.customer_phone && c.customer_phone.replace(/\D/g,'').endsWith(phoneArg.slice(-7)));
+      } else {
+        target2 = convos.find(c => c.owner_alerted && !c.outcome && !c.owner_ack_at) || convos.find(c => c.owner_alerted && !c.outcome);
+      }
+      if (target2) {
+        target2.outcome = outcome;
+        target2.outcome_at = new Date().toISOString();
+        if (outcome === 'booked') target2.status = 'closed';
+        await sc(client.id, target2.customer_phone, target2);
+        const leadKey = 'leads/' + client.id + '/' + encodeURIComponent(target2.customer_phone);
+        const lead = await gj(leadKey, null);
+        if (lead) { lead.outcome = outcome; lead.outcome_at = new Date().toISOString(); await pj(leadKey, lead); }
+        // payment trigger runs through the same path as board marking — reuse it
+        try {
+          const out = require('./lead-outcome.js');
+          if (out.triggerPaymentCheck) await out.triggerPaymentCheck(client, target2);
+        } catch (e) { console.error('payment trigger err', e); }
+        await sendSms(toNumber, from, `Marked ${outcome === 'booked' ? 'BOOKED — nice work' : 'as lost'}: ${target2.name || target2.customer_phone}${target2.service ? ' (' + target2.service + ')' : ''}. Board updated.`);
+      } else {
+        await sendSms(toNumber, from, `No open lead found to mark. If you're trying to mark a specific customer, reply with B or L plus their number, like: B 3185551234`);
+      }
+      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
+    }
+    if (cmd === 'HELP' || cmd === '?' || cmd === 'COMMANDS') {
+      await sendSms(toNumber, from, `Owner commands: B = mark latest lead booked · L = mark lost · B/L + number = mark a specific customer. Everything else: open your board.`);
+      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
+    }
+    // any other owner text: treat as non-customer, silently acknowledge nothing
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
+  }
+
   let convo = await getConvo(client.id, from);
   if (!convo) {
     convo = { client_id: client.id, customer_phone: from, channel: 'sms', status: 'active', messages: [], created_at: now };

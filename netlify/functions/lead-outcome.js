@@ -28,9 +28,44 @@ async function applyOutcome(client, phone, outcome) {
       }
     }
     await saveConvo(client.id, phone, convo);
+    if (outcome === 'booked') { try { await triggerPaymentCheck(client, convo); } catch (e) { console.error(e); } }
   }
   return !!(lead || convo);
 }
+
+// Payment trigger: when a founding-deferred client's FIRST job gets marked booked,
+// the deferral promise converts — automatically. The shop owner gets a congratulations
+// text with the setup activation, zero action required from anyone. If the payment
+// link isn't configured, Jacob gets a one-tap notification instead of silence.
+async function triggerPaymentCheck(client, convo) {
+  if (!convo || convo.outcome !== 'booked') return;
+  if (client.payment_triggered_at || client.terms !== 'founding') return;
+  const { putJson, getJson } = require('../lib/store');
+  const twilio = require('../lib/twilio');
+  const mail = require('../lib/mail');
+  client.payment_triggered_at = new Date().toISOString();
+  await putJson('clients/' + client.id, client);
+  const link = process.env.FOUNDING_PAYMENT_LINK;
+  try {
+    if (link && client.owner_phone) {
+      await twilio.sendSms(client.twilio_number, client.owner_phone,
+        `Congrats on the first booked job — that's the system proving itself. As agreed, founding terms activate now: setup spread over months 1-3, nothing else changes. Details: ${link} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
+    }
+    if (mail.enabled()) {
+      await mail.send({
+        to: process.env.OWNER_SMS_EMAIL || process.env.OWNER_EMAIL,
+        subject: `PAYMENT TRIGGER: ${client.business_name} booked their first job`,
+        text: `${client.business_name}'s first booked job was just confirmed${convo.name ? ' (' + convo.name + ')' : ''}.
+
+${link ? 'The founding payment link was sent automatically.' : 'NO FOUNDING_PAYMENT_LINK configured — set it in Netlify env and send it manually this time.'}
+
+This is the moment the company made its first dollar of provable value.`
+      });
+    }
+  } catch (e) { console.error('payment trigger send failed', e); }
+}
+
+exports.triggerPaymentCheck = triggerPaymentCheck;
 
 exports.handler = async (event) => {
   const q = event.queryStringParameters || {};

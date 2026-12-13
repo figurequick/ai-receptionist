@@ -51,6 +51,16 @@ async function run() {
           text: `${who} reached out about ${what} ${mins} minutes ago. Leads that get a call back within 15 minutes book. Leads that wait an hour usually don't.\n\nCustomer number: ${convo.customer_phone}\nNeed: ${what}\nUrgency: ${convo.urgency || 'unknown'}\n\nWhen you're on it, tap this link so the system knows:\n${ack}`
         });
       }
+      // Keeping-warm text to the CUSTOMER — once per lead, when the owner is slow.
+      // Silence in the callback window is where captured jobs die; this holds them.
+      if (!convo.warm_sent_at && !convo.outcome && convo.status !== 'closed') {
+        try {
+          const first = (convo.name || '').split(' ')[0];
+          await sendSms(client.twilio_number, convo.customer_phone,
+            `Hi${first ? ' ' + first : ''} — the owner is finishing up on a job right now but you're next in line. He'll call you back within the hour. Sorry for the wait. — ${client.business_name}`);
+          convo.warm_sent_at = new Date().toISOString();
+        } catch (e) { console.error('warm text failed', e); }
+      }
       convo.nudge_count = nudges + 1;
       convo.last_nudge_at = new Date().toISOString();
       await saveConvo(client.id, convo.customer_phone, convo);
