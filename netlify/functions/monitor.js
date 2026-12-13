@@ -35,7 +35,7 @@ exports.handler = async () => {
     const lat = x.ai_calls ? Math.round((x.ai_latency_total_ms || 0) / x.ai_calls) : 0;
     const failRate = (x.sms_sent || x.sms_fail) ? Math.round(100 * (x.sms_fail || 0) / ((x.sms_sent || 0) + (x.sms_fail || 0))) : 0;
     const aiErr = x.ai_calls ? Math.round(100 * (x.ai_errors || 0) / x.ai_calls) : 0;
-    return `<tr><td>${x.d}</td><td>${x.voice_events || 0}</td><td>${x.sms_inbound || 0}</td><td>${x.sms_sent || 0}</td><td>${x.sms_fail || 0} (${failRate}%)</td><td>${x.sms_delivered || 0}</td><td>${x.sms_undelivered || 0}</td><td>${x.ai_calls || 0}</td><td>${aiErr}%</td><td>${lat}ms</td><td>${x.degraded_events || 0}</td><td>${x.webhook_rejected || 0}</td><td>${x.guardrail_trips || 0}</td></tr>`;
+    return `<tr><td>${x.d}</td><td>${x.voice_events || 0}</td><td>${x.sms_inbound || 0}</td><td>${x.sms_sent || 0}</td><td>${x.sms_fail || 0} (${failRate}%)</td><td>${x.sms_delivered || 0}</td><td>${x.sms_undelivered || 0}</td><td>${x.ai_calls || 0}</td><td>${aiErr}%</td><td>${lat}ms</td><td>${x.degraded_events || 0}</td><td>${x.webhook_rejected || 0}</td><td>${x.guardrail_trips || 0}</td><td>${x.outcomes_qualified || 0}</td><td>${x.outcomes_stop || 0}</td></tr>`;
   }).reverse().join('');
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>TT Ops Monitor</title><style>
 body{font-family:ui-monospace,monospace;background:#0b1b2b;color:#e8eef4;padding:24px;max-width:1100px;margin:0 auto}
@@ -45,7 +45,7 @@ th{background:#12263a;color:#9db8cc}tr:nth-child(even){background:#0f2233}
 .note{color:#9db8cc;font-size:12px;margin-top:14px}</style></head><body>
 <h1>Trade Toolsmith — Ops Monitor <span style="font-size:12px;color:#9db8cc">(auto-refresh 60s)</span></h1>
 <div style="background:${bannerColor};padding:12px 16px;border-radius:6px;font-weight:bold;margin-bottom:18px;letter-spacing:.5px">${bannerText}</div>
-<table><tr><th>day (UTC)</th><th>calls</th><th>sms in</th><th>sms sent</th><th>sms fail</th><th>delivered</th><th>undeliv</th><th>ai calls</th><th>ai err</th><th>ai latency</th><th>degraded</th><th>rejected</th><th>guardrail</th></tr>${rows}</table>
+<table><tr><th>day (UTC)</th><th>calls</th><th>sms in</th><th>sms sent</th><th>sms fail</th><th>delivered</th><th>undeliv</th><th>ai calls</th><th>ai err</th><th>ai latency</th><th>degraded</th><th>rejected</th><th>guardrail</th><th>qualif</th><th>stop</th></tr>${rows}</table>
 <h1 style="margin-top:28px">Alert History <span style="font-size:12px;color:#9db8cc">(last 7 days)</span></h1>
 <table><tr><th style="text-align:left">severity</th><th style="text-align:left">when</th><th style="text-align:left">what happened</th></tr>${alertRows}</table>
 <p class="note">Counts reset daily. sms fail % = API-level failures (carrier delivery receipts are a separate Twilio feature). Degraded = customer-facing fallback used. Rejected = bad-signature webhook hits. Watchdog cron alerts by email on spikes.</p>

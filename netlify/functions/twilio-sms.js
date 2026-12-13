@@ -43,6 +43,7 @@ exports.handler = async (event) => {
 
   // STOP handling is automatic at Twilio level, but respect explicit opt-outs in state too.
   if (/^(stop|unsubscribe|leave me alone)\b/i.test(body)) {
+    try { require('../lib/metrics').incr({ outcomes_stop: 1 }); } catch (e) {}
     convo.status = 'closed';
     await saveConvo(client.id, from, convo);
     return { statusCode: 200, body: 'ok' };
@@ -68,6 +69,7 @@ exports.handler = async (event) => {
   const recentInbound = convo.messages.filter(m => m.direction === 'in' && new Date(m.at).getTime() > tenMinAgo).length;
   const runaway = recentInbound > 12;
   if ((aiReplies >= AI_CAP || runaway) && !convo.cap_alerted) {
+    try { require('../lib/metrics').incr({ outcomes_capped: 1 }); } catch (e) {}
     convo.cap_alerted = true;
     convo.status = convo.status === 'active' ? 'active' : convo.status;
     await sendSms(toNumber, from, "Thanks — I'm getting the owner to jump in personally here. He'll text you back himself very shortly.");
@@ -128,6 +130,8 @@ exports.handler = async (event) => {
   // Each alert type fires ONCE per conversation — an emergency convo must not spam the owner every turn.
   const newlyQualified = brain.qualified && !convo.owner_alerted;
   const newlyHandoff = brain.handoff && !convo.handoff_alerted;
+  if (newlyQualified) { try { require('../lib/metrics').incr({ outcomes_qualified: 1 }); } catch (e) {} }
+  if (newlyHandoff) { try { require('../lib/metrics').incr({ outcomes_handoff: 1 }); } catch (e) {} }
   if ((newlyQualified || newlyHandoff) && client.owner_phone) {
     try {
       const urg = convo.urgency === 'emergency' || brain.handoff ? 'URGENT lead' : 'New qualified lead';

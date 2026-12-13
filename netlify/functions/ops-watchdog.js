@@ -40,6 +40,22 @@ exports.handler = async () => {
       alerts.push(`EVENT DROP: zero inbound events today vs ${eventsYesterday} yesterday — carrier webhooks may not be reaching us. Check Twilio webhook config + Netlify function health NOW`);
     }
   }
+  // output-quality distribution shifts — the production drift signal.
+  const inbound = t.sms_inbound || 0;
+  if (inbound >= 8) {
+    // STOP rate >15% of inbound: customers rejecting the conversation itself — quality problem
+    if ((t.outcomes_stop || 0) / inbound > 0.15) {
+      alerts.push(`OUTPUT DRIFT: STOP rate ${Math.round(100 * t.outcomes_stop / inbound)}% of inbound today (${t.outcomes_stop}/${inbound}) — customers are rejecting the conversations; read transcripts NOW`);
+    }
+    // cap rate >20%: brain failing to close conversations
+    if ((t.outcomes_capped || 0) / inbound > 0.20) {
+      alerts.push(`OUTPUT DRIFT: ${Math.round(100 * t.outcomes_capped / inbound)}% of conversations hit AI caps today — the brain is failing to close; check prompt health`);
+    }
+    // zero qualifications on a day with real volume: qualification broken
+    if (inbound >= 10 && (t.outcomes_qualified || 0) === 0 && (t.degraded_events || 0) === 0) {
+      alerts.push(`OUTPUT DRIFT: ${inbound} inbound messages today, ZERO qualified leads — qualification pipeline may be silently broken`);
+    }
+  }
   if ((t.guardrail_trips || 0) >= 3) {
     alerts.push(`GUARDRAIL DRIFT: ${t.guardrail_trips} guardrail interventions today — the model is attempting out-of-bounds behavior (invented prices/human claims). Investigate prompt drift or a silent model update`);
   }
