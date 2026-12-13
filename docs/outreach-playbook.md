@@ -62,7 +62,7 @@ the line.** Everything is structured to maximize that. Key principles baked in:
 >
 > **Them:** yes / speaking / who's asking
 >
-> **You:** "Hey [name] — Jacob Levy, I'm local, right here in Monroe. I'll be straight
+> **You:** "Hey [name] — Jacob Levy, I'm a Louisiana local, based in Monroe. I'll be straight
 > with you: this is a cold call. Can I have 30 seconds, and if it's not relevant you hang
 > up on me? Fair?"
 
@@ -76,7 +76,7 @@ the line.** Everything is structured to maximize that. Key principles baked in:
 >
 > **You:** "Right — and most of those never call back, they just dial the next shop on
 > Google. So I built a system that texts them back in under a minute, figures out what
-> they need, and books the job — while you're still under the house. But here's the thing:
+> they need, and catches the job before they dial the next shop — while you're still under the house. But here's the thing:
 > I don't want you to believe me. I want you to watch it work. Can I text you a number
 > right now — takes you 30 seconds, and you'll know immediately if it matters for
 > [Business Name]?"
@@ -96,8 +96,9 @@ this is the moment most yeses happen.)*
 
 Then close — standard first:
 > "That's your business now, answering every call you can't — with your name on it.
-> Founding shops pay 297 flat, no contract — and if it doesn't book you a job in 60 days
-> the setup fee comes back, so you literally cannot lose money on it. Want me to set yours up?"
+> Straight numbers so there's no surprise later: it's a thousand to set up and 297 a
+> month flat after that, no contract — and if it doesn't book you a job in 60 days the
+> setup fee comes back, so you literally cannot lose money on it. Want me to set yours up?"
 
 **If money is the hesitation — deploy the founding close (first 3 customers only):**
 > "Tell you what — you're exactly the shop I want proving this thing. Here's what I'll do
@@ -109,6 +110,13 @@ no is "I don't believe you," and the guarantee + deferred terms cover that too.)
 
 And the line that keeps working after you hang up:
 > "One more thing — text it tonight at 2 AM. It answers. That's the whole point."
+
+**The referral ask — deploy on every yes AND every warm no.** Trades are the tightest
+referral networks in small business, and nobody asks:
+> "Hey — who else do you know who's always slammed? Another shop owner, a buddy in the trade.
+> If this would help them like it'll help you, send them my way — or just shoot me their name
+> and I'll do the same 30-second thing with them. I'd rather get customers from you than from
+> cold calls."
 
 ### Objection handling v2
 
@@ -127,6 +135,23 @@ And the line that keeps working after you hang up:
   contractor, it's public info. I'm local, not a call center — it's just me."
 - **"Not interested."** → Polite exit that plants the seed: "No problem — the number's in
   your texts anyway. If a week ever gets away from you, try it then. Good luck out there, [name]."
+- **"Is this one of those AI robot things? I hate those."** → Agree, don't defend: "So do I
+  when they're dumb — half of them can't understand a word anybody says. That's exactly why
+  I'm not asking you to buy anything: judge it yourself. Text it like a customer would —
+  talk to it sloppy, like a real person. If it impresses you, we talk. If it doesn't, delete
+  it and I'm gone." *(Never argue about AI in the abstract — the demo is the only rebuttal
+  that works, and it does work.)*
+- **"I already use Jobber / Housecall Pro / ServiceTitan."** → Never attack it — reframe:
+  "Keep it — it's great at organizing jobs. This isn't that. Jobber organizes the work you
+  already won; it doesn't catch the customer calling while you're under a house. This catches
+  the leads Jobber never sees, and everything it catches lands where you can use it. They're
+  not competitors — one catches, one organizes. Try the demo and you'll feel the difference
+  in 30 seconds."
+- **"I've got a girl in the office who answers."** → "Then you're covered 9 to 5 — this is
+  for the other 128 hours a week. After-hours, weekends, holidays, or when she's already on
+  one line and a second call comes in. Those are exactly the calls that hit voicemail — and
+  evening emergency calls are usually the best-paying jobs. Try the demo tonight at 9pm —
+  that's the shift it works."
 
 ## The displacement pitch — shops already paying for an answering service
 
@@ -179,7 +204,7 @@ payload. Keep the voicemail casual and short enough that the transcription previ
 
 Immediately after — the text, which does the real work:
 > "Jacob from Monroe — just left you a voicemail. I built a system that answers missed
-> calls by text in under a minute and books the job while you're on a job. Don't believe
+> calls by text in under a minute and catches the lead while you're on a job. Don't believe
 > me — watch it: text this number anything a customer would say: +1 (855) 679-5203.
 > Takes 30 seconds, delete me after if it's not impressive."
 
