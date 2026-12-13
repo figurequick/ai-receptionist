@@ -14,7 +14,7 @@ exports.handler = async (event) => {
   await send({
     to: d.email,
     subject: 'Got it: your free plan is in progress',
-    text: `Hi ${first(d.name)},\n\nThanks for telling us what happens with your leads today. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nA real person is reading it now. Within 24 hours you'll get a written plan: exactly how your lead-response system would work for your business, what the conversations look like in your company's voice, and the math on what it recovers. We may reply first with a quick question.\n${booking}\nOne thing worth trying right now: call your own business line from a friend's phone and don't answer. Whatever happens to that caller is what's costing you jobs — that's what we fix.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
+    text: `Hi ${first(d.name)},\n\nThanks for telling us what happens with your leads today. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nYour plan is already being drafted around what you told us — your trade, your numbers, your own words — and a real person reviews every line before it reaches you. Usually that's the same day. We may reply first with a quick question.\n${booking}\nOne thing worth trying right now: call your own business line from a friend's phone and don't answer. Whatever happens to that caller is what's costing you jobs — that's what we fix.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
   });
 
   // Instant text-back to leads who gave a phone: the product demonstrating itself.
@@ -24,7 +24,7 @@ exports.handler = async (event) => {
       const hi = first(d.name);
       const prob = String(d.problem || '').split(/[.!\n]/)[0].slice(0, 90);
       await twilio.sendSms(process.env.TT_MARKETING_NUMBER, d.phone,
-        `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. I'm on your plan right now, you'll have it within 24 hours. Quick question while I work on it: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime.`);
+        `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. your plan is already being drafted — I review it myself before you see it, usually same-day. Quick question while it's in the works: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime.`);
     } catch (e) { console.error('lead sms failed', e); }
   }
 
