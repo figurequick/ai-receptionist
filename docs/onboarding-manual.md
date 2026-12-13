@@ -76,14 +76,30 @@ Script for the call:
    Apply changes to notes immediately, retest one exchange.
 3. (5 min) The forwarding setup — the ONLY technical thing they ever do. Walk them
    through it live on the call, step by step, for their exact phone type:
-   - iPhone: Settings → Apps → Phone → Call Forwarding — OR carrier conditional
-     forwarding codes (this is the correct method for missed-call-only forwarding):
-     *61*[their new number]# for no-answer, *67* for busy, *62* unreachable (AT&T/T-Mobile
-     families; Verizon: *71 no-answer). Confirm exact codes per their carrier during
-     the call — read them aloud, they type them, done in 90 seconds.
-   - Landline/business line: same star codes from the carrier, or we conference-call
-     the carrier with them if needed.
-   - Google Voice / VOIP shops: forward in the provider dashboard.
+   IMPORTANT: do NOT use the iPhone Settings → Call Forwarding toggle — that is
+     UNCONDITIONAL forwarding (every call, even ones they'd answer). The correct method
+     is carrier conditional forwarding star codes, which forward ONLY missed calls:
+
+     - T-Mobile / AT&T / most GSM carriers (verified against carrier docs 2026-12):
+       * No answer: **61*[their new number]# then Call
+       * Busy: **67*[their new number]# then Call
+       * Unreachable/off: **62*[their new number]# then Call
+       * All three at once (fastest, preferred): **004*[their new number]# then Call
+       * Turn OFF later: ##004# then Call
+     - Verizon (different system, CDMA legacy — GSM star codes do NOT work):
+       * Conditional (no-answer + busy together): *71 [their new number] then Call
+       * Turn off: *73 then Call
+       * Verizon has no unreachable-only forward; *71 covers what matters.
+     - Confirmation for every code: they should hear a confirmation tone or see
+       "forwarding enabled" — no tone means it didn't take; retry or call carrier.
+     Practice the exact code sequence yourself BEFORE the rehearsal call — you will
+     be reading it aloud digit by digit. Confirm which carrier they use at the START
+     of the call, not when you're mid-step.
+   - Landline/business line: same conditional codes exist at most landline carriers
+     but vary — conference-call the carrier with them rather than guessing. This is
+     a fine use of 10 minutes; the alternative is a broken install.
+   - Google Voice / VOIP shops: forward in the provider dashboard — e.g. Google Voice:
+     Settings → Calls → Call forwarding. No star codes.
 4. (2 min) Live verification: they call their own business number from a second phone
    (or you call it), don't answer — confirm forward fires, greeting plays, text arrives.
    THIS IS THE GO/NO-GO MOMENT. Do not end the call without it passing.
