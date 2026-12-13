@@ -10,4 +10,8 @@ function outcomeUrl(client, phone, outcome) {
   return `${base()}/.netlify/functions/lead-outcome?client=${encodeURIComponent(client.id)}&token=${encodeURIComponent(client.board_token)}&phone=${encodeURIComponent(phone)}&outcome=${encodeURIComponent(outcome)}`;
 }
 
-module.exports = { ackUrl, outcomeUrl };
+function boardUrl(client) {
+  return `${base()}/board.html?client=${encodeURIComponent(client.id)}&token=${encodeURIComponent(client.board_token)}`;
+}
+
+module.exports = { ackUrl, outcomeUrl, boardUrl };

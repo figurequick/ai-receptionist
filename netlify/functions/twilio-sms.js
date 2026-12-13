@@ -4,7 +4,7 @@ const { sendSms, validSignature } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo, saveLead } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
-const { ackUrl, outcomeUrl } = require('../lib/links');
+const { ackUrl, boardUrl } = require('../lib/links');
 
 exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
@@ -33,46 +33,10 @@ exports.handler = async (event) => {
   if (!client) { console.error('sms to unknown number', toNumber); return { statusCode: 200, body: 'ok' }; }
 
   const now = new Date().toISOString();
-  // Owner command channel: if the OWNER texts the business number, it's never a customer
-  // conversation — it's a control message. Single-letter outcome marking: the alert text
-  // they're replying to carries the context. Zero-board-required by design.
+  // Owner texts are never customer conversations — silently ignore so they can't
+  // accidentally start an AI thread. Outcome marking happens via the tappable
+  // chooser link in every alert (single mechanism, zero commands to remember).
   if (client.owner_phone && from.replace(/\D/g,'').slice(-10) === client.owner_phone.replace(/\D/g,'').slice(-10)) {
-    const cmd = body.trim().toUpperCase();
-    if (cmd === 'B' || cmd === 'L' || cmd.startsWith('B ') || cmd.startsWith('L ')) {
-      const { listConvos, getConvo: gc, saveConvo: sc, getJson: gj, putJson: pj } = require('../lib/store');
-      const outcome = cmd[0] === 'B' ? 'booked' : 'lost';
-      const phoneArg = cmd.length > 2 ? cmd.slice(2).replace(/\D/g,'') : null;
-      const convos = await listConvos(client.id);
-      let target2 = null;
-      if (phoneArg && phoneArg.length >= 7) {
-        target2 = convos.find(c => c.customer_phone && c.customer_phone.replace(/\D/g,'').endsWith(phoneArg.slice(-7)));
-      } else {
-        target2 = convos.find(c => c.owner_alerted && !c.outcome && !c.owner_ack_at) || convos.find(c => c.owner_alerted && !c.outcome);
-      }
-      if (target2) {
-        target2.outcome = outcome;
-        target2.outcome_at = new Date().toISOString();
-        if (outcome === 'booked') target2.status = 'closed';
-        await sc(client.id, target2.customer_phone, target2);
-        const leadKey = 'leads/' + client.id + '/' + encodeURIComponent(target2.customer_phone);
-        const lead = await gj(leadKey, null);
-        if (lead) { lead.outcome = outcome; lead.outcome_at = new Date().toISOString(); await pj(leadKey, lead); }
-        // payment trigger runs through the same path as board marking — reuse it
-        try {
-          const out = require('./lead-outcome.js');
-          if (out.triggerPaymentCheck) await out.triggerPaymentCheck(client, target2);
-        } catch (e) { console.error('payment trigger err', e); }
-        await sendSms(toNumber, from, `Marked ${outcome === 'booked' ? 'BOOKED — nice work' : 'as lost'}: ${target2.name || target2.customer_phone}${target2.service ? ' (' + target2.service + ')' : ''}. Board updated.`);
-      } else {
-        await sendSms(toNumber, from, `No open lead found to mark. If you're trying to mark a specific customer, reply with B or L plus their number, like: B 3185551234`);
-      }
-      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
-    }
-    if (cmd === 'HELP' || cmd === '?' || cmd === 'COMMANDS') {
-      await sendSms(toNumber, from, `Owner commands: B = mark latest lead booked · L = mark lost · B/L + number = mark a specific customer. Everything else: open your board.`);
-      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
-    }
-    // any other owner text: treat as non-customer, silently acknowledge nothing
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
   }
 
@@ -181,7 +145,7 @@ exports.handler = async (event) => {
       const line1 = `${urg} — ${convo.name || from}`;
       const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
       const line3 = (convo.summary || '').slice(0, 120);
-      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nMark result: ${outcomeUrl(client, from, '')}`);
+      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardUrl(client)}`);
     } catch (e) { console.error('owner sms alert failed', e); }
   }
   if ((newlyQualified || newlyHandoff) && mailEnabled() && client.owner_email) {
