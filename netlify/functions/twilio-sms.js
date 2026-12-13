@@ -4,7 +4,7 @@ const { sendSms, validSignature } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo, saveLead } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
-const { boardUrl } = require('../lib/links');
+const { ackUrl, boardUrl } = require('../lib/links');
 
 exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
@@ -145,7 +145,7 @@ exports.handler = async (event) => {
       const line1 = `${urg} — ${convo.name || from}`;
       const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
       const line3 = (convo.summary || '').slice(0, 120);
-      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nYour board: ${boardUrl(client)}`);
+      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardUrl(client)}`);
     } catch (e) { console.error('owner sms alert failed', e); }
   }
   if ((newlyQualified || newlyHandoff) && mailEnabled() && client.owner_email) {
@@ -153,7 +153,7 @@ exports.handler = async (event) => {
     await send({
       to: client.owner_email,
       subject: `${brain.handoff ? 'NEEDS YOU NOW' : 'Qualified lead'} — ${convo.name || from} — ${convo.service || 'new job'}`,
-      text: `${convo.summary || ''}\n\nCustomer: ${convo.name || ''} ${from}\nNeed: ${convo.service || 'unknown'}\nUrgency: ${convo.urgency || 'unknown'}\nArea: ${convo.address || 'not given yet'}\n\nRecent conversation:\n${transcript}\n\nCall or text them back within 10 minutes — that's what turns these into jobs.\nYour lead board has everything:\n${boardUrl(client)}`,
+      text: `${convo.summary || ''}\n\nCustomer: ${convo.name || ''} ${from}\nNeed: ${convo.service || 'unknown'}\nUrgency: ${convo.urgency || 'unknown'}\nArea: ${convo.address || 'not given yet'}\n\nRecent conversation:\n${transcript}\n\nCall or text them back within 10 minutes — that's what turns these into jobs.\nWhen you're on it, tap this link so the system stops reminding you:\n${ackUrl(client, from)}`,
       replyTo: undefined
     });
     await saveConvo(client.id, from, convo);
