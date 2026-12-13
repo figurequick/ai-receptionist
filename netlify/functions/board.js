@@ -1,7 +1,7 @@
 // Lead board JSON API. Protected by a per-client token in the URL.
 // Read path is a single blob (the write-maintained snapshot); if a client's snapshot
 // doesn't exist yet (pre-snapshot data), it's built once here and persisted — self-healing migration.
-const { listLeads, readBoardSnapshot, mergeBoardEntry, getJson } = require('../lib/store');
+const { listLeads, readBoardSnapshot, mergeBoardEntry, getJson, putJson } = require('../lib/store');
 
 exports.handler = async (event) => {
   const clientId = (event.queryStringParameters || {}).client || '';
@@ -34,7 +34,12 @@ exports.handler = async (event) => {
       acked: !!l.convo.owner_ack_at,
       messages: (l.convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
     }));
-    await Promise.all(leads.map(l => mergeBoardEntry(clientId, l.phone)));
+    // single atomic write — concurrent mergeBoardEntry calls race read-modify-write and
+    // annihilate each other's entries (verified in testing 2026-12-13: 21-entry snapshot
+    // collapsed to 1). Build the whole snapshot in memory and write it once.
+    const entries = {};
+    for (const e of mapped) entries[e.phone] = e;
+    await putJson('board/' + clientId, { v: 1, entries, updated_at: new Date().toISOString() });
   }
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
   const stats = {
