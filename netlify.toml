@@ -26,3 +26,6 @@
 
 [functions."ops-watchdog"]
   schedule = "@hourly"
+
+[functions."data-backup"]
+  schedule = "0 13 * * 0"
