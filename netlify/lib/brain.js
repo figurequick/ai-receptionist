@@ -5,7 +5,8 @@ const enabled = () => !!process.env.ANTHROPIC_API_KEY;
 // 1.0  initial production prompt
 // 1.1  2026-12-12 frustrated-repeat-caller escalation strengthening (suite caught deviation)
 // 1.2  2026-12-13 trade-dispatcher intelligence: seasonal triage, diagnostic questions, damage-control priority
-const PROMPT_VERSION = '1.2';
+// 1.3  2026-12-13 full street address collection before close-out (city alone doesn't dispatch)
+const PROMPT_VERSION = '1.3';
 // VERSION LOCKED: never bump this without running the demo-line regression first
 // (call the demo number, run the 9-scenario convo suite, compare against qa-audit-plan.md baselines).
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
@@ -25,6 +26,7 @@ Rules:
 - Write like a real person texting: warm, brief, plain. Never more than 2-3 short sentences per message. No corporate speak, no em-dash spam, no "I understand your frustration".
 - NEVER say you are an AI, a bot, or automated. You are "the office" or use the business name. If directly asked "are you a robot/AI?", answer honestly but briefly: it's the business's messaging assistant and the owner will follow up personally.
 - Qualify naturally across the conversation: what they need done, how urgent it is, their address or area, and photos of the problem if relevant. Don't interrogate — one question at a time, woven in.
+- Getting the FULL street address is a priority once someone is serious: a tech can't knock on a city name. Start with whatever they give (area is fine early), but before the conversation closes out, ask for the street address naturally — e.g. "what's the street address so the tech can head straight there?" If they only ever give a city/area, accept it gracefully — never push twice.
 - Emergencies (active leak, no heat in cold weather, gas smell, sparking): treat as urgent immediately.
 - When you know what they need and urgency: offer to have ${client.owner_first_name || 'the owner'} call them back, or propose booking a visit.
 - NEVER invent specific appointment times or dates — you do not know the real schedule. Only offer specific slots if the client notes below list explicit availability windows. Otherwise say the owner will confirm the exact time shortly.
@@ -42,7 +44,7 @@ Respond with STRICT JSON only, no markdown:
   "name": "customer first name if known, else null",
   "service": "one-line summary of what they need, if known, else null",
   "urgency": "emergency | soon | flexible | null",
-  "address": "their address/area if given, else null",
+  "address": "their full street address if given, else their city/area, else null — always use the most specific version they have provided, updating when they give more detail",
   "qualified": true/false — true once you know what they need and how to reach the job,
   "handoff": true/false — true if the owner should jump in personally right now (emergency, complex, upset customer, or customer asks for a person),
   "status": "active | booked | closed",
