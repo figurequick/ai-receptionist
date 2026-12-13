@@ -31,6 +31,19 @@ exports.handler = async (event) => {
   const summary = `${hot ? 'HOT ' : ''}Lead [intent: ${d.intent || '?'}]: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone || d.email || ''}. Misses/wk: ${d.hours_per_week || '?'}, today: ${d.current_method || '?'}. ${String(d.problem || '').slice(0, 90)}`;
   if (process.env.OWNER_SMS_EMAIL) await send({ to: process.env.OWNER_SMS_EMAIL, subject: hot ? 'HOT lead' : 'New lead', text: summary.slice(0, 300) });
 
+  // Kick off AI plan drafting in the background — the lead never waits on it.
+  try {
+    const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
+    await fetch('https://tradetoolsmith.com/.netlify/functions/plan-draft-background', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        secret, name: d.name || '', business: d.business || '', trade: d.trade || '',
+        email: d.email || '', phone: d.phone || '', current_method: d.current_method || '',
+        hours_per_week: d.hours_per_week || '', problem: d.problem || '', intent: d.intent || ''
+      }).toString()
+    });
+  } catch (e) { console.error('plan worker invoke failed', e); }
+
   // Meta Conversions API: server-side Lead event, deduped with the browser pixel via shared event_id.
   if (process.env.META_CAPI_TOKEN && process.env.META_PIXEL_ID) {
     try {
