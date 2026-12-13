@@ -86,6 +86,7 @@ async function saveConvo(clientId, phone, convo) {
   const idx = (await getJson(idxKey, {})) || {};
   idx[phone] = { updated_at: convo.updated_at, status: convo.status, service: convo.service || '', name: convo.name || '' };
   await putJson(idxKey, idx);
+  await mergeBoardEntry(clientId, phone);
 }
 async function listConvos(clientId) {
   const idx = (await getJson('convos-index/' + clientId, {})) || {};
@@ -97,6 +98,7 @@ async function listConvos(clientId) {
 async function saveLead(clientId, phone, lead) {
   lead.updated_at = new Date().toISOString();
   await putJson('leads/' + clientId + '/' + encodeURIComponent(phone), lead);
+  await mergeBoardEntry(clientId, phone);
 }
 async function listLeads(clientId) {
   const convos = await listConvos(clientId);
@@ -106,4 +108,44 @@ async function listLeads(clientId) {
   }));
 }
 
-module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, deleteKey };
+// ---- board snapshot: O(1) read model ----
+// The board API used to fan out into 2N+2 blob reads per page load (index + every convo +
+// every lead) — 0.5-1s for ~20 conversations. Every write now incrementally maintains a
+// single aggregated snapshot blob per client, so the board is ONE blob read regardless
+// of conversation count. Worst-case write race loses one entry update; the next write to
+// that conversation heals it, and board.js rebuilds the whole snapshot if it's ever missing.
+function convoToEntry(phone, convo, lead) {
+  return {
+    phone,
+    name: convo.name || null,
+    service: convo.service || null,
+    urgency: convo.urgency || null,
+    status: convo.status,
+    summary: convo.summary || null,
+    address: convo.address || null,
+    updated_at: convo.updated_at,
+    qualified: !!lead,
+    outcome: (lead && lead.outcome) || convo.outcome || null,
+    acked: !!convo.owner_ack_at,
+    messages: (convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
+  };
+}
+async function mergeBoardEntry(clientId, phone) {
+  try {
+    const [convo, lead] = await Promise.all([
+      getConvo(clientId, phone),
+      getJson('leads/' + clientId + '/' + encodeURIComponent(phone), null)
+    ]);
+    if (!convo) return;
+    const key = 'board/' + clientId;
+    const snap = (await getJson(key, null)) || { v: 1, entries: {} };
+    snap.entries[phone] = convoToEntry(phone, convo, lead);
+    snap.updated_at = new Date().toISOString();
+    await putJson(key, snap);
+  } catch (e) { console.error('board snapshot merge failed', clientId, phone, e); }
+}
+async function readBoardSnapshot(clientId) {
+  return getJson('board/' + clientId, null);
+}
+
+module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, deleteKey, mergeBoardEntry, readBoardSnapshot };

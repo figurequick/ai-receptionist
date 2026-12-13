@@ -96,6 +96,9 @@ header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
 .loading{display:flex;justify-content:center;padding:50px}
 .spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+.sk{background:var(--card);border-radius:16px;box-shadow:var(--shadow);margin-bottom:13px;padding:15px 16px 14px 18px;border:1px solid rgba(229,234,240,.7)}
+.skline{height:14px;border-radius:7px;background:linear-gradient(90deg,#edf0f4 25%,#f7f9fb 50%,#edf0f4 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;margin-bottom:10px}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 @keyframes pulse-red{0%,100%{box-shadow:var(--shadow)}50%{box-shadow:0 0 0 4px rgba(220,38,38,.12),var(--shadow)}}
 .lead.u-emergency:not(.s-booked){animation:pulse-red 2.4s ease-in-out infinite}
 @media(min-width:640px){
@@ -126,7 +129,11 @@ header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
   <button class="chip" data-f="emergency">Emergencies</button>
 </div>
 
-<div id="list"><div class="loading"><div class="spin"></div></div></div>
+<div id="list">
+<div class="sk"><div class="skline" style="width:45%"></div><div class="skline" style="width:70%"></div><div class="skline" style="width:55%;margin-bottom:0"></div></div>
+<div class="sk"><div class="skline" style="width:40%"></div><div class="skline" style="width:65%"></div><div class="skline" style="width:50%;margin-bottom:0"></div></div>
+<div class="sk"><div class="skline" style="width:48%"></div><div class="skline" style="width:60%"></div><div class="skline" style="width:52%;margin-bottom:0"></div></div>
+</div>
 <p class="footer">Powered by Trade Toolsmith · leads appear within seconds of contact<br>Questions? Text us anytime.</p>
 </div>
 
@@ -263,8 +270,18 @@ header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
       });
     });
 
-    // Auto-refresh every 30s so new leads appear without manual reload
-    setTimeout(function(){location.reload()},30000);
+    // Refresh only when data actually changed — preserves scroll position and open conversations.
+    // Fingerprint = counts + newest update timestamp; cheap client-side comparison.
+    var fp=d.stats.week+'|'+d.stats.booked+'|'+d.stats.active+'|'+(d.leads.length?(d.leads[0].updated_at||''):'')+'|'+d.leads.length;
+    setInterval(async function(){
+      try{
+        var rr=await fetch('/.netlify/functions/board?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||''));
+        if(!rr.ok)return;
+        var dd=await rr.json();
+        var fp2=dd.stats.week+'|'+dd.stats.booked+'|'+dd.stats.active+'|'+(dd.leads.length?(dd.leads[0].updated_at||''):'')+'|'+dd.leads.length;
+        if(fp2!==fp)location.reload();
+      }catch(e){}
+    },25000);
   }catch(e){
     list.innerHTML='<p class="empty"><b>Could not load the board.</b><br>Try refreshing — if it persists, text us and we\'ll fix it immediately.</p>';
   }

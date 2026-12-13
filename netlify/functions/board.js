@@ -1,5 +1,7 @@
 // Lead board JSON API. Protected by a per-client token in the URL.
-const { listClients, listLeads } = require('../lib/store');
+// Read path is a single blob (the write-maintained snapshot); if a client's snapshot
+// doesn't exist yet (pre-snapshot data), it's built once here and persisted — self-healing migration.
+const { listClients, listLeads, readBoardSnapshot, mergeBoardEntry, putJson } = require('../lib/store');
 
 exports.handler = async (event) => {
   const clientId = (event.queryStringParameters || {}).client || '';
@@ -9,22 +11,31 @@ exports.handler = async (event) => {
   if (!client || !client.board_token || client.board_token !== token) {
     return { statusCode: 403, body: JSON.stringify({ error: 'forbidden' }) };
   }
-  const leads = await listLeads(clientId);
+  let mapped;
+  const snap = await readBoardSnapshot(clientId);
+  if (snap && snap.entries && Object.keys(snap.entries).length) {
+    mapped = Object.values(snap.entries)
+      .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  } else {
+    // cold migration: legacy fan-out, then persist the snapshot so the next load is one read
+    const leads = await listLeads(clientId);
+    mapped = leads.map(l => ({
+      phone: l.phone,
+      name: l.convo.name || null,
+      service: l.convo.service || null,
+      urgency: l.convo.urgency || null,
+      status: l.convo.status,
+      summary: l.convo.summary || null,
+      address: l.convo.address || null,
+      updated_at: l.convo.updated_at,
+      qualified: !!l.lead,
+      outcome: (l.lead && l.lead.outcome) || l.convo.outcome || null,
+      acked: !!l.convo.owner_ack_at,
+      messages: (l.convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
+    }));
+    await Promise.all(leads.map(l => mergeBoardEntry(clientId, l.phone)));
+  }
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
-  const mapped = leads.map(l => ({
-    phone: l.phone,
-    name: l.convo.name || null,
-    service: l.convo.service || null,
-    urgency: l.convo.urgency || null,
-    status: l.convo.status,
-    summary: l.convo.summary || null,
-    address: l.convo.address || null,
-    updated_at: l.convo.updated_at,
-    qualified: !!l.lead,
-    outcome: (l.lead && l.lead.outcome) || l.convo.outcome || null,
-    acked: !!l.convo.owner_ack_at,
-    messages: (l.convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
-  }));
   const stats = {
     total: mapped.length,
     week: mapped.filter(l => l.updated_at && new Date(l.updated_at).getTime() > weekAgo).length,
@@ -33,7 +44,7 @@ exports.handler = async (event) => {
   };
   return {
     statusCode: 200,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=2' },
     body: JSON.stringify({
       business: client.business_name,
       stats,
