@@ -71,7 +71,28 @@ exports.handler = async (event) => {
   const q = event.queryStringParameters || {};
   const clients = await listClients();
   const client = clients.find(c => c.id === q.client);
-  if (!client || !client.board_token || client.board_token !== q.token || !q.phone || !['booked', 'lost'].includes(q.outcome || '')) {
+  if (!client || !client.board_token || client.board_token !== q.token || !q.phone) {
+    return { statusCode: 403, headers: { 'Content-Type': 'text/html' }, body: page('Link not valid', 'This link has expired or is incorrect. Use the newest report you received.') };
+  }
+  // No outcome param → chooser page with big tappable buttons. SMS link previews
+  // (Google Messages auto-fetches links) can only ever reach this harmless page —
+  // never an outcome mutation. Two bare outcome URLs in one text would self-corrupt.
+  if (!q.outcome) {
+    const chooser = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mark this lead</title><style>
+body{font-family:system-ui;margin:0;background:#0b1b2b;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+h1{color:#fff;font-size:20px;margin-bottom:6px;text-align:center}
+p{color:#9db2c6;font-size:14px;margin-bottom:30px;text-align:center}
+a.b{display:flex;align-items:center;justify-content:center;width:100%;max-width:340px;padding:20px;border-radius:14px;font-size:19px;font-weight:800;text-decoration:none;margin-bottom:14px}
+a.good{background:#0e8a5f;color:#fff}
+a.bad{background:#26394f;color:#9db2c6}
+</style></head><body>
+<h1>How did it go?</h1><p>One tap — the board updates everywhere.</p>
+<a class="b good" href="?client=${encodeURIComponent(q.client)}&token=${encodeURIComponent(q.token)}&phone=${encodeURIComponent(q.phone)}&outcome=booked">✓ Booked it</a>
+<a class="b bad" href="?client=${encodeURIComponent(q.client)}&token=${encodeURIComponent(q.token)}&phone=${encodeURIComponent(q.phone)}&outcome=lost">Didn't land</a>
+</body></html>`;
+    return { statusCode: 200, headers: { 'Content-Type': 'text/html' }, body: chooser };
+  }
+  if (!['booked', 'lost'].includes(q.outcome)) {
     return { statusCode: 403, headers: { 'Content-Type': 'text/html' }, body: page('Link not valid', 'This link has expired or is incorrect. Use the newest report you received.') };
   }
   await applyOutcome(client, q.phone, q.outcome);
