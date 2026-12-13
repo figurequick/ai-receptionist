@@ -42,39 +42,20 @@ exports.handler = async (event) => {
   const greeting = client.voice_greeting ||
     `Hi, thanks for calling ${client.business_name}! We're on a job right now — hang tight and we'll text you back in just a few seconds.`;
 
-  // Trigger the first text asynchronously; voice calls can't wait long.
-  // think() failure must never dead-end the caller — fall back to a static opener.
+  // Fire the text-back into the background worker and answer the caller IMMEDIATELY.
+  // The old flow awaited think() + SMS + email before returning TwiML — the caller sat in
+  // dead silence for 3-4 seconds, which reads as a broken call and hangs up. Now the
+  // greeting starts in <300ms; the text-back arrives seconds later overlapped with the call.
   if (!convo.messages.length) {
-    let firstText;
+    const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
+    const workerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
     try {
-      const brain = await think(client, convo, '(customer just called and we could not answer — open the conversation)');
-      firstText = brain.reply || `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
-    } catch (e) {
-      console.error('voice think() failed, using fallback opener', e);
-      firstText = `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
-    }
-    // If the text-back itself fails to send, the customer is heading toward silence —
-    // the one unforgivable outcome. Escalate straight to the owner so a HUMAN fills the gap.
-    let sent = { ok: false };
-    try { sent = await sendSms(toNumber, caller, firstText); } catch (e) { console.error('voice text-back threw', e); }
-    if (!sent || sent.ok === false) {
-      console.error('TEXT-BACK FAILED for caller', caller);
-      try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
-      if (client.owner_phone) {
-        try { await sendSms(toNumber, client.owner_phone, `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`) ; } catch (e) { console.error('owner escalation also failed', e); }
-      }
-    }
-    convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true });
-    await saveConvo(client.id, caller, convo);
-
-    // Alert the owner that a call was missed and the system engaged.
-    if (mailEnabled() && client.owner_email) {
-      await send({
-        to: client.owner_email,
-        subject: `Missed call answered — ${caller}`,
-        text: `A customer called ${client.business_name} at ${now} and nobody picked up.\n\nThe system texted them within seconds and is qualifying the job now. You'll get another alert the moment they're qualified or need you.\n\nCustomer: ${caller}`
+      await fetch(workerUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ secret, caller, toNumber, clientId: client.id }).toString()
       });
-    }
+    } catch (e) { console.error('background worker invoke failed', e); }
   }
 
   // Instead of a dead hangup: let them say what's wrong in one sentence (we transcribe and reply by text

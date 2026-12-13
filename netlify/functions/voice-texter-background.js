@@ -1,0 +1,64 @@
+// Background worker for the voice text-back. Netlify background functions run up to 15
+// minutes detached — the voice webhook (twilio-voice.js) invokes this and returns TwiML
+// immediately, so the caller hears the greeting instantly instead of waiting through
+// AI think time in silence. Silence on a answered call reads as "broken" and costs leads.
+const { sendSms } = require('../lib/twilio');
+const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
+const { send, enabled: mailEnabled } = require('../lib/mail');
+const { think } = require('../lib/brain');
+
+exports.handler = async (event) => {
+  // internal-only: shared secret, since Twilio signature validation can't apply here
+  const secret = process.env.INTERNAL_WEBHOOK_SECRET;
+  const params = new URLSearchParams(event.body || '');
+  if (!secret || params.get('secret') !== secret) {
+    return { statusCode: 403, body: 'forbidden' };
+  }
+  const caller = params.get('caller') || '';
+  const toNumber = params.get('toNumber') || '';
+  const clientId = params.get('clientId') || '';
+  if (!caller || !toNumber || !clientId) return { statusCode: 400, body: 'missing params' };
+
+  const client = await getClientByNumber(toNumber);
+  if (!client || client.id !== clientId) return { statusCode: 404, body: 'no client' };
+
+  const now = new Date().toISOString();
+  let convo = await getConvo(client.id, caller);
+  if (!convo) {
+    convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
+  }
+  if (convo.messages.length) return { statusCode: 200, body: 'existing conversation — no opener needed' };
+
+  let firstText;
+  try {
+    const brain = await think(client, convo, '(customer just called and we could not answer — open the conversation)');
+    firstText = brain.reply || `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
+  } catch (e) {
+    console.error('voice think() failed, using fallback opener', e);
+    firstText = `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
+  }
+
+  // If the text-back itself fails to send, the customer is heading toward silence —
+  // the one unforgivable outcome. Escalate straight to the owner so a HUMAN fills the gap.
+  let sent = { ok: false };
+  try { sent = await sendSms(toNumber, caller, firstText); } catch (e) { console.error('voice text-back threw', e); }
+  if (!sent || sent.ok === false) {
+    console.error('TEXT-BACK FAILED for caller', caller);
+    try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
+    if (client.owner_phone) {
+      try { await sendSms(toNumber, client.owner_phone, `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`); } catch (e) { console.error('owner escalation also failed', e); }
+    }
+  }
+  convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true });
+  await saveConvo(client.id, caller, convo);
+
+  // Alert the owner that a call was missed and the system engaged.
+  if (mailEnabled() && client.owner_email) {
+    await send({
+      to: client.owner_email,
+      subject: `Missed call answered — ${caller}`,
+      text: `A customer called ${client.business_name} at ${now} and nobody picked up.\n\nThe system texted them within seconds and is qualifying the job now. You'll get another alert the moment they're qualified or need you.\n\nCustomer: ${caller}`
+    });
+  }
+  return { statusCode: 200, body: 'ok' };
+};
