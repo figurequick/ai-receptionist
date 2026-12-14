@@ -41,7 +41,7 @@ exports.handler = async (event) => {
 
   const missedCallSms = missedCallSmsEnabled(client);
   if (!missedCallSms) {
-    convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid });
+    convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid, voice_only: true });
     await saveConvo(client.id, caller, convo);
     if (client.owner_phone) {
       try {

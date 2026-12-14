@@ -16,6 +16,14 @@ exports.handler = function(context, event, callback) {
 
   (async () => {
     const now = Date.now();
+    let inboundAt = null;
+    if (event.MessageSid) {
+      try {
+        const inbound = await client.messages(event.MessageSid).fetch();
+        const created = Date.parse(inbound.dateCreated || inbound.date_created || '');
+        if (Number.isFinite(created)) inboundAt = created;
+      } catch (e) {}
+    }
     let alreadyReplied = false;
     try {
       const recent = await client.messages.list({ from: to, to: from, limit: 20 });
@@ -23,6 +31,7 @@ exports.handler = function(context, event, callback) {
         const created = Date.parse(message.dateCreated || message.date_created || '');
         const status = String(message.status || '').toLowerCase();
         return Number.isFinite(created) && created >= now - 120000 && created <= now &&
+          (inboundAt === null || created >= inboundAt) &&
           !['failed', 'undelivered', 'canceled'].includes(status);
       });
     } catch (e) {

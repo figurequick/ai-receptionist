@@ -35,8 +35,12 @@ exports.handler = async (event) => {
     const now = new Date().toISOString();
     let convo = await getConvo(client.id, caller) ||
       { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
-    convo.messages.push({ direction: 'in', body: speech + ' [left by voice]', at: now });
-    if (!missedCallSmsEnabled(client)) {
+    const missedCallSms = missedCallSmsEnabled(client);
+    convo.messages.push({
+      direction: 'in', body: speech + ' [left by voice]', at: now,
+      ...(!missedCallSms ? { voice_only: true } : {})
+    });
+    if (!missedCallSms) {
       await saveConvo(client.id, caller, convo);
       const alertBody = `Missed call from ${caller} to ${client.business_name}. Automatic text-back is OFF — caller said "${speech.slice(0, 120)}". Please call them back.`;
       if (client.owner_phone) {
