@@ -28,6 +28,15 @@ exports.handler = async (event) => {
     convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
   }
   if (convo.messages.length) return { statusCode: 200, body: 'existing conversation — no opener needed' };
+  // Double-fire guard: a customer who hangs up and calls right back (or a carrier retry)
+  // spawns a second invocation while the first is still inside think() — both used to pass
+  // the empty-conversation check and the customer got two identical openers. Claim the
+  // opener synchronously BEFORE the seconds-long think; the lock expires in 90s so a
+  // crashed worker never permanently suppresses the text-back.
+  const pendingAge = convo.opener_pending_at ? Date.now() - Date.parse(convo.opener_pending_at) : Infinity;
+  if (pendingAge < 90e3) return { statusCode: 200, body: 'opener already in flight' };
+  convo.opener_pending_at = now;
+  await saveConvo(client.id, caller, convo);
 
   let firstText;
   try {
@@ -50,6 +59,7 @@ exports.handler = async (event) => {
     }
   }
   convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true });
+  delete convo.opener_pending_at;
   await saveConvo(client.id, caller, convo);
 
   // Alert the owner that a call was missed and the system engaged.
