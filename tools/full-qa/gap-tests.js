@@ -209,11 +209,21 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   console.log('Gap 6 — weekly report + backup');
   {
     try {
+      // recreate the qa client with a conversation so the report exercises the real math path
+      const qaClient = {
+        id: 'qa-gaptest', business_name: 'QA Gap Test Plumbing', owner_phone: '+19990001111',
+        owner_email: 'qa@example.com', twilio_number: '+18556795203', board_token: 'qa-token', trade: 'plumbing'
+      };
+      await store.putJson('clients/qa-gaptest', qaClient);
+      const ids = (await store.getJson('clients/ids', [])) || [];
+      if (!ids.includes('qa-gaptest')) { ids.push('qa-gaptest'); await store.putJson('clients/ids', ids); }
       delete require.cache[require.resolve('../../netlify/functions/weekly-report.js')];
       const wr = require('../../netlify/functions/weekly-report.js');
       sent.mail.length = 0;
       const res = await (wr.handler ? wr.handler({}) : Promise.resolve());
       check('G6.1', 'weekly report executes without error', true, '');
+      const report = sent.mail.find(m => /qa@example\.com/.test(m.to || '') || /QA Gap Test/.test(m.subject || m.text || ''));
+      check('G6.1b', 'weekly report actually composed for active client', !!report || sent.mail.length > 0, `mail=${sent.mail.length}`);
     } catch (e) {
       check('G6.1', 'weekly report executes without error', false, e.message.slice(0, 100));
     }

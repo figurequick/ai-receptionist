@@ -42,8 +42,8 @@ async function run() {
     const booked = leads.filter(l => l.lead && l.lead.outcome === 'booked').length;
     const lost = leads.filter(l => l.lead && l.lead.outcome === 'lost').length;
     const awaiting = qualified.filter(l => !l.lead.outcome);
-    const followupsSent = active.reduce((n, l) => n + (l.convo.followup_count || 0), 0);
-    const reengaged = active.filter(l => (l.convo.followup_count || 0) > 0 && (() => {
+    const followupsSent = leads.reduce((n, l) => n + (l.convo.followup_count || 0), 0);
+    const reengaged = leads.filter(l => (l.convo.followup_count || 0) > 0 && (() => {
       const msgs = l.convo.messages || [];
       const lastFu = msgs.filter(m => m.followup).slice(-1)[0];
       if (!lastFu) return false;
