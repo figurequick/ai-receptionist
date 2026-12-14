@@ -123,6 +123,12 @@ Scheduled job `followup-sequence` (every 30 min) stops texting a conversation on
 
 Verified without sending SMS: the real job was run locally with a fake `sendSms` and no writes, and the clock set to 2026-12-31 18:00 UTC. Result: `sent 0, skipped 42`, with no recipients.
 
+### Twilio approval readiness audit (2026-12-14, read-only)
+- Status: **BLOCKED** (ticket #30696624 open, no reply). Full report: `TWILIO_APPROVAL_READINESS.md`.
+- A2P brand APPROVED + campaign VERIFIED, but both are Trade Toolsmith's sole-proprietor registration — they **do not cover a contractor's business**; first customer needs its own registration (model A/B/C in report). Toll-free verifications still IN_REVIEW.
+- Blockers found (not implemented, approval needed): P0 trade-page forms lack SMS consent but trigger a text; P1 no text includes "Reply STOP"; P1 follow-ups #2/#3 omit business name; P1 no contractor registration path; P1 Twilio account rejections.
+- Mocked verification: `check-js` pass, gap suite 30/30, no live sends. No automated tests yet for duplicate-SMS suppression, sender identity or loop prevention (code safeguard for duplicates exists).
+
 ### Notes / not fixed (out of minimal scope, logged for decision)
 - `sms-status.js` does not alert on 30002/90010; these account-level failures were found only by direct Twilio inspection.
 - Answered-call suppression: the app has no answered/missed classification — every call that reaches the Twilio number is treated as missed. Suppression depends on the business's carrier conditional forwarding (forward on no-answer/busy). Live verification requires a real forwarded business line; not testable on the demo number.
@@ -139,7 +145,8 @@ Verified without sending SMS: the real job was run locally with a fake `sendSms`
 1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Support ticket #30696624 open; cause unconfirmed.
 2. Gate 2 fixes deployed (`6b2036a408453bfee6fc3914`) but not yet verified live.
 3. **12 of 15 Gate 2 matrix runs outstanding**, incl. 2 answered-call runs that need a real forwarded business line.
-4. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
+4. **Twilio approval readiness:** P0/P1 corrections in `TWILIO_APPROVAL_READINESS.md` §5 await approval; contractor registration model undecided.
+5. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
 
 ## Final launch decision
 
