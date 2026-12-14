@@ -59,10 +59,10 @@ Stabilization mode effective 2026-12-14. Production commit at baseline: `c9f014e
 - Tests failed: 2 — both Twilio account-level rejections, not application logic (normal run 3: 90010; two-way SMS run 7: 30002).
 - Remaining matrix runs: **12** — normal missed call x5, after-hours x2, complete two-way SMS x1, answered-call suppression x2, duplicate SMS webhook x1, SMS opt-out x1. All 15 must be rerun on the deployed fixes to certify.
 - Defects discovered: 3 application defects + 1 test-setup error (below).
-- Defects repaired: 3, prepared on `release/gate2-fixes` (production `c9f014e` + only these fixes and their tests). Mocked regression on the release branch: `check-js` pass, gap QA 28/28 (incl. G-stop-1..3 opt-out, G-failed-1..4 retry, G-closed-1..3) with live sends disabled. **NOT DEPLOYED — awaiting authorization.** Rollback: restore Netlify deploy `6b2019a213054980fbc9472c`.
+- Defects repaired: 3, prepared on `release/gate2-fixes` (production `c9f014e` + only these fixes and their tests). Mocked regression on the release branch: `check-js` pass, gap QA 28/28 (incl. G-stop-1..3 opt-out, G-failed-1..4 retry, G-closed-1..3) with live sends disabled. **DEPLOYED 2026-12-14 18:34:46 UTC** (authorized by Jacob) — see Gate 2 deployment record below.
 - Live Twilio evidence: table below; raw JSONL in `tools/live-fire/gate2-evidence.jsonl`.
-- Remaining blockers: (1) Twilio account-level rejections — awaiting ticket #30696624; (2) deploy authorization for D2-1..D2-3; (3) 12 matrix runs; (4) answered-call suppression needs a real conditional-forwarding business line.
-- Next recommended action: get Twilio's answer on #30696624; deploy the 3 fixes on approval; once Twilio confirms no restriction, rerun the full 15-run matrix from Jacob's handset (no app numbers as customers). Do not start Gate 3.
+- Remaining blockers: (1) Twilio account-level rejections — awaiting ticket #30696624; (2) 12 matrix runs; (3) answered-call suppression needs a real conditional-forwarding business line.
+- Next recommended action: get Twilio's answer on #30696624; once Twilio confirms no restriction, rerun the full 15-run matrix from Jacob's handset (no app numbers as customers). Do not start Gate 3.
 
 ### Live-testing controls (in force)
 - No live calls/SMS until Twilio responds and delivery is reliable. Rejected messages are not retried.
@@ -76,6 +76,15 @@ Stabilization mode effective 2026-12-14. Production commit at baseline: `c9f014e
 | Normal missed call x5 | Yes (1 extra run via a forwarded line recommended) | Direct dial proves the app path; only a forwarded line proves carrier no-answer forwarding. |
 | After-hours x2 | Yes | No time-of-day logic exists in `netlify/` — after-hours uses the same path; runs confirm no time gating. |
 | Repeat caller, two-way SMS, duplicate webhook, opt-out | Yes | Pure app/Twilio paths. |
+
+### Gate 2 deployment record (2026-12-14)
+- Authorized by Jacob for the 3 Gate 2 fixes only. Deployed commit: `37e650c4d2cf27d816d58e4cdf8e91df018ea7a2` (`release/gate2-fixes` = production `c9f014e` + D2-1..D2-3 + tests).
+- Netlify deploy ID: **`6b2036a408453bfee6fc3914`**, published 18:34:46 UTC, state `ready`. Previous production deploy: `6b2019a213054980fbc9472c`.
+- Pre-deploy: runtime diff vs `c9f014e` = only `twilio-voice.js`, `twilio-voice-action.js`, `voice-texter-background.js`; `check-js` pass; gap QA 28/28 with mocked Twilio (live checks disabled); deploy script gates: brain regression 35/35, syntax check pass.
+- Deploy-vs-previous comparison (Netlify API): changed functions exactly `twilio-voice`, `twilio-voice-action`, `voice-texter-background`; scheduled-function config unchanged; only changed static file is Netlify's processed `netlify.toml` (absolute build paths differ because the deploy ran from the release worktree; source `netlify.toml` identical).
+- Smoke (no messaging): site 200, monitor 200, unsigned POST `twilio-sms` 403, unsigned POST `twilio-voice` 403.
+- Rollback (ready, not needed): `netlify api restoreSiteDeploy --data '{"site_id":"a6a81c7a-2928-4384-b042-0887792c4905","deploy_id":"6b2019a213054980fbc9472c"}'` — previous deploy is `ready` and restorable.
+- No live SMS sent; Twilio routing/account, Stripe and Resend untouched. Live behavior of the fixes is NOT yet verified on real Twilio — pending the matrix rerun.
 
 ### Live run log (2026-12-14, demo line +13185158267)
 | # | Test | Call SID | Message SID | Classification | Trigger → submit | Delivery | Result |
@@ -115,7 +124,7 @@ Reliability checks so far: correct recipient ✓, correct business identity ✓ 
 ## Outstanding blockers
 
 1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Support ticket #30696624 open; cause unconfirmed.
-2. **Gate 2 fixes not deployed** — prepared on `release/gate2-fixes`; awaiting Jacob's authorization.
+2. Gate 2 fixes deployed (`6b2036a408453bfee6fc3914`) but not yet verified live.
 3. **12 of 15 Gate 2 matrix runs outstanding**, incl. 2 answered-call runs that need a real forwarded business line.
 4. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
 
