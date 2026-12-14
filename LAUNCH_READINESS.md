@@ -165,6 +165,23 @@ Release branch `release/compliance-fixes` = production `37e650c` + 2 commits: `d
 - Effort and risk: about 2–3 days of code and tests, plus per-contractor setup (their own Twilio account, Low-Volume Standard brand, 5–10 business-day vetting). Risk: credential storage, misrouted signature checks, regressions in Gate 2 code.
 - **Simpler option:** keep one Trade Toolsmith account (the code is already multi-business) and register each contractor inside it. **Option C** (TT-owned toll-free number verified with the contractor's business details, about 3–5 business days, no code change) for the first customer. **Option A** (ISV: Primary Business Profile with an EIN, then a contractor brand + campaign + local number) long-term. Both need no code change. Confirm with Twilio whether a sole-proprietor EIN qualifies for a Primary Business Profile.
 
+### Predeployment safety review (2026-12-14 13:50 CST) — DEPLOY HALTED, 2 checks failed
+**1. Missed-call consent — FAIL (blocker; no workflow change made).**
+- The registered campaign `QE2c6890…` lists 3 opt-in paths in its message flow: (1) the customer texts first, (2) verbal consent during a live call with the owner, (3) the website form. The automated missed-call text-back is a 4th path. The registration doesn't describe it: no conversation took place, and nobody agreed to texts. The description also says "no bulk or automated marketing".
+- Path 3 quotes the homepage sentence "By continuing, you agree we may email, call, or text you…". Commit `d53ea4d` replaces it with the checkbox, so deploying would make the website contradict the registration.
+- Resolution needs Jacob's approval. Option (a): update the campaign message flow and samples to describe the missed-call text-back and the checkbox. That may trigger Twilio re-review. Option (b): change the release and/or the workflow.
+
+**2. Crash recovery — PARTIAL FAIL (pre-existing; the old read-then-write code claimed the MessageSid before processing too).**
+- Simulation: `/home/ubuntu/gate2-backups/crash-recovery-sim.js` and `.log`. It injects crashes after the claim at client lookup, convo read, convo save and SMS send, using mocked Twilio, AI and store. Nothing was sent.
+- PASS: the duplicate retry returns 200 empty TwiML with 0 extra AI calls and 0 extra texts.
+- PASS: the real `sms-fallback.js` sends 1 holding reply and alerts `FALLBACK_ALERT_PHONE` with the customer's message. Production value ends in 0173 (Jacob's cell, verified via the Twilio Serverless API). All 4 numbers have `sms_fallback_url` set.
+- FAIL: the customer message is not saved to the conversation or the board in any crash case. It survives only in Twilio's logs and the alert text to Jacob.
+- FAIL: the contractor (`owner_phone`) gets no alert. Only Jacob does.
+- FAIL: a crash at convo save, after the AI reply was sent, means the customer gets both the AI reply and the fallback holding text.
+- Assumption, not tested live: an uncaught function error returns 5xx, so Twilio calls the fallback URL. The fallback alert also goes through the same Twilio account that has the 30002/90010 errors.
+
+Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. The last results (46/46, syntax pass) are listed above. Production is still `6b2036a408453bfee6fc3914`.
+
 ### Notes / not fixed (out of minimal scope, logged for decision)
 - `sms-status.js` does not alert on 30002/90010; these account-level failures were found only by direct Twilio inspection.
 - Answered-call suppression: the app has no answered/missed classification — every call that reaches the Twilio number is treated as missed. Suppression depends on the business's carrier conditional forwarding (forward on no-answer/busy). Live verification requires a real forwarded business line; not testable on the demo number.
@@ -181,7 +198,7 @@ Release branch `release/compliance-fixes` = production `37e650c` + 2 commits: `d
 1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Support ticket #30696624 open; cause unconfirmed.
 2. Gate 2 fixes deployed (`6b2036a408453bfee6fc3914`) but not yet verified live.
 3. **12 of 15 Gate 2 matrix runs outstanding**, incl. 2 answered-call runs that need a real forwarded business line.
-4. **Twilio approval readiness:** compliance fixes + SMS dedup prepared on `release/compliance-fixes` (`70e0988`), awaiting deploy approval; contractor registration model (recommend C now, A later) awaiting Jacob.
+4. **Twilio approval readiness:** compliance fixes + SMS dedup prepared on `release/compliance-fixes` (`70e0988`), deploy HALTED: missed-call consent not covered by registered campaign, and `d53ea4d` would contradict the registered homepage wording; crash recovery loses the message from the board and does not alert the contractor. Option C chosen as the first-customer model (checklist pending).
 5. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
 
 ## Final launch decision
