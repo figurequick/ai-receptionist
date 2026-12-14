@@ -1,6 +1,7 @@
 // Handles the <Gather> result from twilio-voice: either an emergency keypad press
 // (connect straight to the owner) or a spoken sentence we transcribe into the SMS conversation.
-const { twiml, xmlEscape, sendSms, validSignature, withOptOut } = require('../lib/twilio');
+const { twiml, xmlEscape, sendSms, validSignature, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
+const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
@@ -20,9 +21,12 @@ exports.handler = async (event) => {
   // Emergency: connect caller straight to the owner's cell.
   // Demo clients never forward — the "owner" is not a real business and the phone belongs to us.
   if (digits === '1' && client.owner_phone && !client.demo) {
+    const afterDial = missedCallSmsEnabled(client)
+      ? "Sorry, nobody could pick up — but we've got you. Check your phone for our text."
+      : "Sorry, nobody could pick up — we've let the team know you called.";
     return {
       statusCode: 200, headers: { 'Content-Type': 'text/xml' },
-      body: twiml(`<Say voice="Google.en-US-Neural2-F">Connecting you now.</Say><Dial callerId="${xmlEscape(toNumber)}" timeout="25">${xmlEscape(client.owner_phone)}</Dial><Say voice="Google.en-US-Neural2-F">Sorry, nobody could pick up — but we've got you. Check your phone for our text.</Say><Hangup/>`)
+      body: twiml(`<Say voice="Google.en-US-Neural2-F">Connecting you now.</Say><Dial callerId="${xmlEscape(toNumber)}" timeout="25">${xmlEscape(client.owner_phone)}</Dial><Say voice="Google.en-US-Neural2-F">${afterDial}</Say><Hangup/>`)
     };
   }
 
@@ -32,6 +36,32 @@ exports.handler = async (event) => {
     let convo = await getConvo(client.id, caller) ||
       { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
     convo.messages.push({ direction: 'in', body: speech + ' [left by voice]', at: now });
+    if (!missedCallSmsEnabled(client)) {
+      await saveConvo(client.id, caller, convo);
+      const alertBody = `Missed call from ${caller} to ${client.business_name}. Automatic text-back is OFF — caller said "${speech.slice(0, 120)}". Please call them back.`;
+      if (client.owner_phone) {
+        try {
+          await sendOwnerAlert(
+            Object.assign({}, client, { twilio_number: toNumber }),
+            alertBody,
+            { kind: 'missed-call', customer_phone: caller }
+          );
+        } catch (e) { console.error('missed voice owner alert failed', e); }
+      }
+      if (mailEnabled() && client.owner_email) {
+        try {
+          await send({
+            to: client.owner_email,
+            subject: `Missed voice message — ${caller}`,
+            text: `${alertBody}\n\nCustomer: ${caller}\nMessage: ${speech.slice(0, 120)}`
+          });
+        } catch (e) { console.error('missed voice email failed', e); }
+      }
+      return {
+        statusCode: 200, headers: { 'Content-Type': 'text/xml' },
+        body: twiml(`<Say voice="Google.en-US-Neural2-F">Got it — we've passed your message to the team.</Say><Hangup/>`)
+      };
+    }
     if (convo.status === 'closed') {
       await saveConvo(client.id, caller, convo);
       if (mailEnabled() && client.owner_email) {
@@ -82,7 +112,11 @@ exports.handler = async (event) => {
   }
 
   const closing = digits === '1'
-    ? 'The owner is tied up on a job right this minute — but I just texted you, reply there and he will jump in personally.'
-    : 'Check your phone — we just texted you.';
+    ? missedCallSmsEnabled(client)
+      ? 'The owner is tied up on a job right this minute — but I just texted you, reply there and he will jump in personally.'
+      : "The owner is tied up on a job right this minute — we've let him know you called."
+    : missedCallSmsEnabled(client)
+      ? 'Check your phone — we just texted you.'
+      : "Thanks for calling — we'll make sure the team knows you called.";
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="Google.en-US-Neural2-F">${closing}</Say><Hangup/>`) };
 };

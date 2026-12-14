@@ -2,7 +2,7 @@
 // minutes detached — the voice webhook (twilio-voice.js) invokes this and returns TwiML
 // immediately, so the caller hears the greeting instantly instead of waiting through
 // AI think time in silence. Silence on a answered call reads as "broken" and costs leads.
-const { sendSms, withOptOut } = require('../lib/twilio');
+const { sendSms, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
@@ -22,6 +22,7 @@ exports.handler = async (event) => {
 
   const client = await getClientByNumber(toNumber);
   if (!client || client.id !== clientId) return { statusCode: 404, body: 'no client' };
+  if (!missedCallSmsEnabled(client)) return { statusCode: 200, body: 'missed-call sms disabled' };
 
   const now = new Date().toISOString();
   let convo = await getConvo(client.id, caller);

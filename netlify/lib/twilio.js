@@ -5,6 +5,7 @@ function withOptOut(convo, body) {
   const priorOut = ((convo && convo.messages) || []).some(m => m.direction === 'out' && !m.failed);
   return priorOut || !body ? body : body + ' ' + OPT_OUT_LINE;
 }
+const missedCallSmsEnabled = client => !!client && client.missed_call_sms === true;
 
 async function sendSms(from, to, body) {
   if (!enabled()) { console.log('twilio not configured; would text', to, body); return { skipped: true }; }
@@ -56,4 +57,4 @@ function validSignature(event) {
   return false;
 }
 
-module.exports = { enabled, sendSms, twiml, xmlEscape, validSignature, withOptOut };
+module.exports = { enabled, sendSms, twiml, xmlEscape, validSignature, withOptOut, missedCallSmsEnabled };
