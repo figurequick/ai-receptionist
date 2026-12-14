@@ -40,7 +40,7 @@ exports.handler = async (event) => {
   }
   // Repeat callers whose thread has been quiet >5min still get a fresh opener —
   // the caller-facing gate in twilio-voice.js applies the same threshold.
-  const lastOut = [...convo.messages].reverse().find(m => m.direction === 'out');
+  const lastOut = [...convo.messages].reverse().find(m => m.direction === 'out' && !m.failed);
   const quietMs = lastOut ? Date.now() - Date.parse(lastOut.at) : Infinity;
   if (convo.messages.length && quietMs <= 5 * 60e3) return { statusCode: 200, body: 'active conversation — no opener needed' };
   // Double-fire guard: a customer who hangs up and calls right back (or a carrier retry)
@@ -78,7 +78,7 @@ exports.handler = async (event) => {
       try { await sendSms(toNumber, client.owner_phone, `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`); } catch (e) { console.error('owner escalation also failed', e); }
     }
   }
-  convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true });
+  convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true, ...(!sent || sent.ok === false ? { failed: true } : {}) });
   delete convo.opener_pending_at;
   delete convo.opener_call_sid;
   await saveConvo(client.id, caller, convo);
