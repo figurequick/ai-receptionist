@@ -1,6 +1,7 @@
 // Twilio inbound SMS webhook: the core conversation loop.
 // Receives a customer text, thinks, replies, qualifies, alerts the owner.
 const { sendSms, validSignature } = require('../lib/twilio');
+const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, saveLead } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
@@ -82,7 +83,7 @@ exports.handler = async (event) => {
     await sendSms(toNumber, from, "Thanks — I'm getting the owner to jump in personally here. He'll text you back himself very shortly.");
     convo.messages.push({ direction: 'out', body: '[cap handoff message sent]', at: new Date().toISOString(), auto: true });
     if (client.owner_phone) {
-      try { await sendSms(toNumber, client.owner_phone, `NEEDS YOU NOW — ${convo.name || from} has a long/rapid conversation the assistant stepped out of. Jump in personally: ${from}`); } catch (e) { console.error('cap owner alert failed', e); }
+      try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `NEEDS YOU NOW — ${convo.name || from} has a long/rapid conversation the assistant stepped out of. Jump in personally: ${from}`, { kind: 'cap-handoff', customer_phone: from }); } catch (e) { console.error('cap owner alert failed', e); }
     }
     await saveConvo(client.id, from, convo);
     return { statusCode: 200, body: 'capped' };
@@ -151,7 +152,7 @@ exports.handler = async (event) => {
       const line1 = `${urg} — ${convo.name || from}`;
       const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
       const line3 = (convo.summary || '').slice(0, 120);
-      await sendSms(toNumber, client.owner_phone, `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardUrl(client)}`);
+      await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardUrl(client)}`, { kind: brain.handoff ? 'handoff' : 'qualified-lead', customer_phone: from });
     } catch (e) { console.error('owner sms alert failed', e); }
   }
   if ((newlyQualified || newlyHandoff) && mailEnabled() && client.owner_email) {

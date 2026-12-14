@@ -5,7 +5,7 @@
 // 30035 spam-filter blocks) — the exact failure modes that kill this product invisibly.
 const { validSignature } = require('../lib/twilio');
 const { incr } = require('../lib/metrics');
-const { getJson, putJson } = require('../lib/store');
+const { getJson, putJson, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
@@ -28,6 +28,11 @@ exports.handler = async (event) => {
   // Record per-message status for reconciliation/debugging (small, keyed by sid).
   if (sid && (status === 'undelivered' || status === 'failed' || status === 'delivered')) {
     await putJson('sms-status/' + sid, { status, error: err || null, to, at: new Date().toISOString() });
+  }
+  // Owner-alert delivery confirmation: carrier-confirmed delivery clears the pending record
+  // so the escalation cron stands down. A failure status leaves it in place — escalation fires.
+  if (sid && status === 'delivered') {
+    try { await deleteKey('alert-pending/' + sid); } catch (e) {}
   }
 
   // Filtering-specific failures alert immediately — every minute of silent filtering is dead leads.
