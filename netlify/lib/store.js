@@ -65,14 +65,15 @@ async function getConvo(clientId, phone) {
 // loses whichever message the other invocation appended — verified in load testing 2026-12-12.
 // Re-reading immediately before write and unioning messages shrinks the race window from the
 // full AI-think latency (seconds) to the blob roundtrip (~100ms). Message identity is
-// at+body+direction; scalar fields prefer the incoming version.
+// at+body+direction+call_sid+failed; scalar fields prefer the incoming version.
 async function saveConvo(clientId, phone, convo) {
   convo.updated_at = new Date().toISOString();
   const existing = await getJson(convoKey(clientId, phone), null);
   if (existing && Array.isArray(existing.messages) && Array.isArray(convo.messages)) {
     const seen = new Set();
     const union = [...existing.messages, ...convo.messages].filter(m => {
-      const k = (m.at || '') + '|' + (m.direction || '') + '|' + (m.body || '');
+      const k = (m.at || '') + '|' + (m.direction || '') + '|' + (m.body || '') +
+        '|' + (m.call_sid || '') + '|' + (m.failed ? 'failed' : '');
       if (seen.has(k)) return false;
       seen.add(k);
       return true;

@@ -1865,25 +1865,53 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         sent.sms.push({ to: from, frm: recipient, body });
         return { ok: true };
       };
-      const retryConvo = await store.getConvo(clientId, caller);
-      retryConvo.sms_consent = { method: 'ivr-keypress', digits: '2', call_sid: 'CAqaFailedRetry' };
-      await store.saveConvo(clientId, caller, retryConvo);
       delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
       const retryBackground = require('../../netlify/functions/voice-texter-background.js');
-      sent.sms.length = 0; sent.mail.length = 0;
-      await retryBackground.handler({
-        body: new URLSearchParams({
-          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
-          clientId, callSid: 'CAqaFailedRetry'
-        }).toString()
-      });
-      const retrySms = sent.sms.filter(m => m.frm === caller);
-      check('G-failed-2', 'repeat call retries after a failed opener within one minute',
-        retrySms.length === 1 &&
-        retrySms[0].body === `${demoClient.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.` &&
-        (await store.getConvo(clientId, caller)).messages.some(message =>
-          message.direction === 'out' && message.call_sid === 'CAqaFailedRetry'),
-        `caller SMS=${retrySms.length}, body=${retrySms[0]?.body}, call SID saved=${(await store.getConvo(clientId, caller)).messages.some(message => message.call_sid === 'CAqaFailedRetry')}`);
+      const retryCallSid = 'CAqaFailedRetry';
+      const failedAt = Date.parse(lastFailedOutbound.at);
+      const RealDate = global.Date;
+      const retryOriginalFetch = global.fetch;
+      const workerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
+      let workerInvokes = 0;
+      global.Date = class FixedDate extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [failedAt])); }
+        static now() { return failedAt; }
+      };
+      global.fetch = async (url, options) => {
+        if (String(url) === workerUrl) {
+          workerInvokes++;
+          await retryBackground.handler({ body: options.body });
+          return { ok: true, status: 200 };
+        }
+        return retryOriginalFetch(url, options);
+      };
+      try {
+        delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
+        const retryAction = require('../../netlify/functions/twilio-voice-action.js');
+        sent.sms.length = 0; sent.mail.length = 0;
+        const retryResult = await retryAction.handler({
+          headers: {},
+          body: new URLSearchParams({
+            From: caller, To: toNumber, Digits: '2', CallSid: retryCallSid
+          }).toString()
+        });
+        const retrySms = sent.sms.filter(m => m.frm === caller);
+        const retryMessages = (await store.getConvo(clientId, caller)).messages;
+        const retryOutbound = retryMessages.find(message =>
+          message.direction === 'out' && message.call_sid === retryCallSid
+        );
+        check('G-failed-2', 'second press-2 retries after a failed opener within one minute',
+          retryResult.statusCode === 200 && workerInvokes === 1 && retrySms.length === 1 &&
+          retrySms[0].body === `${demoClient.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.` &&
+          !!retryOutbound && !retryOutbound.failed &&
+          retryMessages.some(message => message.direction === 'out' &&
+            message.call_sid === 'CAqaFailedFirst' && message.failed === true),
+          `worker invokes=${workerInvokes}, caller SMS=${retrySms.length}, retry saved=${!!retryOutbound}, failed record retained=${retryMessages.some(message => message.call_sid === 'CAqaFailedFirst' && message.failed === true)}`);
+      } finally {
+        global.fetch = retryOriginalFetch;
+        global.Date = RealDate;
+        delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
+      }
 
       const voiceWorkerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
       const originalFetch = global.fetch;
