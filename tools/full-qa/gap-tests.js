@@ -62,6 +62,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const brain = require('../../netlify/lib/brain.js');
     const realThink = brain.think;
     const realValidSignature = twilioLib.validSignature;
+    const realQaSendSms = twilioLib.sendSms;
     let thinkCalls = 0;
     brain.think = async () => { thinkCalls++; return { reply: 'QA repeat caller opener' }; };
     twilioLib.validSignature = () => true;
@@ -158,10 +159,104 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         /Message: Please call about a roof leak\./.test(voiceOwnerEmails[0].text) &&
         thinkCalls === thinkCallsBefore,
         `caller SMS=${voiceCallerSms.length}, recorded=${recorded.messages.some(m => m.body === speech + ' [left by voice]')}`);
+
+      const emptyConvo = {
+        client_id: clientId, customer_phone: caller, channel: 'sms', status: 'active',
+        messages: [], created_at: new Date().toISOString()
+      };
+      await resetConvo(emptyConvo);
+      twilioLib.sendSms = async (from, recipient, body) => {
+        sent.sms.push({ to: from, frm: recipient, body });
+        return recipient === caller ? { ok: false } : { ok: true };
+      };
+      delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+      const failedBackground = require('../../netlify/functions/voice-texter-background.js');
+      sent.sms.length = 0; sent.mail.length = 0;
+      await failedBackground.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
+          clientId, callSid: 'CAqaFailedFirst'
+        }).toString()
+      });
+      const afterFailure = await store.getConvo(clientId, caller);
+      const lastFailedOutbound = [...afterFailure.messages].reverse().find(m => m.direction === 'out');
+      const failedOwnerAlert = sent.sms.find(m => m.frm === demoClient?.owner_phone && /FAILED/.test(m.body));
+      check('G-failed-1', 'failed opener is marked failed and owner receives failure alert',
+        !!lastFailedOutbound && lastFailedOutbound.failed === true && !!failedOwnerAlert,
+        `failed=${!!(lastFailedOutbound && lastFailedOutbound.failed)}, owner alert=${!!failedOwnerAlert}`);
+
+      twilioLib.sendSms = async (from, recipient, body) => {
+        sent.sms.push({ to: from, frm: recipient, body });
+        return { ok: true };
+      };
+      delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+      const retryBackground = require('../../netlify/functions/voice-texter-background.js');
+      sent.sms.length = 0; sent.mail.length = 0;
+      await retryBackground.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
+          clientId, callSid: 'CAqaFailedRetry'
+        }).toString()
+      });
+      const retrySms = sent.sms.filter(m => m.frm === caller);
+      check('G-failed-2', 'repeat call retries after a failed opener within one minute',
+        retrySms.length === 1 && retrySms[0].body === 'QA repeat caller opener',
+        `caller SMS=${retrySms.length}`);
+
+      const voiceWorkerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
+      const originalFetch = global.fetch;
+      const workerFetches = [];
+      twilioLib.validSignature = () => true;
+      global.fetch = async (url, options) => {
+        const requestedUrl = String(url);
+        if (requestedUrl === voiceWorkerUrl) {
+          workerFetches.push({ url: requestedUrl, options });
+          return { ok: true, status: 200 };
+        }
+        return originalFetch(url, options);
+      };
+      try {
+        delete require.cache[require.resolve('../../netlify/functions/twilio-voice.js')];
+        const voice = require('../../netlify/functions/twilio-voice.js');
+        const recentFailed = {
+          client_id: clientId, customer_phone: caller, channel: 'sms', status: 'active',
+          messages: [{ direction: 'out', body: 'Failed opener', at: new Date(Date.now() - 30e3).toISOString(), auto: true, failed: true }],
+          created_at: new Date(Date.now() - 60e3).toISOString()
+        };
+        await resetConvo(recentFailed);
+        const failedCallSid = 'CAqaFailed' + Date.now();
+        await voice.handler({
+          headers: {},
+          body: new URLSearchParams({ CallSid: failedCallSid, To: toNumber, From: caller }).toString()
+        });
+        check('G-failed-3', 'voice gate invokes worker when only recent outbound failed',
+          workerFetches.length === 1 && workerFetches[0].url === voiceWorkerUrl,
+          `worker fetches=${workerFetches.length}`);
+
+        const recentSuccessful = {
+          client_id: clientId, customer_phone: caller, channel: 'sms', status: 'active',
+          messages: [{ direction: 'out', body: 'Successful opener', at: new Date(Date.now() - 30e3).toISOString(), auto: true }],
+          created_at: new Date(Date.now() - 60e3).toISOString()
+        };
+        await resetConvo(recentSuccessful);
+        workerFetches.length = 0;
+        await voice.handler({
+          headers: {},
+          body: new URLSearchParams({ CallSid: 'CAqaRecentSuccess' + Date.now(), To: toNumber, From: caller }).toString()
+        });
+        check('G-failed-4', 'voice gate still suppresses opener after recent successful outbound',
+          workerFetches.length === 0,
+          `worker fetches=${workerFetches.length}`);
+      } finally {
+        global.fetch = originalFetch;
+        twilioLib.validSignature = realValidSignature;
+        delete require.cache[require.resolve('../../netlify/functions/twilio-voice.js')];
+      }
       await clearVoiceConvo();
     } finally {
       brain.think = realThink;
       twilioLib.validSignature = realValidSignature;
+      twilioLib.sendSms = realQaSendSms;
       delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
       delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
     }

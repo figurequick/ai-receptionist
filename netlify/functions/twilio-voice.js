@@ -51,7 +51,7 @@ exports.handler = async (event) => {
   // must still get the text-back; otherwise the call dead-ends and the lead is lost.
   // The 5-minute quiet threshold plus the worker's 90s rapid-redial lock together
   // prevent re-opener spam during an active back-and-forth.
-  const lastOut = [...convo.messages].reverse().find(m => m.direction === 'out');
+  const lastOut = [...convo.messages].reverse().find(m => m.direction === 'out' && !m.failed);
   const quietMs = lastOut ? Date.now() - Date.parse(lastOut.at) : Infinity;
   if (!convo.messages.length || quietMs > 5 * 60e3) {
     const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
