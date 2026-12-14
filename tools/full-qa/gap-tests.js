@@ -309,6 +309,633 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     }
   }
 
+  // ── missed-call consent and interrupted SMS recovery regressions ───────
+  console.log('Missed-call SMS switch and interrupted SMS recovery');
+  {
+    const customer = '+13185550111';
+    const toNumber = '+13185158267';
+    const clientId = 'qa-remediation';
+    const defaultClient = () => ({
+      id: clientId, business_name: 'QA Remediation Plumbing', owner_phone: '+13185550999',
+      owner_email: 'qa-remediation@example.com', twilio_number: toNumber, number: toNumber,
+      board_token: 'qa-remediation-token', trade: 'plumbing', demo: false
+    });
+    const copy = value => value == null ? value : JSON.parse(JSON.stringify(value));
+    const key = (id, phone) => `${id}|${phone}`;
+    const state = {
+      docs: new Map(), clients: new Map(), convos: new Map(), claims: new Map(),
+      sms: [], mail: [], fallbackAlerts: [], listCalls: [], fetchCalls: [],
+      faults: {}, currentClient: null, customer, saveCalls: 0, thinkCalls: 0,
+      brainReply: { reply: 'QA remediation reply' }, fetchHandler: null
+    };
+    const storeFns = {};
+    for (const name of ['getClientByNumber', 'getConvo', 'saveConvo', 'saveLead', 'getJson', 'putJson', 'putJsonIfNew', 'listClients', 'listConvos']) {
+      storeFns[name] = store[name];
+    }
+    const oldAlertsCache = require.cache[require.resolve('../../netlify/lib/alerts.js')];
+    const oldSendSms = twilioLib.sendSms;
+    const oldSignature = twilioLib.validSignature;
+    const oldMailSend = mailLib.send;
+    const oldThink = require('../../netlify/lib/brain.js').think;
+    const brain = require('../../netlify/lib/brain.js');
+    const metrics = require('../../netlify/lib/metrics.js');
+    const oldMetrics = {
+      smsInbound: metrics.smsInbound,
+      webhookRejected: metrics.webhookRejected,
+      voiceEvent: metrics.voiceEvent,
+      incr: metrics.incr
+    };
+    const oldFetch = global.fetch;
+    const oldTwilioGlobal = global.Twilio;
+    const envKeys = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RESEND_API_KEY', 'LEAD_FROM', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_ALERT_EMAIL'];
+    const oldEnv = {};
+    for (const name of envKeys) oldEnv[name] = process.env[name];
+    process.env.TWILIO_ACCOUNT_SID = 'ACqaRemediation';
+    process.env.TWILIO_AUTH_TOKEN = 'qa-remediation-token';
+    process.env.RESEND_API_KEY = 'qa-remediation-mail';
+    process.env.LEAD_FROM = 'qa-remediation@example.com';
+    process.env.INTERNAL_WEBHOOK_SECRET = 'qa-remediation-secret';
+    process.env.OWNER_ALERT_EMAIL = 'qa-remediation@example.com';
+
+    function reset(clients = [defaultClient()], from = customer) {
+      state.docs.clear();
+      state.clients.clear();
+      state.convos.clear();
+      state.claims.clear();
+      state.sms.length = 0;
+      state.mail.length = 0;
+      state.fallbackAlerts.length = 0;
+      state.listCalls.length = 0;
+      state.fetchCalls.length = 0;
+      state.faults = {};
+      state.customer = from;
+      state.currentClient = clients[0] || null;
+      state.saveCalls = 0;
+      state.thinkCalls = 0;
+      state.brainReply = { reply: 'QA remediation reply' };
+      const index = {};
+      for (const client of clients) {
+        const number = client.twilio_number || client.number;
+        index[number] = client.id;
+        state.clients.set(number, copy(client));
+        state.docs.set('clients/' + client.id, copy(client));
+      }
+      state.docs.set('clients/index', index);
+      state.fetchHandler = async () => ({
+        ok: true, status: 200,
+        json: async () => ({ calls: [], messages: [] }),
+        text: async () => ''
+      });
+    }
+
+    store.getClientByNumber = async number => {
+      if (state.faults.clientLookupOnce) {
+        state.faults.clientLookupOnce = false;
+        throw new Error('QA client lookup failed');
+      }
+      return copy(state.clients.get(number) || null);
+    };
+    store.getConvo = async (id, phone) => {
+      if (state.faults.getConvoOnce) {
+        state.faults.getConvoOnce = false;
+        throw new Error('QA getConvo failed');
+      }
+      return copy(state.convos.get(key(id, phone)) || null);
+    };
+    store.saveConvo = async (id, phone, convo) => {
+      state.saveCalls++;
+      if (state.faults.saveAt === state.saveCalls) {
+        state.faults.saveAt = 0;
+        throw new Error('QA saveConvo failed');
+      }
+      if (state.faults.saveHangAt === state.saveCalls) return new Promise(() => {});
+      state.convos.set(key(id, phone), copy(convo));
+    };
+    store.saveLead = async () => {
+      if (state.faults.saveLead) {
+        state.faults.saveLead = false;
+        throw new Error('QA saveLead failed');
+      }
+    };
+    store.getJson = async (blobKey, fallback) => copy(state.docs.has(blobKey) ? state.docs.get(blobKey) : fallback);
+    store.putJson = async (blobKey, value) => { state.docs.set(blobKey, copy(value)); };
+    store.putJsonIfNew = async (blobKey, value) => {
+      if (state.faults.claimThrow) {
+        state.faults.claimThrow = false;
+        throw new Error('QA atomic claim failed');
+      }
+      if (state.claims.has(blobKey)) return false;
+      state.claims.set(blobKey, copy(value));
+      return true;
+    };
+    store.listClients = async () => {
+      const index = state.docs.get('clients/index') || {};
+      return [...new Set(Object.values(index))].map(id => copy(state.docs.get('clients/' + id))).filter(Boolean);
+    };
+    store.listConvos = async id => [...state.convos.entries()]
+      .filter(([conversationKey]) => conversationKey.startsWith(id + '|'))
+      .map(([, convo]) => copy(convo));
+
+    twilioLib.validSignature = () => true;
+    twilioLib.sendSms = async (sender, recipient, body) => {
+      const record = { sender, recipient, body, status: 'sent', dateCreated: new Date().toISOString() };
+      state.sms.push(record);
+      if (recipient === state.customer && state.faults.sendThrow) {
+        state.faults.sendThrow = false;
+        record.status = 'failed';
+        throw new Error('QA customer send threw');
+      }
+      if (recipient === state.customer && state.faults.sendFalse) {
+        state.faults.sendFalse = false;
+        record.status = 'failed';
+        return { ok: false };
+      }
+      if (recipient === state.currentClient?.owner_phone && state.faults.ownerAlertThrow) {
+        state.faults.ownerAlertThrow = false;
+        record.status = 'failed';
+        throw new Error('QA owner alert threw');
+      }
+      return { ok: true, sid: 'QASM' + state.sms.length };
+    };
+    mailLib.send = async message => { state.mail.push(message); return { ok: true }; };
+    brain.think = async () => {
+      state.thinkCalls++;
+      if (state.faults.thinkNever) return new Promise(() => {});
+      if (state.faults.thinkThrow) throw new Error('QA think failed');
+      return copy(state.brainReply);
+    };
+    metrics.smsInbound = async () => {};
+    metrics.webhookRejected = async () => {};
+    metrics.voiceEvent = async () => {};
+    metrics.incr = async () => {};
+    delete require.cache[require.resolve('../../netlify/lib/alerts.js')];
+    require('../../netlify/lib/alerts.js');
+    state.fetchHandler = async (url, options) => {
+      state.fetchCalls.push({ url: String(url), options });
+      return { ok: true, status: 200, json: async () => ({ calls: [], messages: [] }), text: async () => '' };
+    };
+    global.fetch = (...args) => state.fetchHandler(...args);
+
+    const load = relative => {
+      const absolute = require.resolve(relative);
+      delete require.cache[absolute];
+      return require(relative);
+    };
+    const smsEvent = (sid = 'SM_QA_CRASH_001', from = customer, to = toNumber, body = 'My water heater stopped working.') => ({
+      headers: {},
+      body: new URLSearchParams({ MessageSid: sid, From: from, To: to, Body: body, NumMedia: '0' }).toString()
+    });
+    const runSms = async (sid, from = customer, to = toNumber, body = 'My water heater stopped working.') =>
+      load('../../netlify/functions/twilio-sms.js').handler(smsEvent(sid, from, to, body));
+    const storedConvo = (client = state.currentClient, from = state.customer) => state.convos.get(key(client.id, from));
+    const customerAttempts = () => state.sms.filter(message => message.recipient === state.customer);
+    const successfulCustomerSms = () => customerAttempts().filter(message => message.status === 'sent');
+    const ownerAlerts = () => state.sms.filter(message => message.recipient === state.currentClient?.owner_phone);
+
+    class MockMessagingResponse {
+      constructor() { this.messages = []; }
+      message(body) { this.messages.push(body); }
+    }
+    global.Twilio = { twiml: { MessagingResponse: MockMessagingResponse } };
+    const fallback = require('../../tools/twilio-fallback/functions/sms-fallback.js');
+    const runFallback = (from = state.customer, to = toNumber, body = 'My water heater stopped working.') => new Promise((resolve, reject) => {
+      const client = {
+        messages: {
+          list: async options => {
+            state.listCalls.push(options);
+            if (state.faults.fallbackListThrow) throw new Error('QA Twilio list failed');
+            return state.sms
+              .filter(message => message.sender === options.from && message.recipient === options.to && message.status === 'sent')
+              .map(message => ({ dateCreated: message.dateCreated, status: message.status }));
+          },
+          create: async message => { state.fallbackAlerts.push(message); return { sid: 'SM_QA_FALLBACK' }; }
+        }
+      };
+      fallback.handler({ FALLBACK_ALERT_PHONE: '+13185550888', getTwilioClient: () => client },
+        { From: from, To: to, Body: body }, (error, result) => error ? reject(error) : resolve(result));
+    });
+    const runRecovery = async now => load('../../netlify/functions/sms-recovery.js').run(now);
+    const responseData = result => JSON.parse(result.body);
+    const inboundCount = (convo = storedConvo()) => (convo?.messages || []).filter(message => message.direction === 'in').length;
+    const crashSid = suffix => `SM_QA_CRASH_${suffix}`;
+
+    try {
+      const disabledClient = Object.assign(defaultClient(), { voice_greeting: 'Old greeting promising a text' });
+      reset([disabledClient]);
+      const workerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
+      state.fetchHandler = async url => {
+        state.fetchCalls.push({ url: String(url) });
+        return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+      };
+      const disabledVoice = await load('../../netlify/functions/twilio-voice.js').handler({
+        headers: {},
+        body: new URLSearchParams({ CallSid: 'CA_QA_MCS_001', To: toNumber, From: customer }).toString()
+      });
+      const missedCallConvo = storedConvo();
+      check('G-mcs-1', 'disabled voice flow records and alerts without invoking the SMS worker',
+        state.fetchCalls.every(call => call.url !== workerUrl) && !/\btext\b/i.test(disabledVoice.body) &&
+        disabledVoice.body.includes("Hi, thanks for calling QA Remediation Plumbing! We're on a job right now and can't pick up.") &&
+        disabledVoice.body.includes("No problem — we'll make sure the team knows you called.") &&
+        !disabledVoice.body.includes('Old greeting promising a text') &&
+        missedCallConvo?.messages.some(message => message.direction === 'in' && message.body === '[missed call]') &&
+        ownerAlerts().length === 1 && ownerAlerts()[0].body.includes('Automatic text-back is OFF') &&
+        successfulCustomerSms().length === 0,
+        `worker=${state.fetchCalls.length}, owner alerts=${ownerAlerts().length}`);
+
+      const enabledClient = Object.assign({}, defaultClient(), {
+        missed_call_sms: true, voice_greeting: 'Original production greeting'
+      });
+      reset([enabledClient]);
+      let workerCalls = 0;
+      state.fetchHandler = async url => {
+        if (String(url) === workerUrl) workerCalls++;
+        return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+      };
+      const enabledVoice = await load('../../netlify/functions/twilio-voice.js').handler({
+        headers: {},
+        body: new URLSearchParams({ CallSid: 'CA_QA_MCS_002', To: toNumber, From: customer }).toString()
+      });
+      check('G-mcs-2', 'explicitly enabled voice flow retains its greeting and worker call',
+        workerCalls === 1 && enabledVoice.body.includes('Original production greeting'),
+        `worker calls=${workerCalls}`);
+
+      reset([disabledClient]);
+      const speech = 'Please call about a roof leak.';
+      const action = await load('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({ From: customer, To: toNumber, SpeechResult: speech }).toString()
+      });
+      const digitsAction = await load('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({ From: customer, To: toNumber, Digits: '1' }).toString()
+      });
+      const noSpeechAction = await load('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({ From: customer, To: toNumber }).toString()
+      });
+      check('G-mcs-3', 'disabled voice speech is saved and escalated without AI or caller SMS',
+        action.body.includes("Got it — we've passed your message to the team.") &&
+        digitsAction.body.includes('<Dial') &&
+        digitsAction.body.includes("Sorry, nobody could pick up — we've let the team know you called.") &&
+        noSpeechAction.body.includes("Thanks for calling — we'll make sure the team knows you called.") &&
+        storedConvo()?.messages.some(message => message.direction === 'in' && message.body === speech + ' [left by voice]') &&
+        state.thinkCalls === 0 && successfulCustomerSms().length === 0 && ownerAlerts().length === 1 &&
+        ownerAlerts()[0].body.includes(speech),
+        `think=${state.thinkCalls}, customer SMS=${successfulCustomerSms().length}, owner=${ownerAlerts().length}`);
+
+      reset([disabledClient]);
+      const worker = await load('../../netlify/functions/voice-texter-background.js').handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET, caller: customer, toNumber,
+          clientId, callSid: 'CA_QA_MCS_003'
+        }).toString()
+      });
+      check('G-mcs-4', 'disabled background worker sends no SMS',
+        worker.statusCode === 200 && worker.body === 'missed-call sms disabled' && state.sms.length === 0,
+        `status=${worker.statusCode}, sends=${state.sms.length}`);
+
+      const reconcileClient = Object.assign({}, disabledClient, { number: toNumber });
+      reset([reconcileClient]);
+      state.fetchHandler = async () => ({
+        ok: true, status: 200,
+        json: async () => ({ calls: [{
+          direction: 'inbound', from: customer, start_time: new Date(Date.now() - 3600000).toISOString(),
+          status: 'no-answer', duration: '0'
+        }] }),
+        text: async () => ''
+      });
+      const reconcile = await load('../../netlify/functions/call-reconcile.js').handler();
+      check('G-mcs-5', 'disabled missed-call reconciliation records the gap without sending SMS',
+        JSON.parse(reconcile.body).gaps === 1 && state.sms.length === 0 &&
+        state.mail.some(message => message.text.includes('NOT RECOVERED')),
+        `gaps=${JSON.parse(reconcile.body).gaps}, SMS=${state.sms.length}`);
+
+      reset([defaultClient()]);
+      state.faults.clientLookupOnce = true;
+      let handler = load('../../netlify/functions/twilio-sms.js').handler;
+      const crashLogs = [];
+      const realConsoleError = console.error;
+      console.error = (...args) => crashLogs.push(args);
+      let result;
+      try { result = await handler(smsEvent(crashSid('CLIENT'))); }
+      finally { console.error = realConsoleError; }
+      const clientLookupFallback = await runFallback();
+      const clientLookupDuplicate = await handler(smsEvent(crashSid('CLIENT')));
+      check('G-crash-1', 'client lookup failure returns 500, alerts nobody, and fallback sends once',
+        result.statusCode === 500 && clientLookupDuplicate.statusCode === 200 &&
+        state.sms.length === 0 && ownerAlerts().length === 0 &&
+        clientLookupFallback.messages.length === 1 &&
+        crashLogs.some(args => args.length === 3 && args[0] === 'sms processing interrupted' &&
+          args[1] === crashSid('CLIENT') && args[2] === 'QA client lookup failed') &&
+        !crashLogs.flat().join(' ').includes(customer) &&
+        successfulCustomerSms().length + clientLookupFallback.messages.length <= 1,
+        `status=${result.statusCode}, fallback=${clientLookupFallback.messages.length}`);
+
+      reset([defaultClient()]);
+      state.faults.getConvoOnce = true;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('GETCONVO')));
+      const getConvoFallback = await runFallback();
+      const getConvoDuplicate = await handler(smsEvent(crashSid('GETCONVO')));
+      check('G-crash-2', 'conversation lookup failure is recovered to durable inbound state',
+        result.statusCode === 500 && getConvoDuplicate.statusCode === 200 &&
+        storedConvo()?.messages.some(message => message.direction === 'in' && message.sid === crashSid('GETCONVO')) &&
+        ownerAlerts().length <= 1 && getConvoFallback.messages.length === 1 &&
+        successfulCustomerSms().length + getConvoFallback.messages.length <= 1,
+        `status=${result.statusCode}, inbound=${inboundCount()}, alerts=${ownerAlerts().length}`);
+
+      reset([defaultClient()]);
+      state.faults.saveAt = 1;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('INITIALSAVE')));
+      const initialSaveFallback = await runFallback();
+      const initialSaveDuplicate = await handler(smsEvent(crashSid('INITIALSAVE')));
+      check('G-crash-3', 'initial persistence failure retries the durable inbound save before fallback',
+        result.statusCode === 500 && initialSaveDuplicate.statusCode === 200 &&
+        storedConvo()?.messages.some(message => message.direction === 'in' && message.sid === crashSid('INITIALSAVE')) &&
+        !storedConvo()?.processing && ownerAlerts().length <= 1 && initialSaveFallback.messages.length === 1 &&
+        successfulCustomerSms().length + initialSaveFallback.messages.length <= 1,
+        `status=${result.statusCode}, inbound=${inboundCount()}, fallback=${initialSaveFallback.messages.length}`);
+
+      reset([defaultClient()]);
+      state.faults.sendThrow = true;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('SENDTHROW')));
+      const sendThrowFallback = await runFallback();
+      const throwConvo = storedConvo();
+      const throwDuplicate = await handler(smsEvent(crashSid('SENDTHROW')));
+      check('G-crash-4', 'customer send throw returns 200 after attempt and persists interruption',
+        result.statusCode === 200 && throwDuplicate.statusCode === 200 &&
+        customerAttempts().length === 1 && throwConvo?.interrupted?.reply_sent === true &&
+        throwConvo.messages.some(message => message.direction === 'in' && message.sid === crashSid('SENDTHROW')) &&
+        !throwConvo.processing && ownerAlerts().length <= 1 &&
+        successfulCustomerSms().length + sendThrowFallback.messages.length <= 1,
+        `status=${result.statusCode}, customer attempts=${customerAttempts().length}, fallback=${sendThrowFallback.messages.length}`);
+
+      reset([defaultClient()]);
+      state.faults.sendFalse = true;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('SENDFALSE')));
+      const sendFalseFallback = await runFallback();
+      const falseConvo = storedConvo();
+      const falseDuplicate = await handler(smsEvent(crashSid('SENDFALSE')));
+      check('G-crash-5', 'unknown customer send outcome is failed and not retried',
+        result.statusCode === 200 && falseDuplicate.statusCode === 200 &&
+        customerAttempts().length === 1 && falseConvo?.messages.some(message => message.direction === 'out' && message.failed) &&
+        state.mail.some(message => message.subject.includes('interrupted text')) && ownerAlerts().length <= 1 &&
+        successfulCustomerSms().length + sendFalseFallback.messages.length <= 1,
+        `status=${result.statusCode}, customer attempts=${customerAttempts().length}, fallback=${sendFalseFallback.messages.length}`);
+
+      reset([defaultClient()]);
+      state.faults.saveAt = 2;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('FINALSAVE')));
+      const finalSaveFallback = await runFallback();
+      const finalSaveDuplicate = await handler(smsEvent(crashSid('FINALSAVE')));
+      check('G-crash-6', 'final save failure after a reply does not produce a fallback double text',
+        result.statusCode === 200 && finalSaveDuplicate.statusCode === 200 &&
+        customerAttempts().length === 1 && successfulCustomerSms().length + finalSaveFallback.messages.length <= 1 &&
+        finalSaveFallback.messages.length === 0 && storedConvo()?.interrupted?.reply_sent === true &&
+        ownerAlerts().length <= 1,
+        `customer SMS=${customerAttempts().length}, holding=${finalSaveFallback.messages.length}`);
+
+      reset([defaultClient()]);
+      state.brainReply = { reply: 'QA qualified reply', qualified: true, name: 'QA Customer', service: 'roof repair', summary: 'Qualified test' };
+      state.faults.saveLead = true;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('SAVELEAD')));
+      const saveLeadFallback = await runFallback();
+      const saveLeadDuplicate = await handler(smsEvent(crashSid('SAVELEAD')));
+      check('G-crash-7', 'lead persistence failure preserves inbound state and avoids duplicate alerts or texts',
+        result.statusCode === 200 && saveLeadDuplicate.statusCode === 200 &&
+        storedConvo()?.messages.some(message => message.direction === 'in' && message.sid === crashSid('SAVELEAD')) &&
+        customerAttempts().length === 1 && ownerAlerts().length <= 1 && saveLeadFallback.messages.length === 0,
+        `customer SMS=${customerAttempts().length}, owner alerts=${ownerAlerts().length}, fallback=${saveLeadFallback.messages.length}`);
+
+      reset([defaultClient()]);
+      state.brainReply = { reply: 'QA qualified reply', qualified: true, name: 'QA Customer', service: 'roof repair', summary: 'Qualified test' };
+      state.faults.ownerAlertThrow = true;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('OWNERALERT')));
+      const ownerAlertFallback = await runFallback();
+      const ownerAlertDuplicate = await handler(smsEvent(crashSid('OWNERALERT')));
+      check('G-crash-8', 'owner-alert delivery exception is contained after the customer reply',
+        result.statusCode === 200 && ownerAlertDuplicate.statusCode === 200 &&
+        customerAttempts().length === 1 && storedConvo()?.messages.some(message => message.direction === 'in' && message.sid === crashSid('OWNERALERT')) &&
+        ownerAlerts().length === 1 && ownerAlertFallback.messages.length === 0,
+        `status=${result.statusCode}, owner attempts=${ownerAlerts().length}, fallback=${ownerAlertFallback.messages.length}`);
+
+      reset([defaultClient()]);
+      state.faults.thinkThrow = true;
+      state.faults.sendFalse = true;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent(crashSid('FALLBACKFAIL')));
+      const failedFallbackReply = storedConvo()?.messages.find(message => message.direction === 'out');
+      const failedFallbackDelivery = await runFallback();
+      const failedFallbackDuplicate = await handler(smsEvent(crashSid('FALLBACKFAIL')));
+      check('G-crash-9', 'failed AI fallback reply is recorded and the same SID cannot retry it',
+        result.statusCode === 200 && failedFallbackDuplicate.statusCode === 200 &&
+        failedFallbackReply?.fallback === true && failedFallbackReply.failed === true &&
+        customerAttempts().length === 1 && state.mail.some(message => message.subject.includes('interrupted text')) &&
+        successfulCustomerSms().length + failedFallbackDelivery.messages.length <= 1,
+        `customer attempts=${customerAttempts().length}, fallback=${failedFallbackDelivery.messages.length}`);
+
+      reset([defaultClient()]);
+      state.faults.thinkNever = true;
+      const killSid1 = crashSid('KILL001');
+      const killedBeforeReply = load('../../netlify/functions/twilio-sms.js').handler(smsEvent(killSid1));
+      for (let i = 0; i < 30 && !storedConvo()?.processing; i++) await sleep(10);
+      const killFallback1 = await runFallback();
+      const sweepNow1 = Date.now() + 6 * 60e3;
+      state.fetchHandler = async url => ({
+        ok: true, status: 200,
+        json: async () => ({ messages: [{
+          sid: killSid1, from: customer, to: toNumber, direction: 'inbound',
+          body: 'My water heater stopped working.', num_media: '0',
+          date_sent: new Date(sweepNow1 - 6 * 60e3).toISOString()
+        }] }),
+        text: async () => ''
+      });
+      const killSweep1 = responseData(await runRecovery(sweepNow1));
+      const alertsAfterKill1 = ownerAlerts().length;
+      const killSweepAgain1 = responseData(await runRecovery(sweepNow1 + 5 * 60e3));
+      check('G-kill-1', 'killed processing without a reply gets one fallback hold and one stalled recovery alert',
+        !!killedBeforeReply && killFallback1.messages.length === 1 &&
+        killSweep1.stalled === 1 && killSweepAgain1.stalled === 0 &&
+        inboundCount() === 1 && alertsAfterKill1 === 1 && ownerAlerts().length === 1 &&
+        successfulCustomerSms().length === 0,
+        `holding=${killFallback1.messages.length}, stalled=${killSweep1.stalled}/${killSweepAgain1.stalled}`);
+
+      reset([defaultClient()]);
+      state.faults.saveHangAt = 2;
+      const killSid2 = crashSid('KILL002');
+      const killedAfterReply = load('../../netlify/functions/twilio-sms.js').handler(smsEvent(killSid2));
+      for (let i = 0; i < 30 && (!storedConvo()?.processing || !successfulCustomerSms().length); i++) await sleep(10);
+      const killFallback2 = await runFallback();
+      const sweepNow2 = Date.now() + 6 * 60e3;
+      state.fetchHandler = async () => ({
+        ok: true, status: 200,
+        json: async () => ({ messages: [{
+          sid: killSid2, from: customer, to: toNumber, direction: 'inbound',
+          body: 'My water heater stopped working.', num_media: '0',
+          date_sent: new Date(sweepNow2 - 6 * 60e3).toISOString()
+        }] }),
+        text: async () => ''
+      });
+      const killSweep2 = responseData(await runRecovery(sweepNow2));
+      const alertsAfterKill2 = ownerAlerts().length;
+      const killSweepAgain2 = responseData(await runRecovery(sweepNow2 + 5 * 60e3));
+      check('G-kill-2', 'killed final save is recognized as already replied and recovered once',
+        !!killedAfterReply && killFallback2.messages.length === 0 &&
+        state.fallbackAlerts[0]?.body === `SYSTEM FALLBACK — primary webhook errored after the system had already replied.\nFrom: ${customer}\nMessage: My water heater stopped working.\nCheck the thread.` &&
+        killSweep2.stalled === 1 && killSweepAgain2.stalled === 0 &&
+        inboundCount() === 1 && alertsAfterKill2 === 1 && ownerAlerts().length === 1 &&
+        successfulCustomerSms().length === 1,
+        `customer SMS=${successfulCustomerSms().length}, holding=${killFallback2.messages.length}, stalled=${killSweep2.stalled}/${killSweepAgain2.stalled}`);
+
+      const oldMessage = (sid, from = customer, body = 'My water heater stopped working.', at = Date.now() - 10 * 60e3) => ({
+        sid, from, to: toNumber, direction: 'inbound', body, num_media: '0', date_sent: new Date(at).toISOString()
+      });
+      reset([defaultClient()]);
+      const recoveryNow1 = Date.now();
+      const photoMessage = Object.assign(oldMessage('SM_QA_SWEEP_001', customer), { num_media: '2' });
+      state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ messages: [photoMessage] }), text: async () => '' });
+      const sweepMissing = responseData(await runRecovery(recoveryNow1));
+      const recoveredConvo = storedConvo();
+      check('G-sweep-1', 'missing inbound is backfilled with SID and interruption state',
+        sweepMissing.recovered === 1 && recoveredConvo?.messages.some(message => message.sid === 'SM_QA_SWEEP_001' &&
+          message.recovered && message.media === 2 && message.body.endsWith(' [sent photo(s)]')) &&
+        recoveredConvo?.interrupted?.sid === 'SM_QA_SWEEP_001' && ownerAlerts().length === 1,
+        `recovered=${sweepMissing.recovered}, owner alerts=${ownerAlerts().length}`);
+
+      const firstSweepAlerts = ownerAlerts().length;
+      const sweepRepeat = responseData(await runRecovery(recoveryNow1 + 1000));
+      check('G-sweep-2', 'recovery rerun is idempotent for inbound and contractor alert',
+        sweepRepeat.recovered === 0 && inboundCount() === 1 && ownerAlerts().length === firstSweepAlerts,
+        `recovered=${sweepRepeat.recovered}, inbound=${inboundCount()}, alerts=${ownerAlerts().length}`);
+
+      reset([defaultClient()]);
+      const handledAt = new Date(recoveryNow1 - 10 * 60e3).toISOString();
+      state.convos.set(key(clientId, customer), {
+        client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+        messages: [{ direction: 'in', body: 'My water heater stopped working.', at: handledAt, sid: 'SM_QA_SWEEP_003' }],
+        created_at: handledAt
+      });
+      state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ messages: [oldMessage('SM_QA_SWEEP_003', customer, undefined, recoveryNow1 - 10 * 60e3)] }), text: async () => '' });
+      const sweepHandled = responseData(await runRecovery(recoveryNow1));
+      check('G-sweep-3', 'already handled inbound with matching SID is left untouched',
+        sweepHandled.recovered === 0 && state.saveCalls === 0 && inboundCount() === 1 && ownerAlerts().length === 0,
+        `recovered=${sweepHandled.recovered}, saves=${state.saveCalls}`);
+
+      reset([defaultClient()]);
+      state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ messages: [oldMessage('SM_QA_SWEEP_004', customer, undefined, Date.now() - 2 * 60e3)] }), text: async () => '' });
+      const sweepRecent = responseData(await runRecovery(Date.now()));
+      check('G-sweep-4', 'inbound newer than three minutes is skipped',
+        sweepRecent.checked === 0 && sweepRecent.recovered === 0 && !storedConvo() && ownerAlerts().length === 0,
+        `checked=${sweepRecent.checked}, recovered=${sweepRecent.recovered}`);
+
+      reset([defaultClient()]);
+      const legacyAt = new Date(recoveryNow1 - 10 * 60e3).toISOString();
+      state.convos.set(key(clientId, customer), {
+        client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+        messages: [{ direction: 'in', body: 'My water heater stopped working. [sent photo(s)]', at: legacyAt }],
+        created_at: legacyAt
+      });
+      state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ messages: [oldMessage('SM_QA_SWEEP_005', customer, undefined, recoveryNow1 - 10 * 60e3)] }), text: async () => '' });
+      const sweepLegacy = responseData(await runRecovery(recoveryNow1));
+      check('G-sweep-5', 'legacy inbound body and timestamp match prevents a backfill',
+        sweepLegacy.recovered === 0 && inboundCount() === 1 && ownerAlerts().length === 0,
+        `recovered=${sweepLegacy.recovered}, inbound=${inboundCount()}`);
+
+      reset([defaultClient()]);
+      state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ messages: [oldMessage('SM_QA_SWEEP_006', customer, 'STOP')] }), text: async () => '' });
+      const sweepStop = responseData(await runRecovery(recoveryNow1));
+      check('G-sweep-6', 'STOP backfill closes the conversation without alerting',
+        sweepStop.recovered === 1 && storedConvo()?.status === 'closed' &&
+        storedConvo()?.messages.some(message => message.sid === 'SM_QA_SWEEP_006') && ownerAlerts().length === 0,
+        `status=${storedConvo()?.status}, alerts=${ownerAlerts().length}`);
+
+      reset([defaultClient(), Object.assign({}, defaultClient(), { twilio_number: '+13185158268', number: '+13185158268' })]);
+      state.fetchHandler = async url => {
+        const requested = new URL(String(url));
+        if (requested.searchParams.get('To') === toNumber) {
+          return {
+            ok: true, status: 200,
+            json: async () => ({ messages: [
+              oldMessage('SM_QA_SWEEP_OWN', '+13185158268'),
+              oldMessage('SM_QA_SWEEP_OWNER', '+13185550999')
+            ] }),
+            text: async () => ''
+          };
+        }
+        throw new Error('QA Twilio API unavailable');
+      };
+      const sweepErrorsAndOwn = responseData(await runRecovery(recoveryNow1));
+      check('G-sweep-7', 'Twilio API errors are counted while own-number and owner senders are skipped',
+        sweepErrorsAndOwn.errors === 1 && sweepErrorsAndOwn.checked === 0 &&
+        sweepErrorsAndOwn.recovered === 0 && ownerAlerts().length === 0,
+        `errors=${sweepErrorsAndOwn.errors}, checked=${sweepErrorsAndOwn.checked}`);
+
+      reset([defaultClient()]);
+      state.faults.sendFalse = true;
+      handler = load('../../netlify/functions/twilio-sms.js').handler;
+      result = await handler(smsEvent('SM_QA_TWDOWN_001'));
+      const failedOutbound = storedConvo()?.messages.find(message => message.direction === 'out');
+      const twdownDuplicate = await handler(smsEvent('SM_QA_TWDOWN_001'));
+      check('G-twdown-1', 'failed reply is marked, alerted by email, and never resent',
+        result.statusCode === 200 && twdownDuplicate.statusCode === 200 &&
+        failedOutbound?.failed === true && customerAttempts().length === 1 &&
+        state.mail.some(message => message.subject.includes('interrupted text') && message.text.includes('qa-remediation-token')) &&
+        ownerAlerts().length <= 1,
+        `customer attempts=${customerAttempts().length}, owner alerts=${ownerAlerts().length}, mail=${state.mail.length}`);
+
+      const responseOnListError = await (async () => {
+        reset([defaultClient()]);
+        state.faults.fallbackListThrow = true;
+        return runFallback();
+      })();
+      check('G-twdown-2', 'fallback list failure preserves the existing holding reply and alert',
+        responseOnListError.messages.length === 1 &&
+        state.fallbackAlerts[0]?.body.startsWith('SYSTEM FALLBACK ACTIVE — a customer texted during an outage.'),
+        `holding=${responseOnListError.messages.length}, alert=${state.fallbackAlerts[0]?.body.slice(0, 32)}`);
+    } finally {
+      store.getClientByNumber = storeFns.getClientByNumber;
+      store.getConvo = storeFns.getConvo;
+      store.saveConvo = storeFns.saveConvo;
+      store.saveLead = storeFns.saveLead;
+      store.getJson = storeFns.getJson;
+      store.putJson = storeFns.putJson;
+      store.putJsonIfNew = storeFns.putJsonIfNew;
+      store.listClients = storeFns.listClients;
+      store.listConvos = storeFns.listConvos;
+      twilioLib.sendSms = oldSendSms;
+      twilioLib.validSignature = oldSignature;
+      mailLib.send = oldMailSend;
+      brain.think = oldThink;
+      metrics.smsInbound = oldMetrics.smsInbound;
+      metrics.webhookRejected = oldMetrics.webhookRejected;
+      metrics.voiceEvent = oldMetrics.voiceEvent;
+      metrics.incr = oldMetrics.incr;
+      global.fetch = oldFetch;
+      if (oldTwilioGlobal === undefined) delete global.Twilio;
+      else global.Twilio = oldTwilioGlobal;
+      for (const name of envKeys) {
+        if (oldEnv[name] === undefined) delete process.env[name];
+        else process.env[name] = oldEnv[name];
+      }
+      for (const relative of [
+        '../../netlify/functions/twilio-voice.js',
+        '../../netlify/functions/twilio-voice-action.js',
+        '../../netlify/functions/voice-texter-background.js',
+        '../../netlify/functions/call-reconcile.js',
+        '../../netlify/functions/twilio-sms.js',
+        '../../netlify/functions/sms-recovery.js'
+      ]) delete require.cache[require.resolve(relative)];
+      if (oldAlertsCache) require.cache[require.resolve('../../netlify/lib/alerts.js')] = oldAlertsCache;
+      else delete require.cache[require.resolve('../../netlify/lib/alerts.js')];
+    }
+  }
+
   // ── messaging consent + opt-out disclosure regressions ─────────────────
   console.log('Messaging consent and opt-out disclosure');
   {
@@ -405,7 +1032,12 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   {
     const caller = '+15005550197';
     const toNumber = '+18556795203';
-    const demoClient = await store.getClientByNumber(toNumber);
+    const realGetClientByNumber = store.getClientByNumber;
+    const storedDemoClient = await realGetClientByNumber(toNumber);
+    const demoClient = storedDemoClient && Object.assign({}, storedDemoClient, { missed_call_sms: true });
+    store.getClientByNumber = async number => number === toNumber
+      ? demoClient
+      : realGetClientByNumber(number);
     const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
     const encoded = encodeURIComponent(caller);
     const brain = require('../../netlify/lib/brain.js');
@@ -505,6 +1137,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       brain.think = realThink;
       twilioLib.sendSms = realSendSms;
       mailLib.send = realMailSend;
+      store.getClientByNumber = realGetClientByNumber;
       delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
       await clearConvo();
     }
@@ -513,7 +1146,12 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   {
     const caller = '+15005550196';
     const toNumber = '+18556795203';
-    const demoClient = await store.getClientByNumber(toNumber);
+    const realGetClientByNumber = store.getClientByNumber;
+    const storedDemoClient = await realGetClientByNumber(toNumber);
+    const demoClient = storedDemoClient && Object.assign({}, storedDemoClient, { missed_call_sms: true });
+    store.getClientByNumber = async number => number === toNumber
+      ? demoClient
+      : realGetClientByNumber(number);
     const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
     const encoded = encodeURIComponent(caller);
     const suffix = Date.now();
@@ -574,6 +1212,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       brain.think = realThink;
       twilioLib.validSignature = realSignature;
       twilioLib.sendSms = realSendSms;
+      store.getClientByNumber = realGetClientByNumber;
       delete require.cache[require.resolve('../../netlify/functions/twilio-sms.js')];
       await clearConvo();
     }
@@ -600,8 +1239,15 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   {
     const caller = '+15005550199';
     const toNumber = '+18556795203';
-    const demoClient = await store.getClientByNumber(toNumber);
+    const storedDemoClient = await store.getClientByNumber(toNumber);
+    const demoClient = storedDemoClient && Object.assign({}, storedDemoClient, { missed_call_sms: true });
     const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
+    const realGetClientByNumber = store.getClientByNumber;
+    store.getClientByNumber = async number => {
+      if (number === toNumber) return demoClient;
+      const client = await realGetClientByNumber(number);
+      return client;
+    };
     const brain = require('../../netlify/lib/brain.js');
     const realThink = brain.think;
     const realValidSignature = twilioLib.validSignature;
@@ -679,6 +1325,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         repeatCallerSms.length === 1 && repeatCallerSms[0].body === 'QA repeat caller opener',
         `caller SMS=${repeatCallerSms.length}`);
 
+      delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
       const voiceAction = require('../../netlify/functions/twilio-voice-action.js');
       const speech = 'Please call about a roof leak.';
       await resetConvo(makeConvo('closed'));
@@ -800,8 +1447,10 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       brain.think = realThink;
       twilioLib.validSignature = realValidSignature;
       twilioLib.sendSms = realQaSendSms;
+      store.getClientByNumber = realGetClientByNumber;
       delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
       delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
+      delete require.cache[require.resolve('../../netlify/functions/twilio-voice.js')];
     }
   }
 
@@ -810,8 +1459,15 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   {
     const caller = '+15005550198';
     const toNumber = '+18556795203';
-    const demoClient = await store.getClientByNumber(toNumber);
+    const storedDemoClient = await store.getClientByNumber(toNumber);
+    const demoClient = storedDemoClient && Object.assign({}, storedDemoClient, { missed_call_sms: true });
     const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
+    const realGetClientByNumber = store.getClientByNumber;
+    store.getClientByNumber = async number => {
+      if (number === toNumber) return demoClient;
+      const client = await realGetClientByNumber(number);
+      return client;
+    };
     const encoded = encodeURIComponent(caller);
     const suffix = Date.now();
     const stopSid = `SMqaStop${suffix}`;
@@ -901,6 +1557,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       brain.think = realThink;
       twilioLib.validSignature = realValidSignature;
       twilioLib.sendSms = realQaSendSms;
+      store.getClientByNumber = realGetClientByNumber;
       delete require.cache[require.resolve('../../netlify/functions/twilio-sms.js')];
       delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
       await clearStopConvo();
