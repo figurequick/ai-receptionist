@@ -53,16 +53,29 @@ Stabilization mode effective 2026-12-14. Production commit at baseline: `c9f014e
 ## Gate 2: Missed-call text-back — BLOCKED
 
 **GATE 2: MISSED-CALL RECOVERY**
-- Status: **BLOCKED** — Twilio is intermittently rejecting outbound SMS at the account level (errors 90010 "account not active" and 30002 "account suspended") while the REST API reports the account `active` with a positive balance. Matrix paused 2026-12-14 ~17:45 UTC.
-- Tests executed: 8 of 15 live runs (real Twilio calls/SMS, no simulated responses counted).
-- Tests passed: 5 — missed-call text-back delivered 2/5 clean runs, repeat-caller recovery 2/2, duplicate voice webhook 1/2 (rapid-redial suppression also observed once).
-- Tests failed: 2 — both caused by Twilio account-level rejection, not application logic (normal run #3: 90010; two-way SMS: 30002).
-- Not yet run: normal missed-call x3, after-hours x2, answered-call suppression x2, duplicate SMS webhook x1, SMS opt-out x1.
+- Status: **BLOCKED** — Twilio is intermittently rejecting outbound SMS at the account level (errors 90010 "account not active" and 30002 "account suspended") while the REST API reports the account `active` with a positive balance. Cause unconfirmed; Twilio support ticket **#30696624** opened 2026-12-14 (P2). All live messaging tests paused 2026-12-14 ~17:45 UTC; regression testing uses mocked Twilio only. Gate 2 stays BLOCKED until live delivery is reliable.
+- Tests executed: 8 live runs. Against the 15-run matrix: 6 matrix attempts (runs 1-4, 6, 7), 2 supplemental (run 5 rapid-redial check, run 8 defect repro).
+- Tests passed: **3 of 15 certified** — repeat-caller recovery 2/2 (runs 4, 6), duplicate voice webhook 1/2 (run 2). Run 1 delivered but is **not credited**: its "customer" (+18556795203) is an app number mapped to the demo, so it is not a valid test customer.
+- Tests failed: 2 — both Twilio account-level rejections, not application logic (normal run 3: 90010; two-way SMS run 7: 30002).
+- Remaining matrix runs: **12** — normal missed call x5, after-hours x2, complete two-way SMS x1, answered-call suppression x2, duplicate SMS webhook x1, SMS opt-out x1. All 15 must be rerun on the deployed fixes to certify.
 - Defects discovered: 3 application defects + 1 test-setup error (below).
-- Defects repaired: 3, committed to `master` with regression tests (gap QA 29/29). **NOT DEPLOYED — awaiting authorization.**
+- Defects repaired: 3, prepared on `release/gate2-fixes` (production `c9f014e` + only these fixes and their tests). Mocked regression on the release branch: `check-js` pass, gap QA 28/28 (incl. G-stop-1..3 opt-out, G-failed-1..4 retry, G-closed-1..3) with live sends disabled. **NOT DEPLOYED — awaiting authorization.** Rollback: restore Netlify deploy `6b2019a213054980fbc9472c`.
 - Live Twilio evidence: table below; raw JSONL in `tools/live-fire/gate2-evidence.jsonl`.
-- Remaining blockers: (1) Twilio account-level rejections must be cleared (support ticket / account notice); (2) deploy authorization for D2-1..D2-3; (3) remaining 7 live runs; (4) answered-call suppression needs a real conditional-forwarding line (see note).
-- Next recommended action: resolve the Twilio hold, deploy the 3 fixes, then rerun the full 15-run matrix from Jacob's handset. Do not start Gate 3.
+- Remaining blockers: (1) Twilio account-level rejections — awaiting ticket #30696624; (2) deploy authorization for D2-1..D2-3; (3) 12 matrix runs; (4) answered-call suppression needs a real conditional-forwarding business line.
+- Next recommended action: get Twilio's answer on #30696624; deploy the 3 fixes on approval; once Twilio confirms no restriction, rerun the full 15-run matrix from Jacob's handset (no app numbers as customers). Do not start Gate 3.
+
+### Live-testing controls (in force)
+- No live calls/SMS until Twilio responds and delivery is reliable. Rejected messages are not retried.
+- `tools/live-fire/gate2.js` refuses all live commands unless `G2_ALLOW_LIVE=1` and an explicit `G2_CUSTOMER` is set, and rejects every app number (+13185158267, +18556795203, +18443351865, +13183746366) as the customer — this prevents AI-to-AI loops.
+- `tools/full-qa/gap-tests.js` live STOP check (G4) runs only with `G2_ALLOW_LIVE=1`; default runs use stubbed Twilio and mail.
+
+### Which tests need a real forwarded business line
+| Test | Demo number OK? | Why |
+|---|---|---|
+| Answered-call suppression x2 | **No — needs forwarded line** | The app has no answered/missed classification; suppression is done by the business carrier forwarding only unanswered calls. |
+| Normal missed call x5 | Yes (1 extra run via a forwarded line recommended) | Direct dial proves the app path; only a forwarded line proves carrier no-answer forwarding. |
+| After-hours x2 | Yes | No time-of-day logic exists in `netlify/` — after-hours uses the same path; runs confirm no time gating. |
+| Repeat caller, two-way SMS, duplicate webhook, opt-out | Yes | Pure app/Twilio paths. |
 
 ### Live run log (2026-12-14, demo line +13185158267)
 | # | Test | Call SID | Message SID | Classification | Trigger → submit | Delivery | Result |
@@ -80,7 +93,7 @@ Excluded as contaminated: RP1 (CA43953c9f70116615cd2b67628043b1e6 / SM40f1df6aec
 
 Response time: every submitted opener was 1-4 s from call classification to Twilio submission (target 30 s, max 60 s) — PASS on all measured runs.
 
-Reliability checks so far: correct recipient ✓, correct business identity ✓ (demo greeting/opener), no duplicates within 5 min ✓, inbound SMS reaches AI ✓, AI reply correct ✓, state persists ✓, failures logged + owner alerted ✓. Not yet verified live: opt-out, after-hours, answered-call suppression, duplicate SMS webhook, cross-business isolation.
+Reliability checks so far: correct recipient ✓, correct business identity ✓ (demo greeting/opener), no duplicates within 5 min ✓, inbound SMS reaches AI ✓, AI reply correct ✓, state persists ✓, failures logged + owner alerted ✓. Not yet verified live: opt-out, after-hours, answered-call suppression, duplicate SMS webhook, cross-business isolation. Opt-out and failed-send retry are covered by mocked regression tests (G-stop-*, G-failed-*).
 
 ### Defects (Gate 2)
 - **D2-1 Closed/opted-out thread re-texted on a voice call** — reproduced live (run 8). Root cause: closed-status check existed only in `twilio-sms.js`. Fix `f5f60c4`: background opener and voice-message action stay silent on closed threads and email the owner. Tests G-closed-1..3.
@@ -101,9 +114,10 @@ Reliability checks so far: correct recipient ✓, correct business identity ✓ 
 
 ## Outstanding blockers
 
-1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Needs Twilio support / account notice review.
-2. **Gate 2 fixes `f5f60c4` + `aca4565` not deployed** — awaiting Jacob's authorization.
-3. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
+1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Support ticket #30696624 open; cause unconfirmed.
+2. **Gate 2 fixes not deployed** — prepared on `release/gate2-fixes`; awaiting Jacob's authorization.
+3. **12 of 15 Gate 2 matrix runs outstanding**, incl. 2 answered-call runs that need a real forwarded business line.
+4. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
 
 ## Final launch decision
 
