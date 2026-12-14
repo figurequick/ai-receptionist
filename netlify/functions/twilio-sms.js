@@ -76,6 +76,11 @@ exports.handler = async (event) => {
     return EMPTY();
   }
 
+  if (/^(help|info)$/i.test(body.trim())) {
+    await saveDone();
+    return EMPTY();
+  }
+
   // Strict consent posture: once a conversation is closed (STOP or natural end), the assistant
   // stays silent even if the customer texts again — a closed door stays closed until the owner
   // re-opens it manually. We still record the inbound so the owner sees it on the board.

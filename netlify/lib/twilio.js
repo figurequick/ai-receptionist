@@ -8,7 +8,7 @@ function withOptOut(convo, body, client) {
   const prefix = businessName && !String(body).toLowerCase().includes(String(businessName).toLowerCase())
     ? `${businessName}: `
     : '';
-  const suffix = ' ' + OPT_OUT_LINE;
+  const suffix = /\bSTOP\b/i.test(String(body)) ? '' : ' ' + OPT_OUT_LINE;
   const availableBodyLength = 425 - prefix.length - suffix.length;
   const identifiedBody = prefix
     ? prefix + String(body).slice(0, Math.max(0, availableBodyLength))
