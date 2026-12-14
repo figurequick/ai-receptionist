@@ -110,6 +110,19 @@ Reliability checks so far: correct recipient ✓, correct business identity ✓ 
 - **D2-3 Undefined `from` in voice-message AI-error owner alert** — found by code inspection on the same path; would throw instead of alerting the owner. Fix `f5f60c4` (uses `caller`).
 - **Test-setup error (not a product defect):** old test number +18556795203 is still mapped to the demo client, so using it as a "customer" created an AI-to-AI loop (~12 messages, 17:28 UTC). Contained by closing both threads. Number unmapping is a routing change — not done without authorization.
 
+### Test-data follow-up suppression (2026-12-14, data-only, no code change)
+Scheduled job `followup-sequence` (every 30 min) stops texting a conversation once `followup_count >= 3`. Suppression was done by editing only these records in the Blobs store `lead-response`. Backups are in `/home/ubuntu/gate2-backups/`.
+
+| Conversation key | Who | Change | Kind |
+|---|---|---|---|
+| `convos/demo-ridgeline/+13185550103` | "Priya", fictional demo seed lead (undeliverable, 30006) | `followup_count` 2 → 3, note in `followup_disabled` | Permanent (fake number) |
+| `convos/demo-ridgeline/+13185559901` | old QA "Boudreaux Plumbing" fictional test thread | `followup_count` → 3, note in `followup_disabled` | Permanent (fake number) |
+| `convos/demo-ridgeline/+13373290173` | Jacob's handset, "Hot water heater out" test thread | `followup_count` 0 → 3, `followup_count_before_pause: 0`, note in `followup_paused` | **TEMPORARY test pause** |
+
+**To reset the temporary pause** (before live Gate 2 testing resumes): set `followup_count` back to `followup_count_before_pause` (0), then delete `followup_paused` and `followup_count_before_pause`. Note that touch 1 will fire on the next 30-min run if the last inbound is older than the delay, so reset only when a follow-up text to the handset is acceptable, or close the thread instead.
+
+Verified without sending SMS: the real job was run locally with a fake `sendSms` and no writes, and the clock set to 2026-12-31 18:00 UTC. Result: `sent 0, skipped 42`, with no recipients.
+
 ### Notes / not fixed (out of minimal scope, logged for decision)
 - `sms-status.js` does not alert on 30002/90010; these account-level failures were found only by direct Twilio inspection.
 - Answered-call suppression: the app has no answered/missed classification — every call that reaches the Twilio number is treated as missed. Suppression depends on the business's carrier conditional forwarding (forward on no-answer/busy). Live verification requires a real forwarded business line; not testable on the demo number.
