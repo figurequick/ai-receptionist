@@ -6,7 +6,7 @@
 // and compares each caller against our conversations. Any caller with no text-back recorded
 // is a dropped event: we alert Jacob with the details so the customer can be recovered manually.
 const { listClients, listConvos, getConvo } = require('../lib/store');
-const { sendSms, withOptOut } = require('../lib/twilio');
+const { sendSms, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
@@ -69,7 +69,7 @@ exports.handler = async () => {
         // silence is fatal. Skip demo clients (nobody real to recover) and mark the recovery
         // in the conversation so the owner sees what happened.
         let recovered = false;
-        if (!client.demo && call.status === 'no-answer' || (!client.demo && call.status === 'completed') || (!client.demo && call.status === 'busy')) {
+        if (missedCallSmsEnabled(client) && !client.demo && ['no-answer', 'completed', 'busy'].includes(call.status)) {
           try {
             const convo = (await getConvo(client.id, call.from)) ||
               { client_id: client.id, customer_phone: call.from, channel: 'sms', status: 'active', messages: [], created_at: new Date().toISOString() };

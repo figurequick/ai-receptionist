@@ -1,6 +1,7 @@
 // Twilio voice webhook: fires when a missed call is forwarded to the system's number.
 // Plays a brief natural greeting, then triggers the text-back conversation.
-const { twiml, xmlEscape, sendSms, validSignature } = require('../lib/twilio');
+const { twiml, xmlEscape, sendSms, validSignature, missedCallSmsEnabled } = require('../lib/twilio');
+const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
@@ -38,9 +39,35 @@ exports.handler = async (event) => {
     convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
   }
 
+  const missedCallSms = missedCallSmsEnabled(client);
+  if (!missedCallSms) {
+    convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid });
+    await saveConvo(client.id, caller, convo);
+    if (client.owner_phone) {
+      try {
+        await sendOwnerAlert(
+          Object.assign({}, client, { twilio_number: toNumber }),
+          `Missed call from ${caller} to ${client.business_name}. Automatic text-back is OFF — please call them back.`,
+          { kind: 'missed-call', customer_phone: caller }
+        );
+      } catch (e) { console.error('missed call owner alert failed', e); }
+    }
+    if (mailEnabled() && client.owner_email) {
+      try {
+        await send({
+          to: client.owner_email,
+          subject: `Missed call — ${caller}`,
+          text: `A customer called ${client.business_name} and nobody picked up. Automatic text-back is OFF — please call them back.\n\nCustomer: ${caller}`
+        });
+      } catch (e) { console.error('missed call email failed', e); }
+    }
+  }
+
   // Greet: tell them we'll text right back, so the call doesn't feel dead.
-  const greeting = client.voice_greeting ||
-    `Hi, thanks for calling ${client.business_name}! We're on a job right now — hang tight and we'll text you back in just a few seconds.`;
+  const greeting = missedCallSms
+    ? client.voice_greeting ||
+      `Hi, thanks for calling ${client.business_name}! We're on a job right now — hang tight and we'll text you back in just a few seconds.`
+    : `Hi, thanks for calling ${client.business_name}! We're on a job right now and can't pick up.`;
 
   // Fire the text-back into the background worker and answer the caller IMMEDIATELY.
   // The old flow awaited think() + SMS + email before returning TwiML — the caller sat in
@@ -53,7 +80,7 @@ exports.handler = async (event) => {
   // prevent re-opener spam during an active back-and-forth.
   const lastOut = [...convo.messages].reverse().find(m => m.direction === 'out' && !m.failed);
   const quietMs = lastOut ? Date.now() - Date.parse(lastOut.at) : Infinity;
-  if (!convo.messages.length || quietMs > 5 * 60e3) {
+  if (missedCallSms && (!convo.messages.length || quietMs > 5 * 60e3)) {
     const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
     const workerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
     try {
@@ -74,7 +101,7 @@ exports.handler = async (event) => {
     `<Gather input="speech dtmf" numDigits="1" action="${action}" method="POST" speechTimeout="3" timeout="6" speechModel="phone_call">` +
     `<Say voice="Google.en-US-Neural2-F">${xmlEscape(prompt)}</Say>` +
     `</Gather>` +
-    `<Say voice="Google.en-US-Neural2-F">No problem — check your phone, we're texting you right now.</Say><Hangup/>`
+    `<Say voice="Google.en-US-Neural2-F">${missedCallSms ? "No problem — check your phone, we're texting you right now." : "No problem — we'll make sure the team knows you called."}</Say><Hangup/>`
   );
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
 };
