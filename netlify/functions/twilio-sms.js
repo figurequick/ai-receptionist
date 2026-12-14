@@ -42,7 +42,9 @@ exports.handler = async (event) => {
   // Owner texts are never customer conversations — silently ignore so they can't
   // accidentally start an AI thread. Outcome marking happens via the tappable
   // chooser link in every alert (single mechanism, zero commands to remember).
-  if (client.owner_phone && from.replace(/\D/g,'').slice(-10) === client.owner_phone.replace(/\D/g,'').slice(-10)) {
+  // Demo clients are exempt: the demo exists to be tested, the "owner" is fictional,
+  // and the person most likely to text it is the founder demoing from his own phone.
+  if (!client.demo && client.owner_phone && from.replace(/\D/g,'').slice(-10) === client.owner_phone.replace(/\D/g,'').slice(-10)) {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
   }
 
