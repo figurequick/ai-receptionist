@@ -28,7 +28,11 @@ exports.handler = async (event) => {
   if (!convo) {
     convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
   }
-  if (convo.messages.length) return { statusCode: 200, body: 'existing conversation — no opener needed' };
+  // Repeat callers whose thread has been quiet >5min still get a fresh opener —
+  // the caller-facing gate in twilio-voice.js applies the same threshold.
+  const lastOut = [...convo.messages].reverse().find(m => m.direction === 'out');
+  const quietMs = lastOut ? Date.now() - Date.parse(lastOut.at) : Infinity;
+  if (convo.messages.length && quietMs <= 5 * 60e3) return { statusCode: 200, body: 'active conversation — no opener needed' };
   // Double-fire guard: a customer who hangs up and calls right back (or a carrier retry)
   // spawns a second invocation while the first is still inside think() — both used to pass
   // the empty-conversation check and the customer got two identical openers. Claim the

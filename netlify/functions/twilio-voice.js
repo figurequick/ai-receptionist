@@ -46,7 +46,14 @@ exports.handler = async (event) => {
   // The old flow awaited think() + SMS + email before returning TwiML — the caller sat in
   // dead silence for 3-4 seconds, which reads as a broken call and hangs up. Now the
   // greeting starts in <300ms; the text-back arrives seconds later overlapped with the call.
-  if (!convo.messages.length) {
+  // Fire on first contact — but ALSO on repeat calls when the thread has gone quiet.
+  // A prospect demoing twice, or a returning customer who calls instead of texting,
+  // must still get the text-back; otherwise the call dead-ends and the lead is lost.
+  // The 5-minute quiet threshold plus the worker's 90s rapid-redial lock together
+  // prevent re-opener spam during an active back-and-forth.
+  const lastOut = [...convo.messages].reverse().find(m => m.direction === 'out');
+  const quietMs = lastOut ? Date.now() - Date.parse(lastOut.at) : Infinity;
+  if (!convo.messages.length || quietMs > 5 * 60e3) {
     const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
     const workerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
     try {
