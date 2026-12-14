@@ -283,6 +283,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       owner_alerted: true, qualified: true, qualified_at: new Date(Date.now() - 20 * 60e3).toISOString(),
       name: 'Test Customer', service: 'burst pipe', urgency: 'emergency', updated_at: new Date(Date.now() - 20 * 60e3).toISOString()
     };
+    await store.deleteKey(`convos/qa-gaptest/${encodeURIComponent(phone)}`);
     await store.saveConvo('qa-gaptest', phone, convo);
 
     sent.sms.length = 0; sent.mail.length = 0;
