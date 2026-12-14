@@ -1,7 +1,7 @@
 // Twilio inbound SMS webhook: the core conversation loop.
 // Receives a customer text, thinks, replies, qualifies, alerts the owner.
 const { sendSms, validSignature, withOptOut } = require('../lib/twilio');
-const { sendOwnerAlert } = require('../lib/alerts');
+const { sendOwnerAlert, alertInterrupted } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
@@ -21,6 +21,11 @@ exports.handler = async (event) => {
   const numMedia = parseInt(params.get('NumMedia') || '0', 10);
   const hasPhotos = numMedia > 0;
   const messageSid = params.get('MessageSid') || '';
+  let client = null;
+  let convo = null;
+  let customerSmsAttempted = false;
+  let customerReplyFailed = false;
+  let ownerAlertSent = false;
 
   // Twilio retries webhooks that error or time out, re-delivering the same MessageSid.
   // Without dedup a retry means the customer gets every reply twice.
@@ -32,8 +37,9 @@ exports.handler = async (event) => {
     if (!isNew) { console.log('duplicate delivery suppressed', messageSid); return EMPTY(); }
   }
 
+  try {
   try { require('../lib/metrics').smsInbound(); } catch (e) {}
-  const client = await getClientByNumber(toNumber);
+  client = await getClientByNumber(toNumber);
   if (!client) { console.error('sms to unknown number', toNumber); return EMPTY(); }
 
   const now = new Date().toISOString();
@@ -46,19 +52,27 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response></Response>' };
   }
 
-  let convo = await getConvo(client.id, from);
+  convo = await getConvo(client.id, from);
   if (!convo) {
     convo = { client_id: client.id, customer_phone: from, channel: 'sms', status: 'active', messages: [], created_at: now };
   }
 
   // Record inbound
-  convo.messages.push({ direction: 'in', body: hasPhotos ? body + ' [sent photo(s)]' : body, at: now, media: numMedia });
+  const inbound = { direction: 'in', body: hasPhotos ? body + ' [sent photo(s)]' : body, at: now, media: numMedia };
+  if (messageSid) inbound.sid = messageSid;
+  convo.messages.push(inbound);
+  convo.processing = { sid: messageSid || null, at: now };
+  await saveConvo(client.id, from, convo);
+  const saveDone = async () => {
+    delete convo.processing;
+    await saveConvo(client.id, from, convo);
+  };
 
   // STOP handling is automatic at Twilio level, but respect explicit opt-outs in state too.
   if (/^(stop|unsubscribe|leave me alone)\b/i.test(body)) {
     try { require('../lib/metrics').incr({ outcomes_stop: 1 }); } catch (e) {}
     convo.status = 'closed';
-    await saveConvo(client.id, from, convo);
+    await saveDone();
     return EMPTY();
   }
 
@@ -70,7 +84,7 @@ exports.handler = async (event) => {
       try { await sendSms(toNumber, client.owner_phone, `Opted-out customer texted again: ${from} — "${body.slice(0, 120)}". System is staying silent per compliance. Reply manually only if appropriate.`); } catch (e) { console.error(e); }
       convo.closed_alerted = true;
     }
-    await saveConvo(client.id, from, convo);
+    await saveDone();
     return EMPTY();
   }
 
@@ -85,16 +99,17 @@ exports.handler = async (event) => {
     try { require('../lib/metrics').incr({ outcomes_capped: 1 }); } catch (e) {}
     convo.cap_alerted = true;
     convo.status = convo.status === 'active' ? 'active' : convo.status;
+    customerSmsAttempted = true;
     await sendSms(toNumber, from, "Thanks — I'm getting the owner to jump in personally here. He'll text you back himself very shortly.");
     convo.messages.push({ direction: 'out', body: '[cap handoff message sent]', at: new Date().toISOString(), auto: true });
     if (client.owner_phone) {
       try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `NEEDS YOU NOW — ${convo.name || from} has a long/rapid conversation the assistant stepped out of. Jump in personally: ${from}`, { kind: 'cap-handoff', customer_phone: from }); } catch (e) { console.error('cap owner alert failed', e); }
     }
-    await saveConvo(client.id, from, convo);
+    await saveDone();
     return EMPTY();
   }
   if (aiReplies >= AI_CAP || runaway) {
-    await saveConvo(client.id, from, convo);
+    await saveDone();
     return EMPTY();
   }
 
@@ -119,15 +134,22 @@ exports.handler = async (event) => {
     const fallback = brain && brain.reply ? brain.reply :
       `Hi, this is ${client.business_name} — thanks for reaching out! What can we help you with today?`;
     const fallbackReply = withOptOut(convo, fallback);
-    try { await sendSms(toNumber, from, fallbackReply); } catch (e) { console.error('fallback sms failed', e); }
-    convo.messages.push({ direction: 'out', body: fallbackReply, at: new Date().toISOString(), auto: true, fallback: true });
+    customerSmsAttempted = true;
+    const r = await sendSms(toNumber, from, fallbackReply);
+    const replyFailed = !r || r.ok === false;
+    convo.messages.push({ direction: 'out', body: fallbackReply, at: new Date().toISOString(), auto: true, fallback: true, ...(replyFailed ? { failed: true } : {}) });
+    if (replyFailed) {
+      customerReplyFailed = true;
+      await alertInterrupted(client, toNumber, from, body, messageSid);
+      ownerAlertSent = true;
+    }
     convo.ai_degraded = true;
     try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
-    if (client.owner_phone && !convo.degrade_alerted) {
+    if (client.owner_phone && !convo.degrade_alerted && !replyFailed) {
       convo.degrade_alerted = true;
       try { await sendSms(toNumber, client.owner_phone, `HEADS UP — the AI assistant hit an error texting ${from}, so it sent a basic reply instead. Worth jumping in personally: ${from}`); } catch (e) { console.error(e); }
     }
-    await saveConvo(client.id, from, convo);
+    await saveDone();
     return EMPTY();
   }
 
@@ -142,10 +164,17 @@ exports.handler = async (event) => {
   // Reply
   if (brain.reply) {
     const reply = withOptOut(convo, brain.reply);
-    await sendSms(toNumber, from, reply);
-    convo.messages.push({ direction: 'out', body: reply, at: new Date().toISOString(), auto: true });
+    customerSmsAttempted = true;
+    const r = await sendSms(toNumber, from, reply);
+    const replyFailed = !r || r.ok === false;
+    convo.messages.push({ direction: 'out', body: reply, at: new Date().toISOString(), auto: true, ...(replyFailed ? { failed: true } : {}) });
+    if (replyFailed) {
+      customerReplyFailed = true;
+      await alertInterrupted(client, toNumber, from, body, messageSid);
+      ownerAlertSent = true;
+    }
   }
-  await saveConvo(client.id, from, convo);
+  await saveDone();
 
   // Qualified or handoff → alert owner immediately, by text first (owners are on jobs, not in email).
   // Each alert type fires ONCE per conversation — an emergency convo must not spam the owner every turn.
@@ -153,16 +182,17 @@ exports.handler = async (event) => {
   const newlyHandoff = brain.handoff && !convo.handoff_alerted;
   if (newlyQualified) { try { require('../lib/metrics').incr({ outcomes_qualified: 1 }); } catch (e) {} }
   if (newlyHandoff) { try { require('../lib/metrics').incr({ outcomes_handoff: 1 }); } catch (e) {} }
-  if ((newlyQualified || newlyHandoff) && client.owner_phone) {
+  if ((newlyQualified || newlyHandoff) && client.owner_phone && !customerReplyFailed) {
     try {
       const urg = convo.urgency === 'emergency' || brain.handoff ? 'URGENT lead' : 'New qualified lead';
       const line1 = `${urg} — ${convo.name || from}`;
       const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
       const line3 = (convo.summary || '').slice(0, 120);
       await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardUrl(client)}`, { kind: brain.handoff ? 'handoff' : 'qualified-lead', customer_phone: from });
+      ownerAlertSent = true;
     } catch (e) { console.error('owner sms alert failed', e); }
   }
-  if ((newlyQualified || newlyHandoff) && mailEnabled() && client.owner_email) {
+  if ((newlyQualified || newlyHandoff) && mailEnabled() && client.owner_email && !customerReplyFailed) {
     const transcript = convo.messages.slice(-12).map(m => (m.direction === 'in' ? 'Customer: ' : 'You: ') + m.body).join('\n');
     await send({
       to: client.owner_email,
@@ -170,11 +200,12 @@ exports.handler = async (event) => {
       text: `${convo.summary || ''}\n\nCustomer: ${convo.name || ''} ${from}\nNeed: ${convo.service || 'unknown'}\nUrgency: ${convo.urgency || 'unknown'}\nArea: ${convo.address || 'not given yet'}\n\nRecent conversation:\n${transcript}\n\nCall or text them back within 10 minutes — that's what turns these into jobs.\nWhen you're on it, tap this link so the system stops reminding you:\n${ackUrl(client, from)}`,
       replyTo: undefined
     });
-    await saveConvo(client.id, from, convo);
+    ownerAlertSent = true;
+    await saveDone();
   }
   // Mark alerts as sent regardless of channel success — better a missed duplicate than owner spam.
-  if (newlyQualified && !convo.owner_alerted) { convo.owner_alerted = true; convo.qualified_at = new Date().toISOString(); await saveConvo(client.id, from, convo); }
-  if (newlyHandoff && !convo.handoff_alerted) { convo.handoff_alerted = true; await saveConvo(client.id, from, convo); }
+  if (newlyQualified && !convo.owner_alerted) { convo.owner_alerted = true; convo.qualified_at = new Date().toISOString(); await saveDone(); }
+  if (newlyHandoff && !convo.handoff_alerted) { convo.handoff_alerted = true; await saveDone(); }
 
   // Persist as a lead once qualified
   if (brain.qualified) {
@@ -186,4 +217,33 @@ exports.handler = async (event) => {
   }
 
   return EMPTY();
+  } catch (e) {
+    console.error('sms processing interrupted', messageSid, e && e.message);
+    const interruptedAt = new Date().toISOString();
+    if (!convo && client) {
+      try {
+        convo = await getConvo(client.id, from);
+        if (!convo) {
+          convo = { client_id: client.id, customer_phone: from, channel: 'sms', status: 'active', messages: [], created_at: interruptedAt };
+        }
+        if (!Array.isArray(convo.messages)) convo.messages = [];
+        const alreadyRecorded = messageSid && convo.messages.some(m => m.direction === 'in' && m.sid === messageSid);
+        if (!alreadyRecorded) {
+          const inbound = { direction: 'in', body: hasPhotos ? body + ' [sent photo(s)]' : body, at: interruptedAt, media: numMedia };
+          if (messageSid) inbound.sid = messageSid;
+          convo.messages.push(inbound);
+        }
+      } catch (lookupError) { convo = null; }
+    }
+    if (convo) {
+      convo.interrupted = { sid: messageSid || null, at: interruptedAt, reply_sent: customerSmsAttempted };
+      delete convo.processing;
+      try { await saveConvo(client && client.id, from, convo); } catch (saveError) {}
+    }
+    const interruptedClient = ownerAlertSent && client
+      ? Object.assign({}, client, { owner_phone: null, owner_email: null })
+      : client;
+    try { await alertInterrupted(interruptedClient, toNumber, from, body, messageSid); } catch (alertError) {}
+    return customerSmsAttempted ? EMPTY() : { statusCode: 500, body: 'processing failed' };
+  }
 };

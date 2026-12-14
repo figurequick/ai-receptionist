@@ -24,6 +24,9 @@
 [functions."call-reconcile"]
   schedule = "0 14 * * *"
 
+[functions."sms-recovery"]
+  schedule = "*/5 * * * *"
+
 [functions."ops-watchdog"]
   schedule = "@hourly"
 

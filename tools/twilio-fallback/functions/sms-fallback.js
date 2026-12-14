@@ -8,21 +8,47 @@ exports.handler = function(context, event, callback) {
   const body = (event.Body || '').slice(0, 300);
   const to = event.To || '';
 
-  const twiml = new Twilio.twiml.MessagingResponse();
-  twiml.message("Thanks for your message — we're having a brief technical hiccup on our end, but the owner has been notified personally and will text you back very shortly. Sorry for the wait!");
-
   // Alert Jacob directly with the full content — this is what makes the fallback
   // a recovery path instead of a black hole. Fire-and-forget with callback safety.
   const client = context.getTwilioClient();
   const alertTo = context.FALLBACK_ALERT_PHONE;
-  const done = () => callback(null, twiml);
-  if (alertTo) {
-    client.messages.create({
-      from: to,
-      to: alertTo,
-      body: `SYSTEM FALLBACK ACTIVE — a customer texted during an outage.\nFrom: ${from}\nMessage: ${body}\n\nReply to them manually right now — the automated system is down.`
-    }).then(done).catch((e) => { console.error('fallback alert failed', e); done(); });
-  } else {
-    done();
-  }
+  const done = (twiml) => callback(null, twiml);
+
+  (async () => {
+    const now = Date.now();
+    let alreadyReplied = false;
+    try {
+      const recent = await client.messages.list({ from: to, to: from, limit: 20 });
+      alreadyReplied = (recent || []).some((message) => {
+        const created = Date.parse(message.dateCreated || message.date_created || '');
+        const status = String(message.status || '').toLowerCase();
+        return Number.isFinite(created) && created >= now - 120000 && created <= now &&
+          !['failed', 'undelivered', 'canceled'].includes(status);
+      });
+    } catch (e) {
+      console.error('fallback recent reply lookup failed', e);
+    }
+
+    const twiml = new Twilio.twiml.MessagingResponse();
+    const alertBody = alreadyReplied
+      ? `SYSTEM FALLBACK — primary webhook errored after the system had already replied.\nFrom: ${from}\nMessage: ${body}\nCheck the thread.`
+      : `SYSTEM FALLBACK ACTIVE — a customer texted during an outage.\nFrom: ${from}\nMessage: ${body}\n\nReply to them manually right now — the automated system is down.`;
+    if (!alreadyReplied) {
+      twiml.message("Thanks for your message — we're having a brief technical hiccup on our end, but the owner has been notified personally and will text you back very shortly. Sorry for the wait!");
+    }
+
+    if (alertTo) {
+      try {
+        await client.messages.create({ from: to, to: alertTo, body: alertBody });
+      } catch (e) {
+        console.error('fallback alert failed', e);
+      }
+    }
+    done(twiml);
+  })().catch((e) => {
+    console.error('fallback processing failed', e);
+    const twiml = new Twilio.twiml.MessagingResponse();
+    twiml.message("Thanks for your message — we're having a brief technical hiccup on our end, but the owner has been notified personally and will text you back very shortly. Sorry for the wait!");
+    done(twiml);
+  });
 };
