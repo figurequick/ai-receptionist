@@ -262,6 +262,108 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     }
   }
 
+  // ── STOP opt-out behavior through the local SMS handler ────────────────
+  console.log('STOP opt-out behavior (local webhook handler)');
+  {
+    const caller = '+15005550198';
+    const toNumber = '+18556795203';
+    const demoClient = await store.getClientByNumber(toNumber);
+    const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
+    const encoded = encodeURIComponent(caller);
+    const suffix = Date.now();
+    const stopSid = `SMqaStop${suffix}`;
+    const followupSid = `SMqaStopFollowup${suffix}`;
+    const seenKeys = [`sms-seen/${stopSid}`, `sms-seen/${followupSid}`];
+    const brain = require('../../netlify/lib/brain.js');
+    const realThink = brain.think;
+    const realValidSignature = twilioLib.validSignature;
+    const realQaSendSms = twilioLib.sendSms;
+    let thinkCalls = 0;
+
+    const clearStopConvo = async () => {
+      for (const key of [
+        `convos/${clientId}/${encoded}`, `convo/${clientId}/${encoded}`,
+        `convos/${clientId}/${caller}`, `convo/${clientId}/${caller}`
+      ]) await store.deleteKey(key);
+      const convoIndex = (await store.getJson(`convos-index/${clientId}`, {})) || {};
+      delete convoIndex[caller];
+      await store.putJson(`convos-index/${clientId}`, convoIndex);
+      const board = await store.getJson(`board/${clientId}`, null);
+      if (board && board.entries) {
+        delete board.entries[caller];
+        await store.putJson(`board/${clientId}`, board);
+      }
+      for (const key of seenKeys) await store.deleteKey(key);
+    };
+    const seedActiveConvo = async () => {
+      await clearStopConvo();
+      await store.saveConvo(clientId, caller, {
+        client_id: clientId, customer_phone: caller, channel: 'sms', status: 'active',
+        messages: [
+          { direction: 'in', body: 'QA prior question', at: new Date(Date.now() - 2 * 60e3).toISOString() },
+          { direction: 'out', body: 'QA prior reply', at: new Date(Date.now() - 60e3).toISOString() }
+        ],
+        created_at: new Date(Date.now() - 3 * 60e3).toISOString()
+      });
+    };
+
+    brain.think = async () => { thinkCalls++; return { reply: 'QA should not reply after STOP' }; };
+    twilioLib.validSignature = () => true;
+    twilioLib.sendSms = async (from, recipient, body) => {
+      sent.sms.push({ to: from, frm: recipient, body });
+      return { ok: true };
+    };
+    delete require.cache[require.resolve('../../netlify/functions/twilio-sms.js')];
+    delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+    try {
+      await seedActiveConvo();
+      const smsHandler = require('../../netlify/functions/twilio-sms.js');
+      sent.sms.length = 0;
+      const stopResult = await smsHandler.handler({
+        headers: {},
+        body: new URLSearchParams({ From: caller, To: toNumber, Body: 'STOP', MessageSid: stopSid }).toString()
+      });
+      const afterStop = await store.getConvo(clientId, caller);
+      check('G-stop-1', 'STOP closes the conversation without AI or caller SMS',
+        !!demoClient && afterStop?.status === 'closed' && thinkCalls === 0 &&
+        sent.sms.every(m => m.frm !== caller) && !/<Message\b/i.test(stopResult.body),
+        `status=${afterStop?.status}, think calls=${thinkCalls}, caller SMS=${sent.sms.filter(m => m.frm === caller).length}`);
+
+      sent.sms.length = 0;
+      const followupResult = await smsHandler.handler({
+        headers: {},
+        body: new URLSearchParams({ From: caller, To: toNumber, Body: 'Are you still there?', MessageSid: followupSid }).toString()
+      });
+      const afterFollowup = await store.getConvo(clientId, caller);
+      check('G-stop-2', 'closed-thread follow-up is recorded silently without AI',
+        afterFollowup?.status === 'closed' &&
+        afterFollowup.messages.some(m => m.direction === 'in' && m.body === 'Are you still there?') &&
+        thinkCalls === 0 && sent.sms.every(m => m.frm !== caller) &&
+        !/<Message\b/i.test(followupResult.body),
+        `status=${afterFollowup?.status}, think calls=${thinkCalls}, SMS recipients=${sent.sms.map(m => m.frm).join(',') || 'none'}`);
+
+      sent.sms.length = 0;
+      const background = require('../../netlify/functions/voice-texter-background.js');
+      await background.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
+          clientId, callSid: 'CAqaStopClosed' + suffix
+        }).toString()
+      });
+      const afterVoice = await store.getConvo(clientId, caller);
+      check('G-stop-3', 'closed-thread voice opener stays silent after STOP',
+        afterVoice?.status === 'closed' && sent.sms.every(m => m.frm !== caller),
+        `status=${afterVoice?.status}, caller SMS=${sent.sms.filter(m => m.frm === caller).length}`);
+    } finally {
+      brain.think = realThink;
+      twilioLib.validSignature = realValidSignature;
+      twilioLib.sendSms = realQaSendSms;
+      delete require.cache[require.resolve('../../netlify/functions/twilio-sms.js')];
+      delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+      await clearStopConvo();
+    }
+  }
+
   // ── GAP 1+5: nudge timing chain + warm text ────────────────────────────
   console.log('Gap 1/5 — nudge escalation chain + customer warm text');
   {
