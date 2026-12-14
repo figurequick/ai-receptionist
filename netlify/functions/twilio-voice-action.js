@@ -2,6 +2,7 @@
 // (connect straight to the owner) or a spoken sentence we transcribe into the SMS conversation.
 const { twiml, xmlEscape, sendSms, validSignature } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
+const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
 
 exports.handler = async (event) => {
@@ -31,6 +32,20 @@ exports.handler = async (event) => {
     let convo = await getConvo(client.id, caller) ||
       { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
     convo.messages.push({ direction: 'in', body: speech + ' [left by voice]', at: now });
+    if (convo.status === 'closed') {
+      await saveConvo(client.id, caller, convo);
+      if (mailEnabled() && client.owner_email) {
+        await send({
+          to: client.owner_email,
+          subject: `Voice message from opted-out/closed contact — ${caller}`,
+          text: `A customer left a voice message, but their conversation thread is closed (they opted out or the conversation ended). The system did NOT text them. Please call them back personally if appropriate.\n\nCustomer: ${caller}\nMessage: ${speech}`
+        });
+      }
+      return {
+        statusCode: 200, headers: { 'Content-Type': 'text/xml' },
+        body: twiml(`<Say voice="Google.en-US-Neural2-F">Got it — we've passed your message to the team.</Say><Hangup/>`)
+      };
+    }
     let brain;
     try {
       brain = await think(client, convo, speech);
@@ -42,7 +57,7 @@ exports.handler = async (event) => {
       try { await sendSms(toNumber, caller, `Thanks — got it. The team at ${client.business_name} has your message and will take care of you. What else can we help with?`); } catch (e2) { console.error(e2); }
       convo.messages.push({ direction: 'out', body: '[fallback reply — AI error]', at: new Date().toISOString(), auto: true, fallback: true });
       if (client.owner_phone) {
-        try { await sendSms(toNumber, client.owner_phone, `HEADS UP — AI error replying to ${from}'s voicemail. Jump in personally: ${from}`); } catch (e3) { console.error(e3); }
+        try { await sendSms(toNumber, client.owner_phone, `HEADS UP — AI error replying to ${caller}'s voicemail. Jump in personally: ${caller}`); } catch (e3) { console.error(e3); }
       }
       await saveConvo(client.id, caller, convo);
       return {
