@@ -83,6 +83,20 @@
   function todayStr(){ return new Date().toISOString().slice(0,10); }
   function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function telLink(phone){ return 'tel:+1' + String(phone||'').replace(/\D/g,''); }
+  function e164(phone){ return '+1' + String(phone||'').replace(/\D/g,''); }
+  function clickToCall(phone){
+    var to = e164(phone);
+    toast('Ringing your cell — answer to connect');
+    fetch('/.netlify/functions/click-to-call', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ token: token, to: to })
+    }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        if(res.ok && res.d.ok) toast('Ringing your cell — answer to connect');
+        else toast('Call failed: ' + (res.d.error || 'try again'));
+      })
+      .catch(function(){ toast('Call failed — check connection'); });
+  }
   function isDue(p){ return p.follow_up && p.follow_up <= todayStr() && p.stage !== 'won' && p.stage !== 'lost'; }
 
   function api(method, body){
@@ -165,7 +179,7 @@
       html += '<div class="card" data-id="' + p.id + '">';
       html += '<div class="biz">' + esc(p.business) + '</div>';
       html += '<div class="meta">' + esc(p.city) + (p.parish ? ', ' + esc(p.parish) : '') + ' — ' + esc(p.trades) + '</div>';
-      html += '<a class="phone-link" href="' + telLink(p.phone) + '" onclick="event.stopPropagation()">' + esc(p.phone) + '</a>';
+      html += '<a class="phone-link" href="#" data-phone="' + esc(p.phone) + '" onclick="event.stopPropagation(); clickToCall(this.getAttribute(\'data-phone\')); return false;">' + esc(p.phone) + '</a>';
       html += '<div class="badges">';
       if(icpTier(p)) html += '<span class="badge" style="background:' + ({A:'#1a7f37',B:'#9a6700'}[icpTier(p)] || '#6e7781') + ';color:#fff">ICP ' + icpTier(p) + '</span>';
       if(isDue(p)) html += '<span class="badge due">follow up ' + esc(p.follow_up) + '</span>';
@@ -188,7 +202,7 @@
     var html = '<span class="close-x" id="closex">&times;</span>';
     html += '<h2>' + esc(p.business) + '</h2>';
     html += '<div class="sub">' + esc(p.city) + (p.parish?', '+esc(p.parish):'') + ' — ' + esc(p.trades) + '</div>';
-    html += '<a class="bigcall" href="' + telLink(p.phone) + '">Call ' + esc(p.phone) + '</a>';
+    html += '<a class="bigcall" href="#" onclick="clickToCall(\'' + esc(p.phone) + '\'); return false;">Call ' + esc(p.phone) + ' — shows 318 caller ID</a>';
     html += '<label>Log a touch</label><div class="row">';
     [['called','Called'],['text','Texted'],['demo','Demoed'],['note','Note']].forEach(function(t){
       html += '<button class="btn touchbtn" data-type="' + t[0] + '">' + t[1] + '</button>';
