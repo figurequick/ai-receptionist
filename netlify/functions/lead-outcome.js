@@ -47,9 +47,15 @@ async function triggerPaymentCheck(client, convo) {
   await putJson('clients/' + client.id, client);
   const link = process.env.FOUNDING_PAYMENT_LINK;
   try {
-    if (link && client.owner_phone) {
+    if (client.owner_phone) {
+      // The congratulations always sends. Payment details are included only when the
+      // link is configured — the literal string "undefined" must never reach a customer.
+      // Without a link, the owner hears that Jacob follows up personally instead.
+      const paymentPart = link
+        ? ` As agreed, founding terms activate now: the $1,000 setup is split into 3 monthly payments of $333 (months 1-3), then just the $297/mo flat rate — nothing else changes. Details: ${link}`
+        : ` Jacob will personally follow up today with the simple payment setup — nothing else changes about your service.`;
       await twilio.sendSms(client.twilio_number, client.owner_phone,
-        `Congrats on the first booked job — that's the system proving itself. As agreed, founding terms activate now: the $1,000 setup is split into 3 monthly payments of $333 (months 1-3), then just the $297/mo flat rate — nothing else changes. Details: ${link} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
+        `Congrats on the first booked job — that's the system proving itself.${paymentPart} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
     }
     if (mail.enabled()) {
       await mail.send({

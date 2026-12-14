@@ -8,7 +8,7 @@ const links = require('../lib/links.js');
 
 const { listClients, listConvos, saveConvo, getJson, putJson } = store;
 const { send, enabled: mailEnabled } = mail;
-const { sendSms } = twilio;
+const { sendSms, withOptOut } = twilio;
 
 const MIN15 = 15 * 60e3;
 const MAX_AGE = 3 * 3600e3;
@@ -56,8 +56,11 @@ async function run() {
       if (!convo.warm_sent_at && !convo.outcome && convo.status !== 'closed') {
         try {
           const first = (convo.name || '').split(' ')[0];
+          const warmText = withOptOut(convo,
+            `Hi${first ? ' ' + first : ''} — the owner is finishing up on a job right now but you're next in line. He'll call you back within the hour. Sorry for the wait. — ${client.business_name}`,
+            client);
           await sendSms(client.twilio_number, convo.customer_phone,
-            `Hi${first ? ' ' + first : ''} — the owner is finishing up on a job right now but you're next in line. He'll call you back within the hour. Sorry for the wait. — ${client.business_name}`);
+            warmText);
           convo.warm_sent_at = new Date().toISOString();
         } catch (e) { console.error('warm text failed', e); }
       }

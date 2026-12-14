@@ -68,7 +68,7 @@ exports.handler = async (event) => {
     firstText = `Hi, this is ${client.business_name} — sorry we missed your call! What can we help you with?`;
   }
 
-  firstText = withOptOut(convo, firstText);
+  firstText = withOptOut(convo, firstText, client);
   // If the text-back itself fails to send, the customer is heading toward silence —
   // the one unforgivable outcome. Escalate straight to the owner so a HUMAN fills the gap.
   let sent = { ok: false };
@@ -80,7 +80,7 @@ exports.handler = async (event) => {
       try { await sendSms(toNumber, client.owner_phone, `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`); } catch (e) { console.error('owner escalation also failed', e); }
     }
   }
-  convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true, ...(!sent || sent.ok === false ? { failed: true } : {}) });
+  convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true, ...(callSid ? { call_sid: callSid } : {}), ...(!sent || sent.ok === false ? { failed: true } : {}) });
   delete convo.opener_pending_at;
   delete convo.opener_call_sid;
   await saveConvo(client.id, caller, convo);

@@ -23,8 +23,27 @@ exports.handler = async (event) => {
       const twilio = require('../lib/twilio');
       const hi = first(d.name);
       const prob = String(d.problem || '').split(/[.!\n]/)[0].slice(0, 90);
-      await twilio.sendSms(process.env.TT_MARKETING_NUMBER, d.phone,
-        `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. your plan is already being drafted — I review it myself before you see it, usually same-day. Quick question while it's in the works: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime. Reply STOP to opt out.`);
+      const formText = `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. your plan is already being drafted — I review it myself before you see it, usually same-day. Quick question while it's in the works: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime. Reply STOP to opt out.`;
+      const sent = await twilio.sendSms(process.env.TT_MARKETING_NUMBER, d.phone, formText);
+      if (sent && sent.ok) {
+        try {
+          const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
+          const client = await getClientByNumber(process.env.TT_MARKETING_NUMBER);
+          if (client) {
+            const at = new Date().toISOString();
+            const convo = await getConvo(client.id, d.phone) || {
+              client_id: client.id, customer_phone: d.phone, channel: 'sms',
+              status: 'active', messages: [], created_at: at
+            };
+            convo.written_consent_at = at;
+            convo.written_consent_source = 'website-form';
+            convo.written_consent_page = d.page || d.landing_page || null;
+            if (!Array.isArray(convo.messages)) convo.messages = [];
+            convo.messages.push({ direction: 'out', body: formText, at, auto: true });
+            await saveConvo(client.id, d.phone, convo);
+          }
+        } catch (e) { console.error('lead SMS consent record failed', e); }
+      }
     } catch (e) { console.error('lead sms failed', e); }
   }
 

@@ -133,7 +133,7 @@ exports.handler = async (event) => {
   if (!brain || !brain.reply) {
     const fallback = brain && brain.reply ? brain.reply :
       `Hi, this is ${client.business_name} — thanks for reaching out! What can we help you with today?`;
-    const fallbackReply = withOptOut(convo, fallback);
+    const fallbackReply = withOptOut(convo, fallback, client);
     customerSmsAttempted = true;
     const r = await sendSms(toNumber, from, fallbackReply);
     const replyFailed = !r || r.ok === false;
@@ -163,7 +163,7 @@ exports.handler = async (event) => {
 
   // Reply
   if (brain.reply) {
-    const reply = withOptOut(convo, brain.reply);
+    const reply = withOptOut(convo, brain.reply, client);
     customerSmsAttempted = true;
     const r = await sendSms(toNumber, from, reply);
     const replyFailed = !r || r.ok === false;

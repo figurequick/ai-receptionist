@@ -1,9 +1,19 @@
 // Minimal Twilio REST helper (no SDK dependency).
 const enabled = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
 const OPT_OUT_LINE = 'Reply STOP to opt out.';
-function withOptOut(convo, body) {
+function withOptOut(convo, body, client) {
   const priorOut = ((convo && convo.messages) || []).some(m => m.direction === 'out' && !m.failed);
-  return priorOut || !body ? body : body + ' ' + OPT_OUT_LINE;
+  if (priorOut || !body) return body;
+  const businessName = client && client.business_name;
+  const prefix = businessName && !String(body).toLowerCase().includes(String(businessName).toLowerCase())
+    ? `${businessName}: `
+    : '';
+  const suffix = ' ' + OPT_OUT_LINE;
+  const availableBodyLength = 425 - prefix.length - suffix.length;
+  const identifiedBody = prefix
+    ? prefix + String(body).slice(0, Math.max(0, availableBodyLength))
+    : body;
+  return identifiedBody + suffix;
 }
 const missedCallSmsEnabled = client => !!client && client.missed_call_sms === true;
 

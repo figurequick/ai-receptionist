@@ -88,7 +88,7 @@ exports.handler = async (event) => {
       brain = null;
     }
     if (!brain) {
-      const fallbackReply = withOptOut(convo, `Thanks — got it. The team at ${client.business_name} has your message and will take care of you. What else can we help with?`);
+      const fallbackReply = withOptOut(convo, `Thanks — got it. The team at ${client.business_name} has your message and will take care of you. What else can we help with?`, client);
       try { await sendSms(toNumber, caller, fallbackReply); } catch (e2) { console.error(e2); }
       convo.messages.push({ direction: 'out', body: fallbackReply, at: new Date().toISOString(), auto: true, fallback: true });
       if (client.owner_phone) {
@@ -104,7 +104,7 @@ exports.handler = async (event) => {
     if (brain.urgency) convo.urgency = brain.urgency;
     if (brain.summary) convo.summary = brain.summary;
     if (brain.reply) {
-      const reply = withOptOut(convo, brain.reply);
+      const reply = withOptOut(convo, brain.reply, client);
       await sendSms(toNumber, caller, reply);
       convo.messages.push({ direction: 'out', body: reply, at: new Date().toISOString(), auto: true });
     }

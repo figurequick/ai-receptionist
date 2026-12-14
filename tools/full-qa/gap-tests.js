@@ -602,6 +602,19 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         worker.statusCode === 200 && worker.body === 'missed-call sms disabled' && state.sms.length === 0,
         `status=${worker.statusCode}, sends=${state.sms.length}`);
 
+      reset([enabledClient]);
+      const openerCallSid = 'CA_QA_OPENER_SID_001';
+      await load('../../netlify/functions/voice-texter-background.js').handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET, caller: customer, toNumber,
+          clientId, callSid: openerCallSid
+        }).toString()
+      });
+      const openerMessage = storedConvo()?.messages.find(message => message.direction === 'out');
+      check('G-call-sid-1', 'voice opener stores its call SID',
+        openerMessage?.call_sid === openerCallSid,
+        `call_sid=${openerMessage?.call_sid || 'missing'}`);
+
       const reconcileClient = Object.assign({}, disabledClient, { number: toNumber });
       reset([reconcileClient]);
       state.fetchHandler = async () => ({
@@ -618,6 +631,24 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         state.mail.some(message => message.text.includes('NOT RECOVERED')),
         `gaps=${JSON.parse(reconcile.body).gaps}, SMS=${state.sms.length}`);
 
+      const recoveryCallSid = 'CA_QA_RECONCILE_SID_001';
+      const enabledReconcileClient = Object.assign({}, enabledClient, { number: toNumber });
+      reset([enabledReconcileClient]);
+      state.fetchHandler = async () => ({
+        ok: true, status: 200,
+        json: async () => ({ calls: [{
+          sid: recoveryCallSid, direction: 'inbound', from: customer,
+          start_time: new Date(Date.now() - 3600000).toISOString(),
+          status: 'no-answer', duration: '0'
+        }] }),
+        text: async () => ''
+      });
+      const recovered = await load('../../netlify/functions/call-reconcile.js').handler();
+      const recoveryMessage = storedConvo()?.messages.find(message => message.recovered);
+      check('G-call-sid-2', 'call reconciliation stores the recovered call SID',
+        JSON.parse(recovered.body).gaps === 1 && recoveryMessage?.call_sid === recoveryCallSid,
+        `call_sid=${recoveryMessage?.call_sid || 'missing'}`);
+
       const RealDate = global.Date;
       let followupNow = Date.parse('2025-01-15T18:00:00.000Z');
       global.Date = class MockDate extends RealDate {
@@ -633,6 +664,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
             { direction: 'in', body: '[missed call]', at: voiceOnlyAt, voice_only: true },
             { direction: 'in', body: 'Please call about a roof leak. [left by voice]', at: voiceOnlyAt, voice_only: true }
           ],
+          written_consent_at: voiceOnlyAt,
           created_at: voiceOnlyAt
         });
         const followups = load('../../netlify/functions/followup-sequence.js');
@@ -663,6 +695,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
           body: new URLSearchParams({ From: customer, To: toNumber, SpeechResult: 'Need a water heater repair.' }).toString()
         });
         const enabledVoicemail = storedConvo();
+        enabledVoicemail.written_consent_at = new RealDate(followupNow).toISOString();
+        await store.saveConvo(clientId, customer, enabledVoicemail);
         const enabledInbound = enabledVoicemail?.messages.find(message => message.direction === 'in');
         followupNow += 3 * 3600000;
         state.sms.length = 0;
@@ -670,6 +704,60 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         check('G-mcs-8', 'enabled voicemail stays ordinary inbound and remains eligible as before',
           enabledInbound && !enabledInbound.voice_only && successfulCustomerSms().length === 1,
           `inbound voice_only=${enabledInbound?.voice_only}, follow-up SMS=${successfulCustomerSms().length}`);
+
+        const inboundAt = new RealDate(Date.parse('2025-01-15T15:00:00.000Z')).toISOString();
+        reset([defaultClient()]);
+        followupNow = Date.parse('2025-01-15T18:00:00.000Z');
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/followup-sequence.js').handler();
+        check('G-consent-followup-1', 'due follow-up is withheld without written consent',
+          successfulCustomerSms().length === 0,
+          `customer SMS=${successfulCustomerSms().length}`);
+
+        reset([defaultClient()]);
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          written_consent_at: inboundAt, created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/followup-sequence.js').handler();
+        check('G-consent-followup-2', 'due follow-up sends when written consent is present',
+          successfulCustomerSms().length === 1,
+          `customer SMS=${successfulCustomerSms().length}`);
+
+        const reviewClient = Object.assign({}, defaultClient(), {
+          google_review_link: 'https://reviews.example/qa'
+        });
+        const reviewRequestAt = new RealDate(followupNow - 3600000).toISOString();
+        reset([reviewClient]);
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          review_request_at: reviewRequestAt, created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/review-requests.js').handler();
+        check('G-consent-review-1', 'review request is withheld without written consent',
+          successfulCustomerSms().length === 0,
+          `customer SMS=${successfulCustomerSms().length}`);
+
+        reset([reviewClient]);
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          written_consent_at: inboundAt, review_request_at: reviewRequestAt, created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/review-requests.js').handler();
+        check('G-consent-review-2', 'review request sends when written consent is present',
+          successfulCustomerSms().length === 1,
+          `customer SMS=${successfulCustomerSms().length}`);
       } finally {
         global.Date = RealDate;
       }
@@ -1083,9 +1171,30 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const envKeys = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TT_MARKETING_NUMBER', 'OWNER_SMS_EMAIL', 'META_CAPI_TOKEN', 'META_PIXEL_ID'];
     const oldEnv = {};
     for (const key of envKeys) oldEnv[key] = process.env[key];
+    const storeFns = {
+      getClientByNumber: store.getClientByNumber,
+      getConvo: store.getConvo,
+      saveConvo: store.saveConvo
+    };
+    const marketingNumber = '+18556795203';
+    const marketingClient = {
+      id: 'qa-consent-client', business_name: 'Trade Toolsmith', twilio_number: marketingNumber
+    };
+    const formConvos = new Map();
+    const formConvoKey = (clientId, phone) => `${clientId}|${phone}`;
+    let failFormSave = false;
+    store.getClientByNumber = async number => number === marketingNumber ? marketingClient : null;
+    store.getConvo = async (clientId, phone) => {
+      const convo = formConvos.get(formConvoKey(clientId, phone));
+      return convo ? JSON.parse(JSON.stringify(convo)) : null;
+    };
+    store.saveConvo = async (clientId, phone, convo) => {
+      if (failFormSave) throw new Error('QA consent store failed');
+      formConvos.set(formConvoKey(clientId, phone), JSON.parse(JSON.stringify(convo)));
+    };
     process.env.TWILIO_ACCOUNT_SID = 'ACqaConsent';
     process.env.TWILIO_AUTH_TOKEN = 'qa-consent-token';
-    process.env.TT_MARKETING_NUMBER = '+18556795203';
+    process.env.TT_MARKETING_NUMBER = marketingNumber;
     process.env.OWNER_SMS_EMAIL = '';
     process.env.META_CAPI_TOKEN = '';
     process.env.META_PIXEL_ID = '';
@@ -1115,25 +1224,53 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       await submission.handler({ body: JSON.stringify({ payload: noConsent }) });
       const noConsentEmail = capturedMail.filter(message => message.to === noConsent.data.email);
       check('G-consent-2', 'lead without SMS consent gets email but no SMS',
-        capturedSms.length === 0 && noConsentEmail.length === 1,
+        capturedSms.length === 0 && noConsentEmail.length === 1 &&
+        !formConvos.has(formConvoKey(marketingClient.id, noConsent.data.phone)),
         `caller SMS=${capturedSms.length}, lead emails=${noConsentEmail.length}`);
 
       capturedSms.length = 0;
       capturedMail.length = 0;
       const withConsent = {
         form_name: 'tool-request',
-        data: { name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550195', sms_consent: 'yes', problem: 'A missed call' }
+        data: {
+          name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550195',
+          sms_consent: 'yes', problem: 'A missed call', page: 'plumbing'
+        }
       };
       await submission.handler({ body: JSON.stringify({ payload: withConsent }) });
       const consentSms = capturedSms.filter(message => message.to === withConsent.data.phone);
+      const consentConvo = formConvos.get(formConvoKey(marketingClient.id, withConsent.data.phone));
       check('G-consent-3', 'explicit SMS consent enables one lead text with opt-out language',
         consentSms.length === 1 && consentSms[0].body.endsWith('Reply STOP to opt out.') &&
         fetches.every(url => url.startsWith('https://tradetoolsmith.com/.netlify/functions/plan-draft-background')),
         `caller SMS=${consentSms.length}, suffix=${!!(consentSms[0] && consentSms[0].body.endsWith('Reply STOP to opt out.'))}`);
+      check('G-consent-form-1', 'successful consent text records written consent and outbound message',
+        !!consentConvo?.written_consent_at && consentConvo.written_consent_source === 'website-form' &&
+        consentConvo.written_consent_page === 'plumbing' &&
+        consentConvo.messages.some(message => message.direction === 'out' && message.auto === true &&
+          message.body === consentSms[0]?.body),
+        `source=${consentConvo?.written_consent_source}, page=${consentConvo?.written_consent_page}`);
+
+      capturedSms.length = 0;
+      const failingConsent = {
+        form_name: 'tool-request',
+        data: { name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550196', sms_consent: 'yes', problem: 'A missed call' }
+      };
+      failFormSave = true;
+      const storeFailureResult = await submission.handler({ body: JSON.stringify({ payload: failingConsent }) });
+      failFormSave = false;
+      check('G-consent-form-2', 'store failure after the consent text does not fail the form handler',
+        storeFailureResult.statusCode === 200 &&
+        capturedSms.filter(message => message.to === failingConsent.data.phone).length === 1 &&
+        !formConvos.has(formConvoKey(marketingClient.id, failingConsent.data.phone)),
+        `status=${storeFailureResult.statusCode}, text=${capturedSms.length}`);
     } finally {
       global.fetch = originalFetch;
       twilioLib.sendSms = originalSendSms;
       mailLib.send = originalMailSend;
+      store.getClientByNumber = storeFns.getClientByNumber;
+      store.getConvo = storeFns.getConvo;
+      store.saveConvo = storeFns.saveConvo;
       delete require.cache[require.resolve('../../netlify/functions/submission-created.js')];
       for (const key of envKeys) {
         if (oldEnv[key] === undefined) delete process.env[key];
@@ -1347,6 +1484,32 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       'checked touches 1–3 with and without service; timing constants are not exported');
   }
 
+  {
+    const client = { business_name: 'QA Test Plumbing' };
+    const first = twilioLib.withOptOut({ messages: [] }, 'Hello, how can we help?', client);
+    check('G-brand-1', 'first text prefixes a missing business name and adds STOP',
+      first === 'QA Test Plumbing: Hello, how can we help? Reply STOP to opt out.',
+      first);
+
+    const alreadyNamed = twilioLib.withOptOut(
+      { messages: [] }, 'QA test plumbing here — thanks for reaching out.', client
+    );
+    check('G-brand-2', 'first text that already names the business is not double-prefixed',
+      alreadyNamed.startsWith('QA test plumbing here') &&
+      (alreadyNamed.match(/QA test plumbing/ig) || []).length === 1 &&
+      alreadyNamed.endsWith('Reply STOP to opt out.'),
+      alreadyNamed);
+
+    const secondBody = 'Thanks, we will follow up shortly.';
+    const second = twilioLib.withOptOut(
+      { messages: [{ direction: 'out', body: 'Earlier successful text.' }] },
+      secondBody, client
+    );
+    check('G-brand-3', 'later texts remain unchanged without another prefix or STOP line',
+      second === secondBody,
+      second);
+  }
+
   // ── closed-thread voice regressions ───────────────────────────────────
   console.log('Closed-thread voice regressions');
   {
@@ -1503,7 +1666,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       });
       const retrySms = sent.sms.filter(m => m.frm === caller);
       check('G-failed-2', 'repeat call retries after a failed opener within one minute',
-        retrySms.length === 1 && retrySms[0].body === 'QA repeat caller opener Reply STOP to opt out.',
+        retrySms.length === 1 && retrySms[0].body ===
+          `${demoClient.business_name}: QA repeat caller opener Reply STOP to opt out.`,
         `caller SMS=${retrySms.length}`);
 
       const voiceWorkerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
@@ -1713,6 +1877,9 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const warm = sent.sms.find(m => /next in line|finishing up on a job/i.test(m.body));
     check('G5.1', 'customer warm text sent (once)', !!warm, warm ? '' : 'no warm text captured');
     check('G5.2', 'warm text branded with business name', warm && /QA Gap Test Plumbing/.test(warm.body), warm ? '' : 'missing');
+    check('G5.4', 'first customer warm text includes the STOP line',
+      warm && warm.body.endsWith('Reply STOP to opt out.'),
+      warm ? warm.body.slice(-24) : 'no warm text captured');
 
     // second run: warm text must NOT repeat, nudge count should increment then cap
     sent.sms.length = 0;
@@ -1768,6 +1935,21 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const client2 = Object.assign({}, client, { payment_triggered_at: new Date().toISOString() });
     await lo.triggerPaymentCheck(client2, convo);
     check('G2.4', 'payment trigger fires only once ever', sent.sms.length === 0 && sent.mail.length === 0, `sms=${sent.sms.length} mail=${sent.mail.length}`);
+
+    delete process.env.FOUNDING_PAYMENT_LINK;
+    sent.sms.length = 0; sent.mail.length = 0;
+    await lo.triggerPaymentCheck(Object.assign({}, client, {
+      id: 'qa-gaptest-nolink', payment_triggered_at: undefined
+    }), convo);
+    const allBodies = sent.sms.map(message => message.body).join(' ') +
+      ' ' + sent.mail.map(message => (message.text || '') + (message.subject || '')).join(' ');
+    check('G2.5', 'no literal "undefined" in any payment-trigger message without link configured',
+      !/undefined/.test(allBodies), allBodies.slice(0, 100));
+    const fallbackCopy = sent.sms.find(message => /personally follow up/i.test(message.body));
+    check('G2.6', 'without link: payment-trigger message explains the personal follow-up',
+      !!fallbackCopy, fallbackCopy ? '' : 'no fallback copy captured');
+    if (originalPaymentLink === undefined) delete process.env.FOUNDING_PAYMENT_LINK;
+    else process.env.FOUNDING_PAYMENT_LINK = originalPaymentLink;
   }
 
   // ── GAP 4: STOP compliance through the live webhook ────────────────────

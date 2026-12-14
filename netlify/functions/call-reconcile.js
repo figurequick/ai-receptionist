@@ -73,11 +73,11 @@ exports.handler = async () => {
           try {
             const convo = (await getConvo(client.id, call.from)) ||
               { client_id: client.id, customer_phone: call.from, channel: 'sms', status: 'active', messages: [], created_at: new Date().toISOString() };
-            const recoveryText = withOptOut(convo, `Hi, this is ${client.business_name} — so sorry, we see you called and we missed you! What can we help you with?`);
+            const recoveryText = withOptOut(convo, `Hi, this is ${client.business_name} — so sorry, we see you called and we missed you! What can we help you with?`, client);
             const r = await sendSms(number, call.from, recoveryText);
             if (r && r.ok) {
               recovered = true;
-              convo.messages.push({ direction: 'out', body: recoveryText, at: new Date().toISOString(), auto: true, recovered: true });
+              convo.messages.push({ direction: 'out', body: recoveryText, at: new Date().toISOString(), auto: true, recovered: true, call_sid: call.sid });
               const { saveConvo } = require('../lib/store');
               await saveConvo(client.id, call.from, convo);
             }
