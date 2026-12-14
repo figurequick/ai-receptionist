@@ -1,6 +1,6 @@
 // Twilio inbound SMS webhook: the core conversation loop.
 // Receives a customer text, thinks, replies, qualifies, alerts the owner.
-const { sendSms, validSignature } = require('../lib/twilio');
+const { sendSms, validSignature, withOptOut } = require('../lib/twilio');
 const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, saveLead } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
@@ -120,8 +120,9 @@ exports.handler = async (event) => {
   if (!brain || !brain.reply) {
     const fallback = brain && brain.reply ? brain.reply :
       `Hi, this is ${client.business_name} — thanks for reaching out! What can we help you with today?`;
-    try { await sendSms(toNumber, from, fallback); } catch (e) { console.error('fallback sms failed', e); }
-    convo.messages.push({ direction: 'out', body: fallback, at: new Date().toISOString(), auto: true, fallback: true });
+    const fallbackReply = withOptOut(convo, fallback);
+    try { await sendSms(toNumber, from, fallbackReply); } catch (e) { console.error('fallback sms failed', e); }
+    convo.messages.push({ direction: 'out', body: fallbackReply, at: new Date().toISOString(), auto: true, fallback: true });
     convo.ai_degraded = true;
     try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
     if (client.owner_phone && !convo.degrade_alerted) {
@@ -142,8 +143,9 @@ exports.handler = async (event) => {
 
   // Reply
   if (brain.reply) {
-    await sendSms(toNumber, from, brain.reply);
-    convo.messages.push({ direction: 'out', body: brain.reply, at: new Date().toISOString(), auto: true });
+    const reply = withOptOut(convo, brain.reply);
+    await sendSms(toNumber, from, reply);
+    convo.messages.push({ direction: 'out', body: reply, at: new Date().toISOString(), auto: true });
   }
   await saveConvo(client.id, from, convo);
 
