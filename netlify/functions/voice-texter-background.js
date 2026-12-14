@@ -17,6 +17,7 @@ exports.handler = async (event) => {
   const caller = params.get('caller') || '';
   const toNumber = params.get('toNumber') || '';
   const clientId = params.get('clientId') || '';
+  const callSid = params.get('callSid') || '';
   if (!caller || !toNumber || !clientId) return { statusCode: 400, body: 'missing params' };
 
   const client = await getClientByNumber(toNumber);
@@ -33,9 +34,14 @@ exports.handler = async (event) => {
   // the empty-conversation check and the customer got two identical openers. Claim the
   // opener synchronously BEFORE the seconds-long think; the lock expires in 90s so a
   // crashed worker never permanently suppresses the text-back.
+  // The lock blocks only OTHER calls: a retry of THIS invocation carries the same CallSid
+  // and must be let through — otherwise a worker crash after claiming converts Netlify's
+  // automatic retry into silent suppression of the text-back (the opposite of the intent).
   const pendingAge = convo.opener_pending_at ? Date.now() - Date.parse(convo.opener_pending_at) : Infinity;
-  if (pendingAge < 90e3) return { statusCode: 200, body: 'opener already in flight' };
+  const sameCall = !!(callSid && convo.opener_call_sid && convo.opener_call_sid === callSid);
+  if (pendingAge < 90e3 && !sameCall) return { statusCode: 200, body: 'opener already in flight' };
   convo.opener_pending_at = now;
+  convo.opener_call_sid = callSid || convo.opener_call_sid || null;
   await saveConvo(client.id, caller, convo);
 
   let firstText;
@@ -60,6 +66,7 @@ exports.handler = async (event) => {
   }
   convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true });
   delete convo.opener_pending_at;
+  delete convo.opener_call_sid;
   await saveConvo(client.id, caller, convo);
 
   // Alert the owner that a call was missed and the system engaged.
