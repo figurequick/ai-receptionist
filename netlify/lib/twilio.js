@@ -1,5 +1,10 @@
 // Minimal Twilio REST helper (no SDK dependency).
 const enabled = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+const OPT_OUT_LINE = 'Reply STOP to opt out.';
+function withOptOut(convo, body) {
+  const priorOut = ((convo && convo.messages) || []).some(m => m.direction === 'out' && !m.failed);
+  return priorOut || !body ? body : body + ' ' + OPT_OUT_LINE;
+}
 
 async function sendSms(from, to, body) {
   if (!enabled()) { console.log('twilio not configured; would text', to, body); return { skipped: true }; }
@@ -51,4 +56,4 @@ function validSignature(event) {
   return false;
 }
 
-module.exports = { enabled, sendSms, twiml, xmlEscape, validSignature };
+module.exports = { enabled, sendSms, twiml, xmlEscape, validSignature, withOptOut };

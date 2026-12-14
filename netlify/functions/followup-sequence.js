@@ -58,9 +58,10 @@ function followupText(convo, client, n) {
       : `Hi${name} — ${biz} again. Still happy to help — want the owner to give you a quick call?`;
   }
   if (n === 2) {
+    const lead = client.business_name ? `${client.business_name} here — ` : '';
     return svc
-      ? `Hi${name}, just checking back about the ${svc}. If you still need it handled, reply here and we'll get you on the schedule.`
-      : `Hi${name}, just checking back. If you still need a hand with anything, reply here and we'll get you taken care of.`;
+      ? `Hi${name}, ${lead}just checking back about the ${svc}. If you still need it handled, reply here and we'll get you on the schedule.`
+      : `Hi${name}, ${lead}just checking back. If you still need a hand with anything, reply here and we'll get you taken care of.`;
   }
   return `Hi${name} — last note from ${biz}. If the timing wasn't right, no worries at all. If you still need help, just reply and we'll jump on it.`;
 }
@@ -122,3 +123,4 @@ async function run() {
 // (v2) functions on a schedule; v1 handlers run in buffered mode.
 exports.handler = run;
 exports.config = { schedule: '*/30 * * * *' };
+exports.followupText = followupText;

@@ -18,13 +18,13 @@ exports.handler = async (event) => {
   });
 
   // Instant text-back to leads who gave a phone: the product demonstrating itself.
-  if (d.phone && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TT_MARKETING_NUMBER) {
+  if (d.phone && d.sms_consent === 'yes' && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TT_MARKETING_NUMBER) {
     try {
       const twilio = require('../lib/twilio');
       const hi = first(d.name);
       const prob = String(d.problem || '').split(/[.!\n]/)[0].slice(0, 90);
       await twilio.sendSms(process.env.TT_MARKETING_NUMBER, d.phone,
-        `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. your plan is already being drafted — I review it myself before you see it, usually same-day. Quick question while it's in the works: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime.`);
+        `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. your plan is already being drafted — I review it myself before you see it, usually same-day. Quick question while it's in the works: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime. Reply STOP to opt out.`);
     } catch (e) { console.error('lead sms failed', e); }
   }
 

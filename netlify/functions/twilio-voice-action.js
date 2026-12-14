@@ -1,6 +1,6 @@
 // Handles the <Gather> result from twilio-voice: either an emergency keypad press
 // (connect straight to the owner) or a spoken sentence we transcribe into the SMS conversation.
-const { twiml, xmlEscape, sendSms, validSignature } = require('../lib/twilio');
+const { twiml, xmlEscape, sendSms, validSignature, withOptOut } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
@@ -54,8 +54,9 @@ exports.handler = async (event) => {
       brain = null;
     }
     if (!brain) {
-      try { await sendSms(toNumber, caller, `Thanks — got it. The team at ${client.business_name} has your message and will take care of you. What else can we help with?`); } catch (e2) { console.error(e2); }
-      convo.messages.push({ direction: 'out', body: '[fallback reply — AI error]', at: new Date().toISOString(), auto: true, fallback: true });
+      const fallbackReply = withOptOut(convo, `Thanks — got it. The team at ${client.business_name} has your message and will take care of you. What else can we help with?`);
+      try { await sendSms(toNumber, caller, fallbackReply); } catch (e2) { console.error(e2); }
+      convo.messages.push({ direction: 'out', body: fallbackReply, at: new Date().toISOString(), auto: true, fallback: true });
       if (client.owner_phone) {
         try { await sendSms(toNumber, client.owner_phone, `HEADS UP — AI error replying to ${caller}'s voicemail. Jump in personally: ${caller}`); } catch (e3) { console.error(e3); }
       }
@@ -69,8 +70,9 @@ exports.handler = async (event) => {
     if (brain.urgency) convo.urgency = brain.urgency;
     if (brain.summary) convo.summary = brain.summary;
     if (brain.reply) {
-      await sendSms(toNumber, caller, brain.reply);
-      convo.messages.push({ direction: 'out', body: brain.reply, at: new Date().toISOString(), auto: true });
+      const reply = withOptOut(convo, brain.reply);
+      await sendSms(toNumber, caller, reply);
+      convo.messages.push({ direction: 'out', body: reply, at: new Date().toISOString(), auto: true });
     }
     await saveConvo(client.id, caller, convo);
     return {

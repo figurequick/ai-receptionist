@@ -5,6 +5,8 @@
 
 const results = [];
 let failures = 0;
+const fs = require('fs');
+const path = require('path');
 function check(id, name, pass, detail) {
   results.push({ id, name, pass: !!pass });
   if (!pass) failures++;
@@ -51,6 +53,292 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     mailLib.send = async (opts) => { sent.mail.push(opts); return { ok: true }; };
   }
   const store = require('../../netlify/lib/store.js');
+
+  // ── messaging consent + opt-out disclosure regressions ─────────────────
+  console.log('Messaging consent and opt-out disclosure');
+  {
+    const siteDir = path.join(__dirname, '../../site');
+    const exactNotice = '<p class="notice">By continuing, you agree we may email or call you about your request. See our <a href="/privacy.html" target="_blank">privacy policy</a> and <a href="/terms.html" target="_blank">terms</a>.</p>';
+    const requiredLabelText = ['Trade Toolsmith', 'Msg frequency varies', 'data rates', 'HELP', 'STOP', '/privacy.html', '/terms.html'];
+    const issues = [];
+    let pageCount = 0;
+    for (const name of fs.readdirSync(siteDir).filter(name => name.endsWith('.html'))) {
+      const html = fs.readFileSync(path.join(siteDir, name), 'utf8');
+      const form = html.match(/<form\b[^>]*\bname="tool-request"[^>]*>[\s\S]*?<\/form>/);
+      if (!form || !/\bname="phone"/.test(form[0])) continue;
+      pageCount++;
+      const controls = form[0].match(/<input\b[^>]*\bname="sms_consent"[^>]*>/g) || [];
+      if (controls.length !== 1) { issues.push(`${name}: consent control count=${controls.length}`); continue; }
+      const control = controls[0];
+      if (!/\btype="checkbox"/.test(control) || /\b(?:checked|required)\b/.test(control)) issues.push(`${name}: checkbox is not optional and unchecked`);
+      const controlAt = form[0].indexOf(control);
+      const labelStart = form[0].lastIndexOf('<label', controlAt);
+      const labelEnd = form[0].indexOf('</label>', controlAt);
+      const label = labelStart >= 0 && labelEnd >= 0 ? form[0].slice(labelStart, labelEnd) : '';
+      if (requiredLabelText.some(text => !label.includes(text))) issues.push(`${name}: incomplete consent label`);
+      const notices = form[0].match(/<p class="notice">[\s\S]*?<\/p>/g) || [];
+      if (notices.length !== 1 || notices[0] !== exactNotice) issues.push(`${name}: notice does not match required copy`);
+      if (/email, call, or text you/i.test(html)) issues.push(`${name}: old text-consent notice remains`);
+    }
+    check('G-consent-1', 'all lead forms use optional explicit SMS consent', pageCount === 23 && issues.length === 0,
+      `pages=${pageCount}${issues.length ? `; ${issues.slice(0, 3).join('; ')}` : ''}`);
+  }
+
+  {
+    const envKeys = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TT_MARKETING_NUMBER', 'OWNER_SMS_EMAIL', 'META_CAPI_TOKEN', 'META_PIXEL_ID'];
+    const oldEnv = {};
+    for (const key of envKeys) oldEnv[key] = process.env[key];
+    process.env.TWILIO_ACCOUNT_SID = 'ACqaConsent';
+    process.env.TWILIO_AUTH_TOKEN = 'qa-consent-token';
+    process.env.TT_MARKETING_NUMBER = '+18556795203';
+    process.env.OWNER_SMS_EMAIL = '';
+    process.env.META_CAPI_TOKEN = '';
+    process.env.META_PIXEL_ID = '';
+
+    const originalFetch = global.fetch;
+    const originalSendSms = twilioLib.sendSms;
+    const originalMailSend = mailLib.send;
+    const capturedSms = [];
+    const capturedMail = [];
+    const fetches = [];
+    twilioLib.sendSms = async (from, to, body) => {
+      capturedSms.push({ from, to, body });
+      return { ok: true };
+    };
+    mailLib.send = async (message) => { capturedMail.push(message); return { ok: true }; };
+    global.fetch = async (url) => {
+      fetches.push(String(url));
+      return { ok: true, status: 200, text: async () => '', json: async () => ({}) };
+    };
+    delete require.cache[require.resolve('../../netlify/functions/submission-created.js')];
+    try {
+      const submission = require('../../netlify/functions/submission-created.js');
+      const noConsent = {
+        form_name: 'tool-request',
+        data: { name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550195', problem: 'A missed call' }
+      };
+      await submission.handler({ body: JSON.stringify({ payload: noConsent }) });
+      const noConsentEmail = capturedMail.filter(message => message.to === noConsent.data.email);
+      check('G-consent-2', 'lead without SMS consent gets email but no SMS',
+        capturedSms.length === 0 && noConsentEmail.length === 1,
+        `caller SMS=${capturedSms.length}, lead emails=${noConsentEmail.length}`);
+
+      capturedSms.length = 0;
+      capturedMail.length = 0;
+      const withConsent = {
+        form_name: 'tool-request',
+        data: { name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550195', sms_consent: 'yes', problem: 'A missed call' }
+      };
+      await submission.handler({ body: JSON.stringify({ payload: withConsent }) });
+      const consentSms = capturedSms.filter(message => message.to === withConsent.data.phone);
+      check('G-consent-3', 'explicit SMS consent enables one lead text with opt-out language',
+        consentSms.length === 1 && consentSms[0].body.endsWith('Reply STOP to opt out.') &&
+        fetches.every(url => url.startsWith('https://tradetoolsmith.com/.netlify/functions/plan-draft-background')),
+        `caller SMS=${consentSms.length}, suffix=${!!(consentSms[0] && consentSms[0].body.endsWith('Reply STOP to opt out.'))}`);
+    } finally {
+      global.fetch = originalFetch;
+      twilioLib.sendSms = originalSendSms;
+      mailLib.send = originalMailSend;
+      delete require.cache[require.resolve('../../netlify/functions/submission-created.js')];
+      for (const key of envKeys) {
+        if (oldEnv[key] === undefined) delete process.env[key];
+        else process.env[key] = oldEnv[key];
+      }
+    }
+  }
+
+  {
+    const caller = '+15005550197';
+    const toNumber = '+18556795203';
+    const demoClient = await store.getClientByNumber(toNumber);
+    const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
+    const encoded = encodeURIComponent(caller);
+    const brain = require('../../netlify/lib/brain.js');
+    const realThink = brain.think;
+    const realSendSms = twilioLib.sendSms;
+    const realMailSend = mailLib.send;
+    const captured = [];
+    const optOutLine = 'Reply STOP to opt out.';
+    const suffix = Date.now();
+    let reply = 'QA voice opener';
+
+    const clearConvo = async () => {
+      for (const key of [
+        `convos/${clientId}/${encoded}`, `convo/${clientId}/${encoded}`,
+        `convos/${clientId}/${caller}`, `convo/${clientId}/${caller}`
+      ]) await store.deleteKey(key);
+      const index = (await store.getJson(`convos-index/${clientId}`, {})) || {};
+      delete index[caller];
+      await store.putJson(`convos-index/${clientId}`, index);
+      const board = await store.getJson(`board/${clientId}`, null);
+      if (board && board.entries) {
+        delete board.entries[caller];
+        await store.putJson(`board/${clientId}`, board);
+      }
+    };
+    const seedConvo = async (messages) => {
+      await clearConvo();
+      await store.saveConvo(clientId, caller, {
+        client_id: clientId, customer_phone: caller, channel: 'sms', status: 'active',
+        messages, created_at: new Date().toISOString()
+      });
+    };
+
+    brain.think = async () => ({ reply });
+    twilioLib.sendSms = async (from, to, body) => {
+      captured.push({ from, to, body });
+      return { ok: true };
+    };
+    mailLib.send = async () => ({ ok: true });
+    delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+    try {
+      const worker = require('../../netlify/functions/voice-texter-background.js');
+      const runWorker = (callSid) => worker.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
+          clientId, callSid
+        }).toString()
+      });
+      const outbound = async () => {
+        const convo = await store.getConvo(clientId, caller);
+        return [...convo.messages].reverse().find(message => message.direction === 'out');
+      };
+
+      await clearConvo();
+      captured.length = 0;
+      await runWorker(`CAqaOptOutNew${suffix}`);
+      const newCallerSms = captured.filter(message => message.to === caller);
+      const newCallerOutbound = await outbound();
+      check('G-optout-1', 'new voice opener includes the opt-out line exactly once and is stored verbatim',
+        newCallerSms.length === 1 && newCallerSms[0].body.endsWith(optOutLine) &&
+        newCallerSms[0].body.split(optOutLine).length - 1 === 1 &&
+        newCallerOutbound.body === newCallerSms[0].body,
+        `caller SMS=${newCallerSms.length}, stored exact=${!!(newCallerOutbound && newCallerSms[0] && newCallerOutbound.body === newCallerSms[0].body)}`);
+
+      await seedConvo([{ direction: 'out', body: 'Prior successful reply', at: new Date(Date.now() - 6 * 60e3).toISOString() }]);
+      captured.length = 0;
+      await runWorker(`CAqaOptOutRepeat${suffix}`);
+      const repeatSms = captured.filter(message => message.to === caller);
+      check('G-optout-2', 'repeat caller with a prior successful outbound does not get the line again',
+        repeatSms.length === 1 && !repeatSms[0].body.includes(optOutLine),
+        `caller SMS=${repeatSms.length}, contains line=${!!(repeatSms[0] && repeatSms[0].body.includes(optOutLine))}`);
+
+      await seedConvo([{
+        direction: 'out', body: 'Failed prior reply',
+        at: new Date(Date.now() - 30e3).toISOString(), failed: true
+      }]);
+      captured.length = 0;
+      await runWorker(`CAqaOptOutRetry${suffix}`);
+      const retrySms = captured.filter(message => message.to === caller);
+      const retryOutbound = await outbound();
+      check('G-optout-3', 'failed outbound does not suppress the opt-out line on retry',
+        retrySms.length === 1 && retrySms[0].body.endsWith(optOutLine) &&
+        retryOutbound.body === retrySms[0].body,
+        `caller SMS=${retrySms.length}, stored exact=${!!(retryOutbound && retrySms[0] && retryOutbound.body === retrySms[0].body)}`);
+
+      await clearConvo();
+      captured.length = 0;
+      reply = 'x'.repeat(400);
+      await runWorker(`CAqaOptOutLength${suffix}`);
+      const lengthSms = captured.filter(message => message.to === caller);
+      const lengthOutbound = await outbound();
+      check('G-optout-5', '400-character voice reply plus opt-out line stays within 425 characters',
+        lengthSms.length === 1 && lengthSms[0].body.length <= 425 &&
+        lengthSms[0].body.endsWith(optOutLine) && lengthOutbound.body === lengthSms[0].body,
+        `sent length=${lengthSms[0]?.body.length}, stored exact=${!!(lengthOutbound && lengthSms[0] && lengthOutbound.body === lengthSms[0].body)}`);
+    } finally {
+      brain.think = realThink;
+      twilioLib.sendSms = realSendSms;
+      mailLib.send = realMailSend;
+      delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+      await clearConvo();
+    }
+  }
+
+  {
+    const caller = '+15005550196';
+    const toNumber = '+18556795203';
+    const demoClient = await store.getClientByNumber(toNumber);
+    const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
+    const encoded = encodeURIComponent(caller);
+    const suffix = Date.now();
+    const sids = [`SMqaOptOutFirst${suffix}`, `SMqaOptOutSecond${suffix}`];
+    const brain = require('../../netlify/lib/brain.js');
+    const realThink = brain.think;
+    const realSignature = twilioLib.validSignature;
+    const realSendSms = twilioLib.sendSms;
+    const captured = [];
+    let thinkCalls = 0;
+
+    const clearConvo = async () => {
+      for (const key of [
+        `convos/${clientId}/${encoded}`, `convo/${clientId}/${encoded}`,
+        `convos/${clientId}/${caller}`, `convo/${clientId}/${caller}`
+      ]) await store.deleteKey(key);
+      const index = (await store.getJson(`convos-index/${clientId}`, {})) || {};
+      delete index[caller];
+      await store.putJson(`convos-index/${clientId}`, index);
+      const board = await store.getJson(`board/${clientId}`, null);
+      if (board && board.entries) {
+        delete board.entries[caller];
+        await store.putJson(`board/${clientId}`, board);
+      }
+      for (const sid of sids) await store.deleteKey(`sms-seen/${sid}`);
+    };
+
+    brain.think = async () => { thinkCalls++; return { reply: 'QA inbound reply' }; };
+    twilioLib.validSignature = () => true;
+    twilioLib.sendSms = async (from, to, body) => {
+      captured.push({ from, to, body });
+      return { ok: true };
+    };
+    delete require.cache[require.resolve('../../netlify/functions/twilio-sms.js')];
+    try {
+      await clearConvo();
+      const smsHandler = require('../../netlify/functions/twilio-sms.js');
+      const inbound = (body, sid) => smsHandler.handler({
+        headers: {},
+        body: new URLSearchParams({ From: caller, To: toNumber, Body: body, MessageSid: sid }).toString()
+      });
+      await inbound('First QA message', sids[0]);
+      const firstSms = captured.find(message => message.to === caller);
+      const afterFirst = await store.getConvo(clientId, caller);
+      const firstOutbound = [...afterFirst.messages].reverse().find(message => message.direction === 'out');
+      captured.length = 0;
+      await inbound('Second QA message', sids[1]);
+      const secondSms = captured.find(message => message.to === caller);
+      const afterSecond = await store.getConvo(clientId, caller);
+      const secondOutbound = [...afterSecond.messages].reverse().find(message => message.direction === 'out');
+      check('G-optout-4', 'SMS conversation gets the opt-out line only on its first AI reply',
+        !!demoClient && thinkCalls === 2 && firstSms?.body.endsWith('Reply STOP to opt out.') &&
+        firstSms.body.split('Reply STOP to opt out.').length - 1 === 1 &&
+        firstOutbound?.body === firstSms.body && !!secondSms && !secondSms.body.includes('Reply STOP to opt out.') &&
+        secondOutbound?.body === secondSms.body,
+        `think calls=${thinkCalls}, first suffix=${!!(firstSms && firstSms.body.endsWith('Reply STOP to opt out.'))}, second suffix=${!!(secondSms && secondSms.body.includes('Reply STOP to opt out.'))}`);
+    } finally {
+      brain.think = realThink;
+      twilioLib.validSignature = realSignature;
+      twilioLib.sendSms = realSendSms;
+      delete require.cache[require.resolve('../../netlify/functions/twilio-sms.js')];
+      await clearConvo();
+    }
+  }
+
+  {
+    const followups = require('../../netlify/functions/followup-sequence.js');
+    const business = { business_name: 'QA Test Plumbing' };
+    let allBranded = typeof followups.followupText === 'function';
+    for (const n of [1, 2, 3]) {
+      for (const service of ['roof leak', '']) {
+        const text = followups.followupText({ name: 'QA Customer', service }, business, n);
+        if (!text.includes(business.business_name)) allBranded = false;
+      }
+    }
+    const noBusinessN2 = followups.followupText({ name: 'QA Customer', service: 'roof leak' }, {}, 2);
+    check('G-followup-1', 'all three follow-ups identify the business when configured',
+      allBranded && !noBusinessN2.includes('us here'),
+      'checked touches 1–3 with and without service; timing constants are not exported');
+  }
 
   // ── closed-thread voice regressions ───────────────────────────────────
   console.log('Closed-thread voice regressions');
@@ -200,7 +488,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       });
       const retrySms = sent.sms.filter(m => m.frm === caller);
       check('G-failed-2', 'repeat call retries after a failed opener within one minute',
-        retrySms.length === 1 && retrySms[0].body === 'QA repeat caller opener',
+        retrySms.length === 1 && retrySms[0].body === 'QA repeat caller opener Reply STOP to opt out.',
         `caller SMS=${retrySms.length}`);
 
       const voiceWorkerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
