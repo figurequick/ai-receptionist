@@ -358,7 +358,9 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   console.log('Gap 4 — STOP compliance (live production webhook)');
   {
     const token = process.env.TWILIO_AUTH_TOKEN;
-    if (!token) {
+    if (process.env.G2_ALLOW_LIVE !== '1') {
+      console.log('  Skipped live STOP webhook checks; G2_ALLOW_LIVE=1 is required');
+    } else if (!token) {
       check('G4.1', 'STOP compliance', false, 'no TWILIO_AUTH_TOKEN — skipped');
     } else {
       const phone = '+13185559966';
