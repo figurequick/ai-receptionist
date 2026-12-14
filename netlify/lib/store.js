@@ -79,6 +79,20 @@ async function saveConvo(clientId, phone, convo) {
     for (const f of ['owner_alerted', 'handoff_alerted', 'cap_alerted', 'closed_alerted', 'degrade_alerted']) {
       if (existing[f] && !convo[f]) convo[f] = existing[f];
     }
+    // owner-action state must never regress either: an in-flight webhook that read the convo
+    // BEFORE the owner tapped ack / marked an outcome must not silently erase that action —
+    // a lost ack means nudges keep hammering an owner who already responded, and a lost
+    // outcome means the payment-trigger reporting and board go wrong. (2026-12-14 audit)
+    for (const f of ['owner_ack_at', 'outcome', 'outcome_at', 'warm_sent_at', 'review_sent_at', 'review_request_at']) {
+      if (existing[f] && !convo[f]) convo[f] = existing[f];
+    }
+    // monotonic counters take the max — a lost increment means duplicate warm texts/nudges
+    for (const f of ['nudge_count', 'followup_count']) {
+      if ((existing[f] || 0) > (convo[f] || 0)) convo[f] = existing[f];
+    }
+    // closed is a one-way door unless deliberately re-opened: a stale in-flight save must
+    // not resurrect a conversation the system or owner already closed
+    if (existing.status === 'closed' && convo.status === 'active' && existing.outcome) convo.status = 'closed';
     if (!convo.created_at && existing.created_at) convo.created_at = existing.created_at;
   }
   await putJson(convoKey(clientId, phone), convo);

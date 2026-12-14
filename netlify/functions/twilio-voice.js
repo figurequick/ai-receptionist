@@ -53,7 +53,7 @@ exports.handler = async (event) => {
       await fetch(workerUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ secret, caller, toNumber, clientId: client.id }).toString()
+        body: new URLSearchParams({ secret, caller, toNumber, clientId: client.id, callSid }).toString()
       });
     } catch (e) { console.error('background worker invoke failed', e); }
   }
