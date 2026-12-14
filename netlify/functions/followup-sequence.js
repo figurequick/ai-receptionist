@@ -40,7 +40,7 @@ function quietHours() {
 }
 
 function lastInboundAt(convo) {
-  const ins = (convo.messages || []).filter(m => m.direction === 'in');
+  const ins = (convo.messages || []).filter(m => m.direction === 'in' && !m.voice_only);
   if (!ins.length) return 0;
   return Date.parse(ins[ins.length - 1].at || 0) || 0;
 }
@@ -87,7 +87,7 @@ async function run() {
       if (convo.outcome) { skipped++; continue; }
       if (convo.handoff_alerted) { skipped++; continue; } // handed to the owner personally — never double-text
       if (convo.owner_ack_at) { skipped++; continue; } // owner tapped "I'm on it" — they own the conversation now
-      const inboundCount = (convo.messages || []).filter(m => m.direction === 'in').length;
+      const inboundCount = (convo.messages || []).filter(m => m.direction === 'in' && !m.voice_only).length;
       if (!inboundCount) { skipped++; continue; } // never replied — no pestering
 
       const n = convo.followup_count || 0;

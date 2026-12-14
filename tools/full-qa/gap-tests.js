@@ -324,7 +324,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const key = (id, phone) => `${id}|${phone}`;
     const state = {
       docs: new Map(), clients: new Map(), convos: new Map(), claims: new Map(),
-      sms: [], mail: [], fallbackAlerts: [], listCalls: [], fetchCalls: [],
+      sms: [], mail: [], fallbackAlerts: [], listCalls: [], fetchCalls: [], messageFetchCalls: [],
+      inboundDateCreated: null,
       faults: {}, currentClient: null, customer, saveCalls: 0, thinkCalls: 0,
       brainReply: { reply: 'QA remediation reply' }, fetchHandler: null
     };
@@ -367,6 +368,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       state.fallbackAlerts.length = 0;
       state.listCalls.length = 0;
       state.fetchCalls.length = 0;
+      state.messageFetchCalls.length = 0;
+      state.inboundDateCreated = null;
       state.faults = {};
       state.customer = from;
       state.currentClient = clients[0] || null;
@@ -498,21 +501,26 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     }
     global.Twilio = { twiml: { MessagingResponse: MockMessagingResponse } };
     const fallback = require('../../tools/twilio-fallback/functions/sms-fallback.js');
-    const runFallback = (from = state.customer, to = toNumber, body = 'My water heater stopped working.') => new Promise((resolve, reject) => {
-      const client = {
-        messages: {
-          list: async options => {
-            state.listCalls.push(options);
-            if (state.faults.fallbackListThrow) throw new Error('QA Twilio list failed');
-            return state.sms
-              .filter(message => message.sender === options.from && message.recipient === options.to && message.status === 'sent')
-              .map(message => ({ dateCreated: message.dateCreated, status: message.status }));
-          },
-          create: async message => { state.fallbackAlerts.push(message); return { sid: 'SM_QA_FALLBACK' }; }
+    const runFallback = (from = state.customer, to = toNumber, body = 'My water heater stopped working.', messageSid = null) => new Promise((resolve, reject) => {
+      const messages = sid => ({
+        fetch: async () => {
+          state.messageFetchCalls.push(sid);
+          if (state.faults.fallbackFetchThrow) throw new Error('QA inbound message fetch failed');
+          return { dateCreated: state.inboundDateCreated };
         }
+      });
+      messages.list = async options => {
+        state.listCalls.push(options);
+        if (state.faults.fallbackListThrow) throw new Error('QA Twilio list failed');
+        return state.sms
+          .filter(message => message.sender === options.from && message.recipient === options.to && message.status === 'sent')
+          .map(message => ({ dateCreated: message.dateCreated, status: message.status }));
       };
+      messages.create = async message => { state.fallbackAlerts.push(message); return { sid: 'SM_QA_FALLBACK' }; };
+      const client = { messages };
       fallback.handler({ FALLBACK_ALERT_PHONE: '+13185550888', getTwilioClient: () => client },
-        { From: from, To: to, Body: body }, (error, result) => error ? reject(error) : resolve(result));
+        { From: from, To: to, Body: body, ...(messageSid ? { MessageSid: messageSid } : {}) },
+        (error, result) => error ? reject(error) : resolve(result));
     });
     const runRecovery = async now => load('../../netlify/functions/sms-recovery.js').run(now);
     const responseData = result => JSON.parse(result.body);
@@ -537,7 +545,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         disabledVoice.body.includes("Hi, thanks for calling QA Remediation Plumbing! We're on a job right now and can't pick up.") &&
         disabledVoice.body.includes("No problem — we'll make sure the team knows you called.") &&
         !disabledVoice.body.includes('Old greeting promising a text') &&
-        missedCallConvo?.messages.some(message => message.direction === 'in' && message.body === '[missed call]') &&
+        missedCallConvo?.messages.some(message => message.direction === 'in' && message.body === '[missed call]' && message.voice_only === true) &&
         ownerAlerts().length === 1 && ownerAlerts()[0].body.includes('Automatic text-back is OFF') &&
         successfulCustomerSms().length === 0,
         `worker=${state.fetchCalls.length}, owner alerts=${ownerAlerts().length}`);
@@ -578,7 +586,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         digitsAction.body.includes('<Dial') &&
         digitsAction.body.includes("Sorry, nobody could pick up — we've let the team know you called.") &&
         noSpeechAction.body.includes("Thanks for calling — we'll make sure the team knows you called.") &&
-        storedConvo()?.messages.some(message => message.direction === 'in' && message.body === speech + ' [left by voice]') &&
+        storedConvo()?.messages.some(message => message.direction === 'in' && message.body === speech + ' [left by voice]' && message.voice_only === true) &&
         state.thinkCalls === 0 && successfulCustomerSms().length === 0 && ownerAlerts().length === 1 &&
         ownerAlerts()[0].body.includes(speech),
         `think=${state.thinkCalls}, customer SMS=${successfulCustomerSms().length}, owner=${ownerAlerts().length}`);
@@ -609,6 +617,62 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         JSON.parse(reconcile.body).gaps === 1 && state.sms.length === 0 &&
         state.mail.some(message => message.text.includes('NOT RECOVERED')),
         `gaps=${JSON.parse(reconcile.body).gaps}, SMS=${state.sms.length}`);
+
+      const RealDate = global.Date;
+      let followupNow = Date.parse('2025-01-15T18:00:00.000Z');
+      global.Date = class MockDate extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [followupNow])); }
+        static now() { return followupNow; }
+      };
+      try {
+        reset([disabledClient]);
+        const voiceOnlyAt = new RealDate(followupNow).toISOString();
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [
+            { direction: 'in', body: '[missed call]', at: voiceOnlyAt, voice_only: true },
+            { direction: 'in', body: 'Please call about a roof leak. [left by voice]', at: voiceOnlyAt, voice_only: true }
+          ],
+          created_at: voiceOnlyAt
+        });
+        const followups = load('../../netlify/functions/followup-sequence.js');
+        followupNow += 4 * 24 * 3600000;
+        await followups.handler();
+        check('G-mcs-6', 'voice-only missed-call and speech entries do not trigger follow-ups',
+          successfulCustomerSms().length === 0,
+          `customer SMS=${successfulCustomerSms().length}`);
+
+        const withRealInbound = storedConvo();
+        withRealInbound.messages.push({
+          direction: 'in', body: 'I need a water heater repair.',
+          at: new RealDate(followupNow - 3600000).toISOString()
+        });
+        await store.saveConvo(clientId, customer, withRealInbound);
+        await followups.handler();
+        const beforeDue = successfulCustomerSms().length;
+        followupNow += 3600000;
+        await followups.handler();
+        check('G-mcs-7', 'a real inbound SMS restores follow-up eligibility at the normal interval',
+          beforeDue === 0 && successfulCustomerSms().length === 1,
+          `before due=${beforeDue}, at due=${successfulCustomerSms().length}`);
+
+        reset([enabledClient]);
+        followupNow = Date.parse('2025-01-15T18:00:00.000Z');
+        await load('../../netlify/functions/twilio-voice-action.js').handler({
+          headers: {},
+          body: new URLSearchParams({ From: customer, To: toNumber, SpeechResult: 'Need a water heater repair.' }).toString()
+        });
+        const enabledVoicemail = storedConvo();
+        const enabledInbound = enabledVoicemail?.messages.find(message => message.direction === 'in');
+        followupNow += 3 * 3600000;
+        state.sms.length = 0;
+        await load('../../netlify/functions/followup-sequence.js').handler();
+        check('G-mcs-8', 'enabled voicemail stays ordinary inbound and remains eligible as before',
+          enabledInbound && !enabledInbound.voice_only && successfulCustomerSms().length === 1,
+          `inbound voice_only=${enabledInbound?.voice_only}, follow-up SMS=${successfulCustomerSms().length}`);
+      } finally {
+        global.Date = RealDate;
+      }
 
       reset([defaultClient()]);
       state.faults.clientLookupOnce = true;
@@ -898,6 +962,55 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         responseOnListError.messages.length === 1 &&
         state.fallbackAlerts[0]?.body.startsWith('SYSTEM FALLBACK ACTIVE — a customer texted during an outage.'),
         `holding=${responseOnListError.messages.length}, alert=${state.fallbackAlerts[0]?.body.slice(0, 32)}`);
+
+      reset([defaultClient()]);
+      const beforeInboundNow = Date.now();
+      state.inboundDateCreated = new Date(beforeInboundNow - 30000).toISOString();
+      state.sms.push({
+        sender: toNumber, recipient: state.customer, body: 'Reply to the previous message.',
+        status: 'sent', dateCreated: new Date(beforeInboundNow - 90000).toISOString()
+      });
+      const priorReplyFallback = await runFallback(
+        state.customer, toNumber, 'A new question.', 'SM_QA_FB_PRIOR_REPLY'
+      );
+      check('G-fb-1', 'reply sent before the inbound message does not suppress the holding reply',
+        priorReplyFallback.messages.length === 1 &&
+        state.fallbackAlerts[0]?.body.startsWith('SYSTEM FALLBACK ACTIVE — a customer texted during an outage.') &&
+        state.messageFetchCalls.includes('SM_QA_FB_PRIOR_REPLY'),
+        `holding=${priorReplyFallback.messages.length}, fetches=${state.messageFetchCalls.length}`);
+
+      reset([defaultClient()]);
+      const afterInboundNow = Date.now();
+      state.inboundDateCreated = new Date(afterInboundNow - 60000).toISOString();
+      state.sms.push({
+        sender: toNumber, recipient: state.customer, body: 'Reply to this message.',
+        status: 'sent', dateCreated: new Date(afterInboundNow - 30000).toISOString()
+      });
+      const afterInboundFallback = await runFallback(
+        state.customer, toNumber, 'A new question.', 'SM_QA_FB_AFTER_REPLY'
+      );
+      check('G-fb-2', 'reply sent after the inbound message suppresses holding text and alerts',
+        afterInboundFallback.messages.length === 0 &&
+        state.fallbackAlerts[0]?.body.startsWith('SYSTEM FALLBACK — primary webhook errored after the system had already replied.') &&
+        state.messageFetchCalls.includes('SM_QA_FB_AFTER_REPLY'),
+        `holding=${afterInboundFallback.messages.length}, alert=${state.fallbackAlerts.length}`);
+
+      reset([defaultClient()]);
+      const failedFetchNow = Date.now();
+      state.faults.fallbackFetchThrow = true;
+      state.inboundDateCreated = new Date(failedFetchNow - 30000).toISOString();
+      state.sms.push({
+        sender: toNumber, recipient: state.customer, body: 'Recent reply before unavailable timestamp.',
+        status: 'sent', dateCreated: new Date(failedFetchNow - 90000).toISOString()
+      });
+      const failedFetchFallback = await runFallback(
+        state.customer, toNumber, 'A new question.', 'SM_QA_FB_FETCH_ERROR'
+      );
+      check('G-fb-3', 'inbound timestamp fetch failure falls back to the existing recent window',
+        failedFetchFallback.messages.length === 0 &&
+        state.fallbackAlerts[0]?.body.startsWith('SYSTEM FALLBACK — primary webhook errored after the system had already replied.') &&
+        state.messageFetchCalls.includes('SM_QA_FB_FETCH_ERROR'),
+        `holding=${failedFetchFallback.messages.length}, fetches=${state.messageFetchCalls.length}`);
     } finally {
       store.getClientByNumber = storeFns.getClientByNumber;
       store.getConvo = storeFns.getConvo;
