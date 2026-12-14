@@ -46,3 +46,8 @@
 
 ## Completed (remove on next review)
 - Automated weekly blob backup — DONE 2026-12-12 (data-backup cron, 4-week retention)
+
+18. **Per-customer heartbeat monitoring** — TRIGGER: after customer 1 onboarding completes.
+   Each paying customer's line gets individual health tracking (activity detection or test ping);
+   Jacob is alerted if a paying customer's number goes dark — aggregate system metrics cannot
+   catch a single customer's misconfiguration or carrier breakage. Sized small.
