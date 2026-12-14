@@ -52,6 +52,121 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   }
   const store = require('../../netlify/lib/store.js');
 
+  // ── closed-thread voice regressions ───────────────────────────────────
+  console.log('Closed-thread voice regressions');
+  {
+    const caller = '+15005550199';
+    const toNumber = '+18556795203';
+    const demoClient = await store.getClientByNumber(toNumber);
+    const clientId = demoClient ? demoClient.id : 'demo-ridgeline';
+    const brain = require('../../netlify/lib/brain.js');
+    const realThink = brain.think;
+    const realValidSignature = twilioLib.validSignature;
+    let thinkCalls = 0;
+    brain.think = async () => { thinkCalls++; return { reply: 'QA repeat caller opener' }; };
+    twilioLib.validSignature = () => true;
+
+    const resetConvo = async (convo) => {
+      const encoded = encodeURIComponent(caller);
+      for (const key of [
+        `convos/${clientId}/${encoded}`, `convo/${clientId}/${encoded}`,
+        `convos/${clientId}/${caller}`, `convo/${clientId}/${caller}`
+      ]) await store.deleteKey(key);
+      await store.saveConvo(clientId, caller, convo);
+    };
+    const clearVoiceConvo = async () => {
+      const encoded = encodeURIComponent(caller);
+      await store.deleteKey(`convos/${clientId}/${encoded}`);
+      await store.deleteKey(`convo/${clientId}/${encoded}`);
+      const convoIndex = (await store.getJson(`convos-index/${clientId}`, {})) || {};
+      delete convoIndex[caller];
+      await store.putJson(`convos-index/${clientId}`, convoIndex);
+      const board = await store.getJson(`board/${clientId}`, null);
+      if (board && board.entries) {
+        delete board.entries[caller];
+        await store.putJson(`board/${clientId}`, board);
+      }
+    };
+    const oldOutbound = new Date(Date.now() - 10 * 60e3).toISOString();
+    const makeConvo = (status) => ({
+      client_id: clientId, customer_phone: caller, channel: 'sms', status,
+      messages: [
+        { direction: 'in', body: 'QA voice test', at: new Date(Date.now() - 11 * 60e3).toISOString() },
+        { direction: 'out', body: 'Previous reply', at: oldOutbound }
+      ],
+      created_at: new Date(Date.now() - 12 * 60e3).toISOString()
+    });
+
+    try {
+      delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+      const background = require('../../netlify/functions/voice-texter-background.js');
+      await resetConvo(makeConvo('closed'));
+      sent.sms.length = 0; sent.mail.length = 0;
+      const closedBefore = await store.getConvo(clientId, caller);
+      const closedResult = await background.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
+          clientId, callSid: 'CAqaClosedThread'
+        }).toString()
+      });
+      const closedAfter = await store.getConvo(clientId, caller);
+      const callerSms = sent.sms.filter(m => m.frm === caller);
+      const ownerEmails = sent.mail.filter(m => m.to === demoClient?.owner_email);
+      check('G-closed-1', 'closed missed-call thread stays silent and notifies owner once',
+        !!demoClient && closedResult.statusCode === 200 &&
+        closedResult.body === 'closed thread — owner notified, no text' &&
+        callerSms.length === 0 && ownerEmails.length === 1 &&
+        ownerEmails[0].subject === `Missed call from opted-out/closed contact — ${caller}` &&
+        /system did NOT text them/i.test(ownerEmails[0].text) &&
+        closedAfter.messages.length === closedBefore.messages.length &&
+        !closedAfter.opener_pending_at && !closedAfter.opener_call_sid,
+        `status=${closedResult.statusCode}, caller SMS=${callerSms.length}, owner email=${ownerEmails.length}`);
+
+      await resetConvo(makeConvo('active'));
+      sent.sms.length = 0; sent.mail.length = 0;
+      await background.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
+          clientId, callSid: 'CAqaActiveRepeat'
+        }).toString()
+      });
+      const repeatCallerSms = sent.sms.filter(m => m.frm === caller);
+      check('G-closed-2', 'active repeat caller still gets an opener after five quiet minutes',
+        repeatCallerSms.length === 1 && repeatCallerSms[0].body === 'QA repeat caller opener',
+        `caller SMS=${repeatCallerSms.length}`);
+
+      const voiceAction = require('../../netlify/functions/twilio-voice-action.js');
+      const speech = 'Please call about a roof leak.';
+      await resetConvo(makeConvo('closed'));
+      sent.sms.length = 0; sent.mail.length = 0;
+      const thinkCallsBefore = thinkCalls;
+      const actionResult = await voiceAction.handler({
+        headers: {},
+        body: new URLSearchParams({ From: caller, To: toNumber, SpeechResult: speech }).toString()
+      });
+      const recorded = await store.getConvo(clientId, caller);
+      const voiceCallerSms = sent.sms.filter(m => m.frm === caller);
+      const voiceOwnerEmails = sent.mail.filter(m => m.to === demoClient?.owner_email);
+      check('G-closed-3', 'closed voice message is recorded without caller text or AI response',
+        !!demoClient && actionResult.statusCode === 200 &&
+        actionResult.body.includes("Got it — we've passed your message to the team.") &&
+        voiceCallerSms.length === 0 &&
+        recorded.messages.some(m => m.direction === 'in' && m.body === speech + ' [left by voice]') &&
+        voiceOwnerEmails.length === 1 &&
+        voiceOwnerEmails[0].subject === `Voice message from opted-out/closed contact — ${caller}` &&
+        /system did NOT text them/i.test(voiceOwnerEmails[0].text) &&
+        /Message: Please call about a roof leak\./.test(voiceOwnerEmails[0].text) &&
+        thinkCalls === thinkCallsBefore,
+        `caller SMS=${voiceCallerSms.length}, recorded=${recorded.messages.some(m => m.body === speech + ' [left by voice]')}`);
+      await clearVoiceConvo();
+    } finally {
+      brain.think = realThink;
+      twilioLib.validSignature = realValidSignature;
+      delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
+      delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
+    }
+  }
+
   // ── GAP 1+5: nudge timing chain + warm text ────────────────────────────
   console.log('Gap 1/5 — nudge escalation chain + customer warm text');
   {
@@ -129,6 +244,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       id: 'qa-gaptest', business_name: 'QA Gap Test Plumbing', owner_phone: '+19990001111',
       twilio_number: '+18556795203', terms: 'founding', board_token: 'qa-token'
     };
+    const originalPaymentLink = process.env.FOUNDING_PAYMENT_LINK;
+    process.env.FOUNDING_PAYMENT_LINK = 'https://qa.example/payment';
     sent.sms.length = 0; sent.mail.length = 0;
     const convo = { customer_phone: '+15551110001', outcome: 'booked', name: 'Test Customer' };
     await lo.triggerPaymentCheck(client, convo);
@@ -154,7 +271,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     check('G2.5', 'no literal "undefined" in any payment-trigger message without link configured', !/undefined/.test(allBodies), allBodies.slice(0, 100));
     const fallbackCopy = sent.sms.find(m => /personally follow up/i.test(m.body));
     check('G2.6', 'without link: customer gets congrats + personal-followup message', !!fallbackCopy, fallbackCopy ? '' : 'no fallback copy captured');
-    if (savedLink) process.env.FOUNDING_PAYMENT_LINK = savedLink;
+    if (originalPaymentLink === undefined) delete process.env.FOUNDING_PAYMENT_LINK;
+    else process.env.FOUNDING_PAYMENT_LINK = originalPaymentLink;
   }
 
   // ── GAP 4: STOP compliance through the live webhook ────────────────────

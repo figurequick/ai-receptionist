@@ -25,6 +25,16 @@ exports.handler = async (event) => {
 
   const now = new Date().toISOString();
   let convo = await getConvo(client.id, caller);
+  if (convo && convo.status === 'closed') {
+    if (mailEnabled() && client.owner_email) {
+      await send({
+        to: client.owner_email,
+        subject: `Missed call from opted-out/closed contact — ${caller}`,
+        text: `A customer called ${client.business_name}, but their conversation thread is closed (they opted out or the conversation ended). The system did NOT text them. Please call them back personally if appropriate.\n\nCustomer: ${caller}`
+      });
+    }
+    return { statusCode: 200, body: 'closed thread — owner notified, no text' };
+  }
   if (!convo) {
     convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
   }
