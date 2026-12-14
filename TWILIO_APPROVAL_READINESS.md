@@ -30,7 +30,7 @@ Audit date: 2026-12-14. Read-only audit: no live SMS, no deploy, no registration
 | AI-to-AI loops | Guard is in the live **test harness** (refuses app numbers); no product-level test | — |
 | Follow-up frequency | Capped at 3, stops on outcome/owner-ack/handoff; quiet hours | code + 2026-12-14 dry run (0 sends) |
 | Fictional recipients | None scheduled (2 suppressed, 1 test thread paused) | `LAUNCH_READINESS.md` |
-| Business identity in texts | Opener and follow-up #1 name the business; **follow-ups #2 and #3 do not** | `followup-sequence.js` `followupText` |
+| Business identity in texts | Opener, follow-ups #1 and #3 name the business; **follow-up #2 did not** (fix prepared) | `followup-sequence.js` `followupText` |
 | Opt-out instructions in texts | **No message ever includes "Reply STOP"**; campaign/TFV descriptions say conversations include it | grep of `brain.js`, `voice-texter-background.js`, `followup-sequence.js`, `twilio-sms.js` |
 | Web-form SMS consent | `index.html` discloses texting + rates + STOP. **`plumbing.html`, `hvac.html` and other trade pages say only "email or call"**, yet the same `tool-request` form triggers an SMS in `submission-created.js` | site files |
 | Privacy policy | Has SMS section (own-request only, rates, STOP/HELP, no bulk/lists) | `site/privacy.html` |
@@ -55,13 +55,15 @@ Official cost/time estimates (Twilio docs, may change): local number $1.15/mo; t
 6. Carrier conditional forwarding (no-answer/busy only) to the Twilio number; verify an answered call does **not** trigger a text.
 7. One live test from an authorized handset: missed call → text delivered → reply → AI reply → STOP.
 
-## 5. Required corrections (genuine P0/P1 only — none implemented; each needs Jacob's approval)
+## 5. Required corrections (genuine P0/P1 only)
+
+Update 2026-12-14: #1–#3 prepared on `release/compliance-fixes`, not deployed (see `LAUNCH_READINESS.md`).
 
 | # | Pri | Problem | Affected | Smallest safe correction | Approval | Verification |
 |---|---|---|---|---|---|---|
 | 1 | P0 | Trade pages collect phone with "email or call" consent only, then the form auto-texts the lead | `site/*.html` trade pages (incl. `plumbing.html`, `hvac.html`); `submission-created.js` | Replace that one sentence with the `index.html` sentence (wording below). No other page changes | Website edit + deploy | grep: every page with `name="tool-request"` + phone field contains "reply STOP"; render check |
 | 2 | P1 | Texts never include opt-out instructions, though registrations claim they do | `voice-texter-background.js` (first text of a conversation) | Append ` Reply STOP to opt out.` to the first outbound text of each new conversation only (non-AI code; AI output untouched) | Code + deploy | New mocked test asserts first text ends with STOP line and later texts do not |
-| 3 | P1 | Follow-ups #2/#3 don't name the business | `followup-sequence.js` `followupText` | Add `— ${biz}` to touches 2 and 3 | Code + deploy | Mocked test asserts all 3 touches contain `business_name` |
+| 3 | P1 | Follow-up #2 doesn't name the business (#3 already does — corrected 2026-12-14) | `followup-sequence.js` `followupText` | Add business name to touch 2 | Code + deploy | Mocked test asserts all 3 touches contain `business_name` |
 | 4 | P1 | No registration path for a real contractor | Twilio Trust Hub / A2P | Pick model A, B or C (section 4) and register the first contractor | Jacob decision + registration | Brand/campaign or TFV approved in API |
 | 5 | P1 | Account-level 30002/90010 rejections | Twilio account | Wait for ticket #30696624; no retries/tests meanwhile | Twilio | Ticket confirms cause + removal; then live matrix |
 

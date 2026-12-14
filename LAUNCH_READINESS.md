@@ -129,6 +129,42 @@ Verified without sending SMS: the real job was run locally with a fake `sendSms`
 - Blockers found (not implemented, approval needed): P0 trade-page forms lack SMS consent but trigger a text; P1 no text includes "Reply STOP"; P1 follow-ups #2/#3 omit business name; P1 no contractor registration path; P1 Twilio account rejections.
 - Mocked verification: `check-js` pass, gap suite 30/30, no live sends. No automated tests yet for duplicate-SMS suppression, sender identity or loop prevention (code safeguard for duplicates exists).
 
+### Twilio compliance fixes + SMS dedup (2026-12-14) — PREPARED, NOT DEPLOYED
+Release branch `release/compliance-fixes` = production `37e650c` + 2 commits: `d53ea4d` (compliance) and `70e0988` (dedup). Same commits on master: `6af1530`, `1b7fa11`. Runtime files changed: `call-reconcile.js`, `followup-sequence.js`, `submission-created.js`, `twilio-sms.js`, `twilio-voice-action.js`, `voice-texter-background.js`, `lib/store.js`, `lib/twilio.js`, plus 23 form pages (`index.html` + 22 trade pages) and `tools/full-qa/gap-tests.js`. Nothing else.
+- **Consent (P0):** each form has an unchecked, optional SMS checkbox naming Trade Toolsmith, purpose, "Msg frequency varies", rates, HELP, STOP, "not a condition of purchase" and privacy/terms links. The step-1 notice now covers email/call only. `submission-created.js` texts a lead only when the box is checked.
+- **Opt-out line (P1):** `withOptOut()` appends "Reply STOP to opt out." to the first successful outbound text of a conversation: voice opener, first SMS reply/fallback, voicemail reply/fallback, call-reconcile recovery, form text. A failed earlier send doesn't count. Never added to owner alerts or later texts.
+- **Follow-up identity (P1):** follow-up #2 now names the business. #1 and #3 already did; the earlier audit wrongly listed #3. Timings, cap and eligibility are unchanged.
+- **Tests (mocked, no SMS):** `check-js` pass. Gap suite **46/46** on the release branch and **48/48** on master. That includes G-consent-1..3 (23 pages), G-optout-1..5 (once only, retry after failure, length ≤425), G-followup-1, G-stop-1..3, G-failed-1..4 and G-dedup-1..9. Live STOP checks G4.1/G4.2 are skipped by design. Logs: `/home/ubuntu/gate2-backups/compliance-fixes-tests*.log`, `dedup-tests*.log`.
+- **Deploy plan (awaiting approval):** `tools/deploy-prod.sh` from `release/compliance-fixes`. Smoke checks: site/monitor 200, unsigned SMS/voice webhooks 403, plus a form page render showing the checkbox. Rollback target = current production `6b2036a408453bfee6fc3914` (state `ready`).
+
+### TWILIO WEBHOOK DEDUPLICATION CERTIFICATION — PASS (mocked + real Blobs atomicity), NOT DEPLOYED
+- Existing protection: `twilio-sms.js` checked `sms-seen/<MessageSid>` (read) and then wrote it. That is **not concurrency-safe**. Against real Netlify Blobs (throwaway store `dedup-verify-20261214`), 25 concurrent read-then-write callers passed the duplicate check 25, 25, 12, 25 and 7 times.
+- Code change required: yes. New `store.putJsonIfNew()` uses Blobs `setJSON(..., { onlyIfNew: true })`. On real Blobs, exactly 1 of 25 concurrent writers succeeded in 5/5 rounds, and a sequential second write was rejected (`/home/ubuntu/gate2-backups/blobs-atomicity-check.log`). Files: `netlify/lib/store.js`, `netlify/functions/twilio-sms.js`.
+- Tests: G-dedup-1..9 pass (stubbed Twilio/AI/mail, atomic fake store).
+  - Sequential: 1 inbound event, 1 AI call, 1 customer SMS, ≤1 lead update and alert; both deliveries acknowledged 200.
+  - Concurrent and during AI processing: same counts.
+  - Restart persistence: suppressed after module reload.
+  - Different SIDs: both processed.
+  - AI failure: fallback sent once, no resend.
+  - SMS failure / unknown outcome: no automatic resend.
+  - Dedup store error: message processed once (fails open, no loss).
+  - Unsigned request: 403, nothing written.
+  - Logs show only the MessageSid.
+- Security: the signature is checked before dedup. The key is the signed MessageSid only and is write-only (`onlyIfNew` cannot overwrite or read other data).
+- Remaining risks:
+  1. If the function crashes after the dedup key is written, a Twilio retry is suppressed. The Twilio fallback URL (holding reply + alert to Jacob) covers 5xx/timeouts.
+  2. A failed AI reply send in `twilio-sms.js` is not alerted to the owner (only the opener path is). Logged P2, not changed.
+  3. Real Twilio duplicate delivery is unverified live (Gate 2 run).
+
+### Onboarding model evaluation (Model B: one Twilio account per contractor) — NOT RECOMMENDED NOW
+- Files that would change: `lib/twilio.js` (per-client credentials for sending and signature checks), every `sendSms` caller (pass the client), `click-to-call.js`, `alert-escalation.js`, `call-reconcile.js` (loop per account), `sms-status.js`, `outreach-sms.js`, `enrich.js`, `client-admin.js` (credential intake), `store.js`, `go-live.sh`, plus tests. About 12–15 files, mostly in Gate 2 code that is being certified.
+- Credentials: the signature check needs each account's **auth token** (API keys can't validate webhooks). It would have to be stored encrypted (AES-256-GCM with a master key in a Netlify env var), never logged, rotated on offboarding.
+- Webhook routing: already works. `getClientByNumber(To)` maps number → client. The signature check would look up the client by `To` first, then use that client's token.
+- Registration checks: per account, read the brand/campaign/number status from that account's API before activation (manual checklist).
+- Dashboard/leads: already keyed by client id and number. Works unchanged with any account model.
+- Effort and risk: about 2–3 days of code and tests, plus per-contractor setup (their own Twilio account, Low-Volume Standard brand, 5–10 business-day vetting). Risk: credential storage, misrouted signature checks, regressions in Gate 2 code.
+- **Simpler option:** keep one Trade Toolsmith account (the code is already multi-business) and register each contractor inside it. **Option C** (TT-owned toll-free number verified with the contractor's business details, about 3–5 business days, no code change) for the first customer. **Option A** (ISV: Primary Business Profile with an EIN, then a contractor brand + campaign + local number) long-term. Both need no code change. Confirm with Twilio whether a sole-proprietor EIN qualifies for a Primary Business Profile.
+
 ### Notes / not fixed (out of minimal scope, logged for decision)
 - `sms-status.js` does not alert on 30002/90010; these account-level failures were found only by direct Twilio inspection.
 - Answered-call suppression: the app has no answered/missed classification — every call that reaches the Twilio number is treated as missed. Suppression depends on the business's carrier conditional forwarding (forward on no-answer/busy). Live verification requires a real forwarded business line; not testable on the demo number.
@@ -145,7 +181,7 @@ Verified without sending SMS: the real job was run locally with a fake `sendSms`
 1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Support ticket #30696624 open; cause unconfirmed.
 2. Gate 2 fixes deployed (`6b2036a408453bfee6fc3914`) but not yet verified live.
 3. **12 of 15 Gate 2 matrix runs outstanding**, incl. 2 answered-call runs that need a real forwarded business line.
-4. **Twilio approval readiness:** P0/P1 corrections in `TWILIO_APPROVAL_READINESS.md` §5 await approval; contractor registration model undecided.
+4. **Twilio approval readiness:** compliance fixes + SMS dedup prepared on `release/compliance-fixes` (`70e0988`), awaiting deploy approval; contractor registration model (recommend C now, A later) awaiting Jacob.
 5. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
 
 ## Final launch decision
