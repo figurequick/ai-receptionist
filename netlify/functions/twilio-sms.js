@@ -2,7 +2,7 @@
 // Receives a customer text, thinks, replies, qualifies, alerts the owner.
 const { sendSms, validSignature, withOptOut } = require('../lib/twilio');
 const { sendOwnerAlert } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, saveLead } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
 const { ackUrl, boardUrl } = require('../lib/links');
@@ -26,12 +26,10 @@ exports.handler = async (event) => {
   // Without dedup a retry means the customer gets every reply twice.
   if (messageSid) {
     const seenKey = 'sms-seen/' + messageSid;
-    const { getJson, putJson } = require('../lib/store');
-    if (await getJson(seenKey, null)) {
-      console.log('duplicate delivery suppressed', messageSid);
-      return EMPTY();
-    }
-    await putJson(seenKey, { at: new Date().toISOString() });
+    let isNew = true;
+    try { isNew = await putJsonIfNew(seenKey, { at: new Date().toISOString() }); }
+    catch (e) { console.error('sms dedup store unavailable; processing without dedup', e && e.message); }
+    if (!isNew) { console.log('duplicate delivery suppressed', messageSid); return EMPTY(); }
   }
 
   try { require('../lib/metrics').smsInbound(); } catch (e) {}
