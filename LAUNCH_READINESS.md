@@ -204,3 +204,14 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 ## Final launch decision
 
 **Gate 1: PASS. Gate 2: BLOCKED (Twilio account). Gates 3-5 not started. NO LAUNCH DECISION.**
+
+## Emergency missed-call-off deploy (2026-12-14)
+
+- **Authorization:** Jacob authorized the isolated fix at 14:21 CST ("STOP NOW"). Scope was emergency missed-call/voicemail text-back shutdown only.
+- **Source:** branch `release/emergency-missed-call-off`, commit `9ecc7b0` based on `37e650c`. Changed `call-reconcile.js`, `followup-sequence.js`, `twilio-voice-action.js`, `twilio-voice.js`, `voice-texter-background.js`, `lib/twilio.js`, and `tools/full-qa/gap-tests.js`. `twilio-sms.js` was untouched.
+- **Prechecks:** `check-js` passed; gap suite passed 37/37 (`/home/ubuntu/gate2-backups/emergency-tests.log`); brain regression passed 35/35; `deploy-prod.sh` gates passed. The 44 site files match the prior deploy. Only `_headers`, `_redirects`, and `netlify.toml` differ in the API listing because Netlify processes them.
+- **Deployment:** deployed from the emergency worktree via `tools/deploy-prod.sh`. Production deploy `6b20521c052a9a28dbfbb4b6` was published at `2026-12-14T20:32:06Z`. Rollback target: `6b2036a408453bfee6fc3914` (state `ready`).
+- **Switch state:** production clients `demo-ridgeline`, `tt-sales`, and `tt-support` have no `missed_call_sms` field. Automatic missed-call, voicemail, and recovery texts are therefore OFF on all four numbers.
+- **Post-deploy non-sending checks:** site 200; monitor 200; unsigned `twilio-sms`, `twilio-voice`, and `twilio-voice-action` requests returned 403. Signed `twilio-voice-action` requests with no speech/digits to all four numbers returned `Thanks for calling — we'll make sure the team knows you called.` The demo number with `Digits=1` returned `The owner is tied up on a job right this minute — we've let him know you called.` Twilio Messages API showed no outbound messages since `18:30:55Z`.
+- **Not verified live:** a real missed call was not tested; it would send a real owner-alert SMS. Live testing remains pending.
+- **Status:** Gate 2 **BLOCKED**; live SMS **PAUSED**; Gate 3 **NOT AUTHORIZED**. The broader remediation on `release/compliance-fixes` (`fea42d0`) and `master` (`215785e`) is not deployed.
