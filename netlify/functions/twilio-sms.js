@@ -7,6 +7,11 @@ const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
 const { ackUrl, boardUrl } = require('../lib/links');
 
+// Twilio converts ANY non-empty non-TwiML webhook response body into an outbound SMS
+// to the sender — internal sentinel strings like 'closed-silent' were literally being
+// texted to customers (and other numbers), fueling AI-to-AI loops. Always answer empty TwiML.
+const EMPTY = () => ({ statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response/>' });
+
 exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
@@ -24,14 +29,14 @@ exports.handler = async (event) => {
     const { getJson, putJson } = require('../lib/store');
     if (await getJson(seenKey, null)) {
       console.log('duplicate delivery suppressed', messageSid);
-      return { statusCode: 200, body: 'duplicate' };
+      return EMPTY();
     }
     await putJson(seenKey, { at: new Date().toISOString() });
   }
 
   try { require('../lib/metrics').smsInbound(); } catch (e) {}
   const client = await getClientByNumber(toNumber);
-  if (!client) { console.error('sms to unknown number', toNumber); return { statusCode: 200, body: 'ok' }; }
+  if (!client) { console.error('sms to unknown number', toNumber); return EMPTY(); }
 
   const now = new Date().toISOString();
   // Owner texts are never customer conversations — silently ignore so they can't
@@ -54,7 +59,7 @@ exports.handler = async (event) => {
     try { require('../lib/metrics').incr({ outcomes_stop: 1 }); } catch (e) {}
     convo.status = 'closed';
     await saveConvo(client.id, from, convo);
-    return { statusCode: 200, body: 'ok' };
+    return EMPTY();
   }
 
   // Strict consent posture: once a conversation is closed (STOP or natural end), the assistant
@@ -66,7 +71,7 @@ exports.handler = async (event) => {
       convo.closed_alerted = true;
     }
     await saveConvo(client.id, from, convo);
-    return { statusCode: 200, body: 'closed-silent' };
+    return EMPTY();
   }
 
   // Runaway/abuse guardrails: cap total AI replies per conversation and per-hour burst.
@@ -86,11 +91,11 @@ exports.handler = async (event) => {
       try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `NEEDS YOU NOW — ${convo.name || from} has a long/rapid conversation the assistant stepped out of. Jump in personally: ${from}`, { kind: 'cap-handoff', customer_phone: from }); } catch (e) { console.error('cap owner alert failed', e); }
     }
     await saveConvo(client.id, from, convo);
-    return { statusCode: 200, body: 'capped' };
+    return EMPTY();
   }
   if (aiReplies >= AI_CAP || runaway) {
     await saveConvo(client.id, from, convo);
-    return { statusCode: 200, body: 'capped-silent' };
+    return EMPTY();
   }
 
   // Think — with graceful degradation: if the AI brain fails (Anthropic outage, timeout,
@@ -122,7 +127,7 @@ exports.handler = async (event) => {
       try { await sendSms(toNumber, client.owner_phone, `HEADS UP — the AI assistant hit an error texting ${from}, so it sent a basic reply instead. Worth jumping in personally: ${from}`); } catch (e) { console.error(e); }
     }
     await saveConvo(client.id, from, convo);
-    return { statusCode: 200, body: 'degraded' };
+    return EMPTY();
   }
 
   // Update convo state
@@ -178,5 +183,5 @@ exports.handler = async (event) => {
     });
   }
 
-  return { statusCode: 200, body: 'ok' };
+  return EMPTY();
 };
