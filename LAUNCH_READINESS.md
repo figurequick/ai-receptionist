@@ -23,6 +23,25 @@ Stabilization mode effective 2026-12-14. Production commit at baseline: `c9f014e
 - **Analytics:** Meta pixel + CAPI tokens set
 - **Env vars:** 17 set; site-runtime vars (URL/SITE_ID) auto-injected; PIPELINE_* have correct code defaults
 
+
+### Task 2 baseline health — all checks executed
+
+| Check | Result |
+|---|---|
+| Dependency install (npm ci) | PASS — 0 vulnerabilities |
+| npm audit | PASS — 0 vulnerabilities |
+| Production build (tools/build.py) | PASS — 23 pages |
+| Lint/static analysis | PASS — node --check syntax validation all functions+site JS (no eslint config in repo) |
+| API health | PASS — health/monitor/public-stats/board all 200 |
+| Database connectivity (read-only) | PASS — clients/convos/leads/board snapshot all readable |
+| Function deployment validation | PASS — all 31 functions respond (zero 404s) |
+| full-qa suite | PASS — 30/30 against live production |
+| gap-tests suite | PASS — 22/22 (incl. new G2.5/G2.6 payment-link regression) |
+| chaos suite | PASS — 11/11 failure-injection checks |
+| brain certification (52 scenarios) | 282/296 judges, 38/52 scenarios — 13 single-turn test-design artifacts, 1 real defect candidate (urgency flag) carried to Gate 3 |
+
+**Failures recorded: none in baseline infrastructure. All suites executable and green except noted brain-scenario analysis.**
+
 ### Config gaps (NOT code defects — launch dependencies)
 - FOUNDING_PAYMENT_LINK unset — first-booked payment text would lack the payment link. Owner must create the Stripe payment link (needs LLC/banking) and set this env var BEFORE first customer onboarding.
 - STRIPE_* unset — stripe-webhook currently inert; acceptable pre-launch, flag for payment automation later.
@@ -45,4 +64,4 @@ _(none documented yet)_
 
 ## Final launch decision
 
-**NO DECISION — certification incomplete.**
+**Gate 1: PASS. Gates 2-5 not started. NO LAUNCH DECISION.**

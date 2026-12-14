@@ -73,6 +73,10 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       owner_alerted: true, qualified: true, qualified_at: new Date(Date.now() - 20 * 60e3).toISOString(),
       name: 'Test Customer', service: 'burst pipe', urgency: 'emergency', updated_at: new Date(Date.now() - 20 * 60e3).toISOString()
     };
+    try { await store.deleteKey('convos/qa-gaptest/' + encodeURIComponent(phone)); } catch (e) {}
+    try { await store.deleteKey('convo/qa-gaptest/' + encodeURIComponent(phone)); } catch (e) {}
+    try { await store.deleteKey('convos/qa-gaptest/' + phone); } catch (e) {}
+    try { await store.deleteKey('convo/qa-gaptest/' + phone); } catch (e) {}
     await store.saveConvo('qa-gaptest', phone, convo);
 
     sent.sms.length = 0; sent.mail.length = 0;
@@ -140,6 +144,17 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const client2 = Object.assign({}, client, { payment_triggered_at: new Date().toISOString() });
     await lo.triggerPaymentCheck(client2, convo);
     check('G2.4', 'payment trigger fires only once ever', sent.sms.length === 0 && sent.mail.length === 0, `sms=${sent.sms.length} mail=${sent.mail.length}`);
+
+    // missing-link regression: no "undefined" may ever reach the customer, congrats still sends
+    const savedLink = process.env.FOUNDING_PAYMENT_LINK;
+    delete process.env.FOUNDING_PAYMENT_LINK;
+    sent.sms.length = 0; sent.mail.length = 0;
+    await lo.triggerPaymentCheck(Object.assign({}, client, { id: 'qa-gaptest-nolink', payment_triggered_at: undefined }), convo);
+    const allBodies = sent.sms.map(m => m.body).join(' ') + ' ' + sent.mail.map(m => (m.text || '') + (m.subject || '')).join(' ');
+    check('G2.5', 'no literal "undefined" in any payment-trigger message without link configured', !/undefined/.test(allBodies), allBodies.slice(0, 100));
+    const fallbackCopy = sent.sms.find(m => /personally follow up/i.test(m.body));
+    check('G2.6', 'without link: customer gets congrats + personal-followup message', !!fallbackCopy, fallbackCopy ? '' : 'no fallback copy captured');
+    if (savedLink) process.env.FOUNDING_PAYMENT_LINK = savedLink;
   }
 
   // ── GAP 4: STOP compliance through the live webhook ────────────────────
