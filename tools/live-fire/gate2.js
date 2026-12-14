@@ -1,8 +1,7 @@
 // Gate 2 live certification harness — REAL Twilio calls/SMS between our own numbers.
-// Customer = +18556795203 (no client mapped → inbound to it is silently swallowed, so no AI loop).
 // Business = demo line +13185158267 (demo-ridgeline). Evidence appended to gate2-evidence.jsonl.
 // Twilio-to-Twilio sends create a second 'inbound'/'received' record on the receiving number — excluded.
-// Usage (env: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN):
+// Usage (env: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, G2_CUSTOMER, G2_ALLOW_LIVE=1):
 //   node gate2.js call <label>                 place a missed call (caller hangs up at ~4s), capture text-back
 //   node gate2.js sms <label> "<body>"         customer texts the business, capture AI reply
 //   node gate2.js replay-voice <label> <CallSid>   re-deliver a real call's webhook (signed) — must be deduped
@@ -10,7 +9,9 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const SID = process.env.TWILIO_ACCOUNT_SID, TOKEN = process.env.TWILIO_AUTH_TOKEN;
 const AUTH = Buffer.from(SID + ':' + TOKEN).toString('base64');
-const CUST = process.env.G2_CUSTOMER || '+18556795203';
+const CUST = process.env.G2_CUSTOMER;
+const BLOCKED_CUSTOMERS = new Set(['+13185158267', '+18556795203', '+18443351865', '+13183746366']);
+const LIVE_COMMANDS = new Set(['call', 'sms', 'replay-voice', 'replay-sms']);
 const BIZ = '+13185158267';
 const OUT = path.join(__dirname, 'gate2-evidence.jsonl');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -49,6 +50,23 @@ async function postSigned(fn, params) {
 }
 (async () => {
   const [cmd, label, a1, a2] = process.argv.slice(2);
+  if (LIVE_COMMANDS.has(cmd)) {
+    if (!CUST) {
+      console.error('Set G2_CUSTOMER explicitly before running live commands');
+      process.exitCode = 1;
+      return;
+    }
+    if (BLOCKED_CUSTOMERS.has(CUST)) {
+      console.error('G2_CUSTOMER is prohibited for live commands');
+      process.exitCode = 1;
+      return;
+    }
+    if (process.env.G2_ALLOW_LIVE !== '1') {
+      console.error('Live commands require G2_ALLOW_LIVE=1');
+      process.exitCode = 1;
+      return;
+    }
+  }
   const t0 = Date.now();
   if (cmd === 'call') {
     const c = await tw('POST', 'Calls.json', { From: CUST, To: BIZ, Twiml: '<Response><Pause length="4"/><Hangup/></Response>', Timeout: '15' });
