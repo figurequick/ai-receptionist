@@ -88,3 +88,43 @@ Recommended wording for #1 (from `site/index.html`): "By continuing, you agree w
 5. Update `LAUNCH_READINESS.md`. Gate 2 is **not certified**; Gate 3 not started.
 
 Mocked verification (2026-12-14, `master`, no live sends): `check-js` pass; gap suite **30/30**; G4.1/G4.2 live-webhook STOP checks skipped by design. Raw log: `/home/ubuntu/gate2-backups/twilio-readiness-tests.log`.
+
+## 8. DRAFT — A2P campaign update (NOT submitted; needs Jacob's authorization)
+Campaign `QE2c6890da8086d771620e9b13fadeba0b` (Sole Proprietor, VERIFIED). Its current message flow quotes the implied-consent homepage sentence that release `d53ea4d` removes, and it does not describe automatic missed-call texts. Proposed replacement text:
+
+**Description:** One-to-one conversational customer-service messaging for Trade Toolsmith. We reply to people who text our business number first, and we text people who explicitly asked us to (via an unchecked opt-in checkbox on our website form, or verbally during a live phone call with the owner). No bulk messaging, marketing blasts, or purchased/scraped lists. Automatic texts to callers who did not opt in are not sent.
+
+**Message flow:** Recipients opt in through three paths.
+(1) INBOUND FIRST TEXT: the recipient texts our business number first. We reply only within that conversation.
+(2) WEBSITE CHECKBOX: the request form at https://tradetoolsmith.com/#start (and the same form on each trade page) collects a mobile number. Next to it is an optional checkbox that is unchecked by default: "Text me about my request. I agree Trade Toolsmith may send text messages about my request to the mobile number above. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Consent is not a condition of purchase." The checkbox links to https://tradetoolsmith.com/privacy.html and https://tradetoolsmith.com/terms.html. We send texts only if the box is checked; unchecked submissions receive email only. Each submission, including the checkbox value and timestamp, is retained in our form records.
+(3) VERBAL CONSENT DURING A LIVE CALL: during a phone conversation with the owner, the recipient gives their mobile number and agrees to a follow-up text.
+In all paths, the first message identifies Trade Toolsmith and ends with "Reply STOP to opt out." STOP, HELP and START are honored.
+
+**Sample messages:**
+1. "Hi Sam, it's Jacob from Trade Toolsmith — just read your note about missed calls. Your plan is already being drafted. Quick question: roughly what percentage of calls do you miss on a busy day? Reply STOP to opt out." (website checkbox path; matches `submission-created.js`)
+2. "Hi, this is Jacob with Trade Toolsmith following up on our phone conversation — here is the info you asked for: tradetoolsmith.com Reply STOP to opt out." (verbal path; unchanged)
+
+**Open before submitting:** whether automatic missed-call texts can ever be added, and with what opt-in (asked in ticket #30696624). Whether a Sole Proprietor campaign can be edited in place or needs re-vetting or a new campaign. The opt-in screenshot to attach (from the deployed page, after the release is approved).
+
+## 9. Option C — first-customer toll-free verification checklist (NOT submitted; no number purchased)
+Model: Trade Toolsmith buys a toll-free number in its account. A toll-free verification lists the **contractor's** business, and the number sends that contractor's customer-service texts. Ticket #30696624 asks Twilio to confirm this is allowed under our account. Do not submit until Twilio confirms and Jacob authorizes.
+
+Collect from the contractor (actual records, not placeholders):
+- [ ] Legal business name, exactly as registered (state filing or IRS)
+- [ ] Business registration number (EIN) and its issuing country. Confirm with Twilio whether this is required for our submission type.
+- [ ] Physical business address (no PO box)
+- [ ] Business website URL showing the business name and services, with a privacy policy that states mobile numbers and opt-in data are not shared or sold for marketing
+- [ ] Authorized contact: name, title, email, phone
+- [ ] Written authorization from the contractor for Trade Toolsmith to register and send texts on its behalf
+- [ ] How the contractor's customers opt in: (a) the customer texts first, and/or (b) a checkbox on the contractor's own form using the section 8 wording with the contractor's name. No missed-call texts unless Twilio confirms a basis.
+- [ ] Opt-in proof: a public URL or screenshot of the contractor's form with the checkbox, or a description of the text-first flow
+- [ ] Use case category: Customer Care / account notifications (conversational replies, scheduling follow-ups)
+- [ ] Two production sample messages naming the contractor and ending with "Reply STOP to opt out."
+- [ ] Estimated monthly message volume
+- [ ] Confirmation that the contractor's business line forwards only unanswered calls (needed for the answered-call Gate 2 tests)
+
+Trade Toolsmith side, after authorization:
+- [ ] Buy a toll-free number (cost per Twilio pricing at the time)
+- [ ] Create the client record with `twilio_number` set to the toll-free number, `missed_call_sms` absent (off), and the owner phone and email
+- [ ] Submit the verification; review typically takes 3–5 business days
+- [ ] Before any live message: verification status `TWILIO_APPROVED`, number on the account, and webhook URLs pointing at production
