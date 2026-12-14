@@ -49,7 +49,7 @@ async function triggerPaymentCheck(client, convo) {
   try {
     if (link && client.owner_phone) {
       await twilio.sendSms(client.twilio_number, client.owner_phone,
-        `Congrats on the first booked job — that's the system proving itself. As agreed, founding terms activate now: setup spread over months 1-3, nothing else changes. Details: ${link} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
+        `Congrats on the first booked job — that's the system proving itself. As agreed, founding terms activate now: the $1,000 setup is split into 3 monthly payments of $333 (months 1-3), then just the $297/mo flat rate — nothing else changes. Details: ${link} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
     }
     if (mail.enabled()) {
       await mail.send({

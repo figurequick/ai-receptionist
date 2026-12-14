@@ -192,6 +192,9 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 .roi-out strong{font-size:52px;font-weight:850;color:#c9520c;letter-spacing:-2px;line-height:1}
 .roi-out p{font-size:14.5px;color:#33404f;max-width:300px;margin:0 0 10px}
 .setup-line{font-size:15px;color:#33404f;margin:2px 0 18px;font-weight:600}
+.plan .setup-line{color:#dbe5ee}
+.plan .setup-line b{color:#fff}
+.plan .setup-line .strike{color:#8ba0be}
 .setup-line .strike{text-decoration:line-through;color:#98a6b5;font-weight:500}
 @media (max-width:980px){.roi-box{grid-template-columns:1fr;padding:24px}.roi-out strong{font-size:44px}}
 @media (max-width:640px){.phone-thread{min-height:310px}.roi-box{padding:20px}}

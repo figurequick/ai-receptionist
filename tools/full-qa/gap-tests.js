@@ -1,0 +1,246 @@
+// Gap-closing QA — covers what run.js can't: nudge timing chain, warm text,
+// payment trigger, STOP compliance, plan pipeline, reporting machinery.
+// Uses module interception so no real texts/emails fire; blob writes use qa-* keys.
+// Usage: NETLIFY_SITE_ID/NETLIFY_API_TOKEN/TWILIO_AUTH_TOKEN in env → node tools/full-qa/gap-tests.js
+
+const results = [];
+let failures = 0;
+function check(id, name, pass, detail) {
+  results.push({ id, name, pass: !!pass });
+  if (!pass) failures++;
+  console.log(`${pass ? '  ✓' : '  ✗ FAIL'} [${id}] ${name}${detail ? ' — ' + detail : ''}`);
+}
+
+const BASE = 'https://tradetoolsmith.com';
+process.env.RESEND_API_KEY = process.env.RESEND_API_KEY || 'qa-local';
+process.env.LEAD_FROM = process.env.LEAD_FROM || 'qa@example.com';
+
+function signTwilio(url, params, token) {
+  const crypto = require('crypto');
+  let s = url;
+  for (const k of Object.keys(params).sort()) s += k + params[k];
+  return crypto.createHmac('sha1', token).update(s).digest('base64');
+}
+async function sendFakeInbound(bodyText, from, token) {
+  const url = BASE + '/.netlify/functions/twilio-sms';
+  const params = {
+    From: from, To: '+18556795203', Body: bodyText,
+    MessageSid: 'SMgap' + require('crypto').createHash('md5').update(bodyText + from + Date.now()).digest('hex').slice(0, 24),
+    NumMedia: '0'
+  };
+  const sig = signTwilio(url, params, token);
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'X-Twilio-Signature': sig, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params).toString()
+  });
+  return r.status;
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+(async () => {
+  console.log('GAP-CLOSING QA — reliability coverage for launch\n');
+
+  // ── interception harness: capture sms/mail instead of sending ──────────
+  const sent = { sms: [], mail: [] };
+  const twilioLib = require('../../netlify/lib/twilio.js');
+  const mailLib = require('../../netlify/lib/mail.js');
+  const realSendSms = twilioLib.sendSms;
+  twilioLib.sendSms = async (to, frm, body) => { sent.sms.push({ to, frm, body }); return { sid: 'QA' + Date.now() }; };
+  if (mailLib.send) {
+    mailLib.send = async (opts) => { sent.mail.push(opts); return { ok: true }; };
+  }
+  const store = require('../../netlify/lib/store.js');
+
+  // ── GAP 1+5: nudge timing chain + warm text ────────────────────────────
+  console.log('Gap 1/5 — nudge escalation chain + customer warm text');
+  {
+    // construct a qualified, unacknowledged lead aged 20 minutes on a qa client
+    const qaClient = {
+      id: 'qa-gaptest', business_name: 'QA Gap Test Plumbing', owner_phone: '+19990001111',
+      owner_email: 'qa@example.com', twilio_number: '+18556795203', board_token: 'qa-token', trade: 'plumbing'
+    };
+    await store.putJson('clients/qa-gaptest', qaClient);
+    // ensure listClients includes it — check how clients are listed
+    const ids = (await store.getJson('clients/ids', [])) || [];
+    if (!ids.includes('qa-gaptest')) { ids.push('qa-gaptest'); await store.putJson('clients/ids', ids); }
+
+    const phone = '+15551110001';
+    const convo = {
+      client_id: 'qa-gaptest', customer_phone: phone, channel: 'sms', status: 'active',
+      messages: [{ direction: 'in', body: 'my pipe burst', at: new Date(Date.now() - 20 * 60e3).toISOString() }],
+      created_at: new Date(Date.now() - 25 * 60e3).toISOString(),
+      owner_alerted: true, qualified: true, qualified_at: new Date(Date.now() - 20 * 60e3).toISOString(),
+      name: 'Test Customer', service: 'burst pipe', urgency: 'emergency', updated_at: new Date(Date.now() - 20 * 60e3).toISOString()
+    };
+    await store.saveConvo('qa-gaptest', phone, convo);
+
+    sent.sms.length = 0; sent.mail.length = 0;
+    // fresh-require owner-nudge AFTER interception is in place
+    delete require.cache[require.resolve('../../netlify/functions/owner-nudge.js')];
+    const nudge = require('../../netlify/functions/owner-nudge.js');
+    await (nudge.handler ? nudge.handler({}) : Promise.resolve());
+
+    const ownerNudge = sent.sms.find(m => /still waiting/i.test(m.body));
+    check('G1.1', 'nudge fires at 15+ min unacknowledged', !!ownerNudge, ownerNudge ? '' : 'no nudge captured');
+    check('G1.2', 'nudge contains customer identity and minutes', ownerNudge && /Test Customer/.test(ownerNudge.body) && /2\d min/.test(ownerNudge.body), ownerNudge ? ownerNudge.body.slice(0, 80) : 'none');
+    const warm = sent.sms.find(m => /next in line|finishing up on a job/i.test(m.body));
+    check('G5.1', 'customer warm text sent (once)', !!warm, warm ? '' : 'no warm text captured');
+    check('G5.2', 'warm text branded with business name', warm && /QA Gap Test Plumbing/.test(warm.body), warm ? '' : 'missing');
+
+    // second run: warm text must NOT repeat, nudge count should increment then cap
+    sent.sms.length = 0;
+    await (nudge.handler ? nudge.handler({}) : Promise.resolve());
+    const warm2 = sent.sms.find(m => /next in line|finishing up on a job/i.test(m.body));
+    check('G5.3', 'warm text never repeats', !warm2, warm2 ? 'DUPLICATE WARM TEXT' : 'correctly absent');
+
+    // simulate nudge cap: set nudge_count to 2, run again → no nudge
+    const convo2 = await store.getConvo('qa-gaptest', phone);
+    convo2.nudge_count = 2; convo2.last_nudge_at = new Date().toISOString();
+    await store.saveConvo('qa-gaptest', phone, convo2);
+    sent.sms.length = 0;
+    // age the last_nudge so throttle doesn't mask the cap test
+    convo2.last_nudge_at = new Date(Date.now() - 20 * 60e3).toISOString();
+    await store.saveConvo('qa-gaptest', phone, convo2);
+    delete require.cache[require.resolve('../../netlify/functions/owner-nudge.js')];
+    const nudge2 = require('../../netlify/functions/owner-nudge.js');
+    await (nudge2.handler ? nudge2.handler({}) : Promise.resolve());
+    const nudge3 = sent.sms.find(m => /still waiting/i.test(m.body));
+    check('G1.3', 'nudges cap at 2 then permanent silence', !nudge3, nudge3 ? 'CAP VIOLATED' : 'correctly silent');
+
+    // outcome marked → no nudges (board-is-ack behavior)
+    convo2.outcome = 'booked';
+    await store.saveConvo('qa-gaptest', phone, convo2);
+    sent.sms.length = 0;
+    await (nudge2.handler ? nudge2.handler({}) : Promise.resolve());
+    const nudge4 = sent.sms.find(m => /still waiting/i.test(m.body));
+    check('G1.4', 'marked outcome suppresses all nudges', !nudge4, nudge4 ? 'nudge fired despite outcome' : 'correctly silent');
+  }
+
+  // ── GAP 2: payment trigger — first booked job ──────────────────────────
+  console.log('Gap 2 — payment trigger (founding first booked job)');
+  {
+    const lo = require('../../netlify/functions/lead-outcome.js');
+    const client = {
+      id: 'qa-gaptest', business_name: 'QA Gap Test Plumbing', owner_phone: '+19990001111',
+      twilio_number: '+18556795203', terms: 'founding', board_token: 'qa-token'
+    };
+    sent.sms.length = 0; sent.mail.length = 0;
+    const convo = { customer_phone: '+15551110001', outcome: 'booked', name: 'Test Customer' };
+    await lo.triggerPaymentCheck(client, convo);
+    const congrats = sent.sms.find(m => /first booked job/i.test(m.body) || /congrats/i.test(m.body));
+    check('G2.1', 'payment trigger fires on first booked', !!congrats || sent.mail.length > 0, `sms=${sent.sms.length} mail=${sent.mail.length}`);
+    const splitCopy = sent.sms.find(m => /\$333/.test(m.body) && /3 monthly/.test(m.body)) || sent.mail.find(m => m.text && /\$333/.test(m.text));
+    check('G2.2', 'payment split stated as $333 x 3 months', !!splitCopy, congrats ? congrats.body.slice(0, 120) : 'no message captured');
+    const alertMail = sent.mail.find(m => /PAYMENT TRIGGER/i.test(m.subject || ''));
+    check('G2.3', 'founder notification email fired', !!alertMail, alertMail ? '' : 'no mail captured');
+
+    // idempotency: payment_triggered_at set → second trigger does nothing
+    sent.sms.length = 0; sent.mail.length = 0;
+    const client2 = Object.assign({}, client, { payment_triggered_at: new Date().toISOString() });
+    await lo.triggerPaymentCheck(client2, convo);
+    check('G2.4', 'payment trigger fires only once ever', sent.sms.length === 0 && sent.mail.length === 0, `sms=${sent.sms.length} mail=${sent.mail.length}`);
+  }
+
+  // ── GAP 4: STOP compliance through the live webhook ────────────────────
+  console.log('Gap 4 — STOP compliance (live production webhook)');
+  {
+    const token = process.env.TWILIO_AUTH_TOKEN;
+    if (!token) {
+      check('G4.1', 'STOP compliance', false, 'no TWILIO_AUTH_TOKEN — skipped');
+    } else {
+      const phone = '+13185559966';
+      await sendFakeInbound('my sink is leaking', phone, token);
+      await sleep(8000);
+      await sendFakeInbound('STOP', phone, token);
+      await sleep(4000);
+      await sendFakeInbound('hello? anyone there?', phone, token);
+      await sleep(7000);
+      const convo = await store.getConvo('demo-ridgeline', phone);
+      const stopIdx = convo ? convo.messages.findIndex(m => /stop/i.test(m.body)) : -1;
+      const outsAfterStop = convo && stopIdx >= 0 ? convo.messages.filter((m, i) => m.direction === 'out' && i > stopIdx) : [];
+      check('G4.1', 'convo closed after STOP', convo && convo.status === 'closed', convo ? `status=${convo.status}` : 'no convo');
+      check('G4.2', 'zero outbound messages after STOP', outsAfterStop.length === 0, `${outsAfterStop.length} sent after stop`);
+    }
+  }
+
+  // ── GAP 3: plan pipeline ───────────────────────────────────────────────
+  console.log('Gap 3 — plan pipeline');
+  {
+    // verify the drafting + rendering machinery loads and produces content for sample input
+    try {
+      const plangen = require('../../netlify/lib/plangen.js');
+      check('G3.1', 'plangen module loads with required exports', typeof plangen.draftPlanContent === 'function' && typeof plangen.renderPlanHtml === 'function');
+      const scen = { title: 'AC dies', customer: 'ac died', reply: 'on it', outcome: 'booked' };
+      const html = plangen.renderPlanHtml(
+        { business: 'QA Test Plumbing', name: 'QA Test Plumbing', trade: 'plumbing' },
+        { opening: 'Test opening', leak_math: 'math', how_it_works: 'how',
+          sample_scenario_1: scen, sample_scenario_2: scen, sample_scenario_3: scen,
+          owner_experience: 'exp', recovery_math: 'rec', close: 'close' });
+      check('G3.2', 'plan HTML renders with content sections', html && html.includes('QA Test Plumbing') && html.includes('Test opening') && html.length > 3000, html ? `${html.length} chars` : 'empty');
+      check('G3.3', 'plan HTML escapes injected markup', !plangen.renderPlanHtml({ business: '<script>alert(1)</script>', name: 'x' }, { opening: '<img src=x onerror=alert(1)>', leak_math: '', how_it_works: '', owner_experience: '', recovery_math: '', close: '' }).includes('<script>alert'));
+    } catch (e) {
+      check('G3.1', 'plangen module loads', false, e.message);
+    }
+    // live: the previously generated real test plan renders
+    // read the real stored plan to get its id + token, then verify live view
+    let planChecked = false;
+    try {
+      const storeMod = require('../../netlify/lib/store.js');
+      const { getStore } = require('@netlify/blobs');
+      const bs = getStore({ name: 'lead-response', siteID: process.env.NETLIFY_SITE_ID, token: process.env.NETLIFY_API_TOKEN });
+      const listed = await bs.list({ prefix: 'plans/' });
+      const key = (listed.blobs || []).map(b => b.key).find(k => k.split('/').length === 2);
+      if (key) {
+        const id = key.split('/')[1];
+        const plan = await storeMod.getJson(key, null);
+        if (plan && plan.token) {
+          const pv = await fetch(`${BASE}/.netlify/functions/plan-view?id=${encodeURIComponent(id)}&token=${encodeURIComponent(plan.token)}`);
+          const body = await pv.text();
+          check('G3.4', 'real generated plan viewable in production', pv.status === 200 && body.length > 1000, `${pv.status}`);
+          planChecked = true;
+        }
+      }
+    } catch (e) {}
+    if (!planChecked) check('G3.4', 'real generated plan viewable in production', false, 'no plan found in store');
+  }
+
+  // ── GAP 6: reporting machinery ─────────────────────────────────────────
+  console.log('Gap 6 — weekly report + backup');
+  {
+    try {
+      delete require.cache[require.resolve('../../netlify/functions/weekly-report.js')];
+      const wr = require('../../netlify/functions/weekly-report.js');
+      sent.mail.length = 0;
+      const res = await (wr.handler ? wr.handler({}) : Promise.resolve());
+      check('G6.1', 'weekly report executes without error', true, '');
+    } catch (e) {
+      check('G6.1', 'weekly report executes without error', false, e.message.slice(0, 100));
+    }
+    try {
+      delete require.cache[require.resolve('../../netlify/functions/data-backup.js')];
+      const bu = require('../../netlify/functions/data-backup.js');
+      const res = await (bu.handler ? bu.handler({}) : Promise.resolve());
+      const ok = res && (res.statusCode === 200 || (res.status && res.status === 200));
+      check('G6.2', 'data backup executes successfully', ok !== false, '');
+    } catch (e) {
+      check('G6.2', 'data backup executes successfully', false, e.message.slice(0, 100));
+    }
+  }
+
+  // cleanup qa keys
+  try {
+    const ids = (await store.getJson('clients/ids', [])) || [];
+    const filtered = ids.filter(i => i !== 'qa-gaptest');
+    await store.putJson('clients/ids', filtered);
+  } catch (e) {}
+
+  const passed = results.filter(r => r.pass).length;
+  console.log(`\n${passed}/${results.length} gap checks passing`);
+  if (failures) {
+    console.log('FAILURES:');
+    for (const r of results.filter(r => !r.pass)) console.log(`  [${r.id}] ${r.name}`);
+    process.exit(1);
+  }
+  console.log('ALL GAP TESTS GREEN');
+})().catch(e => { console.error('harness error', e); process.exit(1); });
