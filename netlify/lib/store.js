@@ -26,6 +26,10 @@ async function getJson(key, fallback) {
 async function putJson(key, value) {
   await store().setJSON(key, value);
 }
+async function putJsonIfNew(key, value) {
+  const r = await store().setJSON(key, value, { onlyIfNew: true });
+  return !!(r && r.modified);
+}
 async function deleteKey(key) {
   try { await store().delete(key); } catch (e) { console.error('blob delete failed', key, e); }
 }
@@ -162,4 +166,4 @@ async function readBoardSnapshot(clientId) {
   return getJson('board/' + clientId, null);
 }
 
-module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, deleteKey, mergeBoardEntry, readBoardSnapshot };
+module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot };

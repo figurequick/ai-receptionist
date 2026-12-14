@@ -54,6 +54,261 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   }
   const store = require('../../netlify/lib/store.js');
 
+  // ── atomic inbound SMS dedup regressions ────────────────────────────────
+  console.log('Atomic inbound SMS deduplication');
+  {
+    const from = '+13185550111';
+    const toNumber = '+13185158267';
+    const messageBody = 'My water heater stopped working.';
+    const client = {
+      id: 'qa-dedup', business_name: 'QA Dedup Plumbing', owner_phone: '+13185550999',
+      owner_email: 'qa-dedup@example.com', twilio_number: toNumber, board_token: 'qa-dedup-token',
+      trade: 'plumbing', demo: true
+    };
+    const seen = new Map();
+    const convos = new Map();
+    const leads = new Map();
+    const counts = {};
+    let throwDedupStore = false;
+    let thinkDelay = false;
+    let thinkFailure = false;
+    let replySmsResult = { ok: true };
+    const reset = () => {
+      seen.clear();
+      convos.clear();
+      leads.clear();
+      Object.assign(counts, {
+        claims: 0, think: 0, customerSms: 0, ownerSms: 0,
+        saveConvo: 0, saveLead: 0, ownerAlerts: 0, mail: 0
+      });
+      throwDedupStore = false;
+      thinkDelay = false;
+      thinkFailure = false;
+      replySmsResult = { ok: true };
+    };
+    const convoKey = (clientId, phone) => `${clientId}|${phone}`;
+    const clone = (value) => value == null ? value : JSON.parse(JSON.stringify(value));
+    const realStore = {
+      getClientByNumber: store.getClientByNumber,
+      getConvo: store.getConvo,
+      saveConvo: store.saveConvo,
+      saveLead: store.saveLead,
+      putJsonIfNew: store.putJsonIfNew
+    };
+    const realThink = require('../../netlify/lib/brain.js').think;
+    const brain = require('../../netlify/lib/brain.js');
+    const alerts = require('../../netlify/lib/alerts.js');
+    const realSendOwnerAlert = alerts.sendOwnerAlert;
+    const realMailSend = mailLib.send;
+    const realSignature = twilioLib.validSignature;
+    const priorSendSms = twilioLib.sendSms;
+    const metrics = require('../../netlify/lib/metrics.js');
+    const realMetrics = {
+      smsInbound: metrics.smsInbound,
+      webhookRejected: metrics.webhookRejected,
+      incr: metrics.incr
+    };
+    const envKeys = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RESEND_API_KEY', 'LEAD_FROM'];
+    const oldEnv = {};
+    for (const key of envKeys) oldEnv[key] = process.env[key];
+    const smsPath = require.resolve('../../netlify/functions/twilio-sms.js');
+    const twilioPath = require.resolve('../../netlify/lib/twilio.js');
+    const originalSmsModule = require.cache[smsPath];
+    const originalTwilioModule = require.cache[twilioPath];
+    const calls = (sid = 'SM_TEST_DUPLICATE_001', body = messageBody) => ({
+      headers: {},
+      body: new URLSearchParams({ MessageSid: sid, From: from, To: toNumber, Body: body, NumMedia: '0' }).toString()
+    });
+    const sendStub = async (_sender, recipient) => {
+      if (recipient === from) {
+        counts.customerSms++;
+        return replySmsResult;
+      }
+      if (recipient === client.owner_phone) {
+        counts.ownerSms++;
+        return { ok: true };
+      }
+      return { ok: true };
+    };
+    const loadHandler = ({ restartTwilio = false, signature = () => true } = {}) => {
+      delete require.cache[smsPath];
+      if (restartTwilio) delete require.cache[twilioPath];
+      const activeTwilio = require('../../netlify/lib/twilio.js');
+      activeTwilio.validSignature = signature;
+      activeTwilio.sendSms = sendStub;
+      return require('../../netlify/functions/twilio-sms.js').handler;
+    };
+    const deliveryCounts = () => ({
+      think: counts.think,
+      customerSms: counts.customerSms,
+      inbound: (convos.get(convoKey(client.id, from))?.messages || []).filter(m => m.direction === 'in').length,
+      saveLead: counts.saveLead,
+      ownerAlerts: counts.ownerAlerts,
+      mail: counts.mail
+    });
+    const oneDelivery = () => {
+      const result = deliveryCounts();
+      return result.think === 1 && result.customerSms === 1 && result.inbound === 1 &&
+        result.saveLead <= 1 && result.ownerAlerts <= 1 && result.mail <= 1;
+    };
+
+    process.env.TWILIO_ACCOUNT_SID = 'ACqaDedup';
+    process.env.TWILIO_AUTH_TOKEN = 'qa-dedup-token';
+    process.env.RESEND_API_KEY = 'qa-dedup-mail';
+    process.env.LEAD_FROM = 'qa-dedup@example.com';
+    store.getClientByNumber = async number => number === toNumber ? client : null;
+    store.getConvo = async (clientId, phone) => clone(convos.get(convoKey(clientId, phone)));
+    store.saveConvo = async (clientId, phone, convo) => {
+      counts.saveConvo++;
+      convos.set(convoKey(clientId, phone), clone(convo));
+    };
+    store.saveLead = async (clientId, phone, lead) => {
+      counts.saveLead++;
+      leads.set(convoKey(clientId, phone), clone(lead));
+    };
+    store.putJsonIfNew = async (key, value) => {
+      counts.claims++;
+      if (throwDedupStore) throw new Error('QA dedup store unavailable');
+      if (seen.has(key)) return false;
+      seen.set(key, clone(value));
+      return true;
+    };
+    brain.think = async () => {
+      counts.think++;
+      if (thinkDelay) await sleep(200);
+      if (thinkFailure) throw new Error('QA think failure');
+      return { reply: 'QA dedup reply', qualified: true, name: 'QA Customer', service: 'water heater', summary: 'QA summary' };
+    };
+    alerts.sendOwnerAlert = async () => {
+      counts.ownerAlerts++;
+      return { ok: true };
+    };
+    mailLib.send = async () => {
+      counts.mail++;
+      return { ok: true };
+    };
+    metrics.smsInbound = async () => {};
+    metrics.webhookRejected = async () => {};
+    metrics.incr = async () => {};
+
+    try {
+      reset();
+      let handler = loadHandler();
+      const firstSequential = await handler(calls());
+      const secondSequential = await handler(calls());
+      check('G-dedup-1', 'sequential duplicate delivery is processed once',
+        firstSequential.statusCode === 200 && firstSequential.body === '<Response/>' &&
+        secondSequential.statusCode === 200 && secondSequential.body === '<Response/>' && oneDelivery(),
+        JSON.stringify(deliveryCounts()));
+
+      reset();
+      handler = loadHandler();
+      thinkDelay = true;
+      const concurrent = await Promise.all([handler(calls()), handler(calls())]);
+      check('G-dedup-2', 'concurrent duplicate delivery during AI processing is processed once',
+        concurrent.every(result => result.statusCode === 200 && result.body === '<Response/>') && oneDelivery(),
+        JSON.stringify(deliveryCounts()));
+
+      reset();
+      handler = loadHandler();
+      await handler(calls());
+      const beforeRestart = deliveryCounts();
+      handler = loadHandler({ restartTwilio: true });
+      const afterRestart = await handler(calls());
+      check('G-dedup-3', 'duplicate remains suppressed after handler and Twilio module reload',
+        afterRestart.statusCode === 200 && afterRestart.body === '<Response/>' &&
+        JSON.stringify(deliveryCounts()) === JSON.stringify(beforeRestart),
+        JSON.stringify(deliveryCounts()));
+
+      reset();
+      handler = loadHandler();
+      await handler(calls('SM_TEST_DUPLICATE_001'));
+      await handler(calls('SM_TEST_DUPLICATE_002'));
+      const differentSids = deliveryCounts();
+      check('G-dedup-4', 'different MessageSids are processed independently',
+        differentSids.think === 2 && differentSids.customerSms === 2 && differentSids.inbound === 2,
+        JSON.stringify(differentSids));
+
+      reset();
+      handler = loadHandler();
+      thinkFailure = true;
+      const failedAi = await handler(calls());
+      const duplicateAfterAiFailure = await handler(calls());
+      const aiFailureCounts = deliveryCounts();
+      check('G-dedup-5', 'AI failure fallback is sent once and duplicate is suppressed',
+        failedAi.statusCode === 200 && duplicateAfterAiFailure.statusCode === 200 &&
+        aiFailureCounts.think === 1 && aiFailureCounts.customerSms === 1 && aiFailureCounts.inbound === 1,
+        JSON.stringify(aiFailureCounts));
+
+      reset();
+      handler = loadHandler();
+      replySmsResult = { ok: false };
+      await handler(calls());
+      await handler(calls());
+      const smsFailureCounts = deliveryCounts();
+      check('G-dedup-6', 'failed or unknown SMS outcome is not retried on duplicate delivery',
+        smsFailureCounts.think === 1 && smsFailureCounts.customerSms === 1 && smsFailureCounts.inbound === 1,
+        JSON.stringify(smsFailureCounts));
+
+      reset();
+      handler = loadHandler();
+      throwDedupStore = true;
+      const storeFailure = await handler(calls());
+      const storeFailureCounts = deliveryCounts();
+      check('G-dedup-7', 'dedup store failure fails open without losing the inbound message',
+        storeFailure.statusCode === 200 && storeFailureCounts.think === 1 &&
+        storeFailureCounts.customerSms === 1 && storeFailureCounts.inbound === 1,
+        JSON.stringify(storeFailureCounts));
+
+      reset();
+      handler = loadHandler({ signature: realSignature });
+      const unsigned = await handler(calls());
+      check('G-dedup-8', 'unsigned webhook is rejected before dedup, AI, or conversation writes',
+        unsigned.statusCode === 403 && counts.claims === 0 && counts.think === 0 && counts.saveConvo === 0,
+        `status=${unsigned.statusCode}, claims=${counts.claims}, think=${counts.think}, saves=${counts.saveConvo}`);
+
+      reset();
+      handler = loadHandler();
+      await handler(calls());
+      const logLines = [];
+      const originalLog = console.log;
+      console.log = (...args) => logLines.push(args.map(String).join(' '));
+      let duplicateLog;
+      try {
+        await handler(calls());
+        duplicateLog = logLines.join('\n');
+      } finally {
+        console.log = originalLog;
+      }
+      check('G-dedup-9', 'duplicate log includes MessageSid but no sender or message body',
+        duplicateLog.includes('duplicate delivery suppressed SM_TEST_DUPLICATE_001') &&
+        !duplicateLog.includes(from) && !duplicateLog.includes(messageBody),
+        duplicateLog || 'no duplicate log captured');
+    } finally {
+      brain.think = realThink;
+      alerts.sendOwnerAlert = realSendOwnerAlert;
+      mailLib.send = realMailSend;
+      metrics.smsInbound = realMetrics.smsInbound;
+      metrics.webhookRejected = realMetrics.webhookRejected;
+      metrics.incr = realMetrics.incr;
+      store.getClientByNumber = realStore.getClientByNumber;
+      store.getConvo = realStore.getConvo;
+      store.saveConvo = realStore.saveConvo;
+      store.saveLead = realStore.saveLead;
+      store.putJsonIfNew = realStore.putJsonIfNew;
+      twilioLib.validSignature = realSignature;
+      twilioLib.sendSms = priorSendSms;
+      if (originalSmsModule) require.cache[smsPath] = originalSmsModule;
+      else delete require.cache[smsPath];
+      if (originalTwilioModule) require.cache[twilioPath] = originalTwilioModule;
+      else delete require.cache[twilioPath];
+      for (const key of envKeys) {
+        if (oldEnv[key] === undefined) delete process.env[key];
+        else process.env[key] = oldEnv[key];
+      }
+    }
+  }
+
   // ── messaging consent + opt-out disclosure regressions ─────────────────
   console.log('Messaging consent and opt-out disclosure');
   {
