@@ -252,7 +252,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
 <section id="pricing" class="alt" aria-labelledby="price-h"><div class="wrap">
   <p class="kicker">Pricing</p>
   <h2 id="price-h">Pays for itself with one recovered job.</h2>
-  <p class="intro">We're opening 20 founding spots at half the standard rate while we prove the system across trades.</p>
+  <p class="intro">We're opening 20 founding spots at half the standard rate while we prove the system with founding shops.</p>
   <div class="price">
     <div class="plan"><span class="badge">Founding member</span>
       <div class="amt">$297<span> /month</span></div>
@@ -266,7 +266,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
         <li>{{ otick|safe }}Weekly report: leads captured, jobs booked, revenue recovered</li>
       </ul>
       <a class="btn btn-p" href="#start" data-cta="pricing">Claim a founding spot</a>
-      <p class="fine">Compare: one missed roof, AC install or remodel is worth more than a year of this system.</p>
+      <p class="fine">Compare: one missed AC install or water-heater replacement is worth more than a year of this system.</p>
       <p class="fine" style="margin-top:4px"><b>Backed by the 60-day book-a-job-or-refund guarantee.</b></p>
     </div>
     <div class="guar">
@@ -320,8 +320,8 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
       <p class="help">Two quick questions to start. We'll send your plan to this email.</p>
       <div class="f"><label for="trade">Your trade</label>
         <select id="trade" name="trade" required aria-describedby="trade-e">
-          <option value="">Choose one…</option>{% for o in trade_options %}<option>{{ o }}</option>{% endfor %}
-        </select><p class="err" id="trade-e">Please choose your trade.</p></div>
+          <option value="">Choose one…</option><option>Plumbing</option><option>HVAC</option><option>Plumbing &amp; HVAC both</option><option>Other</option>
+            </select><p class="err" id="trade-e">Please choose your trade.</p></div>
       <div class="f"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="160" aria-describedby="email-e" placeholder="you@yourbusiness.com"><p class="err" id="email-e">Please enter a valid email address.</p></div>
       <p class="notice">By continuing, you agree we may email, call, or text you about your request. Message and data rates may apply for texts; reply STOP to opt out anytime. See our <a href="/privacy.html" target="_blank">privacy policy</a>.</p>
     </fieldset>
@@ -391,7 +391,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
 </main>
 
 <div class="mobilecta" id="mcta"><a class="btn btn-p" href="#start" data-cta="sticky">Get my free plan</a></div>
-<footer class="ft"><div class="wrap trades-ft"><b style="color:#fff">Built for every trade</b><nav aria-label="Trades">{% for t in trades|sort(attribute='chip') %}<a href="/{{ t.slug }}.html">{{ t.chip }}</a>{% endfor %}</nav></div><div class="wrap">
+<footer class="ft"><div class="wrap trades-ft"><b style="color:#fff">Built for plumbing &amp; HVAC</b><nav aria-label="Trades"><a href="/plumbing.html">Plumbing</a><a href="/hvac.html">HVAC</a></nav></div><div class="wrap">
   <div><b style="color:#fff">Trade Toolsmith</b><br>Lead response systems for trade and home-service businesses.</div>
   <nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="#start">Contact</a></nav>
   <div>© <span id="yr">2026</span> Trade Toolsmith</div>
