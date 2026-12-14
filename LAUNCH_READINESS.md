@@ -50,7 +50,48 @@ Stabilization mode effective 2026-12-14. Production commit at baseline: `c9f014e
 1. 13/14 scenario fails are single-turn test-design artifacts; qualification machinery proven by mem-full-journey pass.
 2. REAL DEFECT CANDIDATE (Gate 3): "AC stopped cooling, need somebody today" not urgency-flagged.
 
-## Gate 2: Missed-call text-back — NOT STARTED
+## Gate 2: Missed-call text-back — BLOCKED
+
+**GATE 2: MISSED-CALL RECOVERY**
+- Status: **BLOCKED** — Twilio is intermittently rejecting outbound SMS at the account level (errors 90010 "account not active" and 30002 "account suspended") while the REST API reports the account `active` with a positive balance. Matrix paused 2026-12-14 ~17:45 UTC.
+- Tests executed: 8 of 15 live runs (real Twilio calls/SMS, no simulated responses counted).
+- Tests passed: 5 — missed-call text-back delivered 2/5 clean runs, repeat-caller recovery 2/2, duplicate voice webhook 1/2 (rapid-redial suppression also observed once).
+- Tests failed: 2 — both caused by Twilio account-level rejection, not application logic (normal run #3: 90010; two-way SMS: 30002).
+- Not yet run: normal missed-call x3, after-hours x2, answered-call suppression x2, duplicate SMS webhook x1, SMS opt-out x1.
+- Defects discovered: 3 application defects + 1 test-setup error (below).
+- Defects repaired: 3, committed to `master` with regression tests (gap QA 29/29). **NOT DEPLOYED — awaiting authorization.**
+- Live Twilio evidence: table below; raw JSONL in `tools/live-fire/gate2-evidence.jsonl`.
+- Remaining blockers: (1) Twilio account-level rejections must be cleared (support ticket / account notice); (2) deploy authorization for D2-1..D2-3; (3) remaining 7 live runs; (4) answered-call suppression needs a real conditional-forwarding line (see note).
+- Next recommended action: resolve the Twilio hold, deploy the 3 fixes, then rerun the full 15-run matrix from Jacob's handset. Do not start Gate 3.
+
+### Live run log (2026-12-14, demo line +13185158267)
+| # | Test | Call SID | Message SID | Classification | Trigger → submit | Delivery | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | Normal missed call (test number +18556795203) | CAc38411d93ab10f97596657159a497f1a | SM6ce4baae1df67acd1dafb947cd29e24e | missed → opener | ~3 s | delivered | PASS |
+| 2 | Duplicate voice webhook replay | CA28b560041d0de81ab5166c939f658b6f (replayed) | none | duplicate → `<Hangup/>` | n/a | no new SMS | PASS |
+| 3 | Normal missed call (Jacob +13373290173) | CAe45b72bef11a45f01810f3f12aeb8830 | SM56bee774c03ae980fb92441ebab7e86b | missed → opener | ~1 s | **failed 90010** | FAIL (Twilio) — owner FAILED alert delivered |
+| 4 | Repeat caller, thread quiet >5 min (+13379182074) | CA8b854c0… (17:36:55) | SMddf788ad972c40f6e9041d5c1a3f932c | missed → opener | ~2 s | delivered | PASS |
+| 5 | Redial within 5 min (+13379182074) | CAb317b55… (17:38:32) | none | suppressed (opener 97 s earlier) | n/a | no duplicate | PASS |
+| 6 | Repeat caller, thread quiet >5 min (+13373290173) | CA7fd7a02… (17:40:57) | SM27295e6… | missed → opener | ~2 s | delivered | PASS |
+| 7 | Two-way SMS: inbound "Hot water heater out" | n/a | in SM4e68cdcf74324af1f20242bbf260a450 / out SM31f62ec65acadb2c6cfed83110da3844 | inbound reached AI; AI replied in 2 s ("Sorry about the no hot water! Is the heater leaking anywhere, or is it just not heating? …") | 2 s | **failed 30002** | FAIL (Twilio) |
+| 8 | Closed-thread call (defect repro) | CAfa4d6ecb64ea0b45cda71bba3fa8a344 | SM4bb849ac02ee1373eb37a7cabdd6a363 | closed thread still texted | ~4 s | delivered | FAIL → defect D2-1 |
+
+Excluded as contaminated: RP1 (CA43953c9f70116615cd2b67628043b1e6 / SM40f1df6aec2ac3951b5030f221b4e1be) — sent during the AI-to-AI loop window, cannot be attributed to the opener path.
+
+Response time: every submitted opener was 1-4 s from call classification to Twilio submission (target 30 s, max 60 s) — PASS on all measured runs.
+
+Reliability checks so far: correct recipient ✓, correct business identity ✓ (demo greeting/opener), no duplicates within 5 min ✓, inbound SMS reaches AI ✓, AI reply correct ✓, state persists ✓, failures logged + owner alerted ✓. Not yet verified live: opt-out, after-hours, answered-call suppression, duplicate SMS webhook, cross-business isolation.
+
+### Defects (Gate 2)
+- **D2-1 Closed/opted-out thread re-texted on a voice call** — reproduced live (run 8). Root cause: closed-status check existed only in `twilio-sms.js`. Fix `f5f60c4`: background opener and voice-message action stay silent on closed threads and email the owner. Tests G-closed-1..3.
+- **D2-2 Failed text-back blocks the retry** — reproduced live (run 3: failed opener stored as a normal outbound, starting the 5-min suppression window). Fix `aca4565`: failed openers stored with `failed: true` and ignored by both quiet-window checks. Tests G-failed-1..4.
+- **D2-3 Undefined `from` in voice-message AI-error owner alert** — found by code inspection on the same path; would throw instead of alerting the owner. Fix `f5f60c4` (uses `caller`).
+- **Test-setup error (not a product defect):** old test number +18556795203 is still mapped to the demo client, so using it as a "customer" created an AI-to-AI loop (~12 messages, 17:28 UTC). Contained by closing both threads. Number unmapping is a routing change — not done without authorization.
+
+### Notes / not fixed (out of minimal scope, logged for decision)
+- `sms-status.js` does not alert on 30002/90010; these account-level failures were found only by direct Twilio inspection.
+- Answered-call suppression: the app has no answered/missed classification — every call that reaches the Twilio number is treated as missed. Suppression depends on the business's carrier conditional forwarding (forward on no-answer/busy). Live verification requires a real forwarded business line; not testable on the demo number.
+- Twilio console health score 63 (Fair); toll-free verifications HHdd8d7f… and HH0c55b3… still IN_REVIEW; A2P brand + campaign approved/verified.
 
 ## Gate 3: AI and lead dashboard — NOT STARTED
 
@@ -60,8 +101,10 @@ Stabilization mode effective 2026-12-14. Production commit at baseline: `c9f014e
 
 ## Outstanding blockers
 
-_(none documented yet)_
+1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Needs Twilio support / account notice review.
+2. **Gate 2 fixes `f5f60c4` + `aca4565` not deployed** — awaiting Jacob's authorization.
+3. FOUNDING_PAYMENT_LINK unset — required before first customer payment step (payment processing DEFERRED).
 
 ## Final launch decision
 
-**Gate 1: PASS. Gates 2-5 not started. NO LAUNCH DECISION.**
+**Gate 1: PASS. Gate 2: BLOCKED (Twilio account). Gates 3-5 not started. NO LAUNCH DECISION.**
