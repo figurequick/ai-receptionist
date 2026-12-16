@@ -1,7 +1,7 @@
 const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
-const { boardUrl } = require('../lib/links');
+const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
@@ -15,6 +15,13 @@ function rawBody(event) {
 
 function workerUrl(event) {
   return `${workerBaseUrl(event)}/.netlify/functions/voice-texter-background`;
+}
+
+function normalizeCallbackNumber(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+  return '';
 }
 
 exports.handler = async (event) => {
@@ -53,15 +60,17 @@ exports.handler = async (event) => {
   const name = String(fields.caller_name || '').trim();
   const job = String(fields.job_description || '').trim();
   const address = String(fields.service_address || '').trim();
+  const spokenE164 = normalizeCallbackNumber(fields.callback_number);
+  const leadPhone = isTextableNumber(caller) ? caller : (spokenE164 || `hidden-${callId}`);
   const callbackTime = String(fields.callback_time || '').trim();
   const rawUrgency = String(fields.urgency || '').toLowerCase();
   const urgency = ['emergency', 'urgent', 'routine'].includes(rawUrgency) ? rawUrgency : 'routine';
   const summary = String(analysis.call_summary || job || '').trim();
   let convo;
   try {
-    convo = await getConvo(client.id, caller) || {
+    convo = await getConvo(client.id, leadPhone) || {
       client_id: client.id,
-      customer_phone: caller,
+      customer_phone: leadPhone,
       channel: 'sms',
       status: 'active',
       messages: [],
@@ -92,21 +101,25 @@ exports.handler = async (event) => {
   }
 
   try {
-    await saveConvo(client.id, caller, convo);
+    await saveConvo(client.id, leadPhone, convo);
   } catch (error) {
     try { await deleteKey(seenKey); } catch (deleteError) {}
     return response(500, 'save failed');
   }
 
   if (fields.is_spam !== true) {
-    const label = `New lead from AI call: ${name || 'Caller'} — ${job || 'service request'} — ${address || 'not provided'} — ${urgency}. Call back: ${caller}.`;
-    const alertBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardUrl(client)}`;
+    const callbackLabel = isTextableNumber(caller)
+      ? caller
+      : (spokenE164 || 'number not given (caller ID hidden)');
+    const label = `New lead from AI call: ${name || 'Caller'} — ${job || 'service request'} — ${address || 'not provided'} — ${urgency}. Call back: ${callbackLabel}.`;
+    const alertBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`;
+    const emailBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client)}`;
     if (client.owner_phone) {
       try {
         await sendOwnerAlert(
           Object.assign({}, client, { twilio_number: toNumber }),
           alertBody,
-          { kind: 'ai-call', customer_phone: caller }
+          { kind: 'ai-call', customer_phone: leadPhone }
         );
       } catch (error) { console.error('AI call owner alert failed', error); }
     }
@@ -114,8 +127,8 @@ exports.handler = async (event) => {
       try {
         await send({
           to: client.owner_email,
-          subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || caller}`,
-          text: alertBody
+          subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
+          text: emailBody
         });
       } catch (error) { console.error('AI call email failed', error); }
     }

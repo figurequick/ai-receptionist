@@ -5,7 +5,7 @@ const { sendOwnerAlert, alertInterrupted } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
-const { ackUrl, boardUrl } = require('../lib/links');
+const { ackUrl, boardShortUrl } = require('../lib/links');
 
 // Twilio converts ANY non-empty non-TwiML webhook response body into an outbound SMS
 // to the sender — internal sentinel strings like 'closed-silent' were literally being
@@ -193,7 +193,7 @@ exports.handler = async (event) => {
       const line1 = `${urg} — ${convo.name || from}`;
       const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
       const line3 = (convo.summary || '').slice(0, 120);
-      await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardUrl(client)}`, { kind: brain.handoff ? 'handoff' : 'qualified-lead', customer_phone: from });
+      await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`, { kind: brain.handoff ? 'handoff' : 'qualified-lead', customer_phone: from });
       ownerAlertSent = true;
     } catch (e) { console.error('owner sms alert failed', e); }
   }

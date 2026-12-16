@@ -2,6 +2,10 @@
 [build]
   publish = "site"
 
+[[redirects]]
+  from = "/b/*"
+  to = "/.netlify/functions/board-link?slug=:splat"
+  status = 200
 
 # Scheduled functions — declared here because CLI-deployed functions in streaming
 # mode do not execute on schedule; classic handlers + toml declarations are the

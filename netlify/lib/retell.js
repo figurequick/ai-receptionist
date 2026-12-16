@@ -8,6 +8,7 @@ async function registerPhoneCall({
   toNumber,
   callSid,
   textOk = true,
+  hasCallerId = true,
   env = process.env,
   fetchImpl = globalThis.fetch,
   timeoutMs = REGISTER_TIMEOUT_MS,
@@ -15,6 +16,9 @@ async function registerPhoneCall({
 }) {
   if (!env.RETELL_API_KEY || !env.RETELL_AGENT_ID || !fetchImpl || !AbortControllerImpl) return null;
   const businessName = client.business_name;
+  const phoneStep = hasCallerId
+    ? "You already have the caller's phone number from caller ID, so never ask for it."
+    : 'CALLBACK NUMBER: this caller\'s number is hidden. Right after getting their name, ask: "What\'s the best phone number to reach you?" Read the number back digit by digit and confirm it.';
   const textStep = textOk
     ? `TEXT CONSENT: once the details are collected, ask this question word for word, in a single turn. Never shorten, paraphrase or summarize it, and never replace it with a shorter question such as "Can I text you?". If the caller interrupts before you finish, read the whole question again from the start. The question: "Can ${businessName} text you a confirmation and updates about this request? Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out anytime. Our terms and privacy policy are linked in the text. Is it okay to text you, yes or no?" Only a clear yes counts. On yes say: "You're all set. You'll get a text from ${businessName} shortly." On no or anything unclear say: "No problem, the team will call you back." Never ask twice.`
     : 'TEXTING: this caller cannot receive texts. Do not ask about texting, do not offer a text, and never say a text is coming. Go straight to the close.';
@@ -39,7 +43,8 @@ async function registerPhoneCall({
           trade: client.trade || 'home service',
           city: client.city || '',
           text_ok: textOk ? 'yes' : 'no',
-          text_step: textStep
+          text_step: textStep,
+          phone_step: phoneStep
         }
       }),
       signal: controller.signal

@@ -6,6 +6,7 @@ const twilio = require('../../netlify/lib/twilio');
 const alerts = require('../../netlify/lib/alerts');
 const mail = require('../../netlify/lib/mail');
 const links = require('../../netlify/lib/links');
+const brain = require('../../netlify/lib/brain');
 const { verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
 const { workerBaseUrl } = require('../../netlify/lib/worker-url');
 const retellConfig = require('../../retell/llm_config.json');
@@ -13,14 +14,16 @@ const agentConfig = require('../../retell/agent_config.json');
 
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
-  'URL', 'DEPLOY_URL', 'INTERNAL_WEBHOOK_SECRET'
+  'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
 const originals = {
   getClientByNumber: store.getClientByNumber,
+  listClients: store.listClients,
   getConvo: store.getConvo,
   saveConvo: store.saveConvo,
+  saveLead: store.saveLead,
   getJson: store.getJson,
   putJson: store.putJson,
   putJsonIfNew: store.putJsonIfNew,
@@ -30,6 +33,7 @@ const originals = {
   sendOwnerAlert: alerts.sendOwnerAlert,
   mailSend: mail.send,
   mailEnabled: mail.enabled,
+  think: brain.think,
   boardUrl: links.boardUrl
 };
 
@@ -43,6 +47,7 @@ const state = {
   lookups: [],
   ownerAlerts: [],
   emails: [],
+  leads: [],
   sms: [],
   workerCalls: [],
   workerSawConsent: false,
@@ -95,6 +100,7 @@ function resetState(client = clientBase()) {
   state.lookups.length = 0;
   state.ownerAlerts.length = 0;
   state.emails.length = 0;
+  state.leads.length = 0;
   state.sms.length = 0;
   state.workerCalls.length = 0;
   state.workerSawConsent = false;
@@ -106,11 +112,16 @@ store.getClientByNumber = async number => {
   state.lookups.push(number);
   return number === state.client.twilio_number ? clone(state.client) : null;
 };
+store.listClients = async () => [clone(state.client)];
 store.getConvo = async (clientId, phone) => clone(state.convos.get(convoKey(clientId, phone)) || null);
 store.saveConvo = async (clientId, phone, convo) => {
   state.saves++;
   state.convos.set(convoKey(clientId, phone), clone(convo));
   return convo;
+};
+store.saveLead = async (clientId, phone, lead) => {
+  state.leads.push({ clientId, phone, lead: clone(lead) });
+  return lead;
 };
 store.getJson = async (key, fallback) => state.kv.has(key) ? clone(state.kv.get(key)) : fallback;
 store.putJson = async (key, value) => { state.kv.set(key, clone(value)); };
@@ -315,6 +326,7 @@ async function main() {
   process.env.RETELL_AGENT_ID = 'agent-test-id';
   process.env.URL = 'https://preview.example/';
   process.env.DEPLOY_URL = 'https://draft.example/';
+  delete process.env.SITE_URL;
   process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
 
   await test('T-WORKER-URL-FALLBACKS', 'worker base uses forwarded host, host, DEPLOY_URL, then production fallback', () => {
@@ -380,6 +392,57 @@ async function main() {
     return result.statusCode === 200 && result.body === expectedFallback;
   });
 
+  await test('T-TWILIO-SMS-BOARD-SHORT', 'qualified-lead owner SMS uses the short board link', async () => {
+    resetState();
+    const oldThink = brain.think;
+    brain.think = async () => ({
+      reply: 'Thanks, the team will call you back.',
+      name: 'Dana Price',
+      service: 'Water heater repair',
+      urgency: 'routine',
+      address: '300 Oak Street',
+      summary: 'Water heater needs repair.',
+      qualified: true,
+      handoff: false,
+      status: 'active'
+    });
+    try {
+      const result = await fresh('../../netlify/functions/twilio-sms.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: '+13185550123',
+          To: state.client.twilio_number,
+          Body: 'My water heater needs repair.',
+          MessageSid: 'SM_BOARD_SHORT',
+          NumMedia: '0'
+        }).toString()
+      });
+      const ownerSms = state.ownerAlerts[0] && state.ownerAlerts[0].body;
+      return result.statusCode === 200 &&
+        ownerSms.includes('Update your board: tradetoolsmith.com/b/') &&
+        !ownerSms.includes('board.html');
+    } finally {
+      brain.think = oldThink;
+    }
+  });
+
+  await test('T-ALERTS-EMAIL-BOARD', 'owner alert emails use the full short board URL', async () => {
+    resetState();
+    state.mailEnabled = true;
+    state.client.owner_phone = '';
+    const alertModule = fresh('../../netlify/lib/alerts.js');
+    try {
+      await alertModule.alertInterrupted(state.client, state.client.twilio_number, '+13185550123', 'Need a callback', 'CA_ALERT_EMAIL');
+    } finally {
+      alertModule.sendOwnerAlert = alerts.sendOwnerAlert;
+    }
+    const email = state.emails[0];
+    return !!email &&
+      email.text.endsWith(links.boardShortUrl(state.client)) &&
+      email.text.includes('https://tradetoolsmith.com/b/') &&
+      !email.text.includes('board.html');
+  });
+
   let registrationRequest;
   await test('T-RETELL-SUCCESS', 'AI registration uses required body and returns the Retell SIP Dial', async () => {
     const client = Object.assign(clientBase(), { ai_receptionist: true, trade: '', city: '' });
@@ -393,6 +456,7 @@ async function main() {
     });
     const requestBody = JSON.parse(registrationRequest.options.body);
     const textStep = requestBody.retell_llm_dynamic_variables.text_step;
+    const phoneStep = requestBody.retell_llm_dynamic_variables.phone_step;
     return registrationRequest.url === 'https://api.retellai.com/v2/register-phone-call' &&
       REGISTER_TIMEOUT_MS === 2500 &&
       registrationRequest.options.headers.Authorization === 'Bearer retell-test-key' &&
@@ -406,6 +470,7 @@ async function main() {
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
       requestBody.retell_llm_dynamic_variables.city === '' &&
       requestBody.retell_llm_dynamic_variables.text_ok === 'yes' &&
+      phoneStep === "You already have the caller's phone number from caller ID, so never ask for it." &&
       textStep.includes('word for word') &&
       textStep.includes('Can QA Remediation Plumbing text you a confirmation and updates about this request? Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out anytime. Our terms and privacy policy are linked in the text. Is it okay to text you, yes or no?') &&
       result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
@@ -437,7 +502,8 @@ async function main() {
     return result.statusCode === 200 &&
       dynamicVariables.text_ok === 'no' &&
       dynamicVariables.text_step.includes('cannot receive texts') &&
-      !dynamicVariables.text_step.includes('text you a confirmation');
+      !dynamicVariables.text_step.includes('text you a confirmation') &&
+      dynamicVariables.phone_step === "You already have the caller's phone number from caller ID, so never ask for it.";
   });
 
   await test('T-RETELL-HIDDEN-CALLER-TEXT-OK', 'AI registration suppresses text consent for an invalid caller ID', async () => {
@@ -456,7 +522,28 @@ async function main() {
     return result.statusCode === 200 &&
       dynamicVariables.text_ok === 'no' &&
       dynamicVariables.text_step.includes('cannot receive texts') &&
-      !dynamicVariables.text_step.includes('text you a confirmation');
+      !dynamicVariables.text_step.includes('text you a confirmation') &&
+      dynamicVariables.phone_step === 'CALLBACK NUMBER: this caller\'s number is hidden. Right after getting their name, ask: "What\'s the best phone number to reach you?" Read the number back digit by digit and confirm it.';
+  });
+
+  await test('T-RETELL-ANONYMOUS-CALLER', 'AI registration asks for a callback number when caller ID is Anonymous', async () => {
+    let requestBody;
+    const client = Object.assign(clientBase(), { ai_receptionist: true });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_ANONYMOUS',
+      caller: 'Anonymous',
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_anonymous' }) };
+      }
+    });
+    const dynamicVariables = requestBody.retell_llm_dynamic_variables;
+    return result.statusCode === 200 &&
+      requestBody.from_number === 'Anonymous' &&
+      dynamicVariables.text_ok === 'no' &&
+      dynamicVariables.phone_step.includes('CALLBACK NUMBER:') &&
+      dynamicVariables.phone_step.includes('What\'s the best phone number to reach you?');
   });
 
   await test('T-RETELL-GATES', 'AI registration requires the exact flag and both credentials', async () => {
@@ -678,6 +765,7 @@ async function main() {
     const transfer = fresh('../../netlify/functions/retell-transfer.js');
     const transferTool = (retellConfig.general_tools || []).find(tool => tool.name === 'transfer_to_owner');
     const textConsent = (agentConfig.post_call_analysis_data || []).find(field => field.name === 'text_consent');
+    const callbackNumber = (agentConfig.post_call_analysis_data || []).find(field => field.name === 'callback_number');
     return transfer.transferDelayMs === 6500 &&
       !!transferTool &&
       transferTool.timeout_ms === 15000 &&
@@ -685,8 +773,14 @@ async function main() {
       !retellConfig.general_prompt.includes('911') &&
       retellConfig.general_prompt.includes('{{text_step}}') &&
       !retellConfig.general_prompt.includes('TEXT CONSENT:') &&
+      retellConfig.general_prompt.includes('{{phone_step}}') &&
+      retellConfig.general_prompt.includes('Close by confirming the callback time') &&
+      !retellConfig.general_prompt.includes('Close with:') &&
       !!textConsent &&
-      textConsent.description.includes('word for word');
+      textConsent.description.includes('word for word') &&
+      !!callbackNumber &&
+      callbackNumber.type === 'string' &&
+      callbackNumber.description === 'The phone number the caller gave for a callback, only if the assistant asked for one because caller ID was hidden. Digits only. Empty if none was given.';
   });
 
   await test('T-RETELL-TRANSFER-DELAY', 'transfer waits before calling Twilio and then returns transferring', async () => {
@@ -817,6 +911,8 @@ async function main() {
       const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
       const consent = convo && convo.sms_consent;
       const alertBody = state.ownerAlerts[0] && state.ownerAlerts[0].body;
+      const shortBoardUrl = links.boardShortUrl(state.client).replace(/^https:\/\//, '');
+      const fullBoardUrl = links.boardShortUrl(state.client);
       const form = new URLSearchParams(workerBody);
       return result.statusCode === 200 && state.saves === 1 &&
         convo.name === 'Alex Smith' && convo.service === 'Burst pipe repair' &&
@@ -829,8 +925,9 @@ async function main() {
         consent.retell_call_id === 'retell-call-consent' &&
         consent.number === state.client.twilio_number &&
         consent.script_version === 'ai-2026-12-16' &&
-        alertBody === 'New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: https://board.example/qa-board-token' &&
-        state.emails.length === 1 && state.emails[0].text === alertBody &&
+        alertBody === `New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: ${shortBoardUrl}` &&
+        state.emails.length === 1 &&
+        state.emails[0].text === `New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: ${fullBoardUrl}` &&
         workerUrl === 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-texter-background' &&
         form.get('secret') === 'qa-internal-secret' &&
         form.get('callSid') === 'CA_RETELL_CONSENT' &&
@@ -855,17 +952,74 @@ async function main() {
       const result = await runWebhook(callPayload({
         callId: 'retell-call-hidden-caller',
         caller,
-        fields: { text_consent: true }
+        fields: { callback_number: '318 555 0123', text_consent: true }
       }));
-      const convo = state.convos.get(convoKey(state.client.id, caller));
+      const leadPhone = '+13185550123';
+      const convo = state.convos.get(convoKey(state.client.id, leadPhone));
       const alertBody = state.ownerAlerts[0] && state.ownerAlerts[0].body;
+      const shortBoardUrl = links.boardShortUrl(state.client).replace(/^https:\/\//, '');
+      const fullBoardUrl = links.boardShortUrl(state.client);
       return result.statusCode === 200 && state.saves === 1 &&
+        convo && convo.customer_phone === leadPhone &&
         convo && convo.name === 'Alex Smith' && convo.service === 'Burst pipe repair' &&
-        state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.customer_phone === caller &&
-        state.emails.length === 1 && state.emails[0].text === alertBody &&
+        state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.customer_phone === leadPhone &&
+        alertBody.includes('Call back: +13185550123.') &&
+        alertBody.endsWith(`Board: ${shortBoardUrl}`) &&
+        state.emails.length === 1 &&
+        state.emails[0].text.endsWith(`Board: ${fullBoardUrl}`) &&
         fetchCalls === 0 && state.workerCalls.length === 0;
     } finally {
       global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-WEBHOOK-HIDDEN-CALLER-NO-CALLBACK', 'hidden caller without a spoken number is saved under a stable hidden key and identified in alerts', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const caller = '+266696687';
+    const callId = 'retell-call-hidden-no-number';
+    const result = await runWebhook(callPayload({
+      callId,
+      caller,
+      fields: { caller_name: '', callback_number: '', text_consent: true }
+    }));
+    const leadPhone = `hidden-${callId}`;
+    const convo = state.convos.get(convoKey(state.client.id, leadPhone));
+    const alertBody = state.ownerAlerts[0] && state.ownerAlerts[0].body;
+    return result.statusCode === 200 &&
+      convo && convo.customer_phone === leadPhone &&
+      state.ownerAlerts[0].meta.customer_phone === leadPhone &&
+      alertBody.includes('Call back: number not given (caller ID hidden).') &&
+      state.emails[0].subject.endsWith(leadPhone) &&
+      state.workerCalls.length === 0;
+  });
+
+  await test('T-BOARD-SLUG-AND-REDIRECT', 'board slug is deterministic and redirects to the full board URL with no-store', async () => {
+    const demo = Object.assign(clientBase(), {
+      id: 'demo-ridgeline',
+      business_name: 'Acadiana Plumbing & HVAC',
+      board_token: 'demo-board-token'
+    });
+    const slug = links.boardSlug(demo);
+    resetState(demo);
+    const originalBoardUrl = links.boardUrl;
+    links.boardUrl = originals.boardUrl;
+    try {
+      const boardLink = fresh('../../netlify/functions/board-link.js');
+      const found = await boardLink.handler({ queryStringParameters: { slug } });
+      const missing = await boardLink.handler({ queryStringParameters: { slug: `wrong-${slug}` } });
+      const expectedUrl = originals.boardUrl(demo);
+      return /^acadiana-[a-z0-9]{6}$/.test(slug) &&
+        slug === links.boardSlug(Object.assign({}, demo)) &&
+        links.boardShortUrl(demo) === `https://tradetoolsmith.com/b/${slug}` &&
+        found.statusCode === 302 &&
+        found.headers.Location === expectedUrl &&
+        found.headers['Cache-Control'] === 'no-store' &&
+        missing.statusCode === 404 &&
+        missing.headers['Cache-Control'] === 'no-store' &&
+        missing.body === 'Link not found';
+    } finally {
+      links.boardUrl = originalBoardUrl;
     }
   });
 
@@ -919,7 +1073,7 @@ async function main() {
     return result.statusCode === 200 &&
       convo.summary === 'Gas leak' &&
       state.ownerAlerts[0].body.startsWith('EMERGENCY: New lead from AI call: Jamie Doe — Gas leak — 44 Pine St — emergency.') &&
-      state.ownerAlerts[0].body.includes('Board: https://board.example/qa-board-token');
+      state.ownerAlerts[0].body.includes(`Board: ${links.boardShortUrl(state.client).replace(/^https:\/\//, '')}`);
   });
 
   await test('T-VOICE-ACTION-REQUEST-ORIGIN', 'press-2 worker invocation uses the request origin and saves consent first', async () => {
@@ -1011,8 +1165,10 @@ main().catch(error => {
     else process.env[key] = originalEnv[key];
   }
   store.getClientByNumber = originals.getClientByNumber;
+  store.listClients = originals.listClients;
   store.getConvo = originals.getConvo;
   store.saveConvo = originals.saveConvo;
+  store.saveLead = originals.saveLead;
   store.getJson = originals.getJson;
   store.putJson = originals.putJson;
   store.putJsonIfNew = originals.putJsonIfNew;
@@ -1022,10 +1178,13 @@ main().catch(error => {
   alerts.sendOwnerAlert = originals.sendOwnerAlert;
   mail.send = originals.mailSend;
   mail.enabled = originals.mailEnabled;
+  brain.think = originals.think;
   links.boardUrl = originals.boardUrl;
   for (const relative of [
     '../../netlify/functions/twilio-voice.js',
+    '../../netlify/functions/twilio-sms.js',
     '../../netlify/functions/voice-ai-bridge.js',
+    '../../netlify/functions/board-link.js',
     '../../netlify/functions/retell-webhook.js',
     '../../netlify/functions/retell-transfer.js',
     '../../netlify/functions/voice-texter-background.js'

@@ -42,6 +42,11 @@
       "description": "Best time to call the caller back, or empty."
     },
     {
+      "type": "string",
+      "name": "callback_number",
+      "description": "The phone number the caller gave for a callback, only if the assistant asked for one because caller ID was hidden. Digits only. Empty if none was given."
+    },
+    {
       "type": "boolean",
       "name": "text_consent",
       "description": "True ONLY if the assistant read the full text-consent question word for word (including message frequency, message and data rates, HELP, STOP, and the terms mention) and the caller clearly answered yes. False for no, unclear, maybe, a shortened or paraphrased question, or if the question was not asked."
