@@ -4,6 +4,7 @@ const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
+const { isTextableNumber } = require('../lib/twilio');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -120,7 +121,7 @@ exports.handler = async (event) => {
     }
   }
 
-  if (textConsent) {
+  if (textConsent && isTextableNumber(caller)) {
     try {
       await fetch(workerUrl(event), {
         method: 'POST',

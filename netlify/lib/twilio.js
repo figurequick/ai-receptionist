@@ -1,5 +1,6 @@
 // Minimal Twilio REST helper (no SDK dependency).
 const enabled = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+const isTextableNumber = number => /^\+1\d{10}$/.test(String(number || ''));
 const OPT_OUT_LINE = 'Reply STOP to opt out.';
 function withOptOut(convo, body, client) {
   const priorOut = ((convo && convo.messages) || []).some(m => m.direction === 'out' && !m.failed);
@@ -85,4 +86,4 @@ function validSignature(event) {
   return false;
 }
 
-module.exports = { enabled, sendSms, twiml, xmlEscape, validSignature, withOptOut, missedCallSmsEnabled };
+module.exports = { enabled, isTextableNumber, sendSms, twiml, xmlEscape, validSignature, withOptOut, missedCallSmsEnabled };

@@ -1,6 +1,6 @@
 // Twilio voice webhook: fires when a missed call is forwarded to the system's number.
 // Plays a brief natural greeting and offers explicit keypad consent for a text.
-const { twiml, xmlEscape, validSignature, missedCallSmsEnabled } = require('../lib/twilio');
+const { twiml, xmlEscape, validSignature, missedCallSmsEnabled, isTextableNumber } = require('../lib/twilio');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { registerPhoneCall } = require('../lib/retell');
 const { sendOwnerAlert } = require('../lib/alerts');
@@ -11,6 +11,7 @@ exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const caller = params.get('From') || '';
+  const callerTextable = isTextableNumber(caller);
   const toNumber = params.get('To') || params.get('Called') || '';
   const callSid = params.get('CallSid') || '';
 
@@ -68,7 +69,7 @@ exports.handler = async (event) => {
 
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
-    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: convo.status !== 'closed' }); }
+    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: convo.status !== 'closed' && callerTextable }); }
     catch (error) { console.error('Retell call registration failed', error && error.message); }
     if (retellCallId) {
       const bridgeUrl = step => `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;

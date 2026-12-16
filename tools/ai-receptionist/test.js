@@ -149,13 +149,13 @@ function voiceEvent(callSid = 'CA_AI_QA', from = '+13185550123', to = state.clie
   };
 }
 
-async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', fetchImpl, existingConvo } = {}) {
+async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', caller = '+13185550123', fetchImpl, existingConvo } = {}) {
   resetState(client);
-  if (existingConvo) state.convos.set(convoKey(client.id, '+13185550123'), clone(existingConvo));
+  if (existingConvo) state.convos.set(convoKey(client.id, caller), clone(existingConvo));
   const oldFetch = global.fetch;
   global.fetch = fetchImpl || (async () => { throw new Error('unexpected network request'); });
   try {
-    return await fresh('../../netlify/functions/twilio-voice.js').handler(voiceEvent(callSid));
+    return await fresh('../../netlify/functions/twilio-voice.js').handler(voiceEvent(callSid, caller));
   } finally {
     global.fetch = oldFetch;
   }
@@ -427,6 +427,22 @@ async function main() {
       fetchImpl: async (_url, options) => {
         requestBody = JSON.parse(options.body);
         return { ok: true, json: async () => ({ call_id: 'call_qa_closed' }) };
+      }
+    });
+    return result.statusCode === 200 &&
+      requestBody.retell_llm_dynamic_variables.text_ok === 'no';
+  });
+
+  await test('T-RETELL-HIDDEN-CALLER-TEXT-OK', 'AI registration suppresses text consent for an invalid caller ID', async () => {
+    let requestBody;
+    const client = Object.assign(clientBase(), { ai_receptionist: true });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_HIDDEN_CALLER',
+      caller: '+266696687',
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_hidden' }) };
       }
     });
     return result.statusCode === 200 &&
@@ -804,6 +820,35 @@ async function main() {
         form.get('secret') === 'qa-internal-secret' &&
         form.get('callSid') === 'CA_RETELL_CONSENT' &&
         state.workerSawConsent;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-WEBHOOK-HIDDEN-CALLER-CONSENT', 'hidden caller ID saves the lead and alerts without invoking the text worker', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const caller = '+266696687';
+    let fetchCalls = 0;
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      fetchCalls++;
+      state.workerCalls.push({ url: String(url), body: options.body });
+      return { ok: true, status: 200 };
+    };
+    try {
+      const result = await runWebhook(callPayload({
+        callId: 'retell-call-hidden-caller',
+        caller,
+        fields: { text_consent: true }
+      }));
+      const convo = state.convos.get(convoKey(state.client.id, caller));
+      const alertBody = state.ownerAlerts[0] && state.ownerAlerts[0].body;
+      return result.statusCode === 200 && state.saves === 1 &&
+        convo && convo.name === 'Alex Smith' && convo.service === 'Burst pipe repair' &&
+        state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.customer_phone === caller &&
+        state.emails.length === 1 && state.emails[0].text === alertBody &&
+        fetchCalls === 0 && state.workerCalls.length === 0;
     } finally {
       global.fetch = oldFetch;
     }
