@@ -29,7 +29,7 @@
       "method": "POST",
       "speak_during_execution": false,
       "speak_after_execution": true,
-      "timeout_ms": 8000,
+      "timeout_ms": 10000,
       "parameters": {
         "type": "object",
         "properties": {}

@@ -248,6 +248,7 @@ async function runTransfer(payload, {
   signature,
   missingSignature = false,
   rawUrl = 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/retell-transfer',
+  transferDelayMs = 0,
   fetchImpl,
   client = clientBase()
 } = {}) {
@@ -263,7 +264,9 @@ async function runTransfer(payload, {
   const headers = {};
   if (!missingSignature) headers['x-retell-signature'] = signature || signRetell(raw);
   try {
-    const result = await fresh('../../netlify/functions/retell-transfer.js').handler({
+    const transfer = fresh('../../netlify/functions/retell-transfer.js');
+    transfer.transferDelayMs = transferDelayMs;
+    const result = await transfer.handler({
       body: base64 ? Buffer.from(raw).toString('base64') : raw,
       isBase64Encoded: base64,
       headers,
@@ -634,6 +637,44 @@ async function main() {
       callTwiml.includes('<Dial callerId="+13185550111" timeout="25"') &&
       callTwiml.includes('action="https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-ai-bridge?step=transfer-done&amp;to=%2B13185550111"') &&
       callTwiml.includes('method="POST">+13185550999</Dial>');
+  });
+
+  await test('T-RETELL-TRANSFER-DELAY', 'transfer waits before calling Twilio and then returns transferring', async () => {
+    resetState();
+    const payload = transferPayload();
+    const raw = JSON.stringify(payload);
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return { ok: true, status: 200 };
+    };
+    const transfer = fresh('../../netlify/functions/retell-transfer.js');
+    transfer.transferDelayMs = 60;
+    try {
+      const pending = transfer.handler({
+        body: raw,
+        headers: { 'x-retell-signature': signRetell(raw) },
+        rawUrl: 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/retell-transfer'
+      });
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const fetchWasDelayed = requests.length === 0;
+      const result = await pending;
+      return fetchWasDelayed && requests.length === 1 &&
+        JSON.parse(result.body).result === 'transferring';
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-RETELL-TRANSFER-VALIDATION-NO-DELAY', 'validation failure returns promptly without waiting for the transfer delay', async () => {
+    const startedAt = Date.now();
+    const { result, requests } = await runTransfer(transferPayload({ clientId: 'other-client' }), {
+      transferDelayMs: 5000,
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    return Date.now() - startedAt < 1000 && result.statusCode === 200 &&
+      JSON.parse(result.body).result === 'transfer_failed' && requests.length === 0;
   });
 
   await test('T-RETELL-TRANSFER-ARGS', 'transfer ignores a caller-supplied owner number and uses the configured owner_phone', async () => {

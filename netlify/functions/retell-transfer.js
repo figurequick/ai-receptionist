@@ -14,6 +14,8 @@ function rawBody(event) {
   return event.isBase64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
 }
 
+exports.transferDelayMs = 2500;
+
 exports.handler = async event => {
   const body = rawBody(event || {});
   const headers = (event && event.headers) || {};
@@ -45,6 +47,7 @@ exports.handler = async event => {
     const callTwiml = twiml(
       `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(actionUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
     );
+    await new Promise(resolve => setTimeout(resolve, exports.transferDelayMs));
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
