@@ -44,7 +44,7 @@
     {
       "type": "boolean",
       "name": "text_consent",
-      "description": "True ONLY if the assistant read the text-consent question and the caller clearly answered yes. False for no, unclear, maybe, or if the question was not asked."
+      "description": "True ONLY if the assistant read the full text-consent question word for word (including message frequency, message and data rates, HELP, STOP, and the terms mention) and the caller clearly answered yes. False for no, unclear, maybe, a shortened or paraphrased question, or if the question was not asked."
     },
     {
       "type": "boolean",

@@ -9,6 +9,7 @@ const links = require('../../netlify/lib/links');
 const { verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
 const { workerBaseUrl } = require('../../netlify/lib/worker-url');
 const retellConfig = require('../../retell/llm_config.json');
+const agentConfig = require('../../retell/agent_config.json');
 
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
@@ -391,6 +392,7 @@ async function main() {
       }
     });
     const requestBody = JSON.parse(registrationRequest.options.body);
+    const textStep = requestBody.retell_llm_dynamic_variables.text_step;
     return registrationRequest.url === 'https://api.retellai.com/v2/register-phone-call' &&
       REGISTER_TIMEOUT_MS === 2500 &&
       registrationRequest.options.headers.Authorization === 'Bearer retell-test-key' &&
@@ -404,6 +406,8 @@ async function main() {
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
       requestBody.retell_llm_dynamic_variables.city === '' &&
       requestBody.retell_llm_dynamic_variables.text_ok === 'yes' &&
+      textStep.includes('word for word') &&
+      textStep.includes('Can QA Remediation Plumbing text you a confirmation and updates about this request? Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out anytime. Our terms and privacy policy are linked in the text. Is it okay to text you, yes or no?') &&
       result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
@@ -429,8 +433,11 @@ async function main() {
         return { ok: true, json: async () => ({ call_id: 'call_qa_closed' }) };
       }
     });
+    const dynamicVariables = requestBody.retell_llm_dynamic_variables;
     return result.statusCode === 200 &&
-      requestBody.retell_llm_dynamic_variables.text_ok === 'no';
+      dynamicVariables.text_ok === 'no' &&
+      dynamicVariables.text_step.includes('cannot receive texts') &&
+      !dynamicVariables.text_step.includes('text you a confirmation');
   });
 
   await test('T-RETELL-HIDDEN-CALLER-TEXT-OK', 'AI registration suppresses text consent for an invalid caller ID', async () => {
@@ -445,8 +452,11 @@ async function main() {
         return { ok: true, json: async () => ({ call_id: 'call_qa_hidden' }) };
       }
     });
+    const dynamicVariables = requestBody.retell_llm_dynamic_variables;
     return result.statusCode === 200 &&
-      requestBody.retell_llm_dynamic_variables.text_ok === 'no';
+      dynamicVariables.text_ok === 'no' &&
+      dynamicVariables.text_step.includes('cannot receive texts') &&
+      !dynamicVariables.text_step.includes('text you a confirmation');
   });
 
   await test('T-RETELL-GATES', 'AI registration requires the exact flag and both credentials', async () => {
@@ -664,14 +674,19 @@ async function main() {
       callTwiml.includes('method="POST">+13185550999</Dial>');
   });
 
-  await test('T-RETELL-TRANSFER-DEFAULTS', 'transfer delay, tool timeout, and emergency prompt match approved values', async () => {
+  await test('T-RETELL-TRANSFER-DEFAULTS', 'transfer and consent settings match approved values', async () => {
     const transfer = fresh('../../netlify/functions/retell-transfer.js');
     const transferTool = (retellConfig.general_tools || []).find(tool => tool.name === 'transfer_to_owner');
+    const textConsent = (agentConfig.post_call_analysis_data || []).find(field => field.name === 'text_consent');
     return transfer.transferDelayMs === 6500 &&
       !!transferTool &&
       transferTool.timeout_ms === 15000 &&
       retellConfig.general_prompt.includes('turn off your main water valve') &&
-      !retellConfig.general_prompt.includes('911');
+      !retellConfig.general_prompt.includes('911') &&
+      retellConfig.general_prompt.includes('{{text_step}}') &&
+      !retellConfig.general_prompt.includes('TEXT CONSENT:') &&
+      !!textConsent &&
+      textConsent.description.includes('word for word');
   });
 
   await test('T-RETELL-TRANSFER-DELAY', 'transfer waits before calling Twilio and then returns transferring', async () => {

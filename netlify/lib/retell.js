@@ -14,6 +14,10 @@ async function registerPhoneCall({
   AbortControllerImpl = globalThis.AbortController
 }) {
   if (!env.RETELL_API_KEY || !env.RETELL_AGENT_ID || !fetchImpl || !AbortControllerImpl) return null;
+  const businessName = client.business_name;
+  const textStep = textOk
+    ? `TEXT CONSENT: once the details are collected, ask this question word for word, in a single turn. Never shorten, paraphrase or summarize it, and never replace it with a shorter question such as "Can I text you?". If the caller interrupts before you finish, read the whole question again from the start. The question: "Can ${businessName} text you a confirmation and updates about this request? Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out anytime. Our terms and privacy policy are linked in the text. Is it okay to text you, yes or no?" Only a clear yes counts. On yes say: "You're all set. You'll get a text from ${businessName} shortly." On no or anything unclear say: "No problem, the team will call you back." Never ask twice.`
+    : 'TEXTING: this caller cannot receive texts. Do not ask about texting, do not offer a text, and never say a text is coming. Go straight to the close.';
   let timeout;
   try {
     const controller = new AbortControllerImpl();
@@ -34,7 +38,8 @@ async function registerPhoneCall({
           business_name: client.business_name,
           trade: client.trade || 'home service',
           city: client.city || '',
-          text_ok: textOk ? 'yes' : 'no'
+          text_ok: textOk ? 'yes' : 'no',
+          text_step: textStep
         }
       }),
       signal: controller.signal
