@@ -1,0 +1,57 @@
+{
+  "response_engine": {
+    "type": "retell-llm",
+    "llm_id": "llm_fa2d9986d0d02a853d8a6455f532"
+  },
+  "agent_name": "Trade Toolsmith AI Receptionist (MVP)",
+  "voice_id": "cartesia-Cleo",
+  "language": "en-US",
+  "webhook_url": "https://tradetoolsmith.com/.netlify/functions/retell-webhook",
+  "webhook_events": [
+    "call_analyzed"
+  ],
+  "post_call_analysis_data": [
+    {
+      "type": "string",
+      "name": "caller_name",
+      "description": "The caller's name, or empty if not given."
+    },
+    {
+      "type": "string",
+      "name": "job_description",
+      "description": "Short description of the problem or job the caller needs done."
+    },
+    {
+      "type": "string",
+      "name": "service_address",
+      "description": "The service address as confirmed by the caller, including unit number. Empty if not given."
+    },
+    {
+      "type": "enum",
+      "name": "urgency",
+      "description": "emergency = gas, carbon monoxide, fire/smoke/sparking, active flooding or burst pipe, sewage in the home, no heat in freezing weather, no power with medical equipment. urgent = needs service today or tomorrow. routine = everything else.",
+      "choices": [
+        "emergency",
+        "urgent",
+        "routine"
+      ]
+    },
+    {
+      "type": "string",
+      "name": "callback_time",
+      "description": "Best time to call the caller back, or empty."
+    },
+    {
+      "type": "boolean",
+      "name": "text_consent",
+      "description": "True ONLY if the assistant read the text-consent question and the caller clearly answered yes. False for no, unclear, maybe, or if the question was not asked."
+    },
+    {
+      "type": "boolean",
+      "name": "is_spam",
+      "description": "True for sales calls, robocalls, wrong numbers, or calls with no real service request."
+    }
+  ],
+  "end_call_after_silence_ms": 20000,
+  "max_call_duration_ms": 600000
+}
