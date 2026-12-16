@@ -25,6 +25,15 @@ exports.handler = async (event) => {
   const query = queryParams(event);
   const step = query.get('step') || '';
   const toNumber = query.get('to') || '';
+
+  if (step === 'transfer-done') {
+    const form = new URLSearchParams(event.body || '');
+    if (form.get('DialCallStatus') === 'completed') return xmlResponse(twiml('<Hangup/>'));
+    return xmlResponse(twiml(
+      `<Say voice="Google.en-US-Neural2-F">We couldn't reach the owner. Your emergency has been marked and the owner has been alerted. If anyone is in danger, hang up and call 911.</Say><Hangup/>`
+    ));
+  }
+
   const client = await getClientByNumber(toNumber);
   if (!client) {
     return xmlResponse(twiml('<Say voice="Google.en-US-Neural2-F">Thanks for calling. Please try again in a moment.</Say><Hangup/>'));
@@ -34,8 +43,9 @@ exports.handler = async (event) => {
     if (!client.owner_phone) {
       return xmlResponse(twiml('<Say voice="Google.en-US-Neural2-F">Sorry, nobody could pick up. The team will call you back.</Say><Hangup/>'));
     }
+    const transferDoneUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'transfer-done', to: toNumber }).toString()}`;
     return xmlResponse(twiml(
-      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25">${xmlEscape(client.owner_phone)}</Dial>`
+      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(transferDoneUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
     ));
   }
 

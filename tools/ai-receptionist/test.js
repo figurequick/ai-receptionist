@@ -326,8 +326,8 @@ async function main() {
       requestBody.retell_llm_dynamic_variables.business_name === client.business_name &&
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
       requestBody.retell_llm_dynamic_variables.city === '' &&
-      result.body.includes('action="https://preview.example/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
-      result.body.includes('referUrl="https://preview.example/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
+      result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
+      result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
       result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
   });
@@ -397,7 +397,7 @@ async function main() {
     state.twilioSignatureValid = false;
     const result = await fresh('../../netlify/functions/voice-ai-bridge.js').handler({
       headers: {},
-      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B13185550111',
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=transfer-done&to=%2B13185550111',
       body: ''
     });
     return result.statusCode === 403 && state.lookups.length === 0;
@@ -411,7 +411,7 @@ async function main() {
       body: new URLSearchParams({ ReferTransferTarget: '+19990000000' }).toString()
     });
     return result.statusCode === 200 &&
-      result.body.includes('<Dial callerId="+13185550111" timeout="25">+13185550999</Dial>') &&
+      result.body.includes('<Dial callerId="+13185550111" timeout="25" action="/.netlify/functions/voice-ai-bridge?step=transfer-done&amp;to=%2B13185550111" method="POST">+13185550999</Dial>') &&
       !result.body.includes('+19990000000') &&
       state.lookups[0] === '+13185550111';
   });
@@ -442,6 +442,28 @@ async function main() {
     });
     return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
       failed.body === expectedFallback && state.ownerAlerts.length === alertCount;
+  });
+
+  await test('T-BRIDGE-TRANSFER-DONE', 'emergency transfer callback hangs up on success and reports failed owner transfers', async () => {
+    resetState();
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    const completed = await bridge.handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=transfer-done&to=%2B13185550111',
+      body: new URLSearchParams({ DialCallStatus: 'completed' }).toString()
+    });
+    const failures = [];
+    for (const status of ['no-answer', 'busy', 'failed']) {
+      failures.push(await bridge.handler({
+        headers: {},
+        rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=transfer-done&to=%2B13185550111',
+        body: new URLSearchParams({ DialCallStatus: status }).toString()
+      }));
+    }
+    const failureBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Google.en-US-Neural2-F">We couldn\'t reach the owner. Your emergency has been marked and the owner has been alerted. If anyone is in danger, hang up and call 911.</Say><Hangup/></Response>';
+    return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
+      failures.every(result => result.statusCode === 200 && result.body === failureBody) &&
+      state.lookups.length === 0 && state.saves === 0 && state.ownerAlerts.length === 0;
   });
 
   await test('T-RETELL-SIGNATURE', 'Retell signature accepts raw body and rejects bad or stale signatures', () => {

@@ -71,8 +71,7 @@ exports.handler = async (event) => {
     try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid }); }
     catch (error) { console.error('Retell call registration failed', error && error.message); }
     if (retellCallId) {
-      const base = (process.env.URL || 'https://tradetoolsmith.com').replace(/\/+$/, '');
-      const bridgeUrl = step => `${base}/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;
+      const bridgeUrl = step => `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;
       const sipUri = `sip:${retellCallId}@sip.retellai.com;transport=tcp`;
       const body = twiml(
         `<Dial action="${xmlEscape(bridgeUrl('done'))}" referUrl="${xmlEscape(bridgeUrl('refer'))}" method="POST" referMethod="POST" timeout="10">` +
