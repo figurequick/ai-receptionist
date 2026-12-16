@@ -86,13 +86,12 @@ If yes — this is the moment, do not waste it:
 > anyone come today' — go ahead, I'll wait."
 
 Then **stay silent and let the product talk.** When they react (they always react),
-deploy the closer — the personalized demo:
-> "Now here's the part that gets people. Tell it your business name and trade — go ahead,
-> text it 'my business is [Business Name]' — then text it again like you're your own customer."
+deploy the closer — the live demo:
+> "The demo always answers as Acadiana Plumbing & HVAC. Text or call (318) 515-8267 like
+> a customer — try describing a problem."
 
-*(The demo literally becomes THEIR company on the spot. Watching "Boudreaux Plumbing"
-catch a lead is a completely different feeling than watching a stranger's company do it —
-this is the moment most yeses happen.)*
+*(The demo stays configured as Acadiana Plumbing & HVAC; prospects see it from a customer's
+point of view.)*
 
 Then close — standard first:
 > "That's your business now, answering every call you can't — with your name on it.

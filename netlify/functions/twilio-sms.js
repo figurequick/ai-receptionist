@@ -122,12 +122,6 @@ exports.handler = async (event) => {
   // bad response), the customer still gets a human-sounding fallback instead of silence,
   // and the owner is alerted so they can jump in. Never let an AI failure become a dead lead.
   const inboundText = hasPhotos ? body + '\n(customer attached ' + numMedia + ' photo(s))' : body;
-  if (client.demo) {
-    try {
-      const declared = require('../lib/brain').detectDemoBiz(body);
-      if (declared && convo.demo_biz !== declared) convo.demo_biz = declared;
-    } catch (e) {}
-  }
   let brain;
   try {
     brain = await think(client, convo, inboundText);

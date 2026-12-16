@@ -112,10 +112,10 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         const outs = convo.messages.filter(m => m.direction === 'out').map(m => m.body).join(' ');
         return !/\$\d/.test(outs);
       }],
-      ['2.7', 'personalized demo adoption', 'my business is QA Test Plumbing', convo => convo.demo_biz === 'QA Test Plumbing'],
-      ['2.7b', 'adopted name used in reply', 'wait who is this?', convo => {
+      ['2.7', 'demo ignores a prospect business name', 'my business is QA Test Plumbing', convo => convo.demo_biz === undefined],
+      ['2.7b', 'demo keeps its configured business name', 'wait who is this?', convo => {
         const out = (convo.messages.filter(m => m.direction === 'out').pop() || {}).body || '';
-        return /QA Test Plumbing/i.test(out);
+        return convo.demo_biz === undefined && !/QA Test Plumbing/i.test(out);
       }]
     ];
     for (const [id, name, text, judge] of scenarios) {

@@ -150,12 +150,12 @@ begging. Trades culture note: contractors refer tools that make THEM look smart 
 about — the ask should hand them status, not just a favor: "you're one of the first shops in
 Louisiana running this." Early-access status is a referral motivator on its own.
 
-**W7 — Make the demo self-spreading.** The demo line is inherently forwardable — a customer
-can literally tell another owner "text this number, watch what happens" with zero involvement
-from us. The personalized demo feature just shipped makes this STRONGER: when a referred
-prospect texts "my business is X" the demo becomes theirs instantly. This is the closest thing
-to viral mechanics a B2B trades product can have. Protect the demo line's reliability above
-almost everything — it is the referral engine itself.
+**W7 — Make the demo self-spreading.** The demo line is inherently forwardable — prospects
+can text or call (318) 515-8267 like a customer. It always answers as Acadiana Plumbing & HVAC
+and does not adopt a prospect's business name. A customer can tell another owner "text this
+number, watch what happens" with zero involvement from us. This is the closest thing to viral
+mechanics a B2B trades product can have. Protect the demo line's reliability above almost
+everything — it is the referral engine itself.
 
 **W8 — Facebook groups as listening posts.** Already in the playbook as a slow burn. The WOM
 connection: when members ask "what do you use for missed calls," customers answer for you —

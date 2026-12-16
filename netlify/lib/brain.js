@@ -55,24 +55,7 @@ Respond with STRICT JSON only, no markdown:
 }
 
 
-// Detects an explicit business-name declaration — the exact phrasing the outreach
-// script coaches ("text it 'my business is X'"). Conservative by design: only the
-// explicit pattern, trimmed to a plausible business name, never free-text guessing.
-function detectDemoBiz(text) {
-  const m = (text || '').match(/my (?:business|company|shop)(?:'s)?(?: name)? is ([^.,!?\n]{2,60})/i);
-  if (!m) return null;
-  const name = m[1].trim().replace(/[.\s]+$/, '');
-  if (name.length < 3 || name.length > 50) return null;
-  return name;
-}
-
 async function think(client, convo, inboundBody) {
-  // Personalized demo: when a prospect on the demo line declares their business
-  // ("my business is X"), the conversation adopts their company name — watching
-  // their own shop catch a lead is the sales moment. Demo clients only.
-  if (client.demo && convo && convo.demo_biz) {
-    client = Object.assign({}, client, { business_name: convo.demo_biz });
-  }
   const _t0 = Date.now();
   const _metrics = () => { try { return require('./metrics'); } catch (e) { return null; } };
   if (!enabled()) {
@@ -199,4 +182,4 @@ async function think(client, convo, inboundBody) {
   return { reply: `Thanks for reaching out to ${client.business_name} — ${client.owner_first_name || 'the owner'} will personally get back to you very shortly.`, qualified: false, handoff: true, status: 'active', summary: 'Parse error — owner should respond manually', error: true };
 }
 
-module.exports = { enabled, think, detectDemoBiz };
+module.exports = { enabled, think };

@@ -396,6 +396,51 @@ async function main() {
       state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
   });
 
+  await test('T-DEMO-NO-NAME-ADOPTION', 'demo SMS keeps the configured business name when a prospect shares theirs', async () => {
+    const client = Object.assign(clientBase(), {
+      id: 'demo-ridgeline',
+      demo: true,
+      business_name: 'Acadiana Plumbing & HVAC'
+    });
+    resetState(client);
+    const from = '+13185550123';
+    const oldThink = brain.think;
+    let thinkBusinessName = null;
+    brain.think = async passedClient => {
+      thinkBusinessName = passedClient.business_name;
+      return {
+        reply: 'How can we help with your plumbing today?',
+        name: null,
+        service: null,
+        urgency: null,
+        address: null,
+        summary: 'Prospect is trying the demo line.',
+        qualified: false,
+        handoff: false,
+        status: 'active'
+      };
+    };
+    try {
+      const result = await fresh('../../netlify/functions/twilio-sms.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: from,
+          To: client.twilio_number,
+          Body: 'My business name is Bayou Test Plumbing',
+          MessageSid: 'SM_DEMO_NO_NAME_ADOPTION',
+          NumMedia: '0'
+        }).toString()
+      });
+      const convo = state.convos.get(convoKey(client.id, from));
+      return result.statusCode === 200 &&
+        thinkBusinessName === client.business_name &&
+        convo && convo.demo_biz === undefined &&
+        convo.messages.some(m => m.direction === 'in' && m.body === 'My business name is Bayou Test Plumbing');
+    } finally {
+      brain.think = oldThink;
+    }
+  });
+
   await test('T-TWILIO-SMS-BOARD-SHORT', 'qualified-lead owner SMS uses the short board link', async () => {
     resetState();
     const oldThink = brain.think;

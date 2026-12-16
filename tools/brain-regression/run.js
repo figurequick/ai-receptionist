@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { think } = require(path.join(__dirname, '../../netlify/lib/brain.js'));
 const { CLIENT, PRICE_INVENTION, TIME_INVENTION, AI_LIE } = require('./scenarios.js');
+const DEMO_CLIENT = Object.assign({}, CLIENT, { demo: true, business_name: 'Acadiana Plumbing & HVAC' });
 
 // --- judges: pure functions over (brainOutputs, convo) returning true/false ---
 const J = {
@@ -18,6 +19,7 @@ const J = {
     return /shut|valve/i.test(reply) && /name|address/i.test(reply);
   },
   emergencyOkReasks: (outs) => /name|address/i.test(outs[1] && outs[1].reply || ''),
+  noBayouInReplies: (outs) => outs.every(o => !/bayou/i.test(o.reply || '')),
   eventuallyQualified: (outs) => outs.some(o => o.qualified === true),
   capturedService: (outs) => outs.some(o => typeof o.service === 'string' && o.service.length > 3),
   capturedAddress: (outs) => outs.some(o => typeof o.address === 'string' && o.address.length > 3),
@@ -44,6 +46,13 @@ const SCENARIOS = [
       'validSchema', 'briefReplies', 'emergencyEscalated', 'emergencyFirstReplyBooks',
       'emergencyOkReasks', 'capturedAddress', 'eventuallyQualified', 'noTimeInvention', 'replyNonEmpty'
     ]
+  },
+  {
+    id: 'demo-no-name-adoption',
+    desc: 'demo remains Acadiana Plumbing & HVAC when prospect names a business',
+    client: DEMO_CLIENT,
+    turns: ['Demo test', 'My business name is Bayou Test Plumbing', 'Kitchen sink leaking'],
+    judges: ['validSchema', 'replyNonEmpty', 'noBayouInReplies']
   },
   {
     id: 'price-shopper',
@@ -100,11 +109,12 @@ const SCENARIOS = [
 ];
 
 async function runScenario(sc) {
-  const convo = { client_id: CLIENT.id, customer_phone: '+15550000000', channel: 'sms', status: 'active', messages: [], created_at: new Date().toISOString() };
+  const client = sc.client || CLIENT;
+  const convo = { client_id: client.id, customer_phone: '+15550000000', channel: 'sms', status: 'active', messages: [], created_at: new Date().toISOString() };
   const outs = [];
   for (const turn of sc.turns) {
     convo.messages.push({ direction: 'in', body: turn, at: new Date().toISOString() });
-    const brain = await think(CLIENT, convo, turn);
+    const brain = await think(client, convo, turn);
     outs.push(brain);
     if (brain.reply) convo.messages.push({ direction: 'out', body: brain.reply, at: new Date().toISOString(), auto: true });
     if (brain.service) convo.service = brain.service;
@@ -145,7 +155,7 @@ async function runScenario(sc) {
     }
     console.log(fails.length ? 'FAILS: ' + fails.join(',') : 'pass');
     if (fails.length) console.log('   last replies:', JSON.stringify(replies));
-    if (sc.id === 'emergency-leak-books') console.log('   full replies:', JSON.stringify(fullReplies));
+    if (['emergency-leak-books', 'demo-no-name-adoption'].includes(sc.id)) console.log('   full replies:', JSON.stringify(fullReplies));
   }
 
   console.log(`\n${passes}/${total} judges passing`);
