@@ -30,7 +30,7 @@ exports.handler = async (event) => {
     const form = new URLSearchParams(event.body || '');
     if (form.get('DialCallStatus') === 'completed') return xmlResponse(twiml('<Hangup/>'));
     return xmlResponse(twiml(
-      `<Say voice="Polly.Joanna-Generative"><s>We couldn't reach the owner.</s><break time="400ms"/><s>Your emergency has been marked, and the owner has been alerted.</s><break time="400ms"/><s>If anyone is in danger, hang up and call 911.</s></Say><Hangup/>`
+      `<Say voice="Polly.Joanna-Generative"><s>We couldn't reach the owner.</s><break time="400ms"/><s>Your emergency has been marked, and the owner has been alerted.</s><break time="400ms"/><s>If anyone is in danger, hang up and call nine-one-one.</s></Say><Hangup/>`
     ));
   }
 

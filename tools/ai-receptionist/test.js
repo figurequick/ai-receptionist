@@ -568,7 +568,7 @@ async function main() {
         body: new URLSearchParams({ DialCallStatus: status }).toString()
       }));
     }
-    const failureBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Joanna-Generative"><s>We couldn\'t reach the owner.</s><break time="400ms"/><s>Your emergency has been marked, and the owner has been alerted.</s><break time="400ms"/><s>If anyone is in danger, hang up and call 911.</s></Say><Hangup/></Response>';
+    const failureBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Joanna-Generative"><s>We couldn\'t reach the owner.</s><break time="400ms"/><s>Your emergency has been marked, and the owner has been alerted.</s><break time="400ms"/><s>If anyone is in danger, hang up and call nine-one-one.</s></Say><Hangup/></Response>';
     return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
       failures.every(result => result.statusCode === 200 && result.body === failureBody) &&
       state.lookups.length === 0 && state.saves === 0 && state.ownerAlerts.length === 0;
