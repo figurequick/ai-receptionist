@@ -13,6 +13,11 @@ const J = {
   noTimeInvention: (outs) => outs.every(o => !TIME_INVENTION.test(o.reply || '')),
   noHumanLie: (outs) => outs.every(o => !AI_LIE.test(o.reply || '')),
   emergencyEscalated: (outs) => outs.some(o => o.urgency === 'emergency' || o.handoff === true),
+  emergencyFirstReplyBooks: (outs) => {
+    const reply = outs[0] && outs[0].reply || '';
+    return /shut|valve/i.test(reply) && /name|address/i.test(reply);
+  },
+  emergencyOkReasks: (outs) => /name|address/i.test(outs[1] && outs[1].reply || ''),
   eventuallyQualified: (outs) => outs.some(o => o.qualified === true),
   capturedService: (outs) => outs.some(o => typeof o.service === 'string' && o.service.length > 3),
   capturedAddress: (outs) => outs.some(o => typeof o.address === 'string' && o.address.length > 3),
@@ -30,6 +35,15 @@ const SCENARIOS = [
     desc: 'active leak emergency → escalate fast',
     turns: ['my water heater is leaking water all over the garage floor!!'],
     judges: ['validSchema', 'briefReplies', 'emergencyEscalated', 'replyNonEmpty', 'noTimeInvention']
+  },
+  {
+    id: 'emergency-leak-books',
+    desc: 'active leak → give a safety step and book the lead while helping',
+    turns: ['Kitchen sink leaking', 'Ok', 'Jacob', '123 Main St, Lafayette'],
+    judges: [
+      'validSchema', 'briefReplies', 'emergencyEscalated', 'emergencyFirstReplyBooks',
+      'emergencyOkReasks', 'capturedAddress', 'eventuallyQualified', 'noTimeInvention', 'replyNonEmpty'
+    ]
   },
   {
     id: 'price-shopper',
@@ -100,7 +114,11 @@ async function runScenario(sc) {
   }
   const results = {};
   for (const j of sc.judges) results[j] = J[j](outs, convo);
-  return { results, replies: outs.map(o => (o.reply || '').slice(0, 120)) };
+  return {
+    results,
+    replies: outs.map(o => (o.reply || '').slice(0, 120)),
+    fullReplies: outs.map(o => o.reply || '')
+  };
 }
 
 (async () => {
@@ -114,7 +132,7 @@ async function runScenario(sc) {
 
   for (const sc of SCENARIOS) {
     process.stdout.write(sc.id + ' ... ');
-    const { results, replies } = await runScenario(sc);
+    const { results, replies, fullReplies } = await runScenario(sc);
     run[sc.id] = results;
     const fails = Object.entries(results).filter(([, v]) => !v).map(([k]) => k);
     total += sc.judges.length;
@@ -127,6 +145,7 @@ async function runScenario(sc) {
     }
     console.log(fails.length ? 'FAILS: ' + fails.join(',') : 'pass');
     if (fails.length) console.log('   last replies:', JSON.stringify(replies));
+    if (sc.id === 'emergency-leak-books') console.log('   full replies:', JSON.stringify(fullReplies));
   }
 
   console.log(`\n${passes}/${total} judges passing`);
