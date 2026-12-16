@@ -23,3 +23,11 @@ Jacob's cell: (337) 329-0173. It receives owner alerts, emergency transfers and 
 - **Netlify production env:** `PIPELINE_CALLER_ID` and `OUTREACH_NUMBER` are `+13187688330`. `PIPELINE_OWNER_CELL` is unset (defaults to Jacob's cell). Env changes need a production redeploy.
 - **Client records** (number → business, AI on/off): `client-admin` function, `{secret, list:true}`.
 - **A2P messaging service** `trade-toolsmith-messaging`: includes (318) 515-8267, (318) 374-6366 and (318) 768-8330.
+
+## Combined lead board
+
+- One board for all Trade Toolsmith lines: https://tradetoolsmith.com/b/trade-2d2mxz (keep private; the link is the password).
+- Each lead is tagged with the line it came in on: **Support** (318) 374-6366, **Sales** (844) 335-1865, **Demo** (318) 515-8267.
+- Owner alerts from all three lines link to this board.
+- Config (client records, set via `client-admin`): `tt-support` has `board_label: "Support"` and `board_merge: ["tt-sales", "demo-ridgeline"]`; `tt-sales` and `demo-ridgeline` have `board_label` plus `board_link` set to the URL above.
+- Repeatable for any customer with several numbers: set `board_merge` on the main client and `board_label`/`board_link` on the others. No code change.
