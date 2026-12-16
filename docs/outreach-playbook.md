@@ -12,15 +12,15 @@ business phone.
 
 ## The pitch is the demo, not persuasion
 
-Every contact drives to one action: **text or call the demo line +1 (855) 679-5203 and watch
+Every contact drives to one action: **call the demo line (318) 515-8267 and watch
 what happens.** Nobody has to believe anything — they experience it in 30 seconds.
 
 ## Rules of the game
 
-- **All outreach runs through the dedicated line: (318) 515-8267 — never Jacob's personal cell.**
+- **All outreach runs through the dedicated outreach line: (318) 768-8330 (pipeline click-to-call shows it) — never Jacob's personal cell.** See `docs/phone-lines.md`.
   Cold calls and texts to strangers get numbers flagged; once a number shows "Scam Likely" or
   its texts stop delivering, it's nearly unrecoverable — and if that's your personal number it's
-  a life problem, not just a business problem. The 318 number is a local Monroe-area line:
+  a life problem, not just a business problem. The outreach line is a local 318 number:
   inbound calls to it forward straight to Jacob's cell, inbound texts get forwarded to his
   email and phone within seconds, so nothing is ever missed. It costs ~$2/month of insurance
   on the entire customer-acquisition engine.
@@ -205,7 +205,7 @@ payload. Keep the voicemail casual and short enough that the transcription previ
 Immediately after — the text, which does the real work:
 > "Jacob from Monroe — just left you a voicemail. I built a system that answers missed
 > calls by text in under a minute and catches the lead while you're on a job. Don't believe
-> me — watch it: text this number anything a customer would say: +1 (855) 679-5203.
+> me — watch it: text this number anything a customer would say: (318) 515-8267.
 > Takes 30 seconds, delete me after if it's not impressive."
 
 ## Follow-up text (next day, only if they tried the demo)

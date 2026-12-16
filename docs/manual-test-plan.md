@@ -34,7 +34,7 @@ Use the SECOND phone for all of these — never test as the owner.
 
 | # | Test | Steps | Pass criterion | ☐ |
 |---|------|-------|----------------|---|
-| 2.1 | Voice answer speed | Call +1 (855) 679-5203 from second phone | Answer feels instant — no dead air before greeting | ☐ |
+| 2.1 | Voice answer speed | Call (318) 515-8267 from second phone | Answer feels instant — no dead air before greeting | ☐ |
 | 2.2 | Voice greeting quality | Listen to the full greeting | Business name sounds natural, explains text-back, professional | ☐ |
 | 2.3 | Text-back after call | Hang up after greeting; wait 60 seconds | Text arrives on second phone within a minute (NOTE: carrier filtering may block until verification clears — document result either way) | ☐ |
 | 2.4 | AI conversation quality | Text the demo line: "my water heater is leaking everywhere" | Reply in seconds, dispatcher-grade: asks about shut-off, treats as urgent | ☐ |
