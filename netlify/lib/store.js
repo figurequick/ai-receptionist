@@ -167,4 +167,22 @@ async function readBoardSnapshot(clientId) {
   return getJson('board/' + clientId, null);
 }
 
-module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot };
+async function loadBoardEntries(clientId, dependencies = {}) {
+  const readSnapshot = dependencies.readBoardSnapshot || readBoardSnapshot;
+  const readLeads = dependencies.listLeads || listLeads;
+  const writeJson = dependencies.putJson || putJson;
+  const snap = await readSnapshot(clientId);
+  if (snap && snap.entries && Object.keys(snap.entries).length) {
+    return Object.values(snap.entries)
+      .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  }
+
+  const leads = await readLeads(clientId);
+  const mapped = leads.map(l => convoToEntry(l.phone, l.convo, l.lead));
+  const entries = {};
+  for (const entry of mapped) entries[entry.phone] = entry;
+  await writeJson('board/' + clientId, { v: 1, entries, updated_at: new Date().toISOString() });
+  return mapped;
+}
+
+module.exports = { getClientByNumber, saveClient, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot, loadBoardEntries };

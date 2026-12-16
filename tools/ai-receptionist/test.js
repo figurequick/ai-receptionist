@@ -28,6 +28,7 @@ const originals = {
   putJson: store.putJson,
   putJsonIfNew: store.putJsonIfNew,
   deleteKey: store.deleteKey,
+  loadBoardEntries: store.loadBoardEntries,
   validSignature: twilio.validSignature,
   sendSms: twilio.sendSms,
   sendOwnerAlert: alerts.sendOwnerAlert,
@@ -1071,6 +1072,278 @@ async function main() {
     }
   });
 
+  await test('T-BOARD-LINK-OVERRIDE', 'boardShortUrl uses a configured board link and falls back for blank values', async () => {
+    const client = Object.assign(clientBase(), {
+      board_token: 'configured-board-token',
+      board_link: 'https://tradetoolsmith.com/b/combined-board'
+    });
+    return links.boardShortUrl(client) === client.board_link &&
+      links.boardShortUrl(Object.assign({}, client, { board_link: '  ' })) ===
+        `https://tradetoolsmith.com/b/${links.boardSlug(client)}`;
+  });
+
+  await test('T-BOARD-COMBINED', 'combined board tags and sorts source entries and computes aggregate stats', async () => {
+    const now = Date.now();
+    const timestamp = minutesAgo => new Date(now - minutesAgo * 60000).toISOString();
+    const primary = Object.assign(clientBase(), {
+      id: 'tt-support',
+      board_token: 'support-board-token',
+      board_label: 'Support',
+      board_merge: ['tt-sales', 'demo-ridgeline', 'tt-sales', 'tt-support', 'missing-client']
+    });
+    const sales = Object.assign(clientBase(), { id: 'tt-sales', board_label: 'Sales' });
+    const demo = Object.assign(clientBase(), { id: 'demo-ridgeline', board_label: 'Demo' });
+    resetState(primary);
+    state.kv.set('clients/tt-support', primary);
+    state.kv.set('clients/tt-sales', sales);
+    state.kv.set('clients/demo-ridgeline', demo);
+    const sharedPhone = '+13185550123';
+    const entry = (phone, minutesAgo, extra = {}) => Object.assign({
+      phone,
+      name: 'Lead',
+      service: 'Repair',
+      urgency: 'routine',
+      status: 'active',
+      summary: null,
+      address: null,
+      updated_at: timestamp(minutesAgo),
+      qualified: false,
+      outcome: null,
+      acked: false,
+      messages: []
+    }, extra);
+    const entries = {
+      'tt-support': [entry(sharedPhone, 3), entry('+13185550124', 1)],
+      'tt-sales': [entry(sharedPhone, 2, { status: 'closed', outcome: 'booked' })],
+      'demo-ridgeline': [entry('+13185550125', 0)]
+    };
+    const loadCalls = [];
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async id => {
+      loadCalls.push(id);
+      return clone(entries[id] || []);
+    };
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: primary.id, token: primary.board_token }
+      });
+      const body = JSON.parse(result.body);
+      return result.statusCode === 200 &&
+        body.leads.length === 4 &&
+        body.leads.map(lead => lead.updated_at).join('|') === entries['demo-ridgeline'].concat(
+          entries['tt-support'][1], entries['tt-sales'][0], entries['tt-support'][0]
+        ).map(lead => lead.updated_at).join('|') &&
+        body.leads.every(lead => lead.client_id && lead.source) &&
+        body.leads.find(lead => lead.client_id === 'tt-support').source === 'Support' &&
+        body.leads.find(lead => lead.client_id === 'tt-sales').source === 'Sales' &&
+        body.leads.find(lead => lead.client_id === 'demo-ridgeline').source === 'Demo' &&
+        body.leads.filter(lead => lead.phone === sharedPhone).length === 2 &&
+        body.leads.find(lead => lead.client_id === 'tt-support' && lead.phone === sharedPhone).source === 'Support' &&
+        body.leads.find(lead => lead.client_id === 'tt-sales' && lead.phone === sharedPhone).source === 'Sales' &&
+        body.stats.total === 4 && body.stats.week === 4 && body.stats.booked === 1 && body.stats.active === 3 &&
+        loadCalls.join('|') === 'tt-support|tt-sales|demo-ridgeline';
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-BOARD-DEFAULT-SOURCE', 'board without merge keeps single-client stats and emits a null source without a label', async () => {
+    const client = Object.assign(clientBase(), { id: 'tt-support', board_token: 'support-board-token' });
+    resetState(client);
+    state.kv.set('clients/tt-support', client);
+    const updatedAt = new Date().toISOString();
+    const entry = {
+      phone: '+13185550123', name: 'Lead', status: 'active', updated_at: updatedAt,
+      outcome: null, messages: []
+    };
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async id => id === client.id ? [clone(entry)] : [];
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: client.id, token: client.board_token }
+      });
+      const body = JSON.parse(result.body);
+      return result.statusCode === 200 &&
+        body.leads.length === 1 && body.leads[0].client_id === client.id && body.leads[0].source === null &&
+        body.stats.total === 1 && body.stats.week === 1 && body.stats.booked === 0 && body.stats.active === 1;
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-BOARD-MERGED-CLIENT-ISOLATION', 'a merged client board still shows only that client’s own leads', async () => {
+    const sales = Object.assign(clientBase(), { id: 'tt-sales', board_token: 'sales-board-token', board_label: 'Sales' });
+    resetState(sales);
+    state.kv.set('clients/tt-sales', sales);
+    const originalLoad = store.loadBoardEntries;
+    const loadCalls = [];
+    store.loadBoardEntries = async id => {
+      loadCalls.push(id);
+      return [{ phone: '+13185550124', updated_at: new Date().toISOString(), outcome: null, status: 'active' }];
+    };
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: sales.id, token: sales.board_token }
+      });
+      const body = JSON.parse(result.body);
+      return result.statusCode === 200 && body.leads.length === 1 &&
+        body.leads[0].client_id === sales.id && body.leads[0].source === 'Sales' &&
+        loadCalls.join('|') === 'tt-sales';
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-BOARD-MERGED-COLD-REBUILD', 'merged client without a snapshot rebuilds and persists entries once', async () => {
+    const primary = Object.assign(clientBase(), {
+      id: 'tt-support',
+      board_token: 'support-board-token',
+      board_merge: ['tt-sales']
+    });
+    const sales = Object.assign(clientBase(), {
+      id: 'tt-sales',
+      business_name: 'Sales Business'
+    });
+    resetState(primary);
+    state.kv.set('clients/tt-support', primary);
+    state.kv.set('clients/tt-sales', sales);
+    const writes = [];
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async id => {
+      if (id === primary.id) {
+        return [{ phone: '+13185550123', status: 'active', updated_at: new Date().toISOString(), outcome: null }];
+      }
+      return originals.loadBoardEntries(id, {
+        readBoardSnapshot: async requestedId => requestedId === 'tt-sales' ? null : null,
+        listLeads: async requestedId => requestedId === 'tt-sales' ? [{
+          phone: '+13185550124',
+          convo: {
+            name: 'Sales Lead',
+            service: 'Repair',
+            urgency: 'routine',
+            status: 'active',
+            summary: 'Sales lead summary',
+            address: '1 Main St',
+            updated_at: new Date().toISOString(),
+            messages: [{ direction: 'in', body: 'Hello', at: new Date().toISOString() }]
+          },
+          lead: null
+        }] : [],
+        putJson: async (key, value) => writes.push({ key, value: clone(value) })
+      });
+    };
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: primary.id, token: primary.board_token }
+      });
+      const body = JSON.parse(result.body);
+      return result.statusCode === 200 && body.leads.length === 2 &&
+        body.leads.find(lead => lead.client_id === 'tt-sales').source === sales.business_name &&
+        body.leads.find(lead => lead.client_id === 'tt-sales').name === 'Sales Lead' &&
+        writes.length === 1 && writes[0].key === 'board/tt-sales' &&
+        Object.keys(writes[0].value.entries).length === 1;
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-LEAD-OUTCOME-MERGED-CLIENT', 'lead_client in board_merge applies outcome to that client’s lead', async () => {
+    const primary = Object.assign(clientBase(), {
+      id: 'tt-support', board_token: 'support-board-token', board_merge: ['tt-sales']
+    });
+    const sales = Object.assign(clientBase(), { id: 'tt-sales', board_token: 'sales-board-token' });
+    resetState(primary);
+    store.listClients = async () => [clone(primary), clone(sales)];
+    const phone = '+13185550123';
+    const primaryLeadKey = `leads/${primary.id}/${encodeURIComponent(phone)}`;
+    const salesLeadKey = `leads/${sales.id}/${encodeURIComponent(phone)}`;
+    state.kv.set(primaryLeadKey, { outcome: null });
+    state.kv.set(salesLeadKey, { outcome: null });
+    state.convos.set(convoKey(primary.id, phone), { status: 'active', outcome: null });
+    state.convos.set(convoKey(sales.id, phone), { status: 'active', outcome: null });
+    try {
+      const result = await fresh('../../netlify/functions/lead-outcome.js').handler({
+        queryStringParameters: {
+          client: primary.id, token: primary.board_token, lead_client: sales.id,
+          phone, outcome: 'lost', json: '1'
+        }
+      });
+      return result.statusCode === 200 &&
+        state.kv.get(salesLeadKey).outcome === 'lost' &&
+        state.kv.get(primaryLeadKey).outcome === null &&
+        state.convos.get(convoKey(sales.id, phone)).outcome === 'lost' &&
+        state.convos.get(convoKey(primary.id, phone)).outcome === null;
+    } finally {
+      store.listClients = originals.listClients;
+    }
+  });
+
+  await test('T-LEAD-OUTCOME-REJECT-UNMERGED', 'lead_client outside board_merge returns 403 without writes', async () => {
+    const primary = Object.assign(clientBase(), {
+      id: 'tt-support', board_token: 'support-board-token', board_merge: ['tt-sales']
+    });
+    const sales = Object.assign(clientBase(), { id: 'tt-sales', board_token: 'sales-board-token' });
+    const demo = Object.assign(clientBase(), { id: 'demo-ridgeline', board_token: 'demo-board-token' });
+    resetState(primary);
+    store.listClients = async () => [clone(primary), clone(sales), clone(demo)];
+    const phone = '+13185550123';
+    const key = `leads/${demo.id}/${encodeURIComponent(phone)}`;
+    state.kv.set(key, { outcome: null });
+    state.convos.set(convoKey(demo.id, phone), { status: 'active', outcome: null });
+    const before = JSON.stringify([...state.kv.entries()]);
+    try {
+      const result = await fresh('../../netlify/functions/lead-outcome.js').handler({
+        queryStringParameters: {
+          client: primary.id, token: primary.board_token, lead_client: demo.id,
+          phone, outcome: 'lost', json: '1'
+        }
+      });
+      return result.statusCode === 403 && JSON.stringify([...state.kv.entries()]) === before &&
+        state.saves === 0 && state.convos.get(convoKey(demo.id, phone)).outcome === null;
+    } finally {
+      store.listClients = originals.listClients;
+    }
+  });
+
+  await test('T-LEAD-OUTCOME-DEFAULT', 'missing lead_client applies outcome to the authenticated board client', async () => {
+    const primary = Object.assign(clientBase(), {
+      id: 'tt-support', board_token: 'support-board-token', board_merge: ['tt-sales']
+    });
+    const sales = Object.assign(clientBase(), { id: 'tt-sales', board_token: 'sales-board-token' });
+    resetState(primary);
+    store.listClients = async () => [clone(primary), clone(sales)];
+    const phone = '+13185550123';
+    const primaryLeadKey = `leads/${primary.id}/${encodeURIComponent(phone)}`;
+    const salesLeadKey = `leads/${sales.id}/${encodeURIComponent(phone)}`;
+    state.kv.set(primaryLeadKey, { outcome: null });
+    state.kv.set(salesLeadKey, { outcome: null });
+    state.convos.set(convoKey(primary.id, phone), { status: 'active', outcome: null });
+    state.convos.set(convoKey(sales.id, phone), { status: 'active', outcome: null });
+    try {
+      const result = await fresh('../../netlify/functions/lead-outcome.js').handler({
+        queryStringParameters: { client: primary.id, token: primary.board_token, phone, outcome: 'lost', json: '1' }
+      });
+      return result.statusCode === 200 &&
+        state.kv.get(primaryLeadKey).outcome === 'lost' &&
+        state.kv.get(salesLeadKey).outcome === null &&
+        state.convos.get(convoKey(primary.id, phone)).outcome === 'lost' &&
+        state.convos.get(convoKey(sales.id, phone)).outcome === null;
+    } finally {
+      store.listClients = originals.listClients;
+    }
+  });
+
+  await test('T-WEBHOOK-BOARD-LINK', 'Retell owner alert uses the configured combined-board link', async () => {
+    resetState();
+    state.client.board_link = 'https://tradetoolsmith.com/b/combined-board';
+    const result = await runWebhook(callPayload({
+      callId: 'retell-call-board-link',
+      fields: { text_consent: false }
+    }));
+    return result.statusCode === 200 && state.ownerAlerts.length === 1 &&
+      state.ownerAlerts[0].body.includes('Board: tradetoolsmith.com/b/combined-board');
+  });
+
   await test('T-WEBHOOK-IDEMPOTENCY', 'duplicate analyzed call is acknowledged without repeated writes or alerts', async () => {
     resetState();
     const payload = callPayload({ callId: 'retell-call-duplicate', fields: { text_consent: false } });
@@ -1221,6 +1494,7 @@ main().catch(error => {
   store.putJson = originals.putJson;
   store.putJsonIfNew = originals.putJsonIfNew;
   store.deleteKey = originals.deleteKey;
+  store.loadBoardEntries = originals.loadBoardEntries;
   twilio.validSignature = originals.validSignature;
   twilio.sendSms = originals.sendSms;
   alerts.sendOwnerAlert = originals.sendOwnerAlert;

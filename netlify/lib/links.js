@@ -26,6 +26,7 @@ function boardSlug(client) {
 }
 
 function boardShortUrl(client) {
+  if (typeof client.board_link === 'string' && client.board_link.trim()) return client.board_link;
   return `${base()}/b/${boardSlug(client)}`;
 }
 
