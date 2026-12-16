@@ -29,4 +29,4 @@ node tools/ai-receptionist/test.js
 
 - No production deploys, Twilio changes or live texts without Jacob's explicit approval.
 - Texts go only to callers who said a clear yes on the call; marketing needs written consent.
-- Required env vars: `RETELL_API_KEY`, `RETELL_AGENT_ID` (plus the existing Trade Toolsmith ones).
+- Required env vars: `RETELL_API_KEY`, `RETELL_AGENT_ID` (plus the existing Trade Toolsmith ones). Optional: `RETELL_WEBHOOK_KEY` to verify webhooks with a separate Retell webhook key.

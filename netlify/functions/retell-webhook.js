@@ -3,6 +3,7 @@ const { getClientByNumber, getConvo, saveConvo, putJsonIfNew, deleteKey } = requ
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
+const { workerBaseUrl } = require('../lib/worker-url');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -11,16 +12,15 @@ function rawBody(event) {
   return event.isBase64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
 }
 
-function workerUrl() {
-  const base = (process.env.DEPLOY_URL || 'https://tradetoolsmith.com').replace(/\/+$/, '');
-  return `${base}/.netlify/functions/voice-texter-background`;
+function workerUrl(event) {
+  return `${workerBaseUrl(event)}/.netlify/functions/voice-texter-background`;
 }
 
 exports.handler = async (event) => {
   const body = rawBody(event);
   const headers = event.headers || {};
   const signature = headers['x-retell-signature'] || headers['X-Retell-Signature'];
-  if (!verifyWebhookSignature(body, signature, process.env.RETELL_API_KEY)) {
+  if (!verifyWebhookSignature(body, signature, process.env.RETELL_WEBHOOK_KEY || process.env.RETELL_API_KEY)) {
     return response(401, 'unauthorized');
   }
 
@@ -122,7 +122,7 @@ exports.handler = async (event) => {
 
   if (textConsent) {
     try {
-      await fetch(workerUrl(), {
+      await fetch(workerUrl(event), {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({

@@ -3,6 +3,7 @@ const { twiml, xmlEscape, validSignature, missedCallSmsEnabled } = require('../l
 const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
+const { workerBaseUrl } = require('../lib/worker-url');
 
 exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
@@ -50,8 +51,7 @@ exports.handler = async (event) => {
     const quietMs = lastOut ? Date.now() - Date.parse(lastOut.at) : Infinity;
     if (quietMs > 5 * 60e3) {
       const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
-      const base = (process.env.DEPLOY_URL || 'https://tradetoolsmith.com').replace(/\/+$/, '');
-      const workerUrl = `${base}/.netlify/functions/voice-texter-background`;
+      const workerUrl = `${workerBaseUrl(event)}/.netlify/functions/voice-texter-background`;
       try {
         await fetch(workerUrl, {
           method: 'POST',

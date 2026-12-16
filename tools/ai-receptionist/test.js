@@ -7,9 +7,10 @@ const alerts = require('../../netlify/lib/alerts');
 const mail = require('../../netlify/lib/mail');
 const links = require('../../netlify/lib/links');
 const { verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
+const { workerBaseUrl } = require('../../netlify/lib/worker-url');
 
 const envKeys = [
-  'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_AGENT_ID',
+  'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
   'URL', 'DEPLOY_URL', 'INTERNAL_WEBHOOK_SECRET'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -173,8 +174,8 @@ function signatureHeaders(url, bodyParams = {}) {
   };
 }
 
-function signRetell(rawBody, timestamp = Date.now()) {
-  const digest = crypto.createHmac('sha256', process.env.RETELL_API_KEY)
+function signRetell(rawBody, timestamp = Date.now(), key = process.env.RETELL_API_KEY) {
+  const digest = crypto.createHmac('sha256', key)
     .update(rawBody + String(timestamp))
     .digest('hex');
   return `v=${timestamp},d=${digest}`;
@@ -211,15 +212,17 @@ function callPayload({
   };
 }
 
-async function runWebhook(payload, { base64 = false, signature, timestamp } = {}) {
+async function runWebhook(payload, { base64 = false, signature, timestamp, rawUrl, headers = {} } = {}) {
   const raw = typeof payload === 'string' ? payload : JSON.stringify(payload);
   const signedAt = timestamp == null ? Date.now() : timestamp;
   const requestSignature = signature || signRetell(raw, signedAt);
-  return fresh('../../netlify/functions/retell-webhook.js').handler({
+  const event = {
     body: base64 ? Buffer.from(raw).toString('base64') : raw,
     isBase64Encoded: base64,
-    headers: { 'x-retell-signature': requestSignature }
-  });
+    headers: Object.assign({ 'x-retell-signature': requestSignature }, headers)
+  };
+  if (rawUrl) event.rawUrl = rawUrl;
+  return fresh('../../netlify/functions/retell-webhook.js').handler(event);
 }
 
 async function runWorker(method, callSid, service = '') {
@@ -253,10 +256,30 @@ async function main() {
   process.env.TWILIO_ACCOUNT_SID = 'AC_TEST';
   process.env.TWILIO_AUTH_TOKEN = 'twilio-test-token';
   process.env.RETELL_API_KEY = 'retell-test-key';
+  delete process.env.RETELL_WEBHOOK_KEY;
   process.env.RETELL_AGENT_ID = 'agent-test-id';
   process.env.URL = 'https://preview.example/';
   process.env.DEPLOY_URL = 'https://draft.example/';
   process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
+
+  await test('T-WORKER-URL-FALLBACKS', 'worker base uses forwarded host, host, DEPLOY_URL, then production fallback', () => {
+    const originalDeployUrl = process.env.DEPLOY_URL;
+    try {
+      process.env.DEPLOY_URL = 'https://draft.example///';
+      const forwardedHost = workerBaseUrl({ headers: { 'x-forwarded-host': 'forwarded.example' } });
+      const host = workerBaseUrl({ headers: { host: 'host.example' } });
+      const deployUrl = workerBaseUrl({ headers: {} });
+      delete process.env.DEPLOY_URL;
+      const productionFallback = workerBaseUrl({ headers: {} });
+      return forwardedHost === 'https://forwarded.example' &&
+        host === 'https://host.example' &&
+        deployUrl === 'https://draft.example' &&
+        productionFallback === 'https://tradetoolsmith.com';
+    } finally {
+      if (originalDeployUrl === undefined) delete process.env.DEPLOY_URL;
+      else process.env.DEPLOY_URL = originalDeployUrl;
+    }
+  });
 
   await test('T-SIG-1', 'Twilio signature retains path-only behavior without a query', () => {
     const url = 'https://example.test/.netlify/functions/twilio-voice';
@@ -474,6 +497,44 @@ async function main() {
       !verifyWebhookSignature(raw, signRetell(raw, now - 6 * 60 * 1000), process.env.RETELL_API_KEY, now);
   });
 
+  await test('T-RETELL-WEBHOOK-KEY', 'webhook key is preferred when both Retell signing keys are set', async () => {
+    resetState();
+    const raw = JSON.stringify(callPayload({ callId: 'retell-webhook-key' }));
+    const timestamp = Date.now();
+    const originalWebhookKey = process.env.RETELL_WEBHOOK_KEY;
+    process.env.RETELL_WEBHOOK_KEY = 'retell-webhook-test-key';
+    try {
+      const webhookKeyResult = await runWebhook(raw, {
+        signature: signRetell(raw, timestamp, process.env.RETELL_WEBHOOK_KEY)
+      });
+      const apiKeyResult = await runWebhook(raw, {
+        signature: signRetell(raw, timestamp, process.env.RETELL_API_KEY)
+      });
+      return webhookKeyResult.statusCode === 200 && apiKeyResult.statusCode === 401 &&
+        state.saves === 1;
+    } finally {
+      if (originalWebhookKey === undefined) delete process.env.RETELL_WEBHOOK_KEY;
+      else process.env.RETELL_WEBHOOK_KEY = originalWebhookKey;
+    }
+  });
+
+  await test('T-RETELL-API-KEY-FALLBACK', 'API key still verifies webhooks when RETELL_WEBHOOK_KEY is unset', async () => {
+    resetState();
+    const raw = JSON.stringify(callPayload({ callId: 'retell-api-key-fallback' }));
+    const timestamp = Date.now();
+    const originalWebhookKey = process.env.RETELL_WEBHOOK_KEY;
+    delete process.env.RETELL_WEBHOOK_KEY;
+    try {
+      const result = await runWebhook(raw, {
+        signature: signRetell(raw, timestamp, process.env.RETELL_API_KEY)
+      });
+      return result.statusCode === 200 && state.saves === 1;
+    } finally {
+      if (originalWebhookKey === undefined) delete process.env.RETELL_WEBHOOK_KEY;
+      else process.env.RETELL_WEBHOOK_KEY = originalWebhookKey;
+    }
+  });
+
   await test('T-WEBHOOK-BAD-SIGNATURE', 'Retell webhook rejects bad and stale signatures without writes', async () => {
     resetState();
     const raw = JSON.stringify(callPayload());
@@ -511,7 +572,10 @@ async function main() {
         callSid: 'CA_RETELL_CONSENT',
         fields: { text_consent: true }
       });
-      const result = await runWebhook(payload, { base64: true });
+      const result = await runWebhook(payload, {
+        base64: true,
+        rawUrl: 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/retell-webhook'
+      });
       const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
       const consent = convo && convo.sms_consent;
       const alertBody = state.ownerAlerts[0] && state.ownerAlerts[0].body;
@@ -529,7 +593,7 @@ async function main() {
         consent.script_version === 'ai-2026-12-16' &&
         alertBody === 'New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: https://board.example/qa-board-token' &&
         state.emails.length === 1 && state.emails[0].text === alertBody &&
-        workerUrl === 'https://draft.example/.netlify/functions/voice-texter-background' &&
+        workerUrl === 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-texter-background' &&
         form.get('secret') === 'qa-internal-secret' &&
         form.get('callSid') === 'CA_RETELL_CONSENT' &&
         state.workerSawConsent;
@@ -591,7 +655,7 @@ async function main() {
       state.ownerAlerts[0].body.includes('Board: https://board.example/qa-board-token');
   });
 
-  await test('T-VOICE-ACTION-DEPLOY-URL', 'press-2 worker invocation uses DEPLOY_URL and saves consent first', async () => {
+  await test('T-VOICE-ACTION-REQUEST-ORIGIN', 'press-2 worker invocation uses the request origin and saves consent first', async () => {
     resetState();
     let workerUrl = '';
     let workerOptions;
@@ -609,6 +673,7 @@ async function main() {
     try {
       const result = await fresh('../../netlify/functions/twilio-voice-action.js').handler({
         headers: {},
+        rawUrl: 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/twilio-voice-action',
         body: new URLSearchParams({
           From: caller,
           To: state.client.twilio_number,
@@ -618,7 +683,7 @@ async function main() {
       });
       const form = new URLSearchParams(workerOptions.body);
       return result.statusCode === 200 &&
-        workerUrl === 'https://draft.example/.netlify/functions/voice-texter-background' &&
+        workerUrl === 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-texter-background' &&
         sawConsentBeforeFetch &&
         form.get('callSid') === callSid &&
         form.get('secret') === 'qa-internal-secret';
