@@ -720,15 +720,33 @@ async function main() {
   await test('T-WORKER-VERBAL-AI', 'verbal-AI consent sends the exact confirmation with service and call SID', async () => {
     const { result, sent, convo } = await runWorker('verbal-ai', 'CA_WORKER_AI', 'Burst pipe repair');
     return result.statusCode === 200 && sent.length === 1 &&
-      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for Burst pipe repair and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.' &&
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for burst pipe repair and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms' &&
       convo.messages.some(message => message.direction === 'out' && message.call_sid === 'CA_WORKER_AI');
+  });
+
+  await test('T-WORKER-JOB-CLEANUP', 'verbal-AI opener removes trailing punctuation and lowercases a sentence-style job', async () => {
+    const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_JOB_CLEANUP', 'Hot water heater is leaking water everywhere.');
+    return result.statusCode === 200 && sent.length === 1 &&
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for hot water heater is leaking water everywhere and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
+  });
+
+  await test('T-WORKER-AC-JOB', 'verbal-AI opener preserves an initialism when the second character is uppercase', async () => {
+    const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_AC_JOB', 'AC stopped blowing cold air');
+    return result.statusCode === 200 && sent.length === 1 &&
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for AC stopped blowing cold air and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
+  });
+
+  await test('T-WORKER-EMPTY-JOB', 'verbal-AI opener omits the job phrase when cleanup leaves it empty', async () => {
+    const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_EMPTY_JOB', ' .!?;: ');
+    return result.statusCode === 200 && sent.length === 1 &&
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
   });
 
   await test('T-WORKER-LENGTH', 'verbal-AI confirmation stays within the worker SMS length limit', async () => {
     const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_LONG_JOB', 'Repair '.repeat(200));
-    return result.statusCode === 200 && sent.length === 1 && sent[0].body.length <= 425 &&
+    return result.statusCode === 200 && sent.length === 1 && sent[0].body.length === 425 &&
       sent[0].body.startsWith('QA Remediation Plumbing: Thanks for calling! We got your request for ') &&
-      sent[0].body.endsWith('Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.');
+      sent[0].body.endsWith('Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms');
   });
 
   await test('T-WORKER-PRESS2', 'press-2 opener copy remains unchanged', async () => {

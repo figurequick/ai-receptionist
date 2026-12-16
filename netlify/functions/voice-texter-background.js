@@ -39,10 +39,14 @@ exports.handler = async (event) => {
   await saveConvo(client.id, caller, convo);
 
   const aiPrefix = `${client.business_name}: Thanks for calling! We got your request`;
-  const aiSuffix = ' and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
-  const aiService = String(convo.service || '').trim();
-  const maxServiceLength = Math.max(0, 425 - aiPrefix.length - aiSuffix.length - (aiService ? 5 : 0));
-  const aiJob = aiService.slice(0, maxServiceLength);
+  const aiSuffix = ' and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
+  const rawJob = String(convo.service || '').trim().replace(/[.!?,;:\s]+$/g, '');
+  const secondChar = rawJob[1] || '';
+  const job = secondChar === secondChar.toLowerCase() && secondChar !== secondChar.toUpperCase()
+    ? rawJob[0].toLowerCase() + rawJob.slice(1)
+    : rawJob;
+  const maxServiceLength = Math.max(0, 425 - aiPrefix.length - aiSuffix.length - (job ? 5 : 0));
+  const aiJob = job.slice(0, maxServiceLength);
   const firstText = convo.sms_consent.method === 'verbal-ai'
     ? withOptOut(
       convo,
