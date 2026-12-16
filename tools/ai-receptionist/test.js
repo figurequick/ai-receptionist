@@ -331,6 +331,22 @@ async function main() {
   delete process.env.SITE_URL;
   process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
 
+  await test('T-CLEAN-SUMMARY-1', 'summary cleanup removes owner-alert callback tails', () =>
+    brain.cleanSummary('Jacob reports a burst pipe flooding the kitchen at 123 Main St, Lafayette; water shut-off advised and owner alerted for emergency callback.') ===
+      'Jacob reports a burst pipe flooding the kitchen at 123 Main St, Lafayette.');
+
+  await test('T-CLEAN-SUMMARY-2', 'summary cleanup removes a later owner-alert sentence', () =>
+    brain.cleanSummary('Demo lead: Jacob Levy has an active kitchen sink leak at 123 Test Avenue, Monroe, LA. Owner alerted to call back immediately.') ===
+      'Demo lead: Jacob Levy has an active kitchen sink leak at 123 Test Avenue, Monroe, LA.');
+
+  await test('T-CLEAN-SUMMARY-3', 'summary cleanup preserves customer and job facts', () => {
+    const summary = 'Jacob needs a kitchen sink leak looked at, 123 Main St.';
+    return brain.cleanSummary(summary) === summary;
+  });
+
+  await test('T-CLEAN-SUMMARY-4', 'summary cleanup preserves the original when nothing remains', () =>
+    brain.cleanSummary('Owner alerted.') === 'Owner alerted.');
+
   await test('T-WORKER-URL-FALLBACKS', 'worker base uses forwarded host, host, DEPLOY_URL, then production fallback', () => {
     const originalDeployUrl = process.env.DEPLOY_URL;
     try {

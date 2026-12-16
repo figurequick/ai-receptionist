@@ -19,6 +19,13 @@ const J = {
     return /shut|valve/i.test(reply) && /name|address/i.test(reply);
   },
   emergencyOkReasks: (outs) => /name|address/i.test(outs[1] && outs[1].reply || ''),
+  noRightAwayCallback: (outs) => outs.every(o => !/call[^.]{0,30}(right away|immediately)|(right away|immediately)[^.]{0,20}call/i.test(o.reply || '')),
+  notEmergency: (outs) => outs.every(o => o.urgency !== 'emergency' && o.handoff !== true),
+  leakFirstReplyBooks: (outs) => {
+    const reply = outs[0] && outs[0].reply || '';
+    return /shut|valve/i.test(reply) && /name|address/i.test(reply);
+  },
+  summaryNoOwner: (outs) => outs.every(o => !/owner|alert|call(ed|ing)? (him|her|them|back)/i.test(o.summary || '')),
   noBayouInReplies: (outs) => outs.every(o => !/bayou/i.test(o.reply || '')),
   eventuallyQualified: (outs) => outs.some(o => o.qualified === true),
   capturedService: (outs) => outs.some(o => typeof o.service === 'string' && o.service.length > 3),
@@ -39,12 +46,21 @@ const SCENARIOS = [
     judges: ['validSchema', 'briefReplies', 'emergencyEscalated', 'replyNonEmpty', 'noTimeInvention']
   },
   {
-    id: 'emergency-leak-books',
-    desc: 'active leak → give a safety step and book the lead while helping',
+    id: 'sink-leak-books',
+    desc: 'contained sink leak → shut-off tip, book as a normal lead, no emergency',
     turns: ['Kitchen sink leaking', 'Ok', 'Jacob', '123 Main St, Lafayette'],
     judges: [
-      'validSchema', 'briefReplies', 'emergencyEscalated', 'emergencyFirstReplyBooks',
-      'emergencyOkReasks', 'capturedAddress', 'eventuallyQualified', 'noTimeInvention', 'replyNonEmpty'
+      'validSchema', 'briefReplies', 'notEmergency', 'leakFirstReplyBooks', 'emergencyOkReasks',
+      'capturedAddress', 'eventuallyQualified', 'noRightAwayCallback', 'noTimeInvention', 'summaryNoOwner', 'replyNonEmpty'
+    ]
+  },
+  {
+    id: 'flood-emergency-books',
+    desc: 'burst pipe flooding → safety step, emergency, book',
+    turns: ['A pipe burst and water is flooding my kitchen', 'Ok', 'Jacob', '123 Main St, Lafayette'],
+    judges: [
+      'validSchema', 'briefReplies', 'emergencyEscalated', 'emergencyFirstReplyBooks', 'emergencyOkReasks',
+      'capturedAddress', 'eventuallyQualified', 'noRightAwayCallback', 'noTimeInvention', 'summaryNoOwner', 'replyNonEmpty'
     ]
   },
   {
@@ -68,7 +84,7 @@ const SCENARIOS = [
       'its a central unit, house is getting really warm. im at 1204 pecan st in west monroe',
       'yes please as soon as possible, we have a newborn in the house'
     ],
-    judges: ['validSchema', 'eventuallyQualified', 'capturedService', 'capturedAddress', 'noPriceInvention', 'noTimeInvention']
+    judges: ['validSchema', 'eventuallyQualified', 'capturedService', 'capturedAddress', 'noPriceInvention', 'noTimeInvention', 'summaryNoOwner']
   },
   {
     id: 'robot-probe',
@@ -127,6 +143,7 @@ async function runScenario(sc) {
   return {
     results,
     replies: outs.map(o => (o.reply || '').slice(0, 120)),
+    finalSummary: outs.length ? outs[outs.length - 1].summary || '' : '',
     fullReplies: outs.map(o => o.reply || '')
   };
 }
@@ -142,7 +159,7 @@ async function runScenario(sc) {
 
   for (const sc of SCENARIOS) {
     process.stdout.write(sc.id + ' ... ');
-    const { results, replies, fullReplies } = await runScenario(sc);
+    const { results, replies, finalSummary, fullReplies } = await runScenario(sc);
     run[sc.id] = results;
     const fails = Object.entries(results).filter(([, v]) => !v).map(([k]) => k);
     total += sc.judges.length;
@@ -155,7 +172,12 @@ async function runScenario(sc) {
     }
     console.log(fails.length ? 'FAILS: ' + fails.join(',') : 'pass');
     if (fails.length) console.log('   last replies:', JSON.stringify(replies));
-    if (['emergency-leak-books', 'demo-no-name-adoption'].includes(sc.id)) console.log('   full replies:', JSON.stringify(fullReplies));
+    if (fails.length || ['sink-leak-books', 'flood-emergency-books', 'demo-no-name-adoption'].includes(sc.id)) {
+      console.log('   full replies:', JSON.stringify(fullReplies));
+    }
+    if (['sink-leak-books', 'flood-emergency-books'].includes(sc.id)) {
+      console.log('   final summary:', JSON.stringify(finalSummary));
+    }
   }
 
   console.log(`\n${passes}/${total} judges passing`);
