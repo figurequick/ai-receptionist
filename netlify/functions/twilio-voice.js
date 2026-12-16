@@ -1,6 +1,8 @@
 // Twilio voice webhook: fires when a missed call is forwarded to the system's number.
 // Plays a brief natural greeting and offers explicit keypad consent for a text.
 const { twiml, xmlEscape, validSignature, missedCallSmsEnabled } = require('../lib/twilio');
+const { pressTwoTwiml } = require('../lib/voice-fallback');
+const { registerPhoneCall } = require('../lib/retell');
 const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
@@ -64,18 +66,22 @@ exports.handler = async (event) => {
     } catch (e) { console.error('missed call email failed', e); }
   }
 
-  const greeting = `Hi, thanks for calling ${client.business_name}! We're on a job right now and can't pick up.`;
+  if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
+    let retellCallId = null;
+    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid }); }
+    catch (error) { console.error('Retell call registration failed', error && error.message); }
+    if (retellCallId) {
+      const base = (process.env.URL || 'https://tradetoolsmith.com').replace(/\/+$/, '');
+      const bridgeUrl = step => `${base}/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;
+      const sipUri = `sip:${retellCallId}@sip.retellai.com;transport=tcp`;
+      const body = twiml(
+        `<Dial action="${xmlEscape(bridgeUrl('done'))}" referUrl="${xmlEscape(bridgeUrl('refer'))}" method="POST" referMethod="POST" timeout="10">` +
+        `<Sip>${xmlEscape(sipUri)}</Sip></Dial>`
+      );
+      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
+    }
+  }
 
-  const action = `/.netlify/functions/twilio-voice-action`;
-  const prompt = missedCallSms
-    ? `To get a text from ${client.business_name} about this call, press 2. We'll only text about your request. Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out. Terms and privacy are at tradetoolsmith dot com slash S M S. Or, in one sentence, tell me what's going on and I'll pass it to the team. If this is an emergency, press 1.`
-    : `In one sentence, tell me what's going on and I'll make sure the right person sees it right now. If this is an emergency, press 1 and I'll try to connect you immediately.`;
-  const body = twiml(
-    `<Say voice="Google.en-US-Neural2-F">${xmlEscape(greeting)}</Say>` +
-    `<Gather input="speech dtmf" numDigits="1" action="${action}" method="POST" speechTimeout="3" timeout="6" speechModel="phone_call">` +
-    `<Say voice="Google.en-US-Neural2-F">${xmlEscape(prompt)}</Say>` +
-    `</Gather>` +
-    `<Say voice="Google.en-US-Neural2-F">No problem — we'll make sure the team knows you called.</Say><Hangup/>`
-  );
+  const body = pressTwoTwiml(client);
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
 };

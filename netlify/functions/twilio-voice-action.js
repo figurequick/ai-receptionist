@@ -50,7 +50,8 @@ exports.handler = async (event) => {
     const quietMs = lastOut ? Date.now() - Date.parse(lastOut.at) : Infinity;
     if (quietMs > 5 * 60e3) {
       const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
-      const workerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
+      const base = (process.env.DEPLOY_URL || 'https://tradetoolsmith.com').replace(/\/+$/, '');
+      const workerUrl = `${base}/.netlify/functions/voice-texter-background`;
       try {
         await fetch(workerUrl, {
           method: 'POST',

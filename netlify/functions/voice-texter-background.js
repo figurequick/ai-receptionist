@@ -38,11 +38,22 @@ exports.handler = async (event) => {
   convo.opener_call_sid = callSid || convo.opener_call_sid || null;
   await saveConvo(client.id, caller, convo);
 
-  const firstText = withOptOut(
-    convo,
-    `${client.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`,
-    client
-  );
+  const aiPrefix = `${client.business_name}: Thanks for calling! We got your request`;
+  const aiSuffix = ' and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
+  const aiService = String(convo.service || '').trim();
+  const maxServiceLength = Math.max(0, 425 - aiPrefix.length - aiSuffix.length - (aiService ? 5 : 0));
+  const aiJob = aiService.slice(0, maxServiceLength);
+  const firstText = convo.sms_consent.method === 'verbal-ai'
+    ? withOptOut(
+      convo,
+      `${aiPrefix}${aiJob ? ` for ${aiJob}` : ''}${aiSuffix}`,
+      client
+    )
+    : withOptOut(
+      convo,
+      `${client.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`,
+      client
+    );
   // If the text-back itself fails to send, the customer is heading toward silence —
   // the one unforgivable outcome. Escalate straight to the owner so a HUMAN fills the gap.
   let sent = { ok: false };

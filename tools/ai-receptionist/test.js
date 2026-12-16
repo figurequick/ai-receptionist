@@ -1,0 +1,662 @@
+const assert = require('assert');
+const crypto = require('crypto');
+
+const store = require('../../netlify/lib/store');
+const twilio = require('../../netlify/lib/twilio');
+const alerts = require('../../netlify/lib/alerts');
+const mail = require('../../netlify/lib/mail');
+const links = require('../../netlify/lib/links');
+const { verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
+
+const envKeys = [
+  'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_AGENT_ID',
+  'URL', 'DEPLOY_URL', 'INTERNAL_WEBHOOK_SECRET'
+];
+const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+const originalFetch = global.fetch;
+const originals = {
+  getClientByNumber: store.getClientByNumber,
+  getConvo: store.getConvo,
+  saveConvo: store.saveConvo,
+  getJson: store.getJson,
+  putJson: store.putJson,
+  putJsonIfNew: store.putJsonIfNew,
+  deleteKey: store.deleteKey,
+  validSignature: twilio.validSignature,
+  sendSms: twilio.sendSms,
+  sendOwnerAlert: alerts.sendOwnerAlert,
+  mailSend: mail.send,
+  mailEnabled: mail.enabled,
+  boardUrl: links.boardUrl
+};
+
+const state = {
+  client: null,
+  convos: new Map(),
+  kv: new Map(),
+  seen: new Set(),
+  claims: [],
+  saves: 0,
+  lookups: [],
+  ownerAlerts: [],
+  emails: [],
+  sms: [],
+  workerCalls: [],
+  workerSawConsent: false,
+  mailEnabled: false,
+  twilioSignatureValid: true
+};
+
+const clientBase = () => ({
+  id: 'ai-qa-client',
+  business_name: 'QA Remediation Plumbing',
+  trade: 'plumbing',
+  city: 'Shreveport',
+  owner_phone: '+13185550999',
+  owner_email: 'owner@example.com',
+  twilio_number: '+13185550111',
+  missed_call_sms: true,
+  ai_receptionist: false,
+  board_token: 'qa-board-token'
+});
+
+const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
+const convoKey = (clientId, phone) => `${clientId}|${phone}`;
+const checks = { passed: 0, failed: 0 };
+
+function check(id, name, condition, detail = '') {
+  if (condition) {
+    checks.passed++;
+    console.log(`  ✓ [${id}] ${name}`);
+  } else {
+    checks.failed++;
+    console.error(`  ✗ FAIL [${id}] ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+async function test(id, name, fn) {
+  try {
+    check(id, name, await fn());
+  } catch (error) {
+    check(id, name, false, error && error.stack ? error.stack.split('\n')[0] : String(error));
+  }
+}
+
+function resetState(client = clientBase()) {
+  state.client = Object.assign(clientBase(), client);
+  state.convos.clear();
+  state.kv.clear();
+  state.seen.clear();
+  state.claims.length = 0;
+  state.saves = 0;
+  state.lookups.length = 0;
+  state.ownerAlerts.length = 0;
+  state.emails.length = 0;
+  state.sms.length = 0;
+  state.workerCalls.length = 0;
+  state.workerSawConsent = false;
+  state.mailEnabled = false;
+  state.twilioSignatureValid = true;
+}
+
+store.getClientByNumber = async number => {
+  state.lookups.push(number);
+  return number === state.client.twilio_number ? clone(state.client) : null;
+};
+store.getConvo = async (clientId, phone) => clone(state.convos.get(convoKey(clientId, phone)) || null);
+store.saveConvo = async (clientId, phone, convo) => {
+  state.saves++;
+  state.convos.set(convoKey(clientId, phone), clone(convo));
+  return convo;
+};
+store.getJson = async (key, fallback) => state.kv.has(key) ? clone(state.kv.get(key)) : fallback;
+store.putJson = async (key, value) => { state.kv.set(key, clone(value)); };
+store.putJsonIfNew = async (key, value) => {
+  state.claims.push({ key, value: clone(value) });
+  if (state.seen.has(key)) return false;
+  state.seen.add(key);
+  return true;
+};
+store.deleteKey = async key => { state.seen.delete(key); };
+twilio.validSignature = () => state.twilioSignatureValid;
+twilio.sendSms = async (from, to, body) => {
+  state.sms.push({ from, to, body });
+  return { ok: true, sid: `SM_${state.sms.length}` };
+};
+alerts.sendOwnerAlert = async (client, body, meta) => {
+  state.ownerAlerts.push({ client: clone(client), body, meta: clone(meta) });
+  return { ok: true };
+};
+mail.send = async options => {
+  state.emails.push(clone(options));
+  return { ok: true };
+};
+mail.enabled = () => state.mailEnabled;
+links.boardUrl = client => `https://board.example/${client.board_token}`;
+
+function fresh(relativePath) {
+  const resolved = require.resolve(relativePath);
+  delete require.cache[resolved];
+  return require(relativePath);
+}
+
+function voiceEvent(callSid = 'CA_AI_QA', from = '+13185550123', to = state.client.twilio_number) {
+  return {
+    headers: {},
+    body: new URLSearchParams({ CallSid: callSid, From: from, To: to }).toString()
+  };
+}
+
+async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', fetchImpl } = {}) {
+  resetState(client);
+  const oldFetch = global.fetch;
+  global.fetch = fetchImpl || (async () => { throw new Error('unexpected network request'); });
+  try {
+    return await fresh('../../netlify/functions/twilio-voice.js').handler(voiceEvent(callSid));
+  } finally {
+    global.fetch = oldFetch;
+  }
+}
+
+function signTwilio(url, bodyParams = {}, token = process.env.TWILIO_AUTH_TOKEN) {
+  let data = url;
+  for (const key of Object.keys(bodyParams).sort()) data += key + bodyParams[key];
+  return crypto.createHmac('sha1', token).update(data).digest('base64');
+}
+
+function signatureHeaders(url, bodyParams = {}) {
+  return {
+    host: 'example.test',
+    'x-forwarded-host': 'example.test',
+    'x-forwarded-proto': 'https',
+    'x-twilio-signature': signTwilio(url, bodyParams)
+  };
+}
+
+function signRetell(rawBody, timestamp = Date.now()) {
+  const digest = crypto.createHmac('sha256', process.env.RETELL_API_KEY)
+    .update(rawBody + String(timestamp))
+    .digest('hex');
+  return `v=${timestamp},d=${digest}`;
+}
+
+function callPayload({
+  callId = 'retell-call-qa',
+  caller = '+13185550123',
+  clientId = state.client.id,
+  callSid = 'CA_RETELL_QA',
+  summary = 'Caller needs a burst pipe repair.',
+  fields = {}
+} = {}) {
+  return {
+    event: 'call_analyzed',
+    call: {
+      call_id: callId,
+      from_number: caller,
+      to_number: state.client.twilio_number,
+      metadata: { client_id: clientId, call_sid: callSid },
+      call_analysis: {
+        call_summary: summary,
+        custom_analysis_data: Object.assign({
+          caller_name: 'Alex Smith',
+          job_description: 'Burst pipe repair',
+          service_address: '123 Oak St',
+          urgency: 'urgent',
+          callback_time: 'After 5 PM',
+          text_consent: false,
+          is_spam: false
+        }, fields)
+      }
+    }
+  };
+}
+
+async function runWebhook(payload, { base64 = false, signature, timestamp } = {}) {
+  const raw = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  const signedAt = timestamp == null ? Date.now() : timestamp;
+  const requestSignature = signature || signRetell(raw, signedAt);
+  return fresh('../../netlify/functions/retell-webhook.js').handler({
+    body: base64 ? Buffer.from(raw).toString('base64') : raw,
+    isBase64Encoded: base64,
+    headers: { 'x-retell-signature': requestSignature }
+  });
+}
+
+async function runWorker(method, callSid, service = '') {
+  resetState();
+  const caller = '+13185550123';
+  state.convos.set(convoKey(state.client.id, caller), {
+    client_id: state.client.id,
+    customer_phone: caller,
+    channel: 'sms',
+    status: 'active',
+    service,
+    messages: [{ direction: 'in', body: '[AI call] Test request', at: new Date().toISOString(), call_sid: callSid, voice_only: true }],
+    sms_consent: { method, call_sid: callSid, number: state.client.twilio_number },
+    created_at: new Date().toISOString()
+  });
+  process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
+  const result = await fresh('../../netlify/functions/voice-texter-background.js').handler({
+    body: new URLSearchParams({
+      secret: process.env.INTERNAL_WEBHOOK_SECRET,
+      caller,
+      toNumber: state.client.twilio_number,
+      clientId: state.client.id,
+      callSid
+    }).toString()
+  });
+  return { result, sent: state.sms, convo: state.convos.get(convoKey(state.client.id, caller)) };
+}
+
+async function main() {
+  console.log('AI receptionist mocked tests\n');
+  process.env.TWILIO_ACCOUNT_SID = 'AC_TEST';
+  process.env.TWILIO_AUTH_TOKEN = 'twilio-test-token';
+  process.env.RETELL_API_KEY = 'retell-test-key';
+  process.env.RETELL_AGENT_ID = 'agent-test-id';
+  process.env.URL = 'https://preview.example/';
+  process.env.DEPLOY_URL = 'https://draft.example/';
+  process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
+
+  await test('T-SIG-1', 'Twilio signature retains path-only behavior without a query', () => {
+    const url = 'https://example.test/.netlify/functions/twilio-voice';
+    const event = { rawUrl: url, headers: signatureHeaders(url), body: '' };
+    return originals.validSignature(event);
+  });
+  await test('T-SIG-2', 'Twilio signature includes rawUrl query string', () => {
+    const url = 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B13185550111';
+    const event = { rawUrl: url, headers: signatureHeaders(url), body: '' };
+    return originals.validSignature(event);
+  });
+  await test('T-SIG-3', 'Twilio signature supports rawQuery and queryStringParameters fallbacks', () => {
+    const url = 'https://example.test/.netlify/functions/voice-ai-bridge?step=done&to=%2B13185550111';
+    const rawQueryEvent = {
+      path: '/.netlify/functions/voice-ai-bridge',
+      rawQuery: 'step=done&to=%2B13185550111',
+      headers: signatureHeaders(url),
+      body: ''
+    };
+    const queryParametersEvent = {
+      path: '/.netlify/functions/voice-ai-bridge',
+      queryStringParameters: { step: 'done', to: '+13185550111' },
+      headers: signatureHeaders(url),
+      body: ''
+    };
+    return originals.validSignature(rawQueryEvent) && originals.validSignature(queryParametersEvent);
+  });
+  await test('T-SIG-4', 'Twilio rejects a path-only signature when a query is present', () => {
+    const url = 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B13185550111';
+    const wrong = signTwilio('https://example.test/.netlify/functions/voice-ai-bridge');
+    return !originals.validSignature({
+      rawUrl: url,
+      headers: Object.assign(signatureHeaders(url), { 'x-twilio-signature': wrong }),
+      body: ''
+    });
+  });
+
+  const fallbackClient = Object.assign(clientBase(), { ai_receptionist: false });
+  const expectedFallback = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Google.en-US-Neural2-F">Hi, thanks for calling QA Remediation Plumbing! We\'re on a job right now and can\'t pick up.</Say><Gather input="speech dtmf" numDigits="1" action="/.netlify/functions/twilio-voice-action" method="POST" speechTimeout="3" timeout="6" speechModel="phone_call"><Say voice="Google.en-US-Neural2-F">To get a text from QA Remediation Plumbing about this call, press 2. We\'ll only text about your request. Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out. Terms and privacy are at tradetoolsmith dot com slash S M S. Or, in one sentence, tell me what\'s going on and I\'ll pass it to the team. If this is an emergency, press 1.</Say></Gather><Say voice="Google.en-US-Neural2-F">No problem — we\'ll make sure the team knows you called.</Say><Hangup/></Response>';
+
+  await test('T-AI-OFF', 'AI-off voice response remains byte-identical to captured press-2 TwiML', async () => {
+    const result = await runVoice({ client: fallbackClient, callSid: 'CA_AI_OFF' });
+    return result.statusCode === 200 && result.body === expectedFallback;
+  });
+
+  let registrationRequest;
+  await test('T-RETELL-SUCCESS', 'AI registration uses required body and returns the Retell SIP Dial', async () => {
+    const client = Object.assign(clientBase(), { ai_receptionist: true, trade: '', city: '' });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_SUCCESS',
+      fetchImpl: async (url, options) => {
+        registrationRequest = { url: String(url), options };
+        return { ok: true, json: async () => ({ call_id: 'call_qa_123' }) };
+      }
+    });
+    const requestBody = JSON.parse(registrationRequest.options.body);
+    return registrationRequest.url === 'https://api.retellai.com/v2/register-phone-call' &&
+      REGISTER_TIMEOUT_MS === 2500 &&
+      registrationRequest.options.headers.Authorization === 'Bearer retell-test-key' &&
+      requestBody.agent_id === 'agent-test-id' &&
+      requestBody.from_number === '+13185550123' &&
+      requestBody.to_number === client.twilio_number &&
+      requestBody.direction === 'inbound' &&
+      requestBody.metadata.client_id === client.id &&
+      requestBody.metadata.call_sid === 'CA_RETELL_SUCCESS' &&
+      requestBody.retell_llm_dynamic_variables.business_name === client.business_name &&
+      requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
+      requestBody.retell_llm_dynamic_variables.city === '' &&
+      result.body.includes('action="https://preview.example/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
+      result.body.includes('referUrl="https://preview.example/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
+      result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
+      result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
+  });
+
+  await test('T-RETELL-GATES', 'AI registration requires the exact flag and both credentials', async () => {
+    let fetchCalls = 0;
+    const fetchImpl = async () => { fetchCalls++; return { ok: true, json: async () => ({ call_id: 'should-not-register' }) }; };
+    const noFlag = await runVoice({ client: clientBase(), callSid: 'CA_NO_AI_FLAG', fetchImpl });
+    const savedKey = process.env.RETELL_API_KEY;
+    const savedAgent = process.env.RETELL_AGENT_ID;
+    let noKey;
+    let noAgent;
+    try {
+      delete process.env.RETELL_API_KEY;
+      noKey = await runVoice({
+        client: Object.assign(clientBase(), { ai_receptionist: true }),
+        callSid: 'CA_NO_RETELL_KEY',
+        fetchImpl
+      });
+      process.env.RETELL_API_KEY = savedKey;
+      delete process.env.RETELL_AGENT_ID;
+      noAgent = await runVoice({
+        client: Object.assign(clientBase(), { ai_receptionist: true }),
+        callSid: 'CA_NO_RETELL_AGENT',
+        fetchImpl
+      });
+    } finally {
+      process.env.RETELL_API_KEY = savedKey;
+      process.env.RETELL_AGENT_ID = savedAgent;
+    }
+    return fetchCalls === 0 && noFlag.body === expectedFallback &&
+      noKey.body === expectedFallback && noAgent.body === expectedFallback;
+  });
+
+  await test('T-RETELL-FAIL', 'Non-2xx and missing-call_id registration responses fall back to press-2 TwiML', async () => {
+    const client = Object.assign(clientBase(), { ai_receptionist: true });
+    const non2xx = await runVoice({
+      client,
+      callSid: 'CA_RETELL_500',
+      fetchImpl: async () => ({ ok: false, status: 503 })
+    });
+    const missingCallId = await runVoice({
+      client,
+      callSid: 'CA_RETELL_NO_ID',
+      fetchImpl: async () => ({ ok: true, json: async () => ({}) })
+    });
+    return non2xx.body === expectedFallback && missingCallId.body === expectedFallback;
+  });
+
+  await test('T-RETELL-TIMEOUT', 'Registration timeout aborts the request and falls back to press-2 TwiML', async () => {
+    let aborted = false;
+    const result = await runVoice({
+      client: Object.assign(clientBase(), { ai_receptionist: true }),
+      callSid: 'CA_RETELL_TIMEOUT',
+      fetchImpl: (_url, options) => new Promise((resolve, reject) => {
+        options.signal.addEventListener('abort', () => {
+          aborted = true;
+          reject(new Error('aborted'));
+        }, { once: true });
+      })
+    });
+    return aborted && result.body === expectedFallback;
+  });
+
+  await test('T-BRIDGE-SIGNATURE', 'AI bridge rejects an invalid Twilio signature', async () => {
+    resetState();
+    state.twilioSignatureValid = false;
+    const result = await fresh('../../netlify/functions/voice-ai-bridge.js').handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B13185550111',
+      body: ''
+    });
+    return result.statusCode === 403 && state.lookups.length === 0;
+  });
+
+  await test('T-BRIDGE-REFER', 'refer step dials only owner_phone and ignores ReferTransferTarget', async () => {
+    resetState();
+    const result = await fresh('../../netlify/functions/voice-ai-bridge.js').handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B13185550111',
+      body: new URLSearchParams({ ReferTransferTarget: '+19990000000' }).toString()
+    });
+    return result.statusCode === 200 &&
+      result.body.includes('<Dial callerId="+13185550111" timeout="25">+13185550999</Dial>') &&
+      !result.body.includes('+19990000000') &&
+      state.lookups[0] === '+13185550111';
+  });
+
+  await test('T-BRIDGE-NO-OWNER', 'refer step says goodbye and hangs up when owner_phone is missing', async () => {
+    resetState(Object.assign(clientBase(), { owner_phone: '' }));
+    const result = await fresh('../../netlify/functions/voice-ai-bridge.js').handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B13185550111',
+      body: ''
+    });
+    return result.body.includes('<Say') && result.body.includes('<Hangup/>') && !result.body.includes('<Dial');
+  });
+
+  await test('T-BRIDGE-DONE', 'done step hangs up on completed transfer and falls back otherwise without re-alerting', async () => {
+    resetState();
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    const alertCount = state.ownerAlerts.length;
+    const completed = await bridge.handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=done&to=%2B13185550111',
+      body: new URLSearchParams({ DialCallStatus: 'completed' }).toString()
+    });
+    const failed = await bridge.handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=done&to=%2B13185550111',
+      body: new URLSearchParams({ DialCallStatus: 'no-answer' }).toString()
+    });
+    return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
+      failed.body === expectedFallback && state.ownerAlerts.length === alertCount;
+  });
+
+  await test('T-RETELL-SIGNATURE', 'Retell signature accepts raw body and rejects bad or stale signatures', () => {
+    const raw = '{"event":"call_analyzed"}';
+    const now = Date.now();
+    return verifyWebhookSignature(raw, signRetell(raw, now), process.env.RETELL_API_KEY, now) &&
+      !verifyWebhookSignature(raw + ' ', signRetell(raw, now), process.env.RETELL_API_KEY, now) &&
+      !verifyWebhookSignature(raw, signRetell(raw, now - 6 * 60 * 1000), process.env.RETELL_API_KEY, now);
+  });
+
+  await test('T-WEBHOOK-BAD-SIGNATURE', 'Retell webhook rejects bad and stale signatures without writes', async () => {
+    resetState();
+    const raw = JSON.stringify(callPayload());
+    const now = Date.now();
+    const bad = await runWebhook(raw, { signature: `v=${now},d=${'0'.repeat(64)}` });
+    const stale = await runWebhook(raw, { timestamp: now - 6 * 60 * 1000 });
+    return bad.statusCode === 401 && stale.statusCode === 401 &&
+      state.claims.length === 0 && state.saves === 0 && state.ownerAlerts.length === 0;
+  });
+
+  await test('T-WEBHOOK-IGNORE', 'non-call_analyzed Retell events return 200 without writes', async () => {
+    resetState();
+    const result = await runWebhook({ event: 'call_started', call: { call_id: 'not-analyzed' } });
+    return result.statusCode === 200 && result.body === 'ignored' &&
+      state.lookups.length === 0 && state.claims.length === 0 && state.saves === 0;
+  });
+
+  await test('T-WEBHOOK-PERSIST-CONSENT', 'analyzed call saves extracted lead, consent, alerts, board link, and worker call', async () => {
+    resetState();
+    state.mailEnabled = true;
+    let workerUrl = '';
+    let workerBody = '';
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      workerUrl = String(url);
+      workerBody = options.body;
+      const saved = state.convos.get(convoKey(state.client.id, '+13185550123'));
+      state.workerSawConsent = !!(saved && saved.sms_consent && saved.sms_consent.method === 'verbal-ai');
+      state.workerCalls.push({ url: workerUrl, body: workerBody });
+      return { ok: true, status: 200 };
+    };
+    try {
+      const payload = callPayload({
+        callId: 'retell-call-consent',
+        callSid: 'CA_RETELL_CONSENT',
+        fields: { text_consent: true }
+      });
+      const result = await runWebhook(payload, { base64: true });
+      const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+      const consent = convo && convo.sms_consent;
+      const alertBody = state.ownerAlerts[0] && state.ownerAlerts[0].body;
+      const form = new URLSearchParams(workerBody);
+      return result.statusCode === 200 && state.saves === 1 &&
+        convo.name === 'Alex Smith' && convo.service === 'Burst pipe repair' &&
+        convo.address === '123 Oak St' && convo.urgency === 'urgent' &&
+        convo.summary === 'Caller needs a burst pipe repair.' &&
+        convo.messages.some(message => message.direction === 'in' &&
+          message.body === '[AI call] Caller needs a burst pipe repair.' &&
+          message.call_sid === 'CA_RETELL_CONSENT' && message.voice_only === true) &&
+        consent.method === 'verbal-ai' && consent.call_sid === 'CA_RETELL_CONSENT' &&
+        consent.retell_call_id === 'retell-call-consent' &&
+        consent.number === state.client.twilio_number &&
+        consent.script_version === 'ai-2026-12-16' &&
+        alertBody === 'New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: https://board.example/qa-board-token' &&
+        state.emails.length === 1 && state.emails[0].text === alertBody &&
+        workerUrl === 'https://draft.example/.netlify/functions/voice-texter-background' &&
+        form.get('secret') === 'qa-internal-secret' &&
+        form.get('callSid') === 'CA_RETELL_CONSENT' &&
+        state.workerSawConsent;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-WEBHOOK-IDEMPOTENCY', 'duplicate analyzed call is acknowledged without repeated writes or alerts', async () => {
+    resetState();
+    const payload = callPayload({ callId: 'retell-call-duplicate', fields: { text_consent: false } });
+    const first = await runWebhook(payload);
+    const savesAfterFirst = state.saves;
+    const alertCount = state.ownerAlerts.length;
+    const second = await runWebhook(payload);
+    return first.statusCode === 200 && second.statusCode === 200 && second.body === 'duplicate' &&
+      state.saves === savesAfterFirst && state.ownerAlerts.length === alertCount;
+  });
+
+  await test('T-WEBHOOK-CLIENT-MATCH', 'metadata client_id must match the client found by called number', async () => {
+    resetState();
+    const result = await runWebhook(callPayload({ clientId: 'some-other-client' }));
+    return result.statusCode === 404 && state.claims.length === 0 && state.saves === 0 &&
+      state.ownerAlerts.length === 0;
+  });
+
+  await test('T-WEBHOOK-SPAM', 'spam calls are saved but do not alert owner or invoke the worker', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const result = await runWebhook(callPayload({
+      callId: 'retell-spam-call',
+      fields: { is_spam: true, text_consent: false }
+    }));
+    return result.statusCode === 200 && state.saves === 1 &&
+      state.convos.has(convoKey(state.client.id, '+13185550123')) &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0 && state.workerCalls.length === 0;
+  });
+
+  await test('T-WEBHOOK-EMERGENCY', 'emergency urgency prefixes the owner alert and falls back to job summary', async () => {
+    resetState();
+    const result = await runWebhook(callPayload({
+      callId: 'retell-emergency-call',
+      caller: '+13185550124',
+      callSid: 'CA_RETELL_EMERGENCY',
+      summary: '',
+      fields: {
+        caller_name: 'Jamie Doe',
+        job_description: 'Gas leak',
+        service_address: '44 Pine St',
+        urgency: 'emergency',
+        callback_time: '',
+        text_consent: false
+      }
+    }));
+    const convo = state.convos.get(convoKey(state.client.id, '+13185550124'));
+    return result.statusCode === 200 &&
+      convo.summary === 'Gas leak' &&
+      state.ownerAlerts[0].body.startsWith('EMERGENCY: New lead from AI call: Jamie Doe — Gas leak — 44 Pine St — emergency.') &&
+      state.ownerAlerts[0].body.includes('Board: https://board.example/qa-board-token');
+  });
+
+  await test('T-VOICE-ACTION-DEPLOY-URL', 'press-2 worker invocation uses DEPLOY_URL and saves consent first', async () => {
+    resetState();
+    let workerUrl = '';
+    let workerOptions;
+    let sawConsentBeforeFetch = false;
+    const caller = '+13185550123';
+    const callSid = 'CA_ACTION_DEPLOY_URL';
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      workerUrl = String(url);
+      workerOptions = options;
+      const saved = state.convos.get(convoKey(state.client.id, caller));
+      sawConsentBeforeFetch = !!(saved && saved.sms_consent && saved.sms_consent.call_sid === callSid);
+      return { ok: true, status: 200 };
+    };
+    try {
+      const result = await fresh('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: caller,
+          To: state.client.twilio_number,
+          Digits: '2',
+          CallSid: callSid
+        }).toString()
+      });
+      const form = new URLSearchParams(workerOptions.body);
+      return result.statusCode === 200 &&
+        workerUrl === 'https://draft.example/.netlify/functions/voice-texter-background' &&
+        sawConsentBeforeFetch &&
+        form.get('callSid') === callSid &&
+        form.get('secret') === 'qa-internal-secret';
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-WORKER-VERBAL-AI', 'verbal-AI consent sends the exact confirmation with service and call SID', async () => {
+    const { result, sent, convo } = await runWorker('verbal-ai', 'CA_WORKER_AI', 'Burst pipe repair');
+    return result.statusCode === 200 && sent.length === 1 &&
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for Burst pipe repair and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.' &&
+      convo.messages.some(message => message.direction === 'out' && message.call_sid === 'CA_WORKER_AI');
+  });
+
+  await test('T-WORKER-LENGTH', 'verbal-AI confirmation stays within the worker SMS length limit', async () => {
+    const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_LONG_JOB', 'Repair '.repeat(200));
+    return result.statusCode === 200 && sent.length === 1 && sent[0].body.length <= 425 &&
+      sent[0].body.startsWith('QA Remediation Plumbing: Thanks for calling! We got your request for ') &&
+      sent[0].body.endsWith('Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.');
+  });
+
+  await test('T-WORKER-PRESS2', 'press-2 opener copy remains unchanged', async () => {
+    const { result, sent } = await runWorker('ivr-keypress', 'CA_WORKER_PRESS2');
+    return result.statusCode === 200 && sent.length === 1 &&
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
+  });
+
+  console.log(`\nAI receptionist: ${checks.passed} passed, ${checks.failed} failed`);
+  process.exitCode = checks.failed ? 1 : 0;
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+}).finally(() => {
+  global.fetch = originalFetch;
+  for (const key of envKeys) {
+    if (originalEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = originalEnv[key];
+  }
+  store.getClientByNumber = originals.getClientByNumber;
+  store.getConvo = originals.getConvo;
+  store.saveConvo = originals.saveConvo;
+  store.getJson = originals.getJson;
+  store.putJson = originals.putJson;
+  store.putJsonIfNew = originals.putJsonIfNew;
+  store.deleteKey = originals.deleteKey;
+  twilio.validSignature = originals.validSignature;
+  twilio.sendSms = originals.sendSms;
+  alerts.sendOwnerAlert = originals.sendOwnerAlert;
+  mail.send = originals.mailSend;
+  mail.enabled = originals.mailEnabled;
+  links.boardUrl = originals.boardUrl;
+  for (const relative of [
+    '../../netlify/functions/twilio-voice.js',
+    '../../netlify/functions/voice-ai-bridge.js',
+    '../../netlify/functions/retell-webhook.js',
+    '../../netlify/functions/voice-texter-background.js'
+  ]) {
+    delete require.cache[require.resolve(relative)];
+  }
+});

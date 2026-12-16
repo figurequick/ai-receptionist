@@ -49,13 +49,31 @@ const xmlEscape = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&
 function validSignature(event) {
   if (!enabled()) return true; // local/dev only; production always has the token
   const crypto = require('crypto');
-  const sig = event.headers['x-twilio-signature'] || event.headers['X-Twilio-Signature'];
+  const headers = event.headers || {};
+  const sig = headers['x-twilio-signature'] || headers['X-Twilio-Signature'];
   if (!sig) return false;
-  const host = event.headers['x-forwarded-host'] || event.headers.host || '';
-  const proto = event.headers['x-forwarded-proto'] || 'https';
-  const path = (event.rawUrl ? new URL(event.rawUrl).pathname : null) || event.path || '';
-  const candidates = [`${proto}://${host}${path}`];
-  if (host && !host.includes('tradetoolsmith.com')) candidates.push(`https://tradetoolsmith.com${path}`);
+  const host = headers['x-forwarded-host'] || headers.host || '';
+  const proto = headers['x-forwarded-proto'] || 'https';
+  let rawUrl = null;
+  try { rawUrl = event.rawUrl ? new URL(event.rawUrl) : null; } catch (e) {}
+  const path = (rawUrl && rawUrl.pathname) || event.path || '';
+  let query = rawUrl && rawUrl.search;
+  if (!query && typeof event.rawQuery === 'string' && event.rawQuery) {
+    query = event.rawQuery.startsWith('?') ? event.rawQuery : `?${event.rawQuery}`;
+  }
+  if (!query && event.queryStringParameters && Object.keys(event.queryStringParameters).length) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(event.queryStringParameters)) {
+      for (const item of Array.isArray(value) ? value : [value]) {
+        if (item != null) params.append(key, String(item));
+      }
+    }
+    const serialized = params.toString();
+    if (serialized) query = `?${serialized}`;
+  }
+  const signedPath = path + (query || '');
+  const candidates = [`${proto}://${host}${signedPath}`];
+  if (host && !host.includes('tradetoolsmith.com')) candidates.push(`https://tradetoolsmith.com${signedPath}`);
   const params = new URLSearchParams(event.body || '');
   const keys = [...params.keys()].sort();
   for (const url of candidates) {
