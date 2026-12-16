@@ -161,8 +161,9 @@ function voiceEvent(callSid = 'CA_AI_QA', from = '+13185550123', to = state.clie
   };
 }
 
-async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', caller = '+13185550123', fetchImpl, existingConvo } = {}) {
+async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', caller = '+13185550123', fetchImpl, existingConvo, mailEnabled = false } = {}) {
   resetState(client);
+  state.mailEnabled = mailEnabled;
   if (existingConvo) state.convos.set(convoKey(client.id, caller), clone(existingConvo));
   const oldFetch = global.fetch;
   global.fetch = fetchImpl || (async () => { throw new Error('unexpected network request'); });
@@ -387,9 +388,11 @@ async function main() {
   const fallbackClient = Object.assign(clientBase(), { ai_receptionist: false });
   const expectedFallback = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Google.en-US-Neural2-F">Hi, thanks for calling QA Remediation Plumbing! We\'re on a job right now and can\'t pick up.</Say><Gather input="speech dtmf" numDigits="1" action="/.netlify/functions/twilio-voice-action" method="POST" speechTimeout="3" timeout="6" speechModel="phone_call"><Say voice="Google.en-US-Neural2-F">To get a text from QA Remediation Plumbing about this call, press 2. We\'ll only text about your request. Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out. Terms and privacy are at tradetoolsmith dot com slash S M S. Or, in one sentence, tell me what\'s going on and I\'ll pass it to the team. If this is an emergency, press 1.</Say></Gather><Say voice="Google.en-US-Neural2-F">No problem — we\'ll make sure the team knows you called.</Say><Hangup/></Response>';
 
-  await test('T-AI-OFF', 'AI-off voice response remains byte-identical to captured press-2 TwiML', async () => {
-    const result = await runVoice({ client: fallbackClient, callSid: 'CA_AI_OFF' });
-    return result.statusCode === 200 && result.body === expectedFallback;
+  await test('T-AI-OFF', 'AI-off voice response keeps press-2 TwiML and legacy missed-call alerts', async () => {
+    const result = await runVoice({ client: fallbackClient, callSid: 'CA_AI_OFF', mailEnabled: true });
+    return result.statusCode === 200 && result.body === expectedFallback &&
+      state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
+      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
   });
 
   await test('T-TWILIO-SMS-BOARD-SHORT', 'qualified-lead owner SMS uses the short board link', async () => {
@@ -477,6 +480,31 @@ async function main() {
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
       result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
+  });
+
+  await test('T-RETELL-NO-MISSED-CALL-ALERT', 'successful AI registration sends no legacy missed-call SMS or email', async () => {
+    const client = Object.assign(clientBase(), { ai_receptionist: true });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_NO_MISSED_ALERT',
+      mailEnabled: true,
+      fetchImpl: async () => ({ ok: true, json: async () => ({ call_id: 'call_qa_no_alert' }) })
+    });
+    return result.body.includes('<Sip>sip:call_qa_no_alert@sip.retellai.com;transport=tcp</Sip>') &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0;
+  });
+
+  await test('T-RETELL-REGISTRATION-FAILURE-ALERT', 'failed AI registration sends one missed-call alert before press-2 fallback', async () => {
+    const client = Object.assign(clientBase(), { ai_receptionist: true });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_NO_CALL_ID',
+      mailEnabled: true,
+      fetchImpl: async () => ({ ok: true, json: async () => ({}) })
+    });
+    return result.statusCode === 200 && result.body === expectedFallback &&
+      state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
+      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
   });
 
   await test('T-RETELL-CLOSED-TEXT-OK', 'AI registration tells Retell not to ask consent for a closed conversation', async () => {
@@ -648,22 +676,29 @@ async function main() {
     return result.body === noOwnerBody && noClient.body === noClientBody;
   });
 
-  await test('T-BRIDGE-DONE', 'done step hangs up on completed transfer and falls back otherwise without re-alerting', async () => {
+  await test('T-BRIDGE-DONE-FAILED', 'failed AI bridge sends one missed-call alert before press-2 fallback', async () => {
     resetState();
     const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
-    const alertCount = state.ownerAlerts.length;
-    const completed = await bridge.handler({
-      headers: {},
-      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=done&to=%2B13185550111',
-      body: new URLSearchParams({ DialCallStatus: 'completed' }).toString()
-    });
     const failed = await bridge.handler({
       headers: {},
       rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=done&to=%2B13185550111',
-      body: new URLSearchParams({ DialCallStatus: 'no-answer' }).toString()
+      body: new URLSearchParams({ DialCallStatus: 'failed', From: '+13185550123' }).toString()
+    });
+    return failed.body === expectedFallback && state.ownerAlerts.length === 1 &&
+      state.ownerAlerts[0].meta.kind === 'missed-call' &&
+      state.ownerAlerts[0].meta.customer_phone === '+13185550123';
+  });
+
+  await test('T-BRIDGE-DONE-COMPLETED', 'completed AI bridge hangs up without a missed-call alert', async () => {
+    resetState();
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    const completed = await bridge.handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=done&to=%2B13185550111',
+      body: new URLSearchParams({ DialCallStatus: 'completed', From: '+13185550123' }).toString()
     });
     return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
-      failed.body === expectedFallback && state.ownerAlerts.length === alertCount;
+      state.ownerAlerts.length === 0 && state.emails.length === 0;
   });
 
   await test('T-BRIDGE-TRANSFER-DONE', 'emergency transfer callback hangs up on success and reports failed owner transfers', async () => {

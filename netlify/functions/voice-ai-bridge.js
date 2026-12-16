@@ -1,5 +1,6 @@
 const { twiml, xmlEscape, validSignature } = require('../lib/twilio');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
+const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber } = require('../lib/store');
 
 function queryParams(event) {
@@ -52,6 +53,8 @@ exports.handler = async (event) => {
   if (step === 'done') {
     const form = new URLSearchParams(event.body || '');
     if (form.get('DialCallStatus') === 'completed') return xmlResponse(twiml('<Hangup/>'));
+    try { await sendMissedCallAlert(client, toNumber, form.get('From') || ''); }
+    catch (e) { console.error('missed call owner alert failed', e); }
     return xmlResponse(pressTwoTwiml(client));
   }
 

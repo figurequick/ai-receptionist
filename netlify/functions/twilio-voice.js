@@ -1,11 +1,10 @@
 // Twilio voice webhook: fires when a missed call is forwarded to the system's number.
 // Plays a brief natural greeting and offers explicit keypad consent for a text.
-const { twiml, xmlEscape, validSignature, missedCallSmsEnabled, isTextableNumber } = require('../lib/twilio');
+const { twiml, xmlEscape, validSignature, isTextableNumber } = require('../lib/twilio');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { registerPhoneCall } = require('../lib/retell');
-const { sendOwnerAlert } = require('../lib/alerts');
+const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
-const { send, enabled: mailEnabled } = require('../lib/mail');
 
 exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
@@ -40,32 +39,8 @@ exports.handler = async (event) => {
     convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
   }
 
-  const missedCallSms = missedCallSmsEnabled(client);
-  const alertBody = missedCallSms
-    ? `Missed call from ${caller} to ${client.business_name}. Please call them back.`
-    : `Missed call from ${caller} to ${client.business_name}. Automatic text-back is OFF — please call them back.`;
   convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid, voice_only: true });
   await saveConvo(client.id, caller, convo);
-  if (client.owner_phone) {
-    try {
-      await sendOwnerAlert(
-        Object.assign({}, client, { twilio_number: toNumber }),
-        alertBody,
-        { kind: 'missed-call', customer_phone: caller }
-      );
-    } catch (e) { console.error('missed call owner alert failed', e); }
-  }
-  if (mailEnabled() && client.owner_email) {
-    try {
-      await send({
-        to: client.owner_email,
-        subject: `Missed call — ${caller}`,
-        text: missedCallSms
-          ? alertBody
-          : `A customer called ${client.business_name} and nobody picked up. Automatic text-back is OFF — please call them back.\n\nCustomer: ${caller}`
-      });
-    } catch (e) { console.error('missed call email failed', e); }
-  }
 
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
@@ -82,6 +57,7 @@ exports.handler = async (event) => {
     }
   }
 
+  await sendMissedCallAlert(client, toNumber, caller);
   const body = pressTwoTwiml(client);
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
 };
