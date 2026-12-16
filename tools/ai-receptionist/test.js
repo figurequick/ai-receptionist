@@ -518,12 +518,20 @@ async function main() {
 
   await test('T-BRIDGE-NO-OWNER', 'refer step says goodbye and hangs up when owner_phone is missing', async () => {
     resetState(Object.assign(clientBase(), { owner_phone: '' }));
-    const result = await fresh('../../netlify/functions/voice-ai-bridge.js').handler({
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    const result = await bridge.handler({
       headers: {},
       rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B13185550111',
       body: ''
     });
-    return result.body.includes('<Say') && result.body.includes('<Hangup/>') && !result.body.includes('<Dial');
+    const noOwnerBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Joanna-Generative"><s>Sorry, nobody could pick up.</s><break time="400ms"/><s>The team will call you back.</s></Say><Hangup/></Response>';
+    const noClient = await bridge.handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=%2B19990000000',
+      body: ''
+    });
+    const noClientBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Joanna-Generative"><s>Thanks for calling.</s><break time="400ms"/><s>Please try again in a moment.</s></Say><Hangup/></Response>';
+    return result.body === noOwnerBody && noClient.body === noClientBody;
   });
 
   await test('T-BRIDGE-DONE', 'done step hangs up on completed transfer and falls back otherwise without re-alerting', async () => {
@@ -560,7 +568,7 @@ async function main() {
         body: new URLSearchParams({ DialCallStatus: status }).toString()
       }));
     }
-    const failureBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Google.en-US-Neural2-F">We couldn\'t reach the owner. Your emergency has been marked and the owner has been alerted. If anyone is in danger, hang up and call 911.</Say><Hangup/></Response>';
+    const failureBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Joanna-Generative"><s>We couldn\'t reach the owner.</s><break time="400ms"/><s>Your emergency has been marked, and the owner has been alerted.</s><break time="400ms"/><s>If anyone is in danger, hang up and call 911.</s></Say><Hangup/></Response>';
     return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
       failures.every(result => result.statusCode === 200 && result.body === failureBody) &&
       state.lookups.length === 0 && state.saves === 0 && state.ownerAlerts.length === 0;
