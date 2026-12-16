@@ -14,7 +14,7 @@ function rawBody(event) {
   return event.isBase64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
 }
 
-exports.transferDelayMs = 5500;
+exports.transferDelayMs = 6500;
 
 exports.handler = async event => {
   const body = rawBody(event || {});

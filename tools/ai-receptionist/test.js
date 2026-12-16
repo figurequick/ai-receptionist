@@ -8,6 +8,7 @@ const mail = require('../../netlify/lib/mail');
 const links = require('../../netlify/lib/links');
 const { verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
 const { workerBaseUrl } = require('../../netlify/lib/worker-url');
+const retellConfig = require('../../retell/llm_config.json');
 
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
@@ -645,6 +646,16 @@ async function main() {
       callTwiml.includes('<Dial callerId="+13185550111" timeout="25"') &&
       callTwiml.includes('action="https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-ai-bridge?step=transfer-done&amp;to=%2B13185550111"') &&
       callTwiml.includes('method="POST">+13185550999</Dial>');
+  });
+
+  await test('T-RETELL-TRANSFER-DEFAULTS', 'transfer delay, tool timeout, and emergency prompt match approved values', async () => {
+    const transfer = fresh('../../netlify/functions/retell-transfer.js');
+    const transferTool = (retellConfig.general_tools || []).find(tool => tool.name === 'transfer_to_owner');
+    return transfer.transferDelayMs === 6500 &&
+      !!transferTool &&
+      transferTool.timeout_ms === 15000 &&
+      retellConfig.general_prompt.includes('turn off your main water valve') &&
+      !retellConfig.general_prompt.includes('911');
   });
 
   await test('T-RETELL-TRANSFER-DELAY', 'transfer waits before calling Twilio and then returns transferring', async () => {
