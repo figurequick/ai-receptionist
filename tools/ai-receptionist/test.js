@@ -148,8 +148,9 @@ function voiceEvent(callSid = 'CA_AI_QA', from = '+13185550123', to = state.clie
   };
 }
 
-async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', fetchImpl } = {}) {
+async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', fetchImpl, existingConvo } = {}) {
   resetState(client);
+  if (existingConvo) state.convos.set(convoKey(client.id, '+13185550123'), clone(existingConvo));
   const oldFetch = global.fetch;
   global.fetch = fetchImpl || (async () => { throw new Error('unexpected network request'); });
   try {
@@ -349,10 +350,34 @@ async function main() {
       requestBody.retell_llm_dynamic_variables.business_name === client.business_name &&
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
       requestBody.retell_llm_dynamic_variables.city === '' &&
+      requestBody.retell_llm_dynamic_variables.text_ok === 'yes' &&
       result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
       result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
+  });
+
+  await test('T-RETELL-CLOSED-TEXT-OK', 'AI registration tells Retell not to ask consent for a closed conversation', async () => {
+    let requestBody;
+    const client = Object.assign(clientBase(), { ai_receptionist: true });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_CLOSED',
+      existingConvo: {
+        client_id: client.id,
+        customer_phone: '+13185550123',
+        channel: 'sms',
+        status: 'closed',
+        messages: [],
+        created_at: new Date().toISOString()
+      },
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_closed' }) };
+      }
+    });
+    return result.statusCode === 200 &&
+      requestBody.retell_llm_dynamic_variables.text_ok === 'no';
   });
 
   await test('T-RETELL-GATES', 'AI registration requires the exact flag and both credentials', async () => {

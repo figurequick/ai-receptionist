@@ -68,7 +68,7 @@ exports.handler = async (event) => {
 
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
-    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid }); }
+    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: convo.status !== 'closed' }); }
     catch (error) { console.error('Retell call registration failed', error && error.message); }
     if (retellCallId) {
       const bridgeUrl = step => `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;

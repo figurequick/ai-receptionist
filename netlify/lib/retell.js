@@ -7,6 +7,7 @@ async function registerPhoneCall({
   caller,
   toNumber,
   callSid,
+  textOk = true,
   env = process.env,
   fetchImpl = globalThis.fetch,
   timeoutMs = REGISTER_TIMEOUT_MS,
@@ -32,7 +33,8 @@ async function registerPhoneCall({
         retell_llm_dynamic_variables: {
           business_name: client.business_name,
           trade: client.trade || 'home service',
-          city: client.city || ''
+          city: client.city || '',
+          text_ok: textOk ? 'yes' : 'no'
         }
       }),
       signal: controller.signal

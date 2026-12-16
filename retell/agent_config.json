@@ -53,5 +53,12 @@
     }
   ],
   "end_call_after_silence_ms": 20000,
-  "max_call_duration_ms": 600000
+  "max_call_duration_ms": 600000,
+  "pronunciation_dictionary": [
+    {
+      "word": "Acadiana",
+      "alphabet": "ipa",
+      "phoneme": "əˌkeɪdiˈænə"
+    }
+  ]
 }
