@@ -14,6 +14,7 @@ The live Trade Toolsmith product still runs from `figurequick/tradetoolsmith`; n
 | `netlify/functions/twilio-voice.js` | Hands the call to Retell when `client.ai_receptionist` is true; otherwise press-2 |
 | `netlify/functions/voice-ai-bridge.js` | Twilio callbacks: fallback, emergency transfer to the owner |
 | `netlify/functions/retell-webhook.js` | Signed `call_analyzed` webhook: lead to board, owner alert, consented text |
+| `netlify/functions/retell-transfer.js` | Signed Retell tool webhook: transfer the active call to the configured owner |
 | `netlify/lib/retell.js`, `netlify/lib/voice-fallback.js` | Retell registration and signature check; shared press-2 TwiML |
 | `retell/` | Retell LLM and agent config used to create the agent (no secrets) |
 | `tools/ai-receptionist/test.js` | Mocked tests, no live calls or texts |

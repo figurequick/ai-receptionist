@@ -226,6 +226,55 @@ async function runWebhook(payload, { base64 = false, signature, timestamp, rawUr
   return fresh('../../netlify/functions/retell-webhook.js').handler(event);
 }
 
+function transferPayload({
+  callSid = `CA${'a'.repeat(32)}`,
+  toNumber = '+13185550111',
+  clientId = 'ai-qa-client',
+  args = {}
+} = {}) {
+  return {
+    name: 'transfer_to_owner',
+    call: {
+      call_id: 'retell-transfer-qa',
+      to_number: toNumber,
+      metadata: { call_sid: callSid, client_id: clientId }
+    },
+    args
+  };
+}
+
+async function runTransfer(payload, {
+  base64 = false,
+  signature,
+  missingSignature = false,
+  rawUrl = 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/retell-transfer',
+  fetchImpl,
+  client = clientBase()
+} = {}) {
+  resetState(client);
+  const raw = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  const requests = [];
+  const oldFetch = global.fetch;
+  global.fetch = async (url, options) => {
+    requests.push({ url: String(url), options });
+    if (!fetchImpl) throw new Error('unexpected network request');
+    return fetchImpl(url, options);
+  };
+  const headers = {};
+  if (!missingSignature) headers['x-retell-signature'] = signature || signRetell(raw);
+  try {
+    const result = await fresh('../../netlify/functions/retell-transfer.js').handler({
+      body: base64 ? Buffer.from(raw).toString('base64') : raw,
+      isBase64Encoded: base64,
+      headers,
+      rawUrl
+    });
+    return { result, requests };
+  } finally {
+    global.fetch = oldFetch;
+  }
+}
+
 async function runWorker(method, callSid, service = '') {
   resetState();
   const caller = '+13185550123';
@@ -560,6 +609,79 @@ async function main() {
     }
   });
 
+  await test('T-RETELL-TRANSFER-SIGNATURE', 'transfer rejects bad or missing signatures without a Twilio request', async () => {
+    const payload = transferPayload();
+    const raw = JSON.stringify(payload);
+    const bad = await runTransfer(payload, { signature: `v=${Date.now()},d=${'0'.repeat(64)}` });
+    const missing = await runTransfer(payload, { missingSignature: true });
+    return bad.result.statusCode === 401 && missing.result.statusCode === 401 &&
+      bad.requests.length === 0 && missing.requests.length === 0 &&
+      bad.result.headers['Content-Type'] === 'application/json';
+  });
+
+  await test('T-RETELL-TRANSFER-SUCCESS', 'transfer updates the parent Twilio call with an absolute bridge action URL', async () => {
+    const { result, requests } = await runTransfer(transferPayload(), {
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    const request = requests[0];
+    const form = new URLSearchParams(request && request.options.body);
+    const callTwiml = form.get('Twiml') || '';
+    return result.statusCode === 200 && JSON.parse(result.body).result === 'transferring' &&
+      requests.length === 1 &&
+      request.url === `https://api.twilio.com/2010-04-01/Accounts/AC_TEST/Calls/CA${'a'.repeat(32)}.json` &&
+      request.options.method === 'POST' &&
+      request.options.headers.Authorization === `Basic ${Buffer.from('AC_TEST:twilio-test-token').toString('base64')}` &&
+      callTwiml.includes('<Dial callerId="+13185550111" timeout="25"') &&
+      callTwiml.includes('action="https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-ai-bridge?step=transfer-done&amp;to=%2B13185550111"') &&
+      callTwiml.includes('method="POST">+13185550999</Dial>');
+  });
+
+  await test('T-RETELL-TRANSFER-ARGS', 'transfer ignores a caller-supplied owner number and uses the configured owner_phone', async () => {
+    const { result, requests } = await runTransfer(transferPayload({
+      args: { phone_number: '+19995550123', owner_phone: '+19995550123' }
+    }), {
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    const callTwiml = new URLSearchParams(requests[0] && requests[0].options.body).get('Twiml') || '';
+    return JSON.parse(result.body).result === 'transferring' &&
+      callTwiml.includes('method="POST">+13185550999</Dial>') &&
+      !callTwiml.includes('+19995550123');
+  });
+
+  await test('T-RETELL-TRANSFER-CLIENT-MISMATCH', 'client metadata mismatch prevents a Twilio request', async () => {
+    const { result, requests } = await runTransfer(transferPayload({ clientId: 'other-client' }), {
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    return result.statusCode === 200 && JSON.parse(result.body).result === 'transfer_failed' &&
+      requests.length === 0;
+  });
+
+  await test('T-RETELL-TRANSFER-NO-OWNER', 'missing configured owner_phone prevents a Twilio request', async () => {
+    const { result, requests } = await runTransfer(transferPayload(), {
+      client: Object.assign(clientBase(), { owner_phone: '' }),
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    return result.statusCode === 200 && JSON.parse(result.body).result === 'transfer_failed' &&
+      requests.length === 0;
+  });
+
+  await test('T-RETELL-TRANSFER-TWILIO-FAILURE', 'Twilio non-2xx response returns transfer_failed', async () => {
+    const { result, requests } = await runTransfer(transferPayload(), {
+      fetchImpl: async () => ({ ok: false, status: 400 })
+    });
+    return result.statusCode === 200 && JSON.parse(result.body).result === 'transfer_failed' &&
+      requests.length === 1;
+  });
+
+  await test('T-RETELL-TRANSFER-BASE64', 'base64 encoded Retell request verifies and initiates transfer', async () => {
+    const { result, requests } = await runTransfer(transferPayload(), {
+      base64: true,
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    return result.statusCode === 200 && JSON.parse(result.body).result === 'transferring' &&
+      requests.length === 1;
+  });
+
   await test('T-WEBHOOK-BAD-SIGNATURE', 'Retell webhook rejects bad and stale signatures without writes', async () => {
     resetState();
     const raw = JSON.stringify(callPayload());
@@ -785,6 +907,7 @@ main().catch(error => {
     '../../netlify/functions/twilio-voice.js',
     '../../netlify/functions/voice-ai-bridge.js',
     '../../netlify/functions/retell-webhook.js',
+    '../../netlify/functions/retell-transfer.js',
     '../../netlify/functions/voice-texter-background.js'
   ]) {
     delete require.cache[require.resolve(relative)];

@@ -22,18 +22,18 @@
       "description": "End the call after the closing line, or for sales calls, robocalls and wrong numbers."
     },
     {
-      "type": "transfer_call",
+      "type": "custom",
       "name": "transfer_to_owner",
       "description": "Transfer the caller to the business owner. Use only for the emergencies listed in the instructions.",
-      "transfer_destination": {
-        "type": "predefined",
-        "number": "+13185158267"
-      },
-      "transfer_option": {
-        "type": "cold_transfer",
-        "cold_transfer_mode": "sip_refer"
-      },
-      "speak_during_execution": false
+      "url": "https://tradetoolsmith.com/.netlify/functions/retell-transfer",
+      "method": "POST",
+      "speak_during_execution": false,
+      "speak_after_execution": true,
+      "timeout_ms": 8000,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
     }
   ]
 }
