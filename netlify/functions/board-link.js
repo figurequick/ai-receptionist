@@ -1,8 +1,27 @@
 const { listClients } = require('../lib/store');
 const { boardSlug, boardUrl } = require('../lib/links');
 
+function slugFromPath(value) {
+  if (!value) return '';
+  let pathname;
+  try { pathname = new URL(String(value), 'https://tradetoolsmith.com').pathname; }
+  catch (error) { return ''; }
+  const marker = pathname.lastIndexOf('/b/');
+  return marker < 0 ? '' : pathname.slice(marker + 3).split('/')[0];
+}
+
+function requestSlug(event) {
+  const query = event.queryStringParameters || {};
+  let slug = Object.prototype.hasOwnProperty.call(query, 'slug')
+    ? query.slug
+    : (slugFromPath(event.path) || slugFromPath(event.rawUrl));
+  try { slug = decodeURIComponent(String(slug || '')); }
+  catch (error) { return ''; }
+  return slug.trim().replace(/^\/+|\/+$/g, '');
+}
+
 exports.handler = async (event) => {
-  const slug = String((event.queryStringParameters || {}).slug || '').trim();
+  const slug = requestSlug(event);
   const clients = await listClients();
   const client = clients.find(candidate => boardSlug(candidate) === slug);
   if (!client) {

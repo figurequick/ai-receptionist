@@ -1007,6 +1007,15 @@ async function main() {
     try {
       const boardLink = fresh('../../netlify/functions/board-link.js');
       const found = await boardLink.handler({ queryStringParameters: { slug } });
+      const foundFromPath = await boardLink.handler({
+        path: `/b/${slug}`,
+        queryStringParameters: {}
+      });
+      const foundFromRawUrl = await boardLink.handler({
+        path: '/.netlify/functions/board-link',
+        rawUrl: `https://tradetoolsmith.com/b/${slug}`,
+        queryStringParameters: {}
+      });
       const missing = await boardLink.handler({ queryStringParameters: { slug: `wrong-${slug}` } });
       const expectedUrl = originals.boardUrl(demo);
       return /^acadiana-[a-z0-9]{6}$/.test(slug) &&
@@ -1014,6 +1023,10 @@ async function main() {
         links.boardShortUrl(demo) === `https://tradetoolsmith.com/b/${slug}` &&
         found.statusCode === 302 &&
         found.headers.Location === expectedUrl &&
+        foundFromPath.statusCode === 302 &&
+        foundFromPath.headers.Location === expectedUrl &&
+        foundFromRawUrl.statusCode === 302 &&
+        foundFromRawUrl.headers.Location === expectedUrl &&
         found.headers['Cache-Control'] === 'no-store' &&
         missing.statusCode === 404 &&
         missing.headers['Cache-Control'] === 'no-store' &&
