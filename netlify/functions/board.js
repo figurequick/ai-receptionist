@@ -32,7 +32,10 @@ exports.handler = async (event) => {
   const stats = {
     total: mapped.length,
     week: mapped.filter(l => l.updated_at && new Date(l.updated_at).getTime() > weekAgo).length,
-    booked: mapped.filter(l => l.outcome === 'booked').length,
+    booked: mapped.filter(l => l.outcome === 'booked').length +
+      mapped.reduce((total, lead) => total + (Array.isArray(lead.outcome_history)
+        ? lead.outcome_history.filter(item => item.outcome === 'booked').length
+        : 0), 0),
     active: mapped.filter(l => !l.outcome && l.status !== 'closed').length
   };
   return {

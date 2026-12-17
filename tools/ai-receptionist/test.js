@@ -3534,6 +3534,112 @@ async function main() {
     }
   });
 
+  await test('T-BOARD-OUTCOME-HISTORY-BOOKED', 'board booked stats include archived and current bookings', async () => {
+    const client = Object.assign(clientBase(), { id: 'tt-support', board_token: 'support-board-token' });
+    resetState(client);
+    state.kv.set('clients/' + client.id, client);
+    const historyPhone = '+13185550123';
+    const currentPhone = '+13185550124';
+    const history = [{ outcome: 'booked', outcome_at: new Date().toISOString() }];
+    const sourceEntries = [
+      {
+        phone: historyPhone,
+        convo: {
+          customer_phone: historyPhone,
+          name: 'Archived booking',
+          status: 'active',
+          updated_at: new Date().toISOString(),
+          outcome: null,
+          outcome_history: history,
+          messages: []
+        },
+        lead: null
+      },
+      {
+        phone: currentPhone,
+        convo: {
+          customer_phone: currentPhone,
+          name: 'Current booking',
+          status: 'closed',
+          updated_at: new Date().toISOString(),
+          outcome: 'booked',
+          messages: []
+        },
+        lead: null
+      }
+    ];
+    const entries = await originals.loadBoardEntries(client.id, {
+      readBoardSnapshot: async () => null,
+      listLeads: async () => sourceEntries,
+      putJson: async () => {}
+    });
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async id => id === client.id ? clone(entries) : [];
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: client.id, token: client.board_token }
+      });
+      const body = JSON.parse(result.body);
+      const archived = body.leads.find(lead => lead.phone === historyPhone);
+      return result.statusCode === 200 &&
+        body.stats.booked === 2 &&
+        archived.outcome_history.length === 1 &&
+        archived.outcome_history[0].outcome === 'booked';
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-WEEKLY-REPORT-OUTCOME-HISTORY-BOOKED', 'weekly report counts history bookings only when they fall within the week', async () => {
+    const client = Object.assign(clientBase(), { id: 'weekly-history-client' });
+    const phone = '+13185550123';
+    const now = Date.now();
+    const convo = {
+      customer_phone: phone,
+      name: 'Weekly lead',
+      service: 'Repair',
+      urgency: 'routine',
+      status: 'active',
+      updated_at: new Date(now).toISOString(),
+      outcome: null,
+      outcome_history: [],
+      messages: []
+    };
+    const originalListClients = store.listClients;
+    const originalListConvos = store.listConvos;
+    const originalMailEnabled = state.mailEnabled;
+    const previousEmails = state.emails.slice();
+    store.listClients = async () => [clone(client)];
+    store.listConvos = async id => id === client.id ? [clone(convo)] : [];
+    state.mailEnabled = true;
+    state.emails.length = 0;
+    try {
+      const report = fresh('../../netlify/functions/weekly-report.js');
+      convo.outcome_history = [{
+        outcome: 'booked',
+        outcome_at: new Date(now - 2 * 24 * 3600e3).toISOString()
+      }];
+      await report.handler({});
+      const recentText = state.emails[0] && state.emails[0].text;
+
+      state.emails.length = 0;
+      convo.outcome_history = [{
+        outcome: 'booked',
+        outcome_at: new Date(now - 8 * 24 * 3600e3).toISOString()
+      }];
+      await report.handler({});
+      const oldText = state.emails[0] && state.emails[0].text;
+      return recentText && recentText.includes('Marked as booked jobs: 1') &&
+        oldText && !oldText.includes('Marked as booked jobs:');
+    } finally {
+      store.listClients = originalListClients;
+      store.listConvos = originalListConvos;
+      state.mailEnabled = originalMailEnabled;
+      state.emails.splice(0, state.emails.length, ...previousEmails);
+      delete require.cache[require.resolve('../../netlify/functions/weekly-report.js')];
+    }
+  });
+
   await test('T-BOARD-MERGED-CLIENT-ISOLATION', 'a merged client board still shows only that client’s own leads', async () => {
     const sales = Object.assign(clientBase(), { id: 'tt-sales', board_token: 'sales-board-token', board_label: 'Sales' });
     resetState(sales);

@@ -151,6 +151,7 @@ function convoToEntry(phone, convo, lead) {
     updated_at: convo.updated_at,
     qualified: !!lead,
     outcome: (lead && lead.outcome) || convo.outcome || null,
+    outcome_history: Array.isArray(convo.outcome_history) ? convo.outcome_history : [],
     acked: !!convo.owner_ack_at,
     messages: (convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
   };
