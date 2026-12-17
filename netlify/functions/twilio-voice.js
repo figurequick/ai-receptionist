@@ -54,7 +54,8 @@ exports.handler = async (event) => {
 
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
-    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: client.sms_disabled !== true && convo.status !== 'closed' && callerTextable, hasCallerId: callerTextable }); }
+    // Customer texting is retired; SMS is only used for owner alerts.
+    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: false, hasCallerId: callerTextable }); }
     catch (error) { console.error('Retell call registration failed', error && error.message); }
     if (retellCallId) {
       const bridgeUrl = step => `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;
