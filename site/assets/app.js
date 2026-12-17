@@ -204,8 +204,8 @@ f.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName!==
 function val(n){var x=f.querySelector('[name="'+n+'"]:checked');return x?x.value:''}
 function score(){var s=0;
   s+={'Start right away':45,'Probably start':30,'Need to see the plan':15,'Just exploring':0}[val('intent')]||0;
-  s+={'10+':25,'5–10':18,'2–5':10,'Under 2':3}[val('hours_per_week')]||0;
-  s+={'Paper / whiteboard':10,'Spreadsheets':10,"Software that doesn't fit":12,'Memory / texts':8}[val('current_method')]||0;
+  s+={'10+':25,'6–10':18,'3–5':10,'1–2':3}[val('hours_per_week')]||0;
+  s+={'Voicemail':10,'A callback hours later':10,'An answering service':12,"Nothing — they're lost":8}[val('current_method')]||0;
   if(f.elements.phone.value.trim())s+=10;if(f.elements.business.value.trim())s+=5;return Math.min(100,s);}
 var sending=false;
 f.addEventListener('submit',function(e){e.preventDefault();if(sending)return;
