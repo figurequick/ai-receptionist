@@ -2,6 +2,7 @@
 // POST {secret, client:{...}} or {secret, provision:{client:{id, business_name, ...}, area_code}}
 const { saveClient, listClients, listConvos, getConvo, getJson, putJson, deleteKey } = require('../lib/store');
 const { provisionContractor, setSubaccountStatus } = require('../lib/provision');
+const { boardShortUrl } = require('../lib/links');
 const crypto = require('crypto');
 
 exports.handler = async (event) => {
@@ -47,7 +48,6 @@ exports.handler = async (event) => {
         created_at: (existing && existing.created_at) || requested.created_at || new Date().toISOString()
       });
       await saveClient(client);
-      const base = process.env.URL || 'https://tradetoolsmith.com';
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -55,7 +55,7 @@ exports.handler = async (event) => {
           ok: true,
           number: provisioned.number,
           subaccount_sid: provisioned.subaccountSid,
-          board_url: `${base}/board.html?client=${encodeURIComponent(client.id)}&token=${client.board_token}`
+          board_url: boardShortUrl(client)
         })
       };
     } catch (error) {

@@ -22,6 +22,7 @@ const originalFetch = global.fetch;
 const originals = {
   getClientByNumber: store.getClientByNumber,
   listClients: store.listClients,
+  listConvos: store.listConvos,
   saveClient: store.saveClient,
   getConvo: store.getConvo,
   saveConvo: store.saveConvo,
@@ -200,6 +201,27 @@ async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', caller = 
     return await fresh('../../netlify/functions/twilio-voice.js').handler(voiceEvent(callSid, caller));
   } finally {
     global.fetch = oldFetch;
+  }
+}
+
+async function runReconcile(clients) {
+  const oldFetch = global.fetch;
+  const oldListClients = store.listClients;
+  const oldListConvos = store.listConvos;
+  const requests = [];
+  store.listClients = async () => clone(clients);
+  store.listConvos = async () => [];
+  global.fetch = async (url, options) => {
+    requests.push({ url: String(url), options });
+    return { ok: true, json: async () => ({ calls: [] }) };
+  };
+  try {
+    const response = await fresh('../../netlify/functions/call-reconcile.js').handler();
+    return { response, requests };
+  } finally {
+    global.fetch = oldFetch;
+    store.listClients = oldListClients;
+    store.listConvos = oldListConvos;
   }
 }
 
@@ -581,6 +603,63 @@ async function main() {
       global.fetch = oldFetch;
       restoreEnv();
       twilio._resetSubaccountTokenCache();
+    }
+  });
+
+  await test('T-RECONCILE-SUBACCOUNT-CALLS', 'call reconciliation fetches calls through the client subaccount', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = {
+        id: 'qa-reconcile-sub',
+        twilio_subaccount_sid: TWILIO_SUB_SID,
+        twilio_number: '+13185550131'
+      };
+      const { response, requests } = await runReconcile([client]);
+      const url = new URL(requests[0].url);
+      return response.statusCode === 200 &&
+        url.pathname === `/2010-04-01/Accounts/${TWILIO_SUB_SID}/Calls.json` &&
+        url.searchParams.get('To') === client.twilio_number &&
+        requests[0].options.headers.Authorization ===
+          'Basic ' + Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-MAIN-CALLS', 'call reconciliation keeps main-account clients on the main Calls API path', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = { id: 'qa-reconcile-main', twilio_number: '+13185550132' };
+      const { response, requests } = await runReconcile([client]);
+      const url = new URL(requests[0].url);
+      return response.statusCode === 200 &&
+        url.pathname === `/2010-04-01/Accounts/${TWILIO_MAIN_SID}/Calls.json` &&
+        url.searchParams.get('To') === client.twilio_number;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-TWILIO-NUMBER', 'call reconciliation queries clients that only have twilio_number', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = { id: 'qa-reconcile-number-only', twilio_number: '+13185550133' };
+      const { response, requests } = await runReconcile([client]);
+      const url = new URL(requests[0].url);
+      return !Object.prototype.hasOwnProperty.call(client, 'number') &&
+        response.statusCode === 200 && requests.length === 1 &&
+        url.searchParams.get('To') === client.twilio_number;
+    } finally {
+      restoreEnv();
     }
   });
 
@@ -1042,7 +1121,8 @@ async function main() {
       callbackTime: 'T'.repeat(40),
       board: 'tradetoolsmith.com/b/trade-2d2mxz'
     });
-    return twilio.toGsm('—–‘’“”…\u00a0•') === `--''""... ` &&
+    return twilio.toGsm('José Núñez — leak') === 'Jose Nunez - leak' &&
+      twilio.toGsm('—–‘’“”…\u00a0•') === `--''""... ` &&
       /^[\x20-\x7E\n]*$/.test(typical) && /^[\x20-\x7E\n]*$/.test(maximum) &&
       typical.length <= 160 && maximum.length <= 306 &&
       maximum.includes(`${'N'.repeat(37)}...`) &&
@@ -1222,7 +1302,8 @@ async function main() {
       ADMIN_SECRET: 'admin-test-secret',
       TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
       TWILIO_AUTH_TOKEN: 'main-account-token',
-      URL: 'https://admin.example'
+      URL: 'https://admin.example',
+      SITE_URL: 'https://admin.example'
     });
     const handler = fresh('../../netlify/functions/client-admin.js').handler;
     const requests = [];
@@ -1252,7 +1333,7 @@ async function main() {
       const success = result.statusCode === 200 &&
         response.ok && response.number === '+13185550125' &&
         response.subaccount_sid === TWILIO_SUB_SID &&
-        response.board_url === `https://admin.example/board.html?client=qa-admin&token=${saved.board_token}` &&
+        response.board_url === links.boardShortUrl(saved) &&
         saved.twilio_number === '+13185550125' && saved.twilio_number_sid === 'PN_ADMIN' &&
         saved.twilio_subaccount_sid === TWILIO_SUB_SID &&
         saved.sms_disabled === true && saved.missed_call_sms === false &&
