@@ -59,9 +59,9 @@ the selling. Never more than two sentences before they talk again.
 2. **Reason + problem:** "Reason I'm calling: you're on a job, the phone rings, it goes to
    voicemail — and they call the next shop. Does that happen to you?" *(Stop. Let them talk.)*
 3. **One-sentence solution:** "I built an AI receptionist that answers those calls as
-   [Business], gets the job, books it into Jobber or Housecall Pro — or your lead board — and
-   texts you." *(Check the Ships table — fallback until booking/texts are live: "…gets the job
-   details, and sends you the lead right away on your lead board and email.")*
+   [Business], gets the job details, puts the lead on your board and emails it to you right
+   away." *(Don't promise Jobber/Housecall Pro booking or owner text alerts yet — see the Ships
+   table.)*
 4. **Demo (merged into the call):** "Don't take my word for it. Hang on — I'll patch it in right
    now. Talk to it like a customer with a real job." *(Add Call → 318-515-8267 → Merge, then go
    quiet. The demo sees Jacob's cell as the caller, so the lead and alert come to Jacob. Use a
@@ -80,8 +80,8 @@ the selling. Never more than two sentences before they talk again.
 - **"I don't miss calls."** → "Then you're ahead. Save the number — call it tonight at 10 and see what your customers could get."
 - **"Too busy."** → "That's who it's for. Save 318-515-8267, call it tonight."
 - **"I hate AI robots."** → "Me too, when they're dumb. Call it, talk sloppy. Not impressed, I'm gone."
-- **"Does it book the job?"** → "Yes — into Jobber or Housecall Pro. Neither? Your lead board, and it texts you."
-- **"I use ServiceTitan."** → "It puts every lead on your board and texts you; your team books it in ServiceTitan." (No direct ServiceTitan booking until certification.)
+- **"Does it book the job?"** → "Not yet. It gets the job, the address, how urgent it is and the best time to call back, puts it on your lead board and emails you, so you book it with one call."
+- **"I use ServiceTitan."** → "It puts every lead on your board and emails you; your team books it in ServiceTitan." (No direct ServiceTitan booking until certification.)
 - **"I have an answering service."** → "Do they take a message, or book the job? What do you pay? This is $197 for founding shops, with 400 minutes included. Compare it to the demo." (Don't quote competitor prices.)
 - **"How'd you get my number?"** → "Louisiana licensing board list — it's public. I'm local, it's just me. Want off it? Done." Mark Lost + do not call.
 
