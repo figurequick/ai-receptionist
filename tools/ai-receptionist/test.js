@@ -19,7 +19,7 @@ const envKeys = [
   'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
   'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_SMS_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
   'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
-  'RETELL_AGENT_VERSION'
+  'RETELL_AGENT_VERSION', 'JOBBER_CLIENT_ID', 'JOBBER_CLIENT_SECRET'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
@@ -4181,6 +4181,1336 @@ async function main() {
       sent[0].body === 'QA Remediation Plumbing: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
   });
 
+  await test('T-JOBBER-ADMIN-LINK', 'client-admin creates a stable link and reports missing or present Jobber credentials', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-admin-client',
+      jobber_connected_at: 'previously-connected',
+      jobber_account_name: 'Old Jobber Account'
+    });
+    state.kv.set('clients/' + client.id, client);
+    const restoreEnv = overrideEnv({ ADMIN_SECRET: 'jobber-admin-test-secret' });
+    const originalPut = store.putJson;
+    let writes = 0;
+    store.putJson = async (key, value) => {
+      writes++;
+      return originalPut(key, value);
+    };
+    try {
+      const admin = fresh('../../netlify/functions/client-admin.js');
+      const invoke = secret => admin.handler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ secret, jobber_link: { client_id: client.id } })
+      });
+      const forbidden = await invoke('wrong-secret');
+      const first = await invoke('jobber-admin-test-secret');
+      const writesAfterFirst = writes;
+      const firstBody = JSON.parse(first.body);
+      state.kv.set('jobber/' + client.id, { refresh_token: 'mock-refresh-token' });
+      const second = await invoke('jobber-admin-test-secret');
+      const secondBody = JSON.parse(second.body);
+      const link = new URL(firstBody.url);
+      const savedClient = state.kv.get('clients/' + client.id);
+      return forbidden.statusCode === 403 &&
+        first.statusCode === 200 && second.statusCode === 200 &&
+        writesAfterFirst === 1 && writes === 1 &&
+        firstBody.url === secondBody.url &&
+        firstBody.url.startsWith('https://tradetoolsmith.com/.netlify/functions/jobber-oauth?') &&
+        link.searchParams.get('c') === client.id &&
+        link.searchParams.get('t') === savedClient.jobber_token &&
+        /^[a-f0-9]{32}$/.test(savedClient.jobber_token) &&
+        firstBody.connected === null && firstBody.account === 'Old Jobber Account' &&
+        firstBody.needs_reconnect === true &&
+        secondBody.connected === 'previously-connected' &&
+        secondBody.account === 'Old Jobber Account' &&
+        !Object.prototype.hasOwnProperty.call(secondBody, 'needs_reconnect');
+    } finally {
+      store.putJson = originalPut;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-START', 'OAuth start validates the link and stores a PKCE state with the exact redirect URI', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-oauth-start',
+      jobber_token: 'jobber-link-test-token'
+    });
+    state.kv.set('clients/' + client.id, client);
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret'
+    });
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('OAuth start must not fetch'); };
+    try {
+      const oauth = fresh('../../netlify/functions/jobber-oauth.js');
+      const startUrl = token => `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?c=${client.id}&t=${encodeURIComponent(token)}`;
+      const bad = await oauth.handler({ httpMethod: 'GET', rawUrl: startUrl('wrong-token') });
+      const good = await oauth.handler({ httpMethod: 'GET', rawUrl: startUrl(client.jobber_token) });
+      const location = new URL(good.headers.Location);
+      const stateValue = location.searchParams.get('state');
+      const saved = state.kv.get('jobber-oauth-state/' + stateValue);
+      const cookie = good.headers['Set-Cookie'];
+      const expectedChallenge = crypto.createHash('sha256').update(saved.verifier).digest('base64url');
+      return bad.statusCode === 404 && bad.body === 'Link not found' &&
+        good.statusCode === 302 &&
+        cookie === `tt_jobber_state=${stateValue}; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=900` &&
+        location.searchParams.get('redirect_uri') === 'https://tradetoolsmith.com/.netlify/functions/jobber-oauth' &&
+        location.searchParams.get('client_id') === 'jobber-app-test-id' &&
+        location.searchParams.get('code_challenge_method') === 'S256' &&
+        location.searchParams.get('code_challenge') === expectedChallenge &&
+        /^[a-f0-9]{64}$/.test(stateValue) &&
+        saved.client_id === client.id &&
+        saved.verifier.length >= 43 && saved.verifier.length <= 128 &&
+        fetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-INVALID-STATE', 'missing, unknown, expired, and reused OAuth state never exchanges a code', async () => {
+    resetState();
+    const oldFetch = global.fetch;
+    const originalDelete = store.deleteKey;
+    let tokenFetches = 0;
+    store.deleteKey = async key => {
+      state.kv.delete(key);
+      return originalDelete(key);
+    };
+    global.fetch = async url => {
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') tokenFetches++;
+      throw new Error('Invalid callback must not fetch');
+    };
+    try {
+      const oauth = fresh('../../netlify/functions/jobber-oauth.js');
+      const callback = (query, cookie) => oauth.handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?${query}`,
+        headers: cookie ? { cookie: `tt_jobber_state=${cookie}` } : {}
+      });
+      const missing = await callback('code=ignored');
+      const unknown = await callback('code=ignored&state=unknown-state', 'unknown-state');
+      const expiredState = 'expired-state';
+      state.kv.set('jobber-oauth-state/' + expiredState, {
+        client_id: 'client',
+        verifier: 'verifier',
+        created_at: new Date(Date.now() - 16 * 60 * 1000).toISOString()
+      });
+      const expired = await callback(`code=ignored&state=${expiredState}`, expiredState);
+      const reusedState = 'reused-state';
+      state.kv.set('jobber-oauth-state/' + reusedState, {
+        client_id: 'client',
+        verifier: 'verifier',
+        created_at: new Date().toISOString()
+      });
+      const firstUse = await callback(`error=access_denied&state=${reusedState}`, reusedState);
+      const reused = await callback(`code=ignored&state=${reusedState}`, reusedState);
+      return missing.statusCode === 400 &&
+        unknown.statusCode === 400 &&
+        expired.statusCode === 400 && !state.kv.has('jobber-oauth-state/' + expiredState) &&
+        firstUse.statusCode === 200 && firstUse.body.includes('Not connected') &&
+        firstUse.headers['Set-Cookie'].endsWith('Max-Age=0') &&
+        reused.statusCode === 400 && !state.kv.has('jobber-oauth-state/' + reusedState) &&
+        tokenFetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      store.deleteKey = originalDelete;
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-BROWSER-BINDING', 'callbacks without the starting browser cookie keep state and never exchange tokens', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), { id: 'jobber-oauth-browser-binding' });
+    const stateValue = 'browser-bound-state';
+    state.kv.set('clients/' + client.id, client);
+    state.kv.set('jobber-oauth-state/' + stateValue, {
+      client_id: client.id,
+      verifier: 'A'.repeat(43),
+      created_at: new Date().toISOString()
+    });
+    const oldFetch = global.fetch;
+    let tokenFetches = 0;
+    global.fetch = async url => {
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') tokenFetches++;
+      throw new Error('Browser-mismatched callback must not fetch');
+    };
+    try {
+      const oauth = fresh('../../netlify/functions/jobber-oauth.js');
+      const invoke = headers => oauth.handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=authorization-code&state=${stateValue}`,
+        headers
+      });
+      const missing = await invoke({});
+      const wrong = await invoke({ Cookie: 'other=value; tt_jobber_state=wrong-state' });
+      const expectedMessage = 'This connection was started in a different browser. Open your setup link again in this browser.';
+      return missing.statusCode === 400 && missing.body.includes(expectedMessage) &&
+        wrong.statusCode === 400 && wrong.body.includes(expectedMessage) &&
+        state.kv.has('jobber-oauth-state/' + stateValue) &&
+        !state.kv.has('jobber/' + client.id) &&
+        !state.kv.get('clients/' + client.id).jobber_connected_at &&
+        tokenFetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-CALLBACK', 'valid callback stores tokens separately and preserves client metadata', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-oauth-callback',
+      jobber_token: 'jobber-link-test-token',
+      notes: 'preserve this field'
+    });
+    state.kv.set('clients/' + client.id, client);
+    const stateValue = 'valid-callback-state';
+    const verifier = 'A'.repeat(43);
+    state.kv.set('jobber-oauth-state/' + stateValue, {
+      client_id: client.id,
+      verifier,
+      created_at: new Date().toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalDelete = store.deleteKey;
+    const fetches = [];
+    let accountQueriedBeforeTokenSave = false;
+    store.deleteKey = async key => {
+      state.kv.delete(key);
+      return originalDelete(key);
+    };
+    global.fetch = async (url, options) => {
+      fetches.push({ url: String(url), options });
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') {
+        const form = new URLSearchParams(options.body);
+        if (form.get('grant_type') !== 'authorization_code' ||
+            form.get('redirect_uri') !== 'https://tradetoolsmith.com/.netlify/functions/jobber-oauth' ||
+            form.get('code') !== 'authorization-code' || form.get('code_verifier') !== verifier) {
+          throw new Error('Unexpected OAuth token exchange form');
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ access_token: 'mock-access-token', refresh_token: 'mock-refresh-token', expires_in: 3600 })
+        };
+      }
+      if (String(url) === 'https://api.getjobber.com/api/graphql') {
+        accountQueriedBeforeTokenSave = !state.kv.has('jobber/' + client.id);
+        const request = JSON.parse(options.body);
+        if (!request.query.includes('account { id name }') ||
+            options.headers['X-JOBBER-GRAPHQL-VERSION'] !== '2026-11-26') {
+          throw new Error('Unexpected account GraphQL request');
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { account: { id: 'mock-account-id', name: 'Mock Jobber Account' } } })
+        };
+      }
+      throw new Error('Unexpected OAuth callback URL');
+    };
+    try {
+      const result = await fresh('../../netlify/functions/jobber-oauth.js').handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=authorization-code&state=${stateValue}`,
+        headers: { cookie: `tt_jobber_state=${stateValue}` }
+      });
+      const storedTokens = state.kv.get('jobber/' + client.id);
+      const storedClient = state.kv.get('clients/' + client.id);
+      return result.statusCode === 200 &&
+        result.headers['Set-Cookie'] === 'tt_jobber_state=; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=0' &&
+        result.body.includes('Jobber is connected. New calls will appear in Jobber as requests.') &&
+        fetches.length === 2 &&
+        accountQueriedBeforeTokenSave &&
+        !state.kv.has('jobber-oauth-state/' + stateValue) &&
+        storedTokens.access_token === 'mock-access-token' &&
+        storedTokens.refresh_token === 'mock-refresh-token' &&
+        storedTokens.account_id === 'mock-account-id' &&
+        storedTokens.account_name === 'Mock Jobber Account' &&
+        !!storedTokens.expires_at && !!storedTokens.connected_at &&
+        storedClient.notes === client.notes &&
+        storedClient.jobber_connected_at === storedTokens.connected_at &&
+        storedClient.jobber_account_name === 'Mock Jobber Account' &&
+        !Object.prototype.hasOwnProperty.call(storedClient, 'access_token') &&
+        !Object.prototype.hasOwnProperty.call(storedClient, 'refresh_token') &&
+        !Object.prototype.hasOwnProperty.call(storedClient, 'expires_at') &&
+        state.emails.length === 1 &&
+        state.emails[0].subject === 'Jobber connected: QA Remediation Plumbing (Mock Jobber Account)';
+    } finally {
+      global.fetch = oldFetch;
+      store.deleteKey = originalDelete;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-EXCHANGE-FAILURE', 'token exchange failure returns 502 without storing tokens or connection metadata', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), { id: 'jobber-oauth-failure' });
+    const stateValue = 'failed-callback-state';
+    state.kv.set('clients/' + client.id, client);
+    state.kv.set('jobber-oauth-state/' + stateValue, {
+      client_id: client.id,
+      verifier: 'A'.repeat(43),
+      created_at: new Date().toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret'
+    });
+    const oldFetch = global.fetch;
+    const originalDelete = store.deleteKey;
+    store.deleteKey = async key => {
+      state.kv.delete(key);
+      return originalDelete(key);
+    };
+    global.fetch = async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: 'invalid_grant' })
+    });
+    const originalConsoleError = console.error;
+    console.error = () => {};
+    try {
+      const result = await fresh('../../netlify/functions/jobber-oauth.js').handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=bad-code&state=${stateValue}`,
+        headers: { Cookie: `tt_jobber_state=${stateValue}` }
+      });
+      return result.statusCode === 502 &&
+        result.headers['Set-Cookie'].endsWith('Max-Age=0') &&
+        !state.kv.has('jobber/' + client.id) &&
+        !state.kv.get('clients/' + client.id).jobber_connected_at &&
+        !state.kv.has('jobber-oauth-state/' + stateValue);
+    } finally {
+      console.error = originalConsoleError;
+      global.fetch = oldFetch;
+      store.deleteKey = originalDelete;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-REFRESH', 'refresh persists rotated tokens before GraphQL and uses a newer stored access token', async () => {
+    resetState();
+    const clientId = 'jobber-refresh-client';
+    const key = 'jobber/' + clientId;
+    const oldRecord = {
+      access_token: 'old-access-token',
+      refresh_token: 'old-refresh-token',
+      expires_at: new Date(Date.now() + 30000).toISOString(),
+      account_id: 'account',
+      account_name: 'Account',
+      connected_at: new Date().toISOString()
+    };
+    state.kv.set(key, oldRecord);
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret'
+    });
+    const oldFetch = global.fetch;
+    const originalPut = store.putJson;
+    const originalGet = store.getJson;
+    const order = [];
+    let graphQlSawRotatedTokens = false;
+    store.putJson = async (storedKey, value) => {
+      if (storedKey === key) order.push('persist');
+      return originalPut(storedKey, value);
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') {
+        order.push('refresh');
+        const form = new URLSearchParams(options.body);
+        if (form.get('refresh_token') !== 'old-refresh-token') throw new Error('Wrong refresh token');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ access_token: 'rotated-access-token', refresh_token: 'rotated-refresh-token', expires_in: 3600 })
+        };
+      }
+      if (String(url) === 'https://api.getjobber.com/api/graphql') {
+        const current = state.kv.get(key);
+        graphQlSawRotatedTokens = current.access_token === 'rotated-access-token' &&
+          current.refresh_token === 'rotated-refresh-token' &&
+          options.headers.Authorization === 'Bearer rotated-access-token';
+        order.push('graphql');
+        return { ok: true, status: 200, json: async () => ({ data: { account: { id: 'account' } } }) };
+      }
+      throw new Error('Unexpected Jobber URL');
+    };
+    try {
+      const jobber = fresh('../../netlify/lib/jobber.js');
+      await jobber.graphql(clientId, 'query Test { account { id } }', {});
+      const rotatedRecord = state.kv.get(key);
+      const rotatedInOrder = order.join('|') === 'refresh|persist|graphql' &&
+        graphQlSawRotatedTokens &&
+        rotatedRecord.refresh_token === 'rotated-refresh-token';
+
+      const newerRecord = Object.assign({}, oldRecord, {
+        access_token: 'newer-access-token',
+        refresh_token: 'newer-refresh-token',
+        expires_at: new Date(Date.now() + 3600000).toISOString()
+      });
+      let reads = 0;
+      let unexpectedFetches = 0;
+      store.getJson = async (storedKey, fallback) => {
+        if (storedKey === key) {
+          reads++;
+          return clone(reads === 1 ? oldRecord : newerRecord);
+        }
+        return originalGet(storedKey, fallback);
+      };
+      global.fetch = async () => { unexpectedFetches++; throw new Error('Newer token must skip refresh'); };
+      const concurrentJobber = fresh('../../netlify/lib/jobber.js');
+      const accessToken = await concurrentJobber.getAccessToken(clientId);
+      return rotatedInOrder &&
+        accessToken === 'newer-access-token' &&
+        reads === 2 && unexpectedFetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      store.putJson = originalPut;
+      store.getJson = originalGet;
+      delete require.cache[require.resolve('../../netlify/lib/jobber.js')];
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-BOOKING', 'connected webhook alerts first, creates a client and request note, then saves Jobber ids', async () => {
+    resetState(Object.assign(clientBase(), {
+      jobber_connected_at: new Date().toISOString(),
+      jobber_account_name: 'Mock Jobber Account'
+    }));
+    state.mailEnabled = true;
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      expires_at: new Date(Date.now() + 3600000).toISOString(),
+      account_id: 'mock-account-id',
+      account_name: 'Mock Jobber Account',
+      connected_at: state.client.jobber_connected_at
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key', OWNER_EMAIL: 'founder@example.com' });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    const timeline = [];
+    let clientInput;
+    let requestInput;
+    let requestNote;
+    let notificationsBeforeFirstJobberCall = false;
+    mail.send = async options => {
+      timeline.push('owner-email');
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        notificationsBeforeFirstJobberCall = state.ownerAlerts.length === 1 && state.emails.length === 1;
+        timeline.push('clientCreate');
+        clientInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: { id: 'jobber-client-created', clientProperties: { nodes: [{ id: 'jobber-property-created' }] } },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        timeline.push('requestCreateNote');
+        requestNote = request.variables.input.message;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'jobber-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        timeline.push('requestCreate');
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'jobber-request-created' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-connected' }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+      const assertions = {
+        response: result.statusCode === 200 && result.body === 'ok',
+        order: timeline.join('|') === 'owner-email|clientCreate|requestCreate|requestCreateNote' &&
+          notificationsBeforeFirstJobberCall,
+        localLead: state.leads.length === 1,
+        notifications: state.ownerAlerts.length === 1 && state.emails.length === 1,
+        name: clientInput.firstName === 'Alex' && clientInput.lastName === 'Smith',
+        phone: clientInput.phones[0].number === '+13185550123' &&
+          clientInput.phones[0].primary === true && clientInput.phones[0].description === 'MOBILE',
+        property: clientInput.properties[0].address.street1 === '123 Oak St',
+        request: requestInput.clientId === 'jobber-client-created' &&
+          requestInput.propertyId === 'jobber-property-created' &&
+          requestInput.title === 'URGENT: Burst pipe repair',
+        note: requestNote.includes('Urgency: urgent') &&
+          requestNote.includes('Callback time: After 5 PM') &&
+          requestNote.includes('Phone: +13185550123') &&
+          requestNote.includes('Address: 123 Oak St') &&
+          requestNote.includes('Summary: Caller needs a burst pipe repair.') &&
+          requestNote.endsWith('Created by the Trade Toolsmith AI receptionist'),
+        savedIds: savedConvo.jobber_client_id === 'jobber-client-created' &&
+          savedConvo.jobber_account_id === 'mock-account-id' &&
+          savedConvo.jobber_property_id === 'jobber-property-created' &&
+          savedConvo.jobber_property_address === '123 Oak St' &&
+          savedConvo.jobber_request_id === 'jobber-request-created' &&
+          !!savedConvo.jobber_booked_at
+      };
+      if (Object.values(assertions).some(value => !value)) {
+        throw new Error(JSON.stringify({ assertions, timeline, requestInput, requestNote, savedConvo }));
+      }
+      return true;
+    } finally {
+      global.fetch = oldFetch;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-UNCONNECTED', 'unconnected webhooks make no Jobber API calls', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('Unconnected client must not call Jobber'); };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-unconnected' }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        fetches === 0 && state.leads.length === 1 &&
+        !state.convos.get(convoKey(state.client.id, '+13185550123')).jobber_request_id;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-FAILURE', 'GraphQL user errors and fetch failures preserve the lead and send founder alerts', async () => {
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalAlert = alerts.sendOwnerAlert;
+    const originalSend = mail.send;
+    alerts.sendOwnerAlert = async (client, body, meta) => {
+      state.ownerAlerts.push({ client: clone(client), body, meta: clone(meta) });
+      return { ok: true };
+    };
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    const runFailure = async (callId, shouldThrow) => {
+      resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+      state.mailEnabled = true;
+      state.kv.set('jobber/' + state.client.id, {
+        access_token: 'mock-access-token',
+        refresh_token: 'mock-refresh-token',
+        expires_at: new Date(Date.now() + 3600000).toISOString()
+      });
+      global.fetch = async () => {
+        if (shouldThrow) throw new Error('simulated Jobber network failure');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { clientCreate: { client: null, userErrors: [{ message: 'Invalid client', path: ['input'] }] } }
+          })
+        };
+      };
+      const result = await runWebhook(callPayload({ callId }));
+      const failureEmail = state.emails[1] && state.emails[1].text || '';
+      const errorMessage = shouldThrow
+        ? 'simulated Jobber network failure'
+        : 'Jobber mutation error: Invalid client';
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.leads.length === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'owner@example.com' &&
+        state.emails[1].to === 'founder@example.com' &&
+        state.emails[1].subject === 'Jobber booking failed: QA Remediation Plumbing' &&
+        failureEmail.includes(`Error: ${errorMessage}`) &&
+        failureEmail.includes('lead is on their board and the owner was alerted.') &&
+        !failureEmail.includes('mock-access-token') &&
+        !failureEmail.includes('mock-refresh-token');
+    };
+    try {
+      const userErrorsHandled = await runFailure('retell-jobber-user-errors', false);
+      const fetchErrorHandled = await runFailure('retell-jobber-fetch-error', true);
+      return userErrorsHandled && fetchErrorHandled;
+    } finally {
+      global.fetch = oldFetch;
+      alerts.sendOwnerAlert = originalAlert;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-PARTIAL-RETRY', 'partial Jobber booking saves created IDs and reuses the client on retry', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    state.mailEnabled = true;
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'mock-account-id',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    const caller = '+13185550123';
+    const key = convoKey(state.client.id, caller);
+    let clientCreates = 0;
+    const requestInputs = [];
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: {
+                  id: 'partial-jobber-client',
+                  clientProperties: { nodes: [{ id: 'partial-jobber-property' }] }
+                },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInputs.push(request.variables.input);
+        if (requestInputs.length === 1) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: {
+                requestCreate: {
+                  request: null,
+                  userErrors: [{ message: 'Request denied by Jobber', path: ['input'] }]
+                }
+              }
+            })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { requestCreate: { request: { id: 'partial-retry-request' }, userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { requestCreateNote: { requestNote: { id: 'partial-retry-note' }, userErrors: [] } }
+          })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const first = await runWebhook(callPayload({ callId: 'retell-jobber-partial-first' }));
+      const firstConvo = state.convos.get(key);
+      const partialState = {
+        clientId: firstConvo.jobber_client_id,
+        accountId: firstConvo.jobber_account_id,
+        propertyId: firstConvo.jobber_property_id,
+        propertyAddress: firstConvo.jobber_property_address,
+        requestId: firstConvo.jobber_request_id || null,
+        bookedAt: firstConvo.jobber_booked_at || null
+      };
+      const failureEmail = state.emails.find(email =>
+        email.to === 'founder@example.com' && email.subject === 'Jobber booking failed: QA Remediation Plumbing');
+      const firstCallValid = first.statusCode === 200 && first.body === 'ok' &&
+        partialState.clientId === 'partial-jobber-client' &&
+        partialState.accountId === 'mock-account-id' &&
+        partialState.propertyId === 'partial-jobber-property' &&
+        partialState.propertyAddress === '123 Oak St' &&
+        partialState.requestId === null &&
+        partialState.bookedAt === null &&
+        failureEmail && failureEmail.text.includes('Error: Jobber mutation error: Request denied by Jobber') &&
+        !failureEmail.text.includes('mock-access-token') &&
+        !failureEmail.text.includes('mock-refresh-token');
+
+      const second = await runWebhook(callPayload({ callId: 'retell-jobber-partial-retry' }));
+      const savedConvo = state.convos.get(key);
+      return firstCallValid &&
+        second.statusCode === 200 && second.body === 'ok' &&
+        clientCreates === 1 && requestInputs.length === 2 &&
+        requestInputs[0].clientId === 'partial-jobber-client' &&
+        requestInputs[0].propertyId === 'partial-jobber-property' &&
+        requestInputs[1].clientId === 'partial-jobber-client' &&
+        requestInputs[1].propertyId === 'partial-jobber-property' &&
+        savedConvo.jobber_client_id === 'partial-jobber-client' &&
+        savedConvo.jobber_account_id === 'mock-account-id' &&
+        savedConvo.jobber_property_id === 'partial-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
+        savedConvo.jobber_request_id === 'partial-retry-request' &&
+        !!savedConvo.jobber_booked_at;
+    } finally {
+      global.fetch = oldFetch;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-REPEAT', 'same account and normalized address reuse the saved Jobber client and property', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      urgency: 'urgent',
+      summary: 'Caller needs a burst pipe repair.',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'existing-jobber-property',
+      jobber_property_address: '123 Oak St.'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    let operations = 0;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Repeat caller must not create a client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('Normalized address must reuse the saved property');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        operations++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        operations++;
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'repeat-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-repeat' }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 &&
+        clientCreates === 0 && propertyCreates === 0 && operations === 2 &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'existing-jobber-property' &&
+        savedConvo.jobber_client_id === 'existing-jobber-client' &&
+        savedConvo.jobber_account_id === 'account' &&
+        savedConvo.jobber_property_id === 'existing-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
+        savedConvo.jobber_request_id === 'repeat-request';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ADDRESS-ABBREVIATION', 'compass abbreviation periods normalize to the same property address', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 N.E. Main St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'compass-property',
+      jobber_property_address: '100 N.E. Main St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    let operations = 0;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Repeat caller must reuse the Jobber client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('Compass abbreviation must reuse the saved property');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        operations++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'compass-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        operations++;
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'compass-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 NE Main St';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-address-abbreviation',
+        fields: { service_address: address }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 0 && propertyCreates === 0 && operations === 2 &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'compass-property' &&
+        savedConvo.jobber_property_id === 'compass-property' &&
+        savedConvo.jobber_property_address === address;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-DECIMAL-UNIT', 'decimal unit punctuation does not collide with an integer unit number', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 Main St Unit 1.02',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'decimal-unit-property',
+      jobber_property_address: '100 Main St Unit 1.02'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) throw new Error('Repeat caller must reuse the Jobber client');
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'integer-unit-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'integer-unit-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'integer-unit-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 Main St Unit 102';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-decimal-unit',
+        fields: { service_address: address }
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === address &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'integer-unit-property';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-UNIT-PUNCTUATION', 'hyphenated unit numbers do not reuse a property for a different unit', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 Main St Unit 12',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'unit-twelve-property',
+      jobber_property_address: '100 Main St Unit 12'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) throw new Error('Repeat caller must reuse the Jobber client');
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'unit-one-two-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'unit-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'unit-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 Main St Unit 1-2';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-unit-punctuation',
+        fields: { service_address: address }
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === address &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'unit-one-two-property';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ADDRESS-CHANGE', 'same-account repeat caller creates a property for a new spoken address', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'current-account',
+      jobber_property_id: 'old-jobber-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'current-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Same-account repeat caller must reuse the Jobber client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'new-jobber-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'new-address-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'new-address-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const newAddress = '508 Oak Street, West Monroe';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-address-change',
+        fields: { service_address: newAddress }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 0 &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === newAddress &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'new-jobber-property' &&
+        savedConvo.jobber_account_id === 'current-account' &&
+        savedConvo.jobber_property_id === 'new-jobber-property' &&
+        savedConvo.jobber_property_address === newAddress;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ACCOUNT-CHANGE', 'a different connected Jobber account creates and saves a new client', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'old-account-client',
+      jobber_account_id: 'old-account',
+      jobber_property_id: 'old-account-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'new-access-token',
+      refresh_token: 'new-refresh-token',
+      account_id: 'new-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: { id: 'new-account-client', clientProperties: { nodes: [{ id: 'new-account-property' }] } },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('New account must create its property with the client');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'new-account-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'new-account-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-account-change' }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 1 && propertyCreates === 0 &&
+        requestInput.clientId === 'new-account-client' &&
+        requestInput.propertyId === 'new-account-property' &&
+        savedConvo.jobber_client_id === 'new-account-client' &&
+        savedConvo.jobber_account_id === 'new-account' &&
+        savedConvo.jobber_property_id === 'new-account-property' &&
+        savedConvo.jobber_property_address === '123 Oak St';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-PROPERTY-FAILURE', 'property creation errors preserve the old property and keep the lead', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    state.mailEnabled = true;
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'current-account',
+      jobber_property_id: 'old-jobber-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'current-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    let propertyCreates = 0;
+    let requestCreates = 0;
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              propertyCreate: {
+                properties: [],
+                userErrors: [{ message: 'Property denied by Jobber', path: ['input'] }]
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreate(')) requestCreates++;
+      throw new Error('No further Jobber operation is expected');
+    };
+    try {
+      const newAddress = '508 Oak Street, West Monroe';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-property-failure',
+        fields: { service_address: newAddress }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.leads.length === 1 && state.leads[0].clientId === state.client.id &&
+        propertyCreates === 1 && requestCreates === 0 &&
+        savedConvo.jobber_client_id === 'existing-jobber-client' &&
+        savedConvo.jobber_account_id === 'current-account' &&
+        savedConvo.jobber_property_id === 'old-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
+        !savedConvo.jobber_booked_at &&
+        state.emails.some(email => email.to === 'owner@example.com') &&
+        state.emails.some(email => email.to === 'founder@example.com' &&
+          email.text.includes('Error: Jobber mutation error: Property denied by Jobber'));
+    } finally {
+      global.fetch = oldFetch;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-SPAM', 'spam calls never contact Jobber', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('Spam calls must not contact Jobber'); };
+    try {
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-spam',
+        fields: { is_spam: true }
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        fetches === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-BOARD-REDACTION', 'connected board JSON never exposes Jobber tokens', async () => {
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-board-client',
+      jobber_token: 'mock-link-token',
+      jobber_connected_at: new Date().toISOString(),
+      jobber_account_name: 'Mock Jobber Account'
+    });
+    resetState(client);
+    state.kv.set('clients/' + client.id, client);
+    state.kv.set('jobber/' + client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      expires_at: new Date(Date.now() + 3600000).toISOString(),
+      account_id: 'mock-account-id',
+      account_name: 'Mock Jobber Account',
+      connected_at: client.jobber_connected_at
+    });
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async () => [{
+      phone: '+13185550123',
+      name: 'Lead',
+      status: 'active',
+      updated_at: new Date().toISOString(),
+      outcome: null,
+      outcome_history: [],
+      messages: []
+    }];
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: client.id, token: client.board_token }
+      });
+      return result.statusCode === 200 &&
+        !result.body.includes('mock-access-token') &&
+        !result.body.includes('mock-refresh-token') &&
+        !result.body.includes('mock-link-token') &&
+        !result.body.includes('access_token') &&
+        !result.body.includes('refresh_token') &&
+        !result.body.includes('jobber_token');
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
   console.log(`\nAI receptionist: ${checks.passed} passed, ${checks.failed} failed`);
   process.exitCode = checks.failed ? 1 : 0;
 }
@@ -4223,7 +5553,10 @@ main().catch(error => {
     '../../netlify/functions/voice-texter-background.js',
     '../../netlify/functions/outreach-sms.js',
     '../../netlify/functions/outreach-voice.js',
-    '../../netlify/functions/public-stats.js'
+    '../../netlify/functions/public-stats.js',
+    '../../netlify/functions/client-admin.js',
+    '../../netlify/functions/jobber-oauth.js',
+    '../../netlify/lib/jobber.js'
   ]) {
     delete require.cache[require.resolve(relative)];
   }

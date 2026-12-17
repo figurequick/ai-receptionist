@@ -4,6 +4,7 @@ const { saveClient, listClients, listConvos, getConvo, getJson, putJson, deleteK
 const { provisionContractor, setSubaccountStatus } = require('../lib/provision');
 const { boardShortUrl } = require('../lib/links');
 const { termsAcceptUrl } = require('../lib/terms');
+const { JOBBER_REDIRECT_URI } = require('../lib/jobber');
 const crypto = require('crypto');
 
 exports.handler = async (event) => {
@@ -29,6 +30,30 @@ exports.handler = async (event) => {
         url: termsAcceptUrl(client),
         accepted: client.terms_acceptance || null
       })
+    };
+  }
+
+  if (d.jobber_link) {
+    const clientId = d.jobber_link.client_id;
+    if (!clientId) return { statusCode: 400, body: 'need client_id' };
+    const client = await getJson('clients/' + clientId, null);
+    if (!client) return { statusCode: 404, body: 'client not found' };
+    if (!client.jobber_token) {
+      client.jobber_token = crypto.randomBytes(16).toString('hex');
+      await putJson('clients/' + client.id, client);
+    }
+    const jobberTokens = await getJson('jobber/' + client.id, null);
+    const result = {
+      ok: true,
+      url: `${JOBBER_REDIRECT_URI}?c=${encodeURIComponent(client.id)}&t=${encodeURIComponent(client.jobber_token)}`,
+      connected: jobberTokens && jobberTokens.refresh_token ? client.jobber_connected_at || null : null,
+      account: client.jobber_account_name || null
+    };
+    if (client.jobber_connected_at && !jobberTokens) result.needs_reconnect = true;
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(result)
     };
   }
 

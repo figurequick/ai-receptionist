@@ -58,9 +58,13 @@ Checklist — execute in order, check each box:
 - [ ] 4. Do not enable customer texting; incoming texts are recorded on the board and emailed.
 - [ ] 5. Generate their board link (returned by client-admin) — verify it loads.
 - [ ] 6. Generate the terms link (`client-admin` `terms_link`) and send it to the owner.
-- [ ] 7. Run a controlled test call. Confirm the AI answers, a test lead appears on the
-  board, and the owner alert/email arrives before enabling call forwarding.
-- [ ] 8. Run backup snapshot after provisioning (tools/backup.py).
+- [ ] 7. Jobber connection: send the `client-admin` `jobber_link` URL to the owner.
+  The owner clicks “Allow Access” as a Jobber admin; call `jobber_link` again and
+  confirm `connected` is set.
+- [ ] 8. Run a controlled test call. Confirm the AI answers, a test lead appears on the
+  board, the owner alert/email arrives, and the Request appears in Jobber before enabling
+  call forwarding.
+- [ ] 9. Run backup snapshot after provisioning (tools/backup.py).
 
 ### Subaccount provisioning
 
