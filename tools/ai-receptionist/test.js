@@ -5048,6 +5048,81 @@ async function main() {
     }
   });
 
+  await test('T-JOBBER-DECIMAL-UNIT', 'decimal unit punctuation does not collide with an integer unit number', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 Main St Unit 1.02',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'decimal-unit-property',
+      jobber_property_address: '100 Main St Unit 1.02'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) throw new Error('Repeat caller must reuse the Jobber client');
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'integer-unit-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'integer-unit-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'integer-unit-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 Main St Unit 102';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-decimal-unit',
+        fields: { service_address: address }
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === address &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'integer-unit-property';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
   await test('T-JOBBER-UNIT-PUNCTUATION', 'hyphenated unit numbers do not reuse a property for a different unit', async () => {
     resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
     const caller = '+13185550123';
