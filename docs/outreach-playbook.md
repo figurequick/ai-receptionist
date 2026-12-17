@@ -47,107 +47,68 @@ It answers as "Acadiana Plumbing & HVAC" from any phone number. The demo sells; 
 - **Volume:** 20–25 dials a day max. Five real conversations beat fifty rushed ones.
 - **Goal of call 1 is never the sale.** It's getting them to call the demo.
 
-## Cold call script v3
+## Cold call script v4 (short version — printable: docs/outreach-call-sheet.html)
 
-Principles: use their name, ask permission, get them talking within 10 seconds, never more
-than two sentences before they speak again, and let the demo make the claim.
+Built from published cold-call research, not guesses (sources at the bottom of this section):
+own the cold call with a permission opener, say the reason for the call, pitch the *problem*
+in their words, give a one-sentence solution, then an interest question, then let the demo do
+the selling. Never more than two sentences before they talk again.
 
-> **You:** "Hey, is this [first name], with [Business Name]?"
->
-> **You:** "[Name], this is Jacob Levy — I'm local, in Monroe. I'll be straight with you, this is a
-> cold call. Give me 30 seconds, and if it's not for you, hang up on me. Fair?"
+1. **Opener:** "Hey [Name], Jacob Levy, local in Monroe, with Trade Toolsmith. This is a cold
+   call — want to hang up, or give me 30 seconds and then decide?"
+2. **Reason + problem:** "Reason I'm calling: you're on a job, the phone rings, it goes to
+   voicemail — and they call the next shop. Does that happen to you?" *(Stop. Let them talk.)*
+3. **One-sentence solution:** "I built an AI receptionist that answers those calls as
+   [Business], gets the job, books it into Jobber or Housecall Pro — or your lead board — and
+   texts you." *(Check the Ships table — fallback until booking/texts are live: "…gets the job
+   details, and sends you the lead right away on your lead board and email.")*
+4. **Demo:** "Don't take my word for it. Call 318-515-8267 right now like a customer — I'll
+   hold." *(Silence while they try it.)*
+5. **Bridge:** "What'd you think? ... For you it answers as [Business], and you keep your number."
+6. **Close:** "$297 a month flat, $1,000 setup, no contract. You pay nothing until it books you
+   a real job — and no job in 60 days, setup's refunded. Want me to set yours up? Takes 15
+   minutes."
+7. **Referral (every yes and every friendly no):** "Who else do you know that's always slammed?"
 
-> **You:** "When you're on a job and the phone rings, what happens to that call right now?"
->
-> *(Let them answer. Voicemail / wife / call back later / "I always answer".)*
+## Objections v4 — one line, then back to the demo
 
-> **You (if voicemail / call back later):** "And when you call them back, how often have they
-> already gotten somebody else?"
->
-> *(Let them answer. Their answer is the pain — don't supply a statistic.)*
+- **"How much?"** → "$297 flat, $1,000 setup, nothing due till it books you a job. Call the demo first."
+- **"I don't miss calls."** → "Then you're ahead. Save the number — call it tonight at 10 and see what your customers could get."
+- **"Too busy."** → "That's who it's for. Save 318-515-8267, call it tonight."
+- **"I hate AI robots."** → "Me too, when they're dumb. Call it, talk sloppy. Not impressed, I'm gone."
+- **"Does it book the job?"** → "Yes — into Jobber or Housecall Pro. Neither? Your lead board, and it texts you."
+- **"I use ServiceTitan."** → "It puts every lead on your board and texts you; your team books it in ServiceTitan." (No direct ServiceTitan booking until certification.)
+- **"I have an answering service."** → "Do they take a message, or book the job? What do you pay? This is $297 flat. Compare it to the demo." (Don't quote competitor prices.)
+- **"How'd you get my number?"** → "Louisiana licensing board list — it's public. I'm local, it's just me. Want off it? Done." Mark Lost + do not call.
 
-> **You:** "That's what I built this for. When you can't pick up, an AI receptionist answers as
-> [Business Name], gets their name, address and what's wrong, books it on your calendar, and texts
-> you the lead — so they're not calling the next shop. I don't want you to take my word for it.
-> Got a pen? Call this number like you're a customer: 318-515-8267."
+## Gatekeeper (office manager / spouse)
 
-If they're willing — this is the moment:
-> "Call it right now, I'll hang on. Tell it something real, like 'my water heater's leaking'."
-> *(If they can't call from that phone, give the number twice and ask them to save it as "AI
-> receptionist demo".)*
+> "I'm Jacob with Trade Toolsmith. It's a 30-second demo [owner] can try himself — can I give
+> you the number? 318-515-8267."
 
-Stay quiet while they try it. When they come back:
-> "What'd you think? ... It said Acadiana Plumbing — for you it says [Business Name], and you
-> keep your number. Unanswered calls just forward to it. You use Jobber or Housecall
-> Pro? ... It books right into that. If not, every lead lands on your lead board."
+## Voicemail — only on the last try
 
-The close:
-> "It's 297 a month flat and a thousand to set up, no contract. You don't pay anything until it
-> books you a real job, and if it doesn't book one in 60 days the setup fee comes back. Want me to
-> set yours up? It takes about 15 minutes of your time."
+> "[Name], Jacob Levy, Trade Toolsmith. Instead of listening to me, call 318-515-8267 like a
+> customer — that's what your callers get when you can't pick up. 318-515-8267."
 
-The line that keeps working after you hang up:
-> "Call it tonight at 10. It answers. That's the whole point."
+No follow-up texts — the outreach line can't send them.
 
-**Referral ask — on every yes and every warm no:**
-> "Who else do you know who's always slammed? Another shop owner, a buddy in the trade? I'd rather
-> meet people through you than through cold calls."
+## Research behind v4
 
-## Objection handling v3
+These are averages across other sellers and markets, not predictions for this script. Track our
+own numbers (below).
 
-- **"How much?"** → Answer immediately: "297 a month flat, a thousand setup, no contract — and
-  nothing's due until it books you a real job. Call the demo first, then decide if it's even worth
-  talking about."
-- **"I don't miss calls."** → "Then you're ahead of most. Quick test: tomorrow mid-job, have
-  somebody call your line and see what happens. If it's covered, you don't need me. The demo
-  number's yours either way."
-- **"Too busy."** → "That's exactly who this is for. Save 318-515-8267, call it tonight when it
-  slows down. If it's not impressive, forget I called."
-- **"How'd you get my number?"** → "The Louisiana licensing board list — it's public. I'm local,
-  it's just me, no call center." If they want off the list: "Done, you won't hear from me again."
-  Mark Lost + do not call.
-- **"Not interested."** → "No problem. If a week ever gets away from you, the demo's 318-515-8267.
-  Good luck out there."
-- **"I hate those AI robot things."** → "So do I when they're dumb. Don't believe me — call it,
-  talk to it sloppy like a real customer. If it doesn't impress you, I'm gone."
-- **"Does it book the job?"** → "Yes — right into Jobber or Housecall Pro. Don't use either? It
-  goes on your lead board and texts you, and you book the time."
-- **"I use ServiceTitan."** → "Then it puts every lead on your lead board and texts you, and your
-  team books it in ServiceTitan. Direct ServiceTitan booking isn't available yet."
-- **"I use Jobber / Housecall Pro."** → "Perfect, keep it. Jobber organizes jobs
-  you've already won. This answers the call you'd have missed and puts the job straight into
-  Jobber for you."
-- **"What if it books something I can't do?"** → "It books from your open slots and texts you every
-  job the moment it's booked. You can call the customer back and change it anytime."
-- **"My office girl answers."** → "Then 9 to 5 is covered. This is for after-hours, weekends, and
-  when she's already on the other line. Call the demo tonight — that's the shift it works."
-- **"I pay an answering service."** → See the displacement pitch below.
-
-## The displacement pitch — shops already paying for an answering service
-
-A shop paying an answering service already believes missed calls cost money. Don't trash the
-vendor, ask questions:
-> "What does the service do with the call — take a message, or get the job details? ... And how
-> are you charged — per call, per minute, or flat? ... This gets the name, address and the job,
-> books it on your calendar, texts you right away, and it's 297 flat whether it's a slow month or
-> a slammed one. Call the demo and compare it to what your service does."
-
-Don't quote competitor prices — ask what *they* pay.
-
-## Gatekeeper (office manager / spouse answers)
-
-> "Maybe you can help me. I'm Jacob, local in Monroe. I built something that answers [Business
-> Name]'s calls when nobody can get to the phone. It's not a pitch — it's a demo [owner] can try
-> himself in 30 seconds. Can I give you the number to pass along? 318-515-8267. Fair enough if not."
-
-## Voicemail (15 seconds)
-
-Most owners won't call back a voicemail — the goal is to make them curious enough to call the demo:
-> "Hey [name], Jacob in Monroe. Thirty-second thing you can try instead of listening to me: call
-> 318-515-8267 like you're a customer. That's what your callers would get when you can't pick up.
-> Again, 318-515-8267. Thanks."
-
-No follow-up texts — the outreach line can't send them. Follow up by calling.
+- Permission-based opener: 11.18% got past the opener; "Did I catch you at a bad time?": 2.15%
+  (Gong Labs × 30MPC, 300M+ calls). "Heard the name tossed around" scored 11.24% but needs real
+  peer customers — don't use it until we have them.
+  https://www.gong.io/blog/the-best-and-worst-cold-call-openers-backed-by-data-from-300m-calls
+- Stating the reason for the call: 2.1× success rate; full name + company up front
+  (Gong, 90,380 cold calls). https://www.gong.io/blog/cold-calling-tips
+- Problem language 16% vs buzzwords 5.5%; pitch = triggering problem → one-sentence solution →
+  interest-based question (30MPC). https://tactics.30mpc.com/the-perfect-cold-call-pitch-formula-book-1-in-4-connects
+- Voicemails lower future connect rates (5.17% vs 7.18%), so leave one only on the last touch
+  (Gong Labs).
+  https://www.gong.io/blog/should-you-leave-voicemails-when-cold-calling-heres-what-the-data-says
 
 ## Follow-up (call, not text)
 
