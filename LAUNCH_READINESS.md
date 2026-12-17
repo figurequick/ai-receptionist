@@ -206,7 +206,8 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 
 ## Outstanding blockers
 
-1. **Twilio account-level SMS rejections (90010/30002)** — blocks Gate 2. Support ticket #30696624 open; cause unconfirmed.
+1. **Twilio account-level SMS rejections (90010/30002)** — historical Gate 2 blocker; cause unconfirmed.
+   - No occurrence since 2026-12-15 17:44 UTC (~36h); the old blocker appears resolved, but ticket #30696624 is not confirmed closed.
 2. Gate 2 fixes deployed (`6b2036a408453bfee6fc3914`) but not yet verified live.
 3. **12 of 15 Gate 2 matrix runs outstanding**, incl. 2 answered-call runs that need a real forwarded business line.
 4. **Twilio approval readiness:** compliance fixes + SMS dedup prepared on `release/compliance-fixes` (`70e0988`), deploy HALTED: missed-call consent not covered by registered campaign, and `d53ea4d` would contradict the registered homepage wording; crash recovery loses the message from the board and does not alert the contractor. Option C chosen as the first-customer model (checklist pending).
@@ -235,3 +236,13 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 - **Evidence:** Support (318) 374-6366 and Outreach (318) 768-8330 failed SMS with Twilio 30034 because the Sole Proprietor A2P registration covers one number. The Outreach SMS forward to Jacob was undelivered at 01:28 and 01:30 UTC; replies had previously been recorded only in email.
 - **Remaining blocker:** Neither line can text customers until A2P is upgraded; the Low-Volume Standard brand needs an EIN. `client-admin delete_convo` does not clear the board snapshot (a manual blob delete was used). The Gate 3 old-thread reuse blocker remains open.
 - **Next action:** Upgrade A2P with an EIN before enabling customer texts; fix board-snapshot deletion and resolve returning-customer thread reuse.
+
+## Gate 2 reconciliation (2026-12-17)
+
+- **Gate:** 2 — Missed-call text-back.
+- **Status:** **BLOCKED**.
+- **What was tested:** Twilio Messages API outbound since 2026-12-14: the last 90010/30002 was 2026-12-15 17:44 UTC. The demo line (+13185158267) delivered 96 messages with 0 failures (90 on 12-16, 6 on 12-17). Live site form pages show the SMS consent checkbox (`sms_consent`), “Msg frequency varies,” and “not a condition of purchase”; the homepage notice reads “email or call” only.
+- **What was fixed:** Around 2026-12-17 05:20 UTC, production `tt-sales` (+18443351865) was set to `sms_disabled: true` and `missed_call_sms: false`.
+- **Evidence:** The `tt-sales` change is in backup `/home/ubuntu/backups/tt-sales-client-pre-sms-disable-*.json`. Every outbound SMS from +18443351865 since 2026-12-15 was undelivered with Twilio 30032 (toll-free unverified); toll-free verifications HHdd8d7f and HH0c55b3 have been IN_REVIEW since 2026-12-11. A 2026-12-16 00:07 UTC missed-call text to +15036884626 was undelivered (30032). Support and Outreach have 30034 failures because the Sole Proprietor A2P registration covers one number.
+- **Remaining blocker:** Carrier registration for any customer number (EIN → Low-Volume Standard/ISV, or per-customer toll-free verification). The old 90010/30002 blocker appears resolved (no occurrences in ~36h), but ticket #30696624 is not confirmed closed.
+- **Next action:** Owner decision on the registration path.
