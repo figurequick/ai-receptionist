@@ -472,11 +472,102 @@ async function main() {
       const ownerEmail = state.emails.find(email => email.to === client.owner_email);
       const founderEmail = state.emails.find(email => email.to === 'founder@example.com');
       return state.sms.length === 0 && state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' && state.emails[1].to === client.owner_email &&
         ownerEmail && ownerEmail.subject === 'Your first booked job through Trade Toolsmith' &&
         ownerEmail.text === "Congratulations on the first booked job from your Trade Toolsmith line. As agreed, your $197/month founding plan starts today and is billed to the card you saved at setup. Your rate stays locked while you're subscribed. Thank you for being a founding shop. — Jacob, Trade Toolsmith" &&
         founderEmail && founderEmail.subject === `PAYMENT TRIGGER: ${client.business_name} booked their first job` &&
         founderEmail.text === `${client.business_name}'s first booked job was just confirmed (Test Customer). End their trial now in Stripe: Customers → ${client.business_name} → subscription → End trial now. If they have no card on file, send them https://buy.stripe.com/14A6oGdQie4K8dggp0g3605.`;
     } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-NOT-OK-RETRIES', 'a not-ok founder email clears the marker and retries both messages', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    let failFounder = true;
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === 'founder@example.com' && failFounder) {
+        failFounder = false;
+        return { ok: false };
+      }
+      state.emails.push(clone(message));
+      return { ok: true };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const convo = { outcome: 'booked', name: 'First lead' };
+      await payment.triggerPaymentCheck(client, convo);
+      const savedAfterFailure = state.kv.get('clients/' + client.id);
+      const markerCleared = !client.payment_triggered_at &&
+        savedAfterFailure && !savedAfterFailure.payment_triggered_at;
+      const ownerNotSent = state.emails.length === 0;
+      await payment.triggerPaymentCheck(client, convo);
+      return markerCleared && ownerNotSent && attempts.length === 3 &&
+        attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === 'founder@example.com' &&
+        attempts[2].to === client.owner_email &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' &&
+        state.emails[1].to === client.owner_email &&
+        client.payment_triggered_at &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        state.sms.length === 0;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-THROW-RETRIES', 'a thrown founder email clears the marker and retries both messages', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    let failFounder = true;
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === 'founder@example.com' && failFounder) {
+        failFounder = false;
+        throw new Error('mock founder email failure');
+      }
+      state.emails.push(clone(message));
+      return { ok: true };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const convo = { outcome: 'booked', name: 'First lead' };
+      await payment.triggerPaymentCheck(client, convo);
+      const savedAfterFailure = state.kv.get('clients/' + client.id);
+      const markerCleared = !client.payment_triggered_at &&
+        savedAfterFailure && !savedAfterFailure.payment_triggered_at;
+      const ownerNotSent = state.emails.length === 0;
+      await payment.triggerPaymentCheck(client, convo);
+      return markerCleared && ownerNotSent && attempts.length === 3 &&
+        attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === 'founder@example.com' &&
+        attempts[2].to === client.owner_email &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' &&
+        state.emails[1].to === client.owner_email &&
+        client.payment_triggered_at &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        state.sms.length === 0;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
       restoreEnv();
     }
   });
@@ -3511,6 +3602,7 @@ async function main() {
       attempts.push(clone(message));
       if (message.to === client.owner_email) throw new Error('mock owner email failure');
       state.emails.push(clone(message));
+      return { ok: true };
     };
     console.error = () => {};
     try {
@@ -3518,8 +3610,8 @@ async function main() {
         outcome: 'booked',
         name: 'First lead'
       });
-      return attempts.length === 2 && attempts[0].to === client.owner_email &&
-        attempts[1].to === 'founder@example.com' && state.emails.length === 1 &&
+      return attempts.length === 2 && attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === client.owner_email && state.emails.length === 1 &&
         state.emails[0].to === 'founder@example.com';
     } finally {
       mail.send = originalSend;

@@ -33,9 +33,7 @@ async function applyOutcome(client, phone, outcome) {
   return !!(lead || convo);
 }
 
-// Payment trigger: when a founding-deferred client's FIRST job gets marked booked,
-// the deferral promise converts — automatically. A usable SMS sender delivers the
-// congratulations and setup link; otherwise the founder email calls for manual follow-up.
+// A successful founder notification is required before the one-time trigger is finalized.
 async function triggerPaymentCheck(client, convo) {
   if (!convo || convo.outcome !== 'booked') return;
   if (client.payment_triggered_at || client.terms !== 'founding') return;
@@ -44,6 +42,19 @@ async function triggerPaymentCheck(client, convo) {
   client.payment_triggered_at = new Date().toISOString();
   await putJson('clients/' + client.id, client);
   if (!mail.enabled()) return;
+  try {
+    const result = await mail.send({
+      to: process.env.OWNER_SMS_EMAIL || process.env.OWNER_EMAIL,
+      subject: `PAYMENT TRIGGER: ${client.business_name} booked their first job`,
+      text: `${client.business_name}'s first booked job was just confirmed${convo.name ? ' (' + convo.name + ')' : ''}. End their trial now in Stripe: Customers → ${client.business_name} → subscription → End trial now. If they have no card on file, send them https://buy.stripe.com/14A6oGdQie4K8dggp0g3605.`
+    });
+    if (!(result && result.ok)) throw new Error('founder email did not succeed');
+  } catch (e) {
+    delete client.payment_triggered_at;
+    console.error('payment trigger founder email failed', e);
+    await putJson('clients/' + client.id, client);
+    return;
+  }
   if (client.owner_email) {
     try {
       await mail.send({
@@ -53,13 +64,6 @@ async function triggerPaymentCheck(client, convo) {
       });
     } catch (e) { console.error('payment trigger owner email failed', e); }
   }
-  try {
-    await mail.send({
-      to: process.env.OWNER_SMS_EMAIL || process.env.OWNER_EMAIL,
-      subject: `PAYMENT TRIGGER: ${client.business_name} booked their first job`,
-      text: `${client.business_name}'s first booked job was just confirmed${convo.name ? ' (' + convo.name + ')' : ''}. End their trial now in Stripe: Customers → ${client.business_name} → subscription → End trial now. If they have no card on file, send them https://buy.stripe.com/14A6oGdQie4K8dggp0g3605.`
-    });
-  } catch (e) { console.error('payment trigger founder email failed', e); }
 }
 
 exports.triggerPaymentCheck = triggerPaymentCheck;
