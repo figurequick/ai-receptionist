@@ -527,6 +527,38 @@ async function main() {
     }
   });
 
+  await test('T-PAYMENT-TRIGGER-FOUNDER-FAILURE-PRESERVES-CLIENT-EDITS', 'a failed founder email preserves client edits made while sending', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    mail.send = async message => {
+      attempts.push(clone(message));
+      const key = 'clients/' + client.id;
+      const stored = state.kv.get(key);
+      state.kv.set(key, Object.assign({}, stored, { business_name: 'Edited Name' }));
+      return { ok: false };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      await payment.triggerPaymentCheck(client, { outcome: 'booked', name: 'First lead' });
+      const saved = state.kv.get('clients/' + client.id);
+      return attempts.length === 1 &&
+        attempts[0].to === 'founder@example.com' &&
+        saved.business_name === 'Edited Name' &&
+        !saved.payment_triggered_at &&
+        !client.payment_triggered_at;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
   await test('T-PAYMENT-TRIGGER-FOUNDER-THROW-RETRIES', 'a thrown founder email clears the marker and retries both messages', async () => {
     const client = Object.assign(clientBase(), { terms: 'founding' });
     resetState(client);

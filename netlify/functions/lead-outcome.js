@@ -37,7 +37,7 @@ async function applyOutcome(client, phone, outcome) {
 async function triggerPaymentCheck(client, convo) {
   if (!convo || convo.outcome !== 'booked') return;
   if (client.payment_triggered_at || client.terms !== 'founding') return;
-  const { putJson } = require('../lib/store');
+  const { getJson, putJson } = require('../lib/store');
   const mail = require('../lib/mail');
   client.payment_triggered_at = new Date().toISOString();
   await putJson('clients/' + client.id, client);
@@ -50,9 +50,11 @@ async function triggerPaymentCheck(client, convo) {
     });
     if (!(result && result.ok)) throw new Error('founder email did not succeed');
   } catch (e) {
+    const latest = (await getJson('clients/' + client.id, null)) || client;
+    delete latest.payment_triggered_at;
     delete client.payment_triggered_at;
     console.error('payment trigger founder email failed', e);
-    await putJson('clients/' + client.id, client);
+    await putJson('clients/' + client.id, latest);
     return;
   }
   if (client.owner_email) {
