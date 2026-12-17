@@ -42,15 +42,18 @@ exports.handler = async (event) => {
       client.jobber_token = crypto.randomBytes(16).toString('hex');
       await putJson('clients/' + client.id, client);
     }
+    const jobberTokens = await getJson('jobber/' + client.id, null);
+    const result = {
+      ok: true,
+      url: `${JOBBER_REDIRECT_URI}?c=${encodeURIComponent(client.id)}&t=${encodeURIComponent(client.jobber_token)}`,
+      connected: jobberTokens && jobberTokens.refresh_token ? client.jobber_connected_at || null : null,
+      account: client.jobber_account_name || null
+    };
+    if (client.jobber_connected_at && !jobberTokens) result.needs_reconnect = true;
     return {
       statusCode: 200,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ok: true,
-        url: `${JOBBER_REDIRECT_URI}?c=${encodeURIComponent(client.id)}&t=${encodeURIComponent(client.jobber_token)}`,
-        connected: client.jobber_connected_at || null,
-        account: client.jobber_account_name || null
-      })
+      body: JSON.stringify(result)
     };
   }
 

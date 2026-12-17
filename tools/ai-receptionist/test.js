@@ -4181,9 +4181,13 @@ async function main() {
       sent[0].body === 'QA Remediation Plumbing: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
   });
 
-  await test('T-JOBBER-ADMIN-LINK', 'client-admin creates one stable Jobber link and rejects the wrong admin secret', async () => {
+  await test('T-JOBBER-ADMIN-LINK', 'client-admin creates a stable link and reports missing or present Jobber credentials', async () => {
     resetState();
-    const client = Object.assign(clientBase(), { id: 'jobber-admin-client' });
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-admin-client',
+      jobber_connected_at: 'previously-connected',
+      jobber_account_name: 'Old Jobber Account'
+    });
     state.kv.set('clients/' + client.id, client);
     const restoreEnv = overrideEnv({ ADMIN_SECRET: 'jobber-admin-test-secret' });
     const originalPut = store.putJson;
@@ -4201,8 +4205,9 @@ async function main() {
       const forbidden = await invoke('wrong-secret');
       const first = await invoke('jobber-admin-test-secret');
       const writesAfterFirst = writes;
-      const second = await invoke('jobber-admin-test-secret');
       const firstBody = JSON.parse(first.body);
+      state.kv.set('jobber/' + client.id, { refresh_token: 'mock-refresh-token' });
+      const second = await invoke('jobber-admin-test-secret');
       const secondBody = JSON.parse(second.body);
       const link = new URL(firstBody.url);
       const savedClient = state.kv.get('clients/' + client.id);
@@ -4214,7 +4219,11 @@ async function main() {
         link.searchParams.get('c') === client.id &&
         link.searchParams.get('t') === savedClient.jobber_token &&
         /^[a-f0-9]{32}$/.test(savedClient.jobber_token) &&
-        firstBody.connected === null && firstBody.account === null;
+        firstBody.connected === null && firstBody.account === 'Old Jobber Account' &&
+        firstBody.needs_reconnect === true &&
+        secondBody.connected === 'previously-connected' &&
+        secondBody.account === 'Old Jobber Account' &&
+        !Object.prototype.hasOwnProperty.call(secondBody, 'needs_reconnect');
     } finally {
       store.putJson = originalPut;
       restoreEnv();
