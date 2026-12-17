@@ -461,7 +461,7 @@ async function main() {
     const result = await runVoice({ client, callSid: 'CA_OWNER_RING_FIRST' });
     const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: client.twilio_number }).toString()}`;
     return result.statusCode === 200 &&
-      result.body === twilio.twiml(`<Dial timeout="18" action="${twilio.xmlEscape(bridgeUrl)}" method="POST">${twilio.xmlEscape(client.owner_phone)}</Dial>`) &&
+      result.body === twilio.twiml(`<Dial timeout="12" action="${twilio.xmlEscape(bridgeUrl)}" method="POST">${twilio.xmlEscape(client.owner_phone)}</Dial>`) &&
       !result.body.includes('callerId=') &&
       state.ownerAlerts.length === 0 && state.emails.length === 0 &&
       state.saves === 0 && state.convos.size === 0;
@@ -471,7 +471,7 @@ async function main() {
     const client = Object.assign(clientBase(), { ring_owner_first: true });
     const result = await runVoice({ client, callSid: 'CA_OWNER_RING_ANONYMOUS', caller: 'Anonymous' });
     return result.statusCode === 200 &&
-      result.body.includes(`<Dial callerId="${twilio.xmlEscape(client.twilio_number)}" timeout="18"`) &&
+      result.body.includes(`<Dial callerId="${twilio.xmlEscape(client.twilio_number)}" timeout="12"`) &&
       result.body.includes('step=owner-ring-done&amp;to=%2B13185550111') &&
       state.ownerAlerts.length === 0 && state.emails.length === 0 &&
       state.saves === 0 && state.convos.size === 0;

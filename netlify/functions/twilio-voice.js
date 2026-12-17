@@ -37,7 +37,7 @@ exports.handler = async (event) => {
     const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: toNumber }).toString()}`;
     const callerId = callerTextable ? '' : ` callerId="${xmlEscape(toNumber)}"`;
     const body = twiml(
-      `<Dial${callerId} timeout="18" action="${xmlEscape(bridgeUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
+      `<Dial${callerId} timeout="12" action="${xmlEscape(bridgeUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
     );
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
   }
