@@ -1,0 +1,6 @@
+qa/
+.netlify/
+node_modules/
+.agents/
+skills-lock.json
+backups/

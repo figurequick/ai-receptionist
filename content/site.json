@@ -1,0 +1,12 @@
+{
+  "base_url": "https://tradetoolsmith.com",
+  "founder_name": "Jacob N. Levy",
+  "founder_title": "Founder, Trade Toolsmith",
+  "founder_photo": "/assets/founder.jpg",
+  "phone": "(337) 329-0173",
+  "phone_tel": "+13373290173",
+  "booking_url": "/book",
+  "guarantee_short": "Books you a job in 60 days or your setup fee back",
+  "guarantee_long": "If the system doesn't recover or book at least one job you'd have otherwise lost within 60 days of going live, tell us and we refund your setup fee in full.",
+  "reserve_url": "https://buy.stripe.com/14A4gydQi6Ci79cb4Gg3603"
+}

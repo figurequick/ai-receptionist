@@ -1,0 +1,154 @@
+const { sendOwnerAlert } = require('../lib/alerts');
+const { getClientByNumber, getConvo, saveConvo, putJsonIfNew, deleteKey } = require('../lib/store');
+const { send, enabled: mailEnabled } = require('../lib/mail');
+const { boardShortUrl } = require('../lib/links');
+const { verifyWebhookSignature } = require('../lib/retell');
+const { workerBaseUrl } = require('../lib/worker-url');
+const { isTextableNumber } = require('../lib/twilio');
+
+const response = (statusCode, body) => ({ statusCode, body });
+
+function rawBody(event) {
+  const body = typeof event.body === 'string' ? event.body : '';
+  return event.isBase64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
+}
+
+function workerUrl(event) {
+  return `${workerBaseUrl(event)}/.netlify/functions/voice-texter-background`;
+}
+
+function normalizeCallbackNumber(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+  return '';
+}
+
+exports.handler = async (event) => {
+  const body = rawBody(event);
+  const headers = event.headers || {};
+  const signature = headers['x-retell-signature'] || headers['X-Retell-Signature'];
+  if (!verifyWebhookSignature(body, signature, process.env.RETELL_WEBHOOK_KEY || process.env.RETELL_API_KEY)) {
+    return response(401, 'unauthorized');
+  }
+
+  let payload;
+  try { payload = JSON.parse(body); } catch (error) { return response(400, 'bad json'); }
+  if (!payload || payload.event !== 'call_analyzed') return response(200, 'ignored');
+
+  const call = payload.call || {};
+  const callId = call.call_id || '';
+  const metadata = call.metadata || {};
+  const caller = call.from_number || '';
+  const toNumber = call.to_number || '';
+  const clientId = metadata.client_id || '';
+  const callSid = metadata.call_sid || call.call_sid || callId;
+  if (!callId || !caller || !toNumber || !clientId || !callSid) return response(400, 'missing call data');
+
+  const client = await getClientByNumber(toNumber);
+  if (!client || client.id !== clientId) return response(404, 'no client');
+
+  const now = new Date().toISOString();
+  const seenKey = `retell-seen/${callId}`;
+  let isNew;
+  try { isNew = await putJsonIfNew(seenKey, { at: now }); }
+  catch (error) { return response(500, 'dedup unavailable'); }
+  if (!isNew) return response(200, 'duplicate');
+
+  const analysis = call.call_analysis || {};
+  const fields = analysis.custom_analysis_data || {};
+  const name = String(fields.caller_name || '').trim();
+  const job = String(fields.job_description || '').trim();
+  const address = String(fields.service_address || '').trim();
+  const spokenE164 = normalizeCallbackNumber(fields.callback_number);
+  const leadPhone = isTextableNumber(caller) ? caller : (spokenE164 || `hidden-${callId}`);
+  const callbackTime = String(fields.callback_time || '').trim();
+  const rawUrgency = String(fields.urgency || '').toLowerCase();
+  const urgency = ['emergency', 'urgent', 'routine'].includes(rawUrgency) ? rawUrgency : 'routine';
+  const summary = String(analysis.call_summary || job || '').trim();
+  let convo;
+  try {
+    convo = await getConvo(client.id, leadPhone) || {
+      client_id: client.id,
+      customer_phone: leadPhone,
+      channel: 'sms',
+      status: 'active',
+      messages: [],
+      created_at: now
+    };
+  } catch (error) {
+    try { await deleteKey(seenKey); } catch (deleteError) {}
+    return response(500, 'load failed');
+  }
+  if (!Array.isArray(convo.messages)) convo.messages = [];
+  if (name) convo.name = name;
+  if (job) convo.service = job;
+  if (address) convo.address = address;
+  convo.urgency = urgency;
+  convo.summary = summary;
+  convo.messages.push({ direction: 'in', body: '[AI call] ' + summary, at: now, call_sid: callSid, voice_only: true });
+
+  const textConsent = fields.text_consent === true;
+  if (textConsent) {
+    convo.sms_consent = {
+      method: 'verbal-ai',
+      call_sid: callSid,
+      retell_call_id: callId,
+      number: toNumber,
+      at: now,
+      script_version: 'ai-2026-12-16'
+    };
+  }
+
+  try {
+    await saveConvo(client.id, leadPhone, convo);
+  } catch (error) {
+    try { await deleteKey(seenKey); } catch (deleteError) {}
+    return response(500, 'save failed');
+  }
+
+  if (fields.is_spam !== true) {
+    const callbackLabel = isTextableNumber(caller)
+      ? caller
+      : (spokenE164 || 'number not given (caller ID hidden)');
+    const label = `New lead from AI call: ${name || 'Caller'} — ${job || 'service request'} — ${address || 'not provided'} — ${urgency}. Call back: ${callbackLabel}.`;
+    const alertBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`;
+    const emailBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client)}`;
+    if (client.owner_phone) {
+      try {
+        await sendOwnerAlert(
+          Object.assign({}, client, { twilio_number: toNumber }),
+          alertBody,
+          { kind: 'ai-call', customer_phone: leadPhone }
+        );
+      } catch (error) { console.error('AI call owner alert failed', error); }
+    }
+    if (mailEnabled() && client.owner_email) {
+      try {
+        await send({
+          to: client.owner_email,
+          subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
+          text: emailBody
+        });
+      } catch (error) { console.error('AI call email failed', error); }
+    }
+  }
+
+  if (textConsent && isTextableNumber(caller)) {
+    try {
+      await fetch(workerUrl(event), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET || '',
+          caller,
+          toNumber,
+          clientId: client.id,
+          callSid
+        }).toString()
+      });
+    } catch (error) { console.error('AI call text worker invoke failed', error); }
+  }
+
+  return response(200, 'ok');
+};

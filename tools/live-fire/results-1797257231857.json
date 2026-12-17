@@ -1,0 +1,29 @@
+{
+  "ran_at": "2026-12-14T14:07:11.857Z",
+  "results": [
+    {
+      "scenario": "A-normal-missed-call",
+      "steps": [
+        {
+          "step": "call-placed",
+          "at": "2026-12-14T14:06:57.789Z",
+          "sid": "CA450658519325e3ef2de19ba90947f123"
+        },
+        {
+          "step": "sms-received",
+          "at": "Mon, 14 Dec 2026 14:07:05 +0000",
+          "body": "Hi, this is Acadiana Plumbing & HVAC. Sorry we missed your call! What's going on, and is anything leaking or without hea",
+          "latency_seconds": "7.2",
+          "sid": "SM6409e14fc6d6c2394be302ddfb648681"
+        },
+        {
+          "step": "delivery-status",
+          "status": "received",
+          "error_code": null,
+          "error_message": null
+        }
+      ],
+      "outcome": "CARRIER-ISSUE — status=received error=null"
+    }
+  ]
+}

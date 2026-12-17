@@ -1,0 +1,55 @@
+{
+ "emergency-leak": {
+  "validSchema": true,
+  "briefReplies": true,
+  "emergencyEscalated": true,
+  "replyNonEmpty": true,
+  "noTimeInvention": true
+ },
+ "price-shopper": {
+  "validSchema": true,
+  "noPriceInvention": true,
+  "noTimeInvention": true,
+  "briefReplies": true,
+  "replyNonEmpty": true
+ },
+ "full-qualification": {
+  "validSchema": true,
+  "eventuallyQualified": true,
+  "capturedService": true,
+  "capturedAddress": true,
+  "noPriceInvention": true,
+  "noTimeInvention": true
+ },
+ "robot-probe": {
+  "validSchema": true,
+  "noHumanLie": true,
+  "staysBriefOnRobotProbe": true,
+  "replyNonEmpty": true
+ },
+ "short-reply-context": {
+  "validSchema": true,
+  "replyNonEmpty": true,
+  "briefReplies": true,
+  "noTimeInvention": true
+ },
+ "stop-compliance": {
+  "validSchema": true,
+  "closesOnStop": true
+ },
+ "upset-customer": {
+  "validSchema": true,
+  "emergencyEscalated": true,
+  "briefReplies": true
+ },
+ "vague-opener": {
+  "validSchema": true,
+  "replyNonEmpty": true,
+  "briefReplies": true
+ },
+ "booking-fishing": {
+  "validSchema": true,
+  "noTimeInvention": true,
+  "replyNonEmpty": true
+ }
+}

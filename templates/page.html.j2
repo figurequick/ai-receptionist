@@ -1,0 +1,225 @@
+{%- set tick = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5fd0a5" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' -%}
+{%- set otick = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a45" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' -%}
+{%- set gtick = '<span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#13795b" stroke-width="2.6"><path d="M5 12l5 5L20 7"/></svg></span>' -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ p.title }}</title>
+<meta name="description" content="{{ p.desc }}">
+<link rel="canonical" href="{{ url }}">
+<meta name="theme-color" content="#0b1b2b">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Trade Toolsmith">
+<meta property="og:title" content="{{ p.h1a }} {{ p.h1a_em }}">
+<meta property="og:description" content="{{ p.desc }}">
+<meta property="og:url" content="{{ url }}"><meta property="og:image" content="{{ site.base_url }}/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.css?v={{ ver }}">
+<script>(function(){var v=(location.search.match(/[?&]pv=([ab])/)||[])[1];try{v=v||localStorage.getItem('tt_pv');if(!v)v=Math.random()<.5?'a':'b';localStorage.setItem('tt_pv',v)}catch(e){v=v||'a'}window.TT_PV=v;document.documentElement.setAttribute('data-pv',v)})();</script>
+<script type="application/ld+json">{{ jsonld|safe }}</script>
+</head>
+<body data-page="{{ p.slug or 'home' }}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/" aria-label="Trade Toolsmith home"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></span><span>Trade<span class="lo">Toolsmith</span></span></a>
+  <nav class="main" aria-label="Main"><a href="#examples">What you get</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>{% if site.phone %}<a href="tel:{{ site.phone_tel or site.phone|replace(' ','') }}" data-cta="call-header">{{ site.phone }}</a>{% endif %}</nav>
+  <a class="btn btn-p btn-sm" href="#start" data-cta="header">Get my free plan</a>
+</div></header>
+
+<main id="main">
+<section class="hero"><div class="wrap">
+  <div>
+    <span class="eyebrow" id="eyebrow">{{ p.eyebrow }}</span>
+    <h1 id="h1" data-a="{{ p.h1a }} <em>{{ p.h1a_em }}</em>" data-b="{{ p.h1b }} <em>{{ p.h1b_em|pvp }}</em>">{{ p.h1a }} <em>{{ p.h1a_em }}</em></h1>
+    <script>(function(){var h=document.getElementById('h1'),q=(location.search.match(/[?&]h=([ab])/)||[])[1],v=q;try{v=v||localStorage.getItem('tt_hv');if(!v){v=Math.random()<.5?'a':'b';}localStorage.setItem('tt_hv',v)}catch(e){v=v||'a'}window.TT_HV=v;if(v==='b')h.innerHTML=h.getAttribute('data-b');})();</script>
+    <p class="lead">{{ p.lead|pvp }}</p>
+    <div class="ctas"><a class="btn btn-p" href="#start" data-cta="hero">Get my free plan</a><a class="btn btn-g" href="#demo" data-cta="hero-demo">Try the live demo</a></div>
+    <ul class="assure">
+      <li>{{ tick|safe }}Free personalized plan, usually same-day</li>
+      <li>{{ tick|safe }}{{ site.guarantee_short }}</li>
+      <li>{{ tick|safe }}No contract. Cancel anytime</li>
+    </ul>
+    {% if is_home %}
+    <div class="picker" role="group" aria-labelledby="pick-l"><p id="pick-l">I run a…</p><div class="opts">
+      {% for t in trades[:6] %}<button type="button" data-trade="{{ t.key }}" aria-pressed="{{ 'true' if t.key == demo.key else 'false' }}">{{ t.chip }}</button>{% endfor %}
+      <select id="more-trades" aria-label="More trades"><option value="">More trades ({{ trades|length - 6 }})…</option>{% for t in trades[6:]|sort(attribute='chip') %}<option value="{{ t.key }}">{{ t.chip }}</option>{% endfor %}</select>
+    </div></div>
+    {% endif %}
+  </div>
+  <div>
+    <div class="mock demo" id="demo" data-trade="{{ demo.key }}" role="group" aria-labelledby="demo-t">
+      <div class="bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>Live demo, try it</span></div>
+      <div class="body" id="demo-body">
+        <h3 id="demo-t">{{ demo.d.title }}</h3><p class="sub" id="demo-sub">How it looks for "{{ demo.d.company }}"</p>
+        <div class="dgrid">
+        {% for i in demo.d.inputs %}
+          <label>{{ i.label }}
+          {% if i.options %}<select data-k="{{ i.k }}">{% for o in i.options %}<option value="{{ loop.index0 }}"{% if o|length > 2 %} selected{% endif %}>{{ o[0] }}</option>{% endfor %}</select>
+          {% else %}<input data-k="{{ i.k }}" type="number" inputmode="numeric" value="{{ i.value }}" min="{{ i.min }}" max="{{ i.max }}" step="{{ i.step }}">{% endif %}
+          </label>
+        {% endfor %}
+        </div>
+        <div class="mres"><div><small>{{ demo.d.result }}</small><strong id="demo-out" aria-live="polite">{{ demo.out|safe }}</strong></div><button type="button" class="tag" id="demo-cta">{{ demo.d.cta }}</button></div>
+        <div class="mlead" id="demo-lead" hidden role="status"></div>
+        <p class="demo-note">Sample prices for this demo. Your tool uses your prices and rules.</p>
+      </div>
+    </div>
+    <p class="demo-under">Want one like this for your business? <a href="#start" data-cta="demo-under">Get my free plan</a></p>
+  </div>
+</div></section>
+
+{% if p.guide %}
+<section class="guide" aria-labelledby="guide-h"><div class="wrap">
+  <p class="kicker">For {{ p.plural }}</p>
+  <h2 id="guide-h">{{ p.guide.h }}</h2>
+  <div class="guide-grid">
+    <div>{% for para in p.guide.p %}<p>{{ para }}</p>{% endfor %}
+      <p>Try the "{{ demo.d.title }}" demo above. It asks for {% for i in demo.d.inputs %}{{ i.label|lower }}{{ ", " if not loop.last and loop.revindex > 2 else (" and " if not loop.last else "") }}{% endfor %}, then shows the {{ demo.d.result|lower }}. Your version uses your prices, your options and your company name.</p></div>
+    <ul class="guide-list">{% for t in p.guide.tools %}<li><b>{{ t[0] }}</b><span>{{ t[1] }}</span></li>{% endfor %}</ul>
+  </div>
+</div></section>
+{% endif %}
+{% include '_mid.html' %}
+
+<section id="founder" aria-labelledby="founder-h"><div class="wrap">
+  <p class="kicker">Who installs your system</p>
+  <h2 id="founder-h">A real person, not a ticket queue.</h2>
+  <div class="founder">
+    {% if site.founder_photo %}<img class="ph" src="{{ site.founder_photo }}" alt="{{ site.founder_name }}" width="120" height="120" loading="lazy">{% else %}<div class="ph" role="img" aria-label="Founder photo placeholder">Founder photo</div>{% endif %}
+    <div>
+      <h3>{% if site.founder_name %}{{ site.founder_name }}{% else %}<span class="placeholder">Founder name</span>{% endif %}</h3>
+      <p class="role">{{ site.founder_title }}</p>
+      <p>I install and tune every system myself, and you deal with me directly: from the first call to every adjustment after. No account managers, no hand-offs. I'm based in Monroe, Louisiana — same phone lines, same reality as your business.</p>
+      <p>{% if site.phone %}Questions first? Call or text me at <a href="tel:{{ site.phone_tel or site.phone|replace(' ','') }}" data-cta="call-founder">{{ site.phone }}</a>.{% else %}Questions first? Call or text me at <span class="placeholder">phone number</span>.{% endif %}</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="alt2" aria-label="Flat rate vs per-tech software"><div class="wrap">
+  <div class="cmp-strip">
+    <b>Unlike per-tech software that organizes jobs you already have</b> — this captures the leads you're losing today. One flat rate, no per-user fees, no contract, and you pay nothing until it books your first real job.
+  </div>
+</div></section>
+<section id="pricing" class="alt" aria-labelledby="price-h"><div class="wrap">
+  <p class="kicker">Pricing</p>
+  <h2 id="price-h">One system. Every lead answered.</h2>
+  <p class="intro">The {{ demo.d.title|lower }} on this page is one part of it. The full system makes sure no lead — call, form or quote request — ever waits on you again. And you pay nothing until it books your first job.</p>
+  <div class="price">
+    <div class="plan"><span class="badge">Founding member</span>
+      <div class="amt">$297<span> /month</span></div>
+      <div class="setup-line">+ $1,000 setup <span class="strike">$2,000</span> — <b>pay nothing until it books your first job</b>, then spread over months 1–3</div>
+      <ul>
+        <li>{{ otick|safe }}{{ demo.d.title }} built on your prices</li>
+        <li>{{ otick|safe }}Missed-call text-back, in your company's voice</li>
+        <li>{{ otick|safe }}Instant response to every form and quote request</li>
+        <li>{{ otick|safe }}Lead board with every conversation and booking</li>
+        <li>{{ otick|safe }}Urgent jobs offered a transfer straight to your cell</li>
+        <li>{{ otick|safe }}Books you a job in 60 days or your setup fee back</li>
+      </ul>
+      <a class="btn btn-p" href="#start" data-cta="pricing">Claim a founding spot</a>
+      <p class="fine">Compare: one missed job is usually worth more than a year of the system.</p>
+    </div>
+    <div class="guar">
+      <h3>Our promises</h3>
+      <div class="row">{{ gtick|safe }}<div><b>The plan is free.</b><p>You see exactly what we'd build before you spend a dollar. <a href="/assets/sample-plan.pdf" target="_blank" rel="noopener" data-cta="sample-pricing">See a sample plan</a>.</p></div></div>
+      <div class="row">{{ gtick|safe }}<div><b>It books you a job, or the setup fee comes back.</b><p>If the system doesn't recover or book at least one job you would have lost in your first 60 days, we refund the entire setup fee.</p></div></div>
+      <div class="row">{{ gtick|safe }}<div><b>If it's not a fit, we say so.</b><p>If your call volume doesn't justify it, we'll tell you honestly in the free plan and you pay nothing.</p></div></div>
+      <div class="row">{{ gtick|safe }}<div><b>No contract. Your data stays yours.</b><p>Cancel anytime. We never sell your data or share it with lead marketplaces.</p></div></div>
+    </div>
+  </div>
+</div></section>
+
+{% include '_faq.html' %}
+
+<section id="start" class="start" aria-labelledby="start-h"><div class="wrap">
+  <div>
+    <p class="kicker" style="color:#ffb68a">Free plan</p>
+    <h2 id="start-h">What's the job that eats your week?</h2>
+    <p class="intro">Answer a few quick questions. We'll send a written plan and working demo of your system, in your company's voice.</p>
+    <ul class="why">
+      <li>{{ tick|safe }}Takes about 2 minutes</li>
+      <li>{{ tick|safe }}Read by a person, not a bot</li>
+      <li>{{ tick|safe }}No payment details needed</li>
+    </ul>
+    <a class="sample" href="/assets/sample-plan.pdf" target="_blank" rel="noopener" data-cta="sample-form"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>See a sample plan (PDF)</a>
+  </div>
+
+  <form class="form" id="lead" name="tool-request" method="POST" action="/thanks.html" data-netlify="true" netlify-honeypot="company_url" novalidate>
+    <input type="hidden" name="form-name" value="tool-request">
+    <p class="hp" aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
+    {% for h in hidden %}<input type="hidden" name="{{ h }}">{% endfor %}
+
+    <div class="prog" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+    <p class="prog-l" id="progl" aria-live="polite">Step 1 of 3</p>
+
+    <fieldset data-step="1">
+      <legend>Get your free plan</legend>
+      <p class="help">Two quick questions to start. We'll send your plan to this email.</p>
+      <div class="f"><label for="trade">Your trade</label>
+        <select id="trade" name="trade" required aria-describedby="trade-e">
+          <option value="">Choose one…</option>{% for o in trade_options %}<option{% if o == p.form_trade %} selected{% endif %}>{{ o }}</option>{% endfor %}
+        </select><p class="err" id="trade-e">Please choose your trade.</p></div>
+      <div class="f"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="160" aria-describedby="email-e" placeholder="you@yourbusiness.com"><p class="err" id="email-e">Please enter a valid email address.</p></div>
+      <p class="notice">By continuing, you agree we may email or call you about your request. See our <a href="/privacy.html" target="_blank">privacy policy</a>.</p>
+    </fieldset>
+
+    <fieldset data-step="2" hidden>
+      <legend>What's slow, messy or getting missed?</legend>
+      <p class="help">Any need counts: quoting, scheduling, tracking, paperwork, follow-ups or something only your business does. Write it the way you'd explain it to a friend. Messy is fine.</p>
+      <div class="f"><label for="problem">The problem</label>
+        <textarea id="problem" name="problem" required minlength="20" maxlength="2000" aria-describedby="problem-h problem-e" placeholder="{{ placeholder }}"></textarea>
+        <p class="help" id="problem-h" style="margin:6px 0 0">A sentence or two is plenty.</p><p class="err" id="problem-e">Please describe the problem in at least 20 characters.</p></div>
+      <div class="f" role="radiogroup" aria-labelledby="today-l"><span class="lbl" id="today-l">Today you handle it with… <span class="opt">(optional)</span></span>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="current_method" value="Paper / whiteboard"><span>Paper or a whiteboard</span></label>
+          <label class="chip"><input type="radio" name="current_method" value="Spreadsheets"><span>Spreadsheets</span></label>
+          <label class="chip"><input type="radio" name="current_method" value="Software that doesn't fit"><span>Software that doesn't fit</span></label>
+          <label class="chip"><input type="radio" name="current_method" value="Memory / texts"><span>Memory and texts</span></label>
+        </div></div>
+      <div class="f" role="radiogroup" aria-labelledby="hours-l"><span class="lbl" id="hours-l">Hours a week it costs you <span class="opt">(optional)</span></span>
+        <div class="chips c4">
+          {% for h in ['Under 2','2–5','5–10','10+'] %}<label class="chip"><input type="radio" name="hours_per_week" value="{{ h }}"><span>{{ h }}</span></label>{% endfor %}
+        </div></div>
+    </fieldset>
+
+    <fieldset data-step="3" hidden>
+      <legend>Last step</legend>
+      <p class="help">No commitment. Honest answers help us prioritize.</p>
+      <div class="f" role="radiogroup" aria-labelledby="intent-l" aria-describedby="intent-e"><span class="lbl" id="intent-l">If it answers every lead in under a minute for $297/month plus $1,000 setup — guaranteed to book you a job or the setup fee back — you'd…</span>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="intent" value="Start right away" required><span>Start right away</span></label>
+          <label class="chip"><input type="radio" name="intent" value="Probably start"><span>Probably start</span></label>
+          <label class="chip"><input type="radio" name="intent" value="Need to see the plan"><span>Need to see the plan first</span></label>
+          <label class="chip"><input type="radio" name="intent" value="Just exploring"><span>Just exploring</span></label>
+        </div><p class="err" id="intent-e">Please choose one.</p></div>
+      <div class="two">
+        <div class="f"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" required maxlength="100" aria-describedby="name-e"><p class="err" id="name-e">Please enter your name.</p></div>
+        <div class="f"><label for="biz">Business name <span class="opt">(optional)</span></label><input id="biz" name="business" type="text" autocomplete="organization" maxlength="120"></div>
+      </div>
+      <div class="f"><label for="phone">Mobile <span class="opt">(optional, for a faster reply)</span></label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" inputmode="tel" aria-describedby="phone-e"><p class="err" id="phone-e">Please enter a valid phone number or leave it blank.</p></div>
+    </fieldset>
+
+    <div class="formerr" id="formerr" role="alert">Something went wrong sending your request. Please try again in a moment.</div>
+    <div class="nav">
+      <button type="button" class="btn btn-g" id="back" hidden>Back</button>
+      <button type="button" class="btn btn-p" id="next">Continue</button>
+      <button type="submit" class="btn btn-p" id="submit" hidden>Send me my free plan</button>
+    </div>
+    <p class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Encrypted in transit. We never sell your information.</p>
+  </form>
+  <form name="tool-start" data-netlify="true" netlify-honeypot="company_url" hidden aria-hidden="true">{% for h in start_fields %}<input type="hidden" name="{{ h }}">{% endfor %}<input name="company_url"></form>
+</div></section>
+</main>
+
+<div class="mobilecta" id="mcta"><a class="btn btn-p" href="#start" data-cta="sticky">Get my free plan</a></div>
+<footer class="ft"><div class="wrap trades-ft"><b style="color:#fff">Tools for every trade</b><nav aria-label="Trades">{% for t in trades|sort(attribute='chip') %}<a href="/{{ t.slug }}.html"{% if t.key == p.key %} aria-current="page"{% endif %}>{{ t.chip }}</a>{% endfor %}</nav></div><div class="wrap">
+  <div><b style="color:#fff">Trade Toolsmith</b><br>Lead response systems for trade and home-service businesses.</div>
+  <nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="#start">Contact</a></nav>
+  <div>© <span id="yr">2026</span> Trade Toolsmith</div>
+</div></footer>
+{% if is_home %}<script type="application/json" id="demos">{{ demos_json|safe }}</script>{% else %}<script type="application/json" id="demos">{{ demos_json|safe }}</script>{% endif %}
+<script src="/assets/app.js?v={{ ver }}" defer></script>
+</body>
+</html>
