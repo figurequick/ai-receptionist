@@ -955,6 +955,50 @@ async function main() {
     }
   });
 
+  await test('T-SMS-STATUS-MAIN-ACCOUNT', 'SMS status rejects a valid subaccount signature but accepts the main account', async () => {
+    const client = Object.assign(clientBase(), { id: 'tt-support' });
+    resetState(client);
+    state.clients.push({ id: 'qa-subaccount', twilio_subaccount_sid: TWILIO_SUB_SID });
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const oldFetch = global.fetch;
+    const oldVerifier = twilio.verifyTwilioRequest;
+    twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
+    global.fetch = async () => twilioApiResponse({
+      owner_account_sid: TWILIO_MAIN_SID,
+      status: 'active',
+      auth_token: 'subaccount-token'
+    });
+    twilio._resetSubaccountTokenCache();
+    try {
+      const params = {
+        To: client.twilio_number,
+        MessageSid: 'SM_STATUS_ACCOUNT',
+        MessageStatus: 'sent'
+      };
+      const handler = fresh('../../netlify/functions/sms-status.js').handler;
+      const subaccount = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_SUB_SID }, params),
+        'subaccount-token',
+        'sms-status'
+      ));
+      const main = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_MAIN_SID }, params),
+        'main-account-token',
+        'sms-status'
+      ));
+      return subaccount.statusCode === 403 && subaccount.body === 'forbidden' &&
+        main.statusCode === 200 && main.body === 'ok';
+    } finally {
+      global.fetch = oldFetch;
+      twilio.verifyTwilioRequest = oldVerifier;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
+    }
+  });
+
   await test('T-OUTREACH-SMS-DEDUP', 'outreach SMS retry does not append the same MessageSid twice', async () => {
     const outreachNumber = '+13187688330';
     const from = '+13185550123';

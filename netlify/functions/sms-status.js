@@ -15,6 +15,10 @@ const ALERT_CODES = { '30032': 'toll-free number unverified', '30034': 'A2P 10DL
 exports.handler = async (event) => {
   if (!await verifyTwilioRequest(event)) { return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
+  const accountSid = params.get('AccountSid');
+  if (accountSid && accountSid !== process.env.TWILIO_ACCOUNT_SID) {
+    return { statusCode: 403, body: 'forbidden' };
+  }
   const sid = params.get('MessageSid') || params.get('SmsSid') || '';
   const status = params.get('MessageStatus') || '';
   const err = params.get('ErrorCode') || '';
