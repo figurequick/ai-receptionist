@@ -57,9 +57,10 @@ Checklist — execute in order, check each box:
 - [ ] 3. Confirm voice-only settings: `sms_disabled: true`, `missed_call_sms: false`.
 - [ ] 4. Do not enable customer texting; incoming texts are recorded on the board and emailed.
 - [ ] 5. Generate their board link (returned by client-admin) — verify it loads.
-- [ ] 6. Run a controlled test call. Confirm the AI answers, a test lead appears on the
+- [ ] 6. Generate the terms link (`client-admin` `terms_link`) and send it to the owner.
+- [ ] 7. Run a controlled test call. Confirm the AI answers, a test lead appears on the
   board, and the owner alert/email arrives before enabling call forwarding.
-- [ ] 7. Run backup snapshot after provisioning (tools/backup.py).
+- [ ] 8. Run backup snapshot after provisioning (tools/backup.py).
 
 ### Subaccount provisioning
 
@@ -112,6 +113,7 @@ Script for the call:
    buyer's remorse dies — do not skip it.
 2. (3 min) Tune in real time: "Did anything sound off? Should it say that differently?"
    Apply changes to notes immediately, retest one exchange.
+**Do not enable forwarding until the client record shows `terms_acceptance` for the current `TERMS_VERSION`.**
 3. (5 min) The contractor sets carrier conditional forwarding for busy/no-answer to the
    assigned number. Codes vary by carrier; confirm the correct codes with the carrier and
    test with a real call. Walk them through it live on the call:
