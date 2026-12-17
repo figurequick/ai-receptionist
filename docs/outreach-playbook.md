@@ -1,9 +1,6 @@
 # Direct Outreach Playbook — Louisiana plumbing/HVAC
 
-Written for the finished product. Last checked against the build plan: 2026-12-17.
-Before each calling day, check the **Ships** column: a claim whose feature hasn't shipped yet
-must be skipped on the call (use the fallback line instead). Never promise something that
-isn't live yet as if it were.
+Internal status reference for Jacob. Per Jacob's decision (2026-12-17), calls describe the finished product; the Ships column records what is live today.
 
 ## What we sell
 
@@ -12,7 +9,7 @@ isn't live yet as if it were.
 | An AI receptionist answers calls the shop can't pick up, as the shop's business | Live | — |
 | It talks like a person, gets name, callback number, address and the job | Live | — |
 | Real emergencies (flooding, burst pipe, sewage backup) try to connect the caller to the owner live | Live | — |
-| Every lead lands on a private lead board, plus a text and email to the owner | Live | — |
+| Every lead lands on a private lead board, plus an email to the owner | Live | — |
 | The shop keeps its own number — unanswered calls forward to their Trade Toolsmith line, live the same day | Subaccount build (deploy pending) | "We set your line up during onboarding" |
 | The owner gets a **text** with the lead the moment the call ends | After the alert number is registered (LLC → EIN → carrier approval) | — |
 | It **books the job right into Jobber or Housecall Pro** | After launch readiness (scheduler integrations). Housecall Pro needs the shop on its MAX plan until we sign Housecall Pro's partner agreement | — |
@@ -47,54 +44,43 @@ It answers as "Acadiana Plumbing & HVAC" from any phone number. The demo sells; 
 - **Volume:** 20–25 dials a day max. Five real conversations beat fifty rushed ones.
 - **Goal of call 1 is never the sale.** It's getting them to call the demo.
 
-## Cold call script v4 (short version — printable: docs/outreach-call-sheet.html)
+## Cold call script v5
 
-Built from published cold-call research, not guesses (sources at the bottom of this section):
-own the cold call with a permission opener, say the reason for the call, pitch the *problem*
-in their words, give a one-sentence solution, then an interest question, then let the demo do
-the selling. Never more than two sentences before they talk again.
+Objective: Every call has one goal: the owner hears the AI receptionist take a call while you're on the line. The demo sells. You close.
 
-1. **Opener:** "Hey [Name], Jacob Levy, local in Monroe, with Trade Toolsmith. This is a cold
-   call — want to hang up, or give me 30 seconds and then decide?"
-2. **Reason + problem:** "Reason I'm calling: you're on a job, the phone rings, it goes to
-   voicemail — and they call the next shop. Does that happen to you?" *(Stop. Let them talk.)*
-3. **One-sentence solution:** "I built an AI receptionist that answers those calls as [Business], gets the job, the address and how urgent it is, books it into your Jobber or Housecall Pro, and texts and emails you the lead right away. No scheduling software? It goes on your lead board."
-4. **Demo (merged into the call):** "Don't take my word for it. Hang on — I'll patch it in right
-   now. Talk to it like a customer with a real job." *(Add Call → 318-515-8267 → Merge, then go
-   quiet. The demo sees Jacob's cell as the caller, so the lead and alert come to Jacob. Use a
-   routine job, not an emergency, because an emergency tries to ring Jacob's cell, which is busy
-   on the call. Can't merge? "I'll hang up. Call it, I'll call you back in 5." Check the board for
-   their demo call before calling back.)*
-5. **Bridge:** "What'd you think? ... For you it answers as [Business], and you keep your number."
-6. **Close:** "197 a month for the first ten shops, locked in. No setup fee, no contract, cancel anytime. You
-   pay nothing until it books you a real job — no job in 60 days, you owe nothing. Want me to set
-   yours up? Takes 15 minutes."
-7. **Referral (every yes and every friendly no):** "Who else do you know that's always slammed?"
+1. **Opener** — "Hey [Name], this is Jacob Levy with Trade Toolsmith, local here in Monroe. This is a cold call. Want to hang up, or give me 30 seconds and then decide?"
+2. **The problem** — "Reason I'm calling: you're on a job, the phone rings, it goes to voicemail, and that customer calls the next shop. Does that happen to you?" [Stop. Let them talk.]
+3. **Make it real** — "Roughly how many calls a week do you think you miss? And what's a typical job worth to you?" [Repeat their numbers back: "So that's [X] jobs a month that could be going to someone else."]
+4. **The solution** — "I built an AI receptionist that answers those calls in your company's name. It gets the caller's name, the job, the address and how urgent it is, books it into your Jobber or Housecall Pro, and texts and emails you the lead right away. No scheduling software? Every lead goes on your lead board."
+5. **Live demo** — "Don't take my word for it. Hang on, I'll patch it in right now. Talk to it like a customer with a real job." [Add Call → (318) 515-8267 → Merge. Stay quiet. Use a routine job, not an emergency.] [If you can't merge: "I'll hang up. Call (318) 515-8267, and I'll call you back in 5 minutes."]
+6. **Bridge** — "What did you think? For you, it answers as [Business], and you keep your same number."
+7. **Close** — "For the first ten shops it's $197 a month, locked in as long as you stay. No setup fee, no contract, cancel anytime. And you pay nothing until it books you a real job. If it doesn't book you a job in 60 days, you owe nothing. Setup takes about 15 minutes of your time. Is tomorrow or Friday better?"
+8. **Referral (every yes and every friendly no)** — "Who else do you know who's always slammed and missing calls?"
 
-## Objections v4 — one line, then back to the demo
+## Objections v5 — one line, then back to the demo
 
-- **"How much?"** → "197 flat for founding shops, 400 minutes included. Extra minutes are 35 cents each, and we tell you before billing. Nothing due till it books you a job. Call the demo first."
-- **"I don't miss calls."** → "Then you're ahead. Save the number — call it tonight at 10 and see what your customers could get."
-- **"Too busy."** → "That's who it's for. Save 318-515-8267, call it tonight."
-- **"I hate AI robots."** → "Me too, when they're dumb. Call it, talk sloppy. Not impressed, I'm gone."
-- **"Does it book the job?"** → "Yes. It books it straight into Jobber or Housecall Pro. No scheduling software? It goes on your lead board, and you get a text and an email with the details."
-- **"I use ServiceTitan."** → "It puts every lead on your board and texts and emails you; your team books it in ServiceTitan."
-- **"I have an answering service."** → "Do they take a message, or book the job? What do you pay? This is $197 for founding shops, with 400 minutes included. Compare it to the demo." (Don't quote competitor prices.)
-- **"How'd you get my number?"** → "Louisiana licensing board list — it's public. I'm local, it's just me. Want off it? Done." Mark Lost + do not call.
+- **"How much is it?"** — "$197 a month for founding shops, with 400 call minutes included. Extra minutes are 35 cents, and we tell you before you're ever billed for them. Nothing is due until it books you a job. Try the demo first."
+- **"I don't miss calls."** — "Then you're ahead of most. Save the number and call it tonight at 10, so you can hear what your customers would get after hours."
+- **"I'm too busy."** — "That's exactly who it's for. Save (318) 515-8267 and call it tonight."
+- **"I hate AI robots."** — "So do I, when they're dumb. Call it and talk sloppy. If you're not impressed, I'm gone."
+- **"My customers want a real person."** — "It answers on the first ring, tells them it's a virtual assistant, and real emergencies get connected to you live. That beats voicemail."
+- **"What if it gets the details wrong?"** — "It reads the address back to the caller to confirm it, and you get every detail by text and email the moment the call ends."
+- **"Does it book the job?"** — "Yes. It books straight into Jobber or Housecall Pro. No scheduling software? It goes on your lead board, and you get a text and an email with the details."
+- **"I use ServiceTitan."** — "Every lead goes on your board and comes to you by text and email, and your team books it in ServiceTitan."
+- **"I already have an answering service."** — "Do they take a message, or do they book the job? What are you paying? Compare it to the demo."
+- **"Just send me some information."** — "Sure, the best information is 60 seconds on the demo: (318) 515-8267. Call it like a customer, and I'll follow up Thursday."
+- **"I need to think about it."** — "Makes sense. There's nothing to pay until it books you a job, so the only risk is waiting. Want me to hold one of the ten founding spots for you?"
+- **"How did you get my number?"** — "From the Louisiana licensing board list. It's public. I'm local, and it's just me. Want off the list? Done." [Mark Lost, do not call.]
 
-## Gatekeeper (office manager / spouse)
+## Gatekeeper v5 — office manager / spouse
 
-> "I'm Jacob with Trade Toolsmith. It's a 30-second demo [owner] can try himself — can I give
-> you the number? 318-515-8267."
+> "Hi, I'm Jacob with Trade Toolsmith. It's a 30-second demo [Owner] can try himself. Can I give you the number? (318) 515-8267."
 
-## Voicemail — only on the last try
+## Voicemail v5 (last attempt only)
 
-> "[Name], Jacob Levy, Trade Toolsmith. Instead of listening to me, call 318-515-8267 like a
-> customer — that's what your callers get when you can't pick up. 318-515-8267."
+> "[Name], Jacob Levy with Trade Toolsmith. Instead of listening to me, call (318) 515-8267 like a customer. That's what your callers get when you can't pick up. Again, (318) 515-8267."
 
-No follow-up texts — the outreach line can't send them.
-
-## Research behind v4
+## Research
 
 These are averages across other sellers and markets, not predictions for this script. Track our
 own numbers (below).
@@ -111,12 +97,10 @@ own numbers (below).
   (Gong Labs).
   https://www.gong.io/blog/should-you-leave-voicemails-when-cold-calling-heres-what-the-data-says
 
-## Follow-up (call, not text)
+## Follow-up v5
 
-- **Day 2–3, they tried the demo:** "What'd you think? If that had been answering your line last
-  month, how many calls would it have caught? I can set yours up this week."
-- **Day 5–7, no answer (last touch):** short voicemail with the demo number again. Then stop.
-  Never more than 3 touches.
+- **Day 2–3, tried the demo:** "What did you think? If that had been answering your line last month, how many jobs would it have caught? I can set yours up this week."
+- **Day 5–7, no answer:** voicemail above, then stop. No more than 3 attempts total.
 
 ## Daily rhythm (30 minutes)
 
