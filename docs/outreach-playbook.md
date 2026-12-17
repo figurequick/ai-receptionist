@@ -15,8 +15,9 @@ isn't live yet as if it were.
 | Every lead lands on a private lead board, plus an email to the owner | Live | — |
 | The shop keeps its own number — unanswered calls forward to their Trade Toolsmith line, live the same day | Subaccount build (deploy pending) | "We set your line up during onboarding" |
 | The owner gets a **text** with the lead the moment the call ends | After the alert number is registered (LLC → EIN → carrier approval) | "It emails you the lead and puts it on your lead board right away" |
-| It **books the job on your calendar** in ServiceTitan, Jobber or Housecall Pro | After launch readiness (scheduler integrations) | "It gets the details and you call them back" |
-| No scheduling software? Bookings and leads go on the lead board | With the scheduler integrations | Same as above |
+| It **books the job right into Jobber or Housecall Pro** | After launch readiness (scheduler integrations). Housecall Pro needs the shop on its MAX plan until we sign Housecall Pro's partner agreement | "It gets the details and you call them back" |
+| No Jobber or Housecall Pro? Every lead goes on their lead board and they book it | Live (lead board) | — |
+| ServiceTitan booking | **Don't claim.** Needs ServiceTitan App Marketplace certification | ServiceTitan shops get the lead board + alert |
 | Flat $297/month, $1,000 setup, no contract; nothing due until it books your first real job; setup fee refunded if no job in 60 days | Live (website terms) | — |
 | It texts the customer back | **Never** — customer lines are voice-only by design | Don't say it |
 
@@ -77,8 +78,8 @@ If they're willing — this is the moment:
 
 Stay quiet while they try it. When they come back:
 > "What'd you think? ... It said Acadiana Plumbing — for you it says [Business Name], and you
-> keep your number. Unanswered calls just forward to it. You use Jobber, Housecall Pro,
-> ServiceTitan — anything? ... It books right into that. If not, it goes on your lead board."
+> keep your number. Unanswered calls just forward to it. You use Jobber or Housecall
+> Pro? ... It books right into that. If not, every lead lands on your lead board."
 
 The close:
 > "It's 297 a month flat and a thousand to set up, no contract. You don't pay anything until it
@@ -109,9 +110,11 @@ The line that keeps working after you hang up:
   Good luck out there."
 - **"I hate those AI robot things."** → "So do I when they're dumb. Don't believe me — call it,
   talk to it sloppy like a real customer. If it doesn't impress you, I'm gone."
-- **"Does it book the job?"** → "Yes — right into ServiceTitan, Jobber or Housecall Pro. No
-  software? It goes on your lead board and texts you, and you confirm the time."
-- **"I use Jobber / Housecall Pro / ServiceTitan."** → "Perfect, keep it. Jobber organizes jobs
+- **"Does it book the job?"** → "Yes — right into Jobber or Housecall Pro. Don't use either? It
+  goes on your lead board and texts you, and you book the time."
+- **"I use ServiceTitan."** → "Then it puts every lead on your lead board and texts you, and your
+  team books it in ServiceTitan. Direct ServiceTitan booking isn't available yet."
+- **"I use Jobber / Housecall Pro."** → "Perfect, keep it. Jobber organizes jobs
   you've already won. This answers the call you'd have missed and puts the job straight into
   Jobber for you."
 - **"What if it books something I can't do?"** → "It books from your open slots and texts you every
