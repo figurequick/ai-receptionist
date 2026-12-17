@@ -4661,7 +4661,9 @@ async function main() {
           requestNote.includes('Summary: Caller needs a burst pipe repair.') &&
           requestNote.endsWith('Created by the Trade Toolsmith AI receptionist'),
         savedIds: savedConvo.jobber_client_id === 'jobber-client-created' &&
+          savedConvo.jobber_account_id === 'mock-account-id' &&
           savedConvo.jobber_property_id === 'jobber-property-created' &&
+          savedConvo.jobber_property_address === '123 Oak St' &&
           savedConvo.jobber_request_id === 'jobber-request-created' &&
           !!savedConvo.jobber_booked_at
       };
@@ -4761,6 +4763,7 @@ async function main() {
     state.kv.set('jobber/' + state.client.id, {
       access_token: 'mock-access-token',
       refresh_token: 'mock-refresh-token',
+      account_id: 'mock-account-id',
       expires_at: new Date(Date.now() + 3600000).toISOString()
     });
     const restoreEnv = overrideEnv({
@@ -4838,7 +4841,9 @@ async function main() {
       const firstConvo = state.convos.get(key);
       const partialState = {
         clientId: firstConvo.jobber_client_id,
+        accountId: firstConvo.jobber_account_id,
         propertyId: firstConvo.jobber_property_id,
+        propertyAddress: firstConvo.jobber_property_address,
         requestId: firstConvo.jobber_request_id || null,
         bookedAt: firstConvo.jobber_booked_at || null
       };
@@ -4846,7 +4851,9 @@ async function main() {
         email.to === 'founder@example.com' && email.subject === 'Jobber booking failed: QA Remediation Plumbing');
       const firstCallValid = first.statusCode === 200 && first.body === 'ok' &&
         partialState.clientId === 'partial-jobber-client' &&
+        partialState.accountId === 'mock-account-id' &&
         partialState.propertyId === 'partial-jobber-property' &&
+        partialState.propertyAddress === '123 Oak St' &&
         partialState.requestId === null &&
         partialState.bookedAt === null &&
         failureEmail && failureEmail.text.includes('Error: Jobber mutation error: Request denied by Jobber') &&
@@ -4863,7 +4870,9 @@ async function main() {
         requestInputs[1].clientId === 'partial-jobber-client' &&
         requestInputs[1].propertyId === 'partial-jobber-property' &&
         savedConvo.jobber_client_id === 'partial-jobber-client' &&
+        savedConvo.jobber_account_id === 'mock-account-id' &&
         savedConvo.jobber_property_id === 'partial-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
         savedConvo.jobber_request_id === 'partial-retry-request' &&
         !!savedConvo.jobber_booked_at;
     } finally {
@@ -4873,7 +4882,7 @@ async function main() {
     }
   });
 
-  await test('T-JOBBER-WEBHOOK-REPEAT', 'repeat caller reuses saved Jobber client and property IDs', async () => {
+  await test('T-JOBBER-WEBHOOK-REPEAT', 'same account and normalized address reuse the saved Jobber client and property', async () => {
     resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
     const caller = '+13185550123';
     state.convos.set(convoKey(state.client.id, caller), {
@@ -4888,16 +4897,20 @@ async function main() {
       messages: [],
       created_at: new Date().toISOString(),
       jobber_client_id: 'existing-jobber-client',
-      jobber_property_id: 'existing-jobber-property'
+      jobber_account_id: 'account',
+      jobber_property_id: 'existing-jobber-property',
+      jobber_property_address: '123 Oak St.'
     });
     state.kv.set('jobber/' + state.client.id, {
       access_token: 'mock-access-token',
       refresh_token: 'mock-refresh-token',
+      account_id: 'account',
       expires_at: new Date(Date.now() + 3600000).toISOString()
     });
     const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
     const oldFetch = global.fetch;
     let clientCreates = 0;
+    let propertyCreates = 0;
     let requestInput;
     let operations = 0;
     global.fetch = async (url, options) => {
@@ -4906,6 +4919,10 @@ async function main() {
       if (request.query.includes('clientCreate(')) {
         clientCreates++;
         throw new Error('Repeat caller must not create a client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('Normalized address must reuse the saved property');
       }
       if (request.query.includes('requestCreateNote(')) {
         operations++;
@@ -4930,14 +4947,266 @@ async function main() {
       const result = await runWebhook(callPayload({ callId: 'retell-jobber-repeat' }));
       const savedConvo = state.convos.get(convoKey(state.client.id, caller));
       return result.statusCode === 200 &&
-        clientCreates === 0 && operations === 2 &&
+        clientCreates === 0 && propertyCreates === 0 && operations === 2 &&
         requestInput.clientId === 'existing-jobber-client' &&
         requestInput.propertyId === 'existing-jobber-property' &&
         savedConvo.jobber_client_id === 'existing-jobber-client' &&
+        savedConvo.jobber_account_id === 'account' &&
         savedConvo.jobber_property_id === 'existing-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
         savedConvo.jobber_request_id === 'repeat-request';
     } finally {
       global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ADDRESS-CHANGE', 'same-account repeat caller creates a property for a new spoken address', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'current-account',
+      jobber_property_id: 'old-jobber-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'current-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Same-account repeat caller must reuse the Jobber client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'new-jobber-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'new-address-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'new-address-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const newAddress = '508 Oak Street, West Monroe';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-address-change',
+        fields: { service_address: newAddress }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 0 &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === newAddress &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'new-jobber-property' &&
+        savedConvo.jobber_account_id === 'current-account' &&
+        savedConvo.jobber_property_id === 'new-jobber-property' &&
+        savedConvo.jobber_property_address === newAddress;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ACCOUNT-CHANGE', 'a different connected Jobber account creates and saves a new client', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'old-account-client',
+      jobber_account_id: 'old-account',
+      jobber_property_id: 'old-account-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'new-access-token',
+      refresh_token: 'new-refresh-token',
+      account_id: 'new-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: { id: 'new-account-client', clientProperties: { nodes: [{ id: 'new-account-property' }] } },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('New account must create its property with the client');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'new-account-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'new-account-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-account-change' }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 1 && propertyCreates === 0 &&
+        requestInput.clientId === 'new-account-client' &&
+        requestInput.propertyId === 'new-account-property' &&
+        savedConvo.jobber_client_id === 'new-account-client' &&
+        savedConvo.jobber_account_id === 'new-account' &&
+        savedConvo.jobber_property_id === 'new-account-property' &&
+        savedConvo.jobber_property_address === '123 Oak St';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-PROPERTY-FAILURE', 'property creation errors preserve the old property and keep the lead', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    state.mailEnabled = true;
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'current-account',
+      jobber_property_id: 'old-jobber-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'current-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    let propertyCreates = 0;
+    let requestCreates = 0;
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              propertyCreate: {
+                properties: [],
+                userErrors: [{ message: 'Property denied by Jobber', path: ['input'] }]
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreate(')) requestCreates++;
+      throw new Error('No further Jobber operation is expected');
+    };
+    try {
+      const newAddress = '508 Oak Street, West Monroe';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-property-failure',
+        fields: { service_address: newAddress }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.leads.length === 1 && state.leads[0].clientId === state.client.id &&
+        propertyCreates === 1 && requestCreates === 0 &&
+        savedConvo.jobber_client_id === 'existing-jobber-client' &&
+        savedConvo.jobber_account_id === 'current-account' &&
+        savedConvo.jobber_property_id === 'old-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
+        !savedConvo.jobber_booked_at &&
+        state.emails.some(email => email.to === 'owner@example.com') &&
+        state.emails.some(email => email.to === 'founder@example.com' &&
+          email.text.includes('Error: Jobber mutation error: Property denied by Jobber'));
+    } finally {
+      global.fetch = oldFetch;
+      mail.send = originalSend;
       restoreEnv();
     }
   });

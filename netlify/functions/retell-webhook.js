@@ -183,8 +183,17 @@ exports.handler = async (event) => {
         try {
           const savedConvo = await getConvo(client.id, leadPhone);
           if (!savedConvo) throw new Error('Conversation missing after partial Jobber booking');
+          const partial = error.jobberPartial;
+          const replacesClient = partial.jobber_client_id &&
+            partial.jobber_client_id !== savedConvo.jobber_client_id;
+          const replacesAccount = partial.jobber_account_id != null &&
+            partial.jobber_account_id !== savedConvo.jobber_account_id;
+          if (replacesClient || replacesAccount) {
+            delete savedConvo.jobber_property_id;
+            delete savedConvo.jobber_property_address;
+          }
           const partialIds = Object.fromEntries(
-            Object.entries(error.jobberPartial).filter(([, value]) => value != null)
+            Object.entries(partial).filter(([, value]) => value != null)
           );
           Object.assign(savedConvo, partialIds);
           await saveConvo(client.id, leadPhone, savedConvo);

@@ -15,6 +15,12 @@ const QUERIES = {
       userErrors { message path }
     }
   }`,
+  propertyCreate: `mutation PropertyCreate($clientId: EncodedId!, $input: PropertyCreateInput!) {
+    propertyCreate(clientId: $clientId, input: $input) {
+      properties { id }
+      userErrors { message path }
+    }
+  }`,
   requestCreate: `mutation JobberRequestCreate($input: RequestCreateInput!) {
     requestCreate(input: $input) {
       request { id }
@@ -171,38 +177,59 @@ function callbackValue(lead, convo, key, fallback = '') {
   return String(value == null ? '' : value).trim();
 }
 
+function normalizeAddress(value) {
+  return String(value || '').toLowerCase().replace(/\p{P}/gu, '').replace(/\s+/g, ' ').trim();
+}
+
 async function bookLead(client, lead, convo) {
-  let clientId = convo && convo.jobber_client_id;
-  let propertyId = convo && convo.jobber_property_id;
-  let createdJobberClient;
-  let createdAddress = '';
-  let createdClient = false;
-
-  if (!clientId) {
-    const callerPhone = callbackValue(lead, convo, 'customer_phone', callbackValue(lead, convo, 'phone'));
-    const words = String(lead && lead.name || '').trim().split(/\s+/).filter(Boolean);
-    const input = words.length
-      ? { firstName: words[0], lastName: words.slice(1).join(' ') }
-      : { firstName: 'AI call', lastName: callerPhone };
-    if (callerPhone && !/^hidden-/i.test(callerPhone)) {
-      input.phones = [{ number: callerPhone, primary: true, description: 'MOBILE' }];
-    }
-    createdAddress = callbackValue(lead, convo, 'address');
-    if (createdAddress) input.properties = [{ address: { street1: createdAddress } }];
-
-    const created = await graphql(client.id, QUERIES.clientCreate, { input });
-    createdJobberClient = created.clientCreate && created.clientCreate.client;
-    clientId = createdJobberClient && createdJobberClient.id;
-    if (!clientId) throw new Error('Jobber clientCreate returned no client id');
-    createdClient = true;
-  }
+  const tokenRecord = await getJson(`jobber/${client.id}`, null);
+  const accountId = tokenRecord && tokenRecord.account_id || null;
+  const reuseClient = !!(convo && convo.jobber_client_id && accountId &&
+    convo.jobber_account_id === accountId);
+  let clientId = reuseClient ? convo.jobber_client_id : null;
+  let propertyId = reuseClient ? convo.jobber_property_id || null : null;
+  let propertyAddress = reuseClient && propertyId ? convo.jobber_property_address || null : null;
+  const address = callbackValue(lead, convo, 'address');
 
   let requestId = null;
   try {
-    if (createdAddress) {
-      const properties = createdJobberClient.clientProperties && createdJobberClient.clientProperties.nodes;
-      propertyId = properties && properties[0] && properties[0].id;
-      if (!propertyId) throw new Error('Jobber clientCreate returned no property id');
+    if (!clientId) {
+      const callerPhone = callbackValue(lead, convo, 'customer_phone', callbackValue(lead, convo, 'phone'));
+      const words = String(lead && lead.name || '').trim().split(/\s+/).filter(Boolean);
+      const input = words.length
+        ? { firstName: words[0], lastName: words.slice(1).join(' ') }
+        : { firstName: 'AI call', lastName: callerPhone };
+      if (callerPhone && !/^hidden-/i.test(callerPhone)) {
+        input.phones = [{ number: callerPhone, primary: true, description: 'MOBILE' }];
+      }
+      if (address) input.properties = [{ address: { street1: address } }];
+
+      const created = await graphql(client.id, QUERIES.clientCreate, { input });
+      const jobberClient = created.clientCreate && created.clientCreate.client;
+      clientId = jobberClient && jobberClient.id;
+      if (!clientId) throw new Error('Jobber clientCreate returned no client id');
+      if (address) {
+        const properties = jobberClient.clientProperties && jobberClient.clientProperties.nodes;
+        propertyId = properties && properties[0] && properties[0].id;
+        if (!propertyId) throw new Error('Jobber clientCreate returned no property id');
+        propertyAddress = address;
+      }
+    } else if (address) {
+      if (propertyId && normalizeAddress(address) === normalizeAddress(propertyAddress)) {
+        propertyAddress = address;
+      } else {
+        const propertyData = await graphql(client.id, QUERIES.propertyCreate, {
+          clientId,
+          input: { properties: [{ address: { street1: address } }] }
+        });
+        const properties = propertyData.propertyCreate && propertyData.propertyCreate.properties;
+        const newPropertyId = properties && properties[0] && properties[0].id;
+        if (!newPropertyId) throw new Error('Jobber propertyCreate returned no property id');
+        propertyId = newPropertyId;
+        propertyAddress = address;
+      }
+    } else if (!propertyId) {
+      propertyAddress = null;
     }
 
     const urgency = callbackValue(lead, convo, 'urgency');
@@ -234,15 +261,19 @@ async function bookLead(client, lead, convo) {
 
     return {
       jobber_client_id: clientId,
+      jobber_account_id: accountId,
       jobber_property_id: propertyId || null,
+      jobber_property_address: propertyAddress || null,
       jobber_request_id: requestId
     };
   } catch (error) {
-    if (!createdClient) throw error;
+    if (!clientId) throw error;
     const failure = error instanceof Error ? error : new Error(String(error));
     failure.jobberPartial = {
       jobber_client_id: clientId,
+      jobber_account_id: accountId,
       jobber_property_id: propertyId || null,
+      jobber_property_address: propertyAddress || null,
       jobber_request_id: requestId || null
     };
     throw failure;
