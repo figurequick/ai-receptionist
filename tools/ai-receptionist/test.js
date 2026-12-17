@@ -4970,6 +4970,84 @@ async function main() {
     }
   });
 
+  await test('T-JOBBER-ADDRESS-ABBREVIATION', 'compass abbreviation periods normalize to the same property address', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 N.E. Main St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'compass-property',
+      jobber_property_address: '100 N.E. Main St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    let operations = 0;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Repeat caller must reuse the Jobber client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('Compass abbreviation must reuse the saved property');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        operations++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'compass-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        operations++;
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'compass-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 NE Main St';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-address-abbreviation',
+        fields: { service_address: address }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 0 && propertyCreates === 0 && operations === 2 &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'compass-property' &&
+        savedConvo.jobber_property_id === 'compass-property' &&
+        savedConvo.jobber_property_address === address;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
   await test('T-JOBBER-UNIT-PUNCTUATION', 'hyphenated unit numbers do not reuse a property for a different unit', async () => {
     resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
     const caller = '+13185550123';
