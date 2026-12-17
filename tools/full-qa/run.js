@@ -64,7 +64,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   const home = await timed(BASE + '/');
   check('1.1', 'homepage 200 fast', home.status === 200 && home.ms < 1500, `${home.status} ${home.ms}ms`);
   check('1.2', 'comparison section present', /organizing jobs vs\. capturing/i.test(home.body));
-  check('1.3', 'pricing honest ($1,000 + $297)', home.body.includes('1,000') && home.body.includes('297'));
+  check('1.3', 'pricing honest ($197, no setup)', home.body.includes('197') && !/1,000 setup/i.test(home.body));
   for (const [id, page] of [['1.4a', 'plumbing'], ['1.4b', 'hvac'], ['1.5a', 'electrical'], ['1.5b', 'roofing'], ['1.5c', 'garage-door']]) {
     const p = await timed(`${BASE}/${page}.html`);
     check(id, `${page} page 200`, p.status === 200, `${p.status}`);

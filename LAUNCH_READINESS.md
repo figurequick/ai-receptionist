@@ -202,6 +202,8 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 
 ## Gate 4: Sales funnel — NOT STARTED
 
+- Owner pricing decision (2026-12-17): $197/month founding for the first 10 shops, locked while they stay; standard $297/month, no setup fee, 400 call minutes included. Deploy and deactivation of old payment link `plink_1UlB12D5K7qkLdipMUOYprqd` await Jacob's approval.
+
 ## Gate 5: Final certification — NOT STARTED
 
 ## Outstanding blockers
@@ -246,3 +248,36 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 - **Evidence:** The `tt-sales` change is in backup `/home/ubuntu/backups/tt-sales-client-pre-sms-disable-*.json`. Every outbound SMS from +18443351865 since 2026-12-15 was undelivered with Twilio 30032 (toll-free unverified); toll-free verifications HHdd8d7f and HH0c55b3 have been IN_REVIEW since 2026-12-11. A 2026-12-16 00:07 UTC missed-call text to +15036884626 was undelivered (30032). Support and Outreach have 30034 failures because the Sole Proprietor A2P registration covers one number.
 - **Remaining blocker:** Carrier registration for any customer number (EIN → Low-Volume Standard/ISV, or per-customer toll-free verification). The old 90010/30002 blocker appears resolved (no occurrences in ~36h), but ticket #30696624 is not confirmed closed.
 - **Next action:** Owner decision on the registration path.
+
+## Support/sales ring-owner-first deploy (2026-12-17)
+
+- **Gate / Status:** Gate 4 support/sales routing **PASS** (approved by Jacob in-session).
+- **What was tested:** before deploy, AI receptionist tests passed 83/83, `check-js` passed, and the `deploy-prod.sh` gates passed (brain regression 61/61, syntax). Deploy `6b241a10900ab6d0802afbdc` from PR #5 commit `ba35e19` (master `ec56c85` + 2 commits). The CDN diff changed 2 functions (`twilio-voice`, `voice-ai-bridge`) and 1 file. Site and monitor returned 200. `ring_owner_first: true` set on `tt-support` and `tt-sales`; no other client keys changed. Pre-change backup: `/home/ubuntu/backups/prod-backup-20261217T172016-pre-ring-owner-first.json`.
+- **Evidence (live, caller = demo line +13185158267):** Support answered: `CA4b13a8…` dial leg completed 6s, no board entry. Support unanswered: `CAfe19ec…` dial leg no-answer, `[missed call]` on the support board, owner alert received (Jacob confirmed). Sales answered: `CA1e4a8b…` dial leg completed 5s, no board entry. Sales unanswered: `CA084b6e…` dial leg no-answer, `[missed call]` on the sales board. No outbound SMS sent.
+- **Remaining limit:** if Jacob's phone is off or on Do Not Disturb, his carrier voicemail may answer first, and that message stays in his personal voicemail.
+- **Rollback:** restore deploy `6b2363e4ad9e2afaf0d0cfd3`, or set `ring_owner_first: false`.
+
+## Contractor subaccounts / voice-only deploy — PR #3 (2026-12-17)
+
+- **Gate / Status:** Gate 2 voice-only contractor lines **PASS** (deploy approved by Jacob in-session). Not a launch certification.
+- **What was fixed pre-deploy:** PR #3 activates `call-reconcile` for the first time (it previously read nonexistent `client.number`). Without a fix, every call the owner answered on a `ring_owner_first` line would be emailed as "NOT RECOVERED". Commit `3ef4865` skips calls whose child dial leg is `completed`. 5 new tests; checked against the four live PR #5 calls (answered ones have a `completed` child leg).
+- **What was tested:** before deploy, AI receptionist tests passed 131/131, `check-js` passed, and the `deploy-prod.sh` gates passed (brain regression 61/61, syntax). Deploy `6b241f59ca212f1b559dc902` from commit `3ef4865`. Site and monitor returned 200. No env vars or client records changed. `OWNER_ALERT_FROM_NUMBER`, `FALLBACK_ALERT_FROM` and `RETELL_AGENT_VERSION` are unset, so the main-account behavior is unchanged. Pre-deploy backup: `/home/ubuntu/backups/prod-backup-20261217T174150-pre-pr3.json`.
+- **Evidence (live):** Forged webhooks (main `AccountSid` and unknown `AccountSid`, no signature) returned 403. Support unanswered `CAf51a81…`: dial leg no-answer, `[missed call]` on the support board, alert email received (Jacob confirmed). Sales unanswered `CA32fc65…`: dial leg no-answer, `[missed call]` on the sales board, alert email received (Jacob confirmed). Demo AI call from Jacob's cell `CA615f9b…`: board entry with name, address and callback time; owner alert SMS delivered in the new short GSM format (2 segments; previously 3); demo confirmation text delivered. No SMS sent from support or sales.
+- **Not tested live:** subaccount provisioning in production (no contractor yet); the signed Twilio usage-trigger callback to `usage-alert`.
+- **Rollback:** restore deploy `6b241a10900ab6d0802afbdc` (PR #5).
+
+## No caller confirmation-text offer — PR #6 (2026-12-17)
+
+- **Gate / Status:** Gate 2 voice-only rescope **PASS** (deploy approved by Jacob in-session). Not a launch certification.
+- **What was fixed:** customer texting is retired, but the demo line still asked callers for text consent. `twilio-voice.js` now registers every Retell call with `textOk: false`. Owner alerts, inbound SMS and `sms_disabled` are unchanged.
+- **What was tested:** AI receptionist tests 132/132 and `check-js` passed. `deploy-prod.sh` gates: brain regression 60/61 (`demo-no-name-adoption` SMS-brain judge, "no regressions vs baseline"; SMS brain not touched by this change), syntax. Deploy `6b2423035f24317d2774f344` from commit `b0cff0e`; only `twilio-voice` was uploaded. Site and monitor returned 200. Pre-deploy backup: `/home/ubuntu/backups/prod-backup-20261217T175812-pre-pr6.json`.
+- **Evidence (live):** demo AI call from Jacob's cell `CA0b6521…` / Retell `call_b9cec5…`: `text_ok=no`, no-text `text_step`, and the transcript has no mention of texting. Board entry with name, address (1795 Louisville Avenue), urgency and summary. Owner alert SMS delivered; owner alert email received (Jacob confirmed). No caller confirmation SMS was sent (the PR #3 demo call at 17:50 UTC sent one).
+- **Rollback:** restore deploy `6b241f59ca212f1b559dc902` (PR #3).
+
+## Site copy + $197 pricing — PR #4 + PR #7 (2026-12-17)
+
+- **Gate / Status:** Gate 4 site copy/pricing deployed (approved by Jacob in-session). Not a launch certification. Copy describes the finished product (Jobber/Housecall Pro booking, owner text per lead) at Jacob's direction; contractor booking and contractor owner texts are not yet live.
+- **What was tested:** build (3 pages), AI receptionist tests 133/133, `check-js`, `git diff --check`; `deploy-prod.sh` gates: brain regression 61/61, syntax. Deploy `6b243453133fb26be43ddb65` from commit `189eb6a`. Site and monitor 200.
+- **Evidence (live):** `/`, `/plumbing.html`, `/hvac.html`, `/thanks.html`, `/privacy.html`, `/terms.html`, `/sitemap.xml` 200; 20 unsupported trade slugs × 2 forms redirect 301 to `/` (0/40 failures); unsigned voice/SMS webhooks 403; `/book` 302 to Calendly. Homepage: `$1,297` and "text-back" absent. Playwright: voice-call demo plays all 12 steps on `/`, `/hvac.html` (1280px) and `/plumbing.html`, `/` (390px, after scrolling to the demo); 0 page errors.
+- **Payment link:** production `FOUNDING_PAYMENT_LINK` set to the $197/mo link `plink_1UngyXD5K7qkLdip6OfKiw3n` (active); redeployed same commit as `6b2435733e51fb025f9e6d56` so functions read it (site and monitor 200). Old $297 + $1,000 setup link `plink_1UlB12D5K7qkLdipMUOYprqd` deactivated (API `active=false`; checkout page shows "deactivated"). Not tested live: `lead-outcome` first-booking message with the link.
+- **Rollback:** restore deploy `6b2423035f24317d2774f344` (PR #6); old payment link can be re-activated in Stripe.

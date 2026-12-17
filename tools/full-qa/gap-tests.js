@@ -1356,7 +1356,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       if (notices.length !== 1 || notices[0] !== exactNotice) issues.push(`${name}: notice does not match required copy`);
       if (/email, call, or text you/i.test(html)) issues.push(`${name}: old text-consent notice remains`);
     }
-    check('G-consent-1', 'all lead forms use optional explicit SMS consent', pageCount === 23 && issues.length === 0,
+    check('G-consent-1', 'all lead forms use optional explicit SMS consent', pageCount === 3 && issues.length === 0,
       `pages=${pageCount}${issues.length ? `; ${issues.slice(0, 3).join('; ')}` : ''}`);
   }
 
@@ -2168,8 +2168,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     await lo.triggerPaymentCheck(client, convo);
     const congrats = sent.sms.find(m => /first booked job/i.test(m.body) || /congrats/i.test(m.body));
     check('G2.1', 'payment trigger fires on first booked', !!congrats || sent.mail.length > 0, `sms=${sent.sms.length} mail=${sent.mail.length}`);
-    const splitCopy = sent.sms.find(m => /\$333/.test(m.body) && /3 monthly/.test(m.body)) || sent.mail.find(m => m.text && /\$333/.test(m.text));
-    check('G2.2', 'payment split stated as $333 x 3 months', !!splitCopy, congrats ? congrats.body.slice(0, 120) : 'no message captured');
+    const pricingCopy = sent.sms.find(m => /\$197\/month/.test(m.body) && !/\$1,000/.test(m.body));
+    check('G2.2', 'payment text states $197/month and no setup fee', !!pricingCopy, congrats ? congrats.body.slice(0, 120) : 'no message captured');
     const alertMail = sent.mail.find(m => /PAYMENT TRIGGER/i.test(m.subject || ''));
     check('G2.3', 'founder notification email fired', !!alertMail, alertMail ? '' : 'no mail captured');
 

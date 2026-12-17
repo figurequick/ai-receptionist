@@ -29,9 +29,11 @@ Within 1 hour of the yes, send this exact text/email (fill brackets):
 > 6. What areas do you serve? (so it never books outside your range)
 > 7. Send me your logo if you want it on your lead board (optional).
 >
-> Terms recap, in writing as promised: [standard: $1,000 setup + $297/month, cancel
-> anytime, 60-day book-a-job-or-setup-fee-back guarantee] / [founding: nothing due
-> until your first booked job, then standard terms, same guarantee].
+> Terms recap, in writing as promised: the first 10 shops pay $197/month, locked in as
+> long as they stay; standard price after the founding 10 is $297/month. No setup fee.
+> 400 call minutes are included each month; extra minutes are $0.35 each, and we'll tell
+> you before any overage is billed. Nothing is charged until your first real job is booked.
+> If no job is booked within 60 days of going live, you owe nothing. No contract, cancel anytime.
 
 Record in the CRM column of the outreach CSV: CLOSE DATE, TERMS TYPE, and the
 customer's answers when they arrive.
@@ -42,40 +44,77 @@ customer's answers when they arrive.
 
 Checklist — execute in order, check each box:
 
-- [ ] 1. Buy their number: Twilio console/API, local area code matching their service
-  area if available (customers trust local numbers). Toll-free fallback if no local inventory.
-- [ ] 2. **Immediately submit toll-free/local verification or A2P registration as
-  applicable** — do not skip or defer; this was our own launch blocker and costs days.
-  If toll-free: submit verification the same hour the number is bought.
-- [ ] 3. Create the client record (client-admin) with:
+- [ ] 1. Provision a local voice-only number in its own Twilio subaccount (see below).
+- [ ] 2. Create the client record through the `client-admin` provision action with:
   - id: lowercase-dash business slug (e.g. `boudreaux-plumbing`)
   - business_name, trade, city exactly as the customer says them
   - owner_first_name, owner_phone (their carried cell), owner_email
-  - twilio_number from step 1
   - notes: their emergency definitions, never-say rules, estimate policy, service
     area — written as explicit instructions, using their answers verbatim where possible
   - voice_greeting: natural spoken version of their business name — test how unusual
     names sound (respell phonetically if needed, e.g. "Boudreaux" → "Boo-dro")
   - booking_url if they use one (most won't)
-- [ ] 4. Wire the number's voice + SMS webhooks to the functions (same as demo).
+- [ ] 3. Confirm voice-only settings: `sms_disabled: true`, `missed_call_sms: false`.
+- [ ] 4. Do not enable customer texting; incoming texts are recorded on the board and emailed.
 - [ ] 5. Generate their board link (returned by client-admin) — verify it loads.
-- [ ] 6. Run the machine test: signed simulated inbound SMS → verify brain responds
-  in their voice, correct trade language, correct emergency behavior. Test one
-  emergency scenario and one routine scenario minimum.
+- [ ] 6. Run a controlled test call. Confirm the AI answers, a test lead appears on the
+  board, and the owner alert/email arrives before enabling call forwarding.
 - [ ] 7. Run backup snapshot after provisioning (tools/backup.py).
+
+### Subaccount provisioning
+
+Send `POST /.netlify/functions/client-admin` with `Content-Type: application/json`:
+
+```json
+{
+  "secret": "$ADMIN_SECRET",
+  "provision": {
+    "client": {
+      "id": "boudreaux-plumbing",
+      "business_name": "Boudreaux Plumbing",
+      "trade": "plumbing",
+      "city": "Lafayette",
+      "owner_phone": "+13375550123",
+      "owner_email": "owner@example.com"
+    },
+    "area_code": "337",
+    "near_number": "+13375550123"
+  }
+}
+```
+
+This creates a dedicated Twilio subaccount and local number with the voice/SMS webhook
+URLs, then stores the subaccount SID, number/SID, voice-only flags, board token, and client
+settings. A failed number purchase keeps the subaccount SID for retry. Do not enable
+forwarding until a controlled test call creates a board lead and delivers the owner alert
+or email.
+
+Each contractor subaccount gets a daily Twilio usage alert at $5 (`SUBACCOUNT_DAILY_USAGE_ALERT_USD` can override the threshold). The assigned number also has an outage voice fallback; `TWILIO_VOICE_FALLBACK_URL` can override its default. `near_number` is optional and must be E.164; it is searched within 50 miles if the requested area code has no available numbers.
+
+To pin the Retell AI version, publish the desired version in Retell, then set `RETELL_AGENT_VERSION` in the environment.
+
+### Central alert number
+
+Set `OWNER_ALERT_FROM_NUMBER` only after its A2P campaign is approved. Until then,
+voice-only contractor alerts go to email and the board; do not send owner alert SMS from
+the contractor's number.
+
+Deploying the `tt-fallback` Twilio Serverless service requires `FALLBACK_ALERT_FROM` to be
+a main-account SMS-capable number, such as the demo number `+13185158267`.
 
 ## PHASE 2 — Rehearsal with the customer (15-minute call, next business day)
 
 Script for the call:
 
 1. (2 min) "I'm going to call your new line right now and play a customer — watch what
-   happens." Perform a live test call + text exchange while they're on the phone.
+   happens." Perform a live test call while they're on the phone.
    They watch their own system work before it's even live. This is the moment
    buyer's remorse dies — do not skip it.
 2. (3 min) Tune in real time: "Did anything sound off? Should it say that differently?"
    Apply changes to notes immediately, retest one exchange.
-3. (5 min) The forwarding setup — the ONLY technical thing they ever do. Walk them
-   through it live on the call, step by step, for their exact phone type:
+3. (5 min) The contractor sets carrier conditional forwarding for busy/no-answer to the
+   assigned number. Codes vary by carrier; confirm the correct codes with the carrier and
+   test with a real call. Walk them through it live on the call:
    IMPORTANT: do NOT use the iPhone Settings → Call Forwarding toggle — that is
      UNCONDITIONAL forwarding (every call, even ones they'd answer). The correct method
      is carrier conditional forwarding star codes, which forward ONLY missed calls:
@@ -101,13 +140,15 @@ Script for the call:
    - Google Voice / VOIP shops: forward in the provider dashboard — e.g. Google Voice:
      Settings → Calls → Call forwarding. No star codes.
 4. (2 min) Live verification: they call their own business number from a second phone
-   (or you call it), don't answer — confirm forward fires, greeting plays, text arrives.
+   (or you call it), don't answer — confirm forward fires, greeting plays, a board lead
+   appears, and the owner alert/email arrives.
    THIS IS THE GO/NO-GO MOMENT. Do not end the call without it passing.
 5. (2 min) Home-screen the board: open their board link on their phone → Add to Home
    Screen → show them the icon. "That's your app."
-6. (1 min) Set expectations: "Leads alert you by text instantly. I personally review
-   your first week of conversations and tune anything that's off. You can text me
-   anytime — you will never file a ticket."
+6. (1 min) Set expectations: "Voice leads appear on your board and arrive by email.
+   We won't text your customers from this line. I personally review your first week of
+   conversations and tune anything that's off. You can text me anytime — you will never
+   file a ticket."
 
 ## PHASE 3 — First week hypercare (the churn-prevention week)
 
@@ -142,9 +183,9 @@ Script for the call:
   reward must be instant and visible or the machine stops.
 - Weekly summary every Monday (automate later; manual is fine at <10 customers).
 - Monthly tune review: read 5 random transcripts per customer, tighten notes.
-- Guarantee tracking: day 45 check-in — if no booked job visible by day 45, escalate
-  attention rather than waiting for day 60. The guarantee is a promise we intend
-  never to pay out — the fix is upstream attention, not refund processing.
+- Guarantee tracking: day 45 check-in — if no booked job is visible by day 45, escalate
+  attention rather than waiting for day 60. The guarantee is a promise we intend to honor;
+  the fix is upstream attention that helps the customer book a real job.
 - Cancellation-save playbook: any cancel request → same-day personal call from Jacob.
   "What's not working?" — fix the thing within 48h or let them go gracefully.
   Graceful exits become referrals; trapped customers become enemies.
@@ -162,6 +203,9 @@ Script for the call:
 
 - Same-day: pause the subscription in Stripe, forward their number gracefully,
   export their data (tools/backup.py) and offer it to them.
+- Suspend the Twilio subaccount to pause service reversibly; the number is kept.
+- Closing the subaccount is manual and irreversible and releases the number. Transfer the
+  number to the main account first if it should be kept.
 - Ask the exit question and log the answer in the outreach CSV — every churn reason
   is product gold.
 - Remove their client record only after 30 days (regret window).

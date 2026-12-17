@@ -1,6 +1,8 @@
 // Admin endpoint for onboarding clients. Protected by ADMIN_SECRET.
-// POST {secret, client:{id, business_name, trade, city, twilio_number, owner_email, owner_phone, owner_first_name, notes, booking_url, voice_greeting}}
+// POST {secret, client:{...}} or {secret, provision:{client:{id, business_name, ...}, area_code}}
 const { saveClient, listClients, listConvos, getConvo, getJson, putJson, deleteKey } = require('../lib/store');
+const { provisionContractor, setSubaccountStatus } = require('../lib/provision');
+const { boardShortUrl } = require('../lib/links');
 const crypto = require('crypto');
 
 exports.handler = async (event) => {
@@ -8,6 +10,78 @@ exports.handler = async (event) => {
   let d;
   try { d = JSON.parse(event.body || '{}'); } catch (e) { return { statusCode: 400, body: 'bad json' }; }
   if (!process.env.ADMIN_SECRET || d.secret !== process.env.ADMIN_SECRET) return { statusCode: 403, body: 'forbidden' };
+
+  if (d.provision) {
+    const input = d.provision;
+    const requested = input.client || {};
+    if (!requested.id || !requested.business_name) return { statusCode: 400, body: 'need client id and business_name' };
+    const existing = await getJson('clients/' + requested.id, null);
+    if (existing && existing.twilio_number && !existing.twilio_subaccount_sid) {
+      return { statusCode: 409, body: 'client already has a main-account number' };
+    }
+
+    try {
+      const provisioned = await provisionContractor({
+        clientId: requested.id,
+        areaCode: input.area_code,
+        nearNumber: input.near_number || requested.owner_phone,
+        existing: existing || {},
+        onSubaccount: async sid => {
+          const partial = Object.assign({}, existing || {}, requested, {
+            id: requested.id,
+            twilio_subaccount_sid: sid
+          });
+          delete partial.twilio_number;
+          delete partial.twilio_number_sid;
+          await saveClient(partial);
+        }
+      });
+      const client = Object.assign({}, existing || {}, requested, {
+        id: requested.id,
+        twilio_number: provisioned.number,
+        twilio_number_sid: provisioned.numberSid,
+        twilio_subaccount_sid: provisioned.subaccountSid,
+        sms_disabled: true,
+        missed_call_sms: false,
+        ai_receptionist: true,
+        active: true,
+        board_token: (existing && existing.board_token) || requested.board_token || crypto.randomBytes(16).toString('hex'),
+        created_at: (existing && existing.created_at) || requested.created_at || new Date().toISOString()
+      });
+      await saveClient(client);
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ok: true,
+          number: provisioned.number,
+          subaccount_sid: provisioned.subaccountSid,
+          board_url: boardShortUrl(client)
+        })
+      };
+    } catch (error) {
+      console.error('client provisioning failed', error);
+      const noNumbers = String(error && error.message || '').startsWith('no local numbers available in area code ');
+      return { statusCode: noNumbers ? 409 : 502, body: String(error && error.message || 'provision failed') };
+    }
+  }
+
+  if (d.suspend || d.reactivate) {
+    const action = d.suspend ? 'suspend' : 'reactivate';
+    const id = (d[action] || {}).id;
+    if (!id) return { statusCode: 400, body: 'need id' };
+    const client = await getJson('clients/' + id, null);
+    if (!client || !client.twilio_subaccount_sid) return { statusCode: 409, body: 'client requires a subaccount' };
+    try {
+      await setSubaccountStatus(client.twilio_subaccount_sid, action === 'suspend' ? 'suspended' : 'active');
+      client.active = action === 'reactivate';
+      await saveClient(client);
+      return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+    } catch (error) {
+      console.error(`client ${action} failed`, error);
+      return { statusCode: 502, body: String(error && error.message || `${action} failed`) };
+    }
+  }
 
   if (d.list) {
     const clients = await listClients();
@@ -90,6 +164,7 @@ exports.handler = async (event) => {
 
   const c = d.client || {};
   if (!c.id || !c.business_name || !c.twilio_number) return { statusCode: 400, body: 'need id, business_name, twilio_number' };
+  if (c.id === 'ids' || c.id === 'index') return { statusCode: 400, body: 'invalid client id' };
   if (!c.board_token) c.board_token = crypto.randomBytes(16).toString('hex');
   c.active = c.active !== false;
   c.created_at = c.created_at || new Date().toISOString();

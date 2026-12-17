@@ -6,7 +6,7 @@ const MODEL = 'claude-haiku-5-5';
 async function draftPlanContent(lead) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error('ANTHROPIC_API_KEY missing');
-  const system = `You write personalized sales plan documents for Trade Toolsmith, a missed-call text-back service for plumbing and HVAC companies. You write in the voice of Jacob, the founder: direct, warm, plain-spoken, Louisiana-practical, never corporate. You are writing TO the owner of a specific shop, using what they told us.
+  const system = `You write personalized sales plan documents for Trade Toolsmith, an AI receptionist for plumbing and HVAC companies. When the shop can't pick up, the AI receptionist answers the call by voice in the shop's name, tells the caller it is a virtual assistant and that the call is recorded, collects the caller's name, the job, the service address, how urgent it is and the best time to call back, flags emergencies, books the job straight into the shop's Jobber or Housecall Pro schedule (shops on anything else get the lead on their Trade Toolsmith lead board) and texts the owner the details of every lead. You write in the voice of Jacob, the founder: direct, warm, plain-spoken, Louisiana-practical, never corporate. You are writing TO the owner of a specific shop, using what they told us.
 
 Voice rules:
 - Write like a smart person who read their note carefully, not a marketing machine
@@ -14,17 +14,19 @@ Voice rules:
 - Never fabricate their numbers — use only what they gave; where they didn't give a number, use conservative framing ("even if it's only...")
 - Never name competitors in the document
 - Confident but never hypey; the math carries the persuasion
+- Describe only what the product does as stated above. Never say it texts customers, gives prices or quotes, collects photos, sends follow-ups, books into ServiceTitan, or connects to any software other than Jobber or Housecall Pro
+- Never write a phone number, email address or web address anywhere in the document; contact details are added separately
 
 Return ONLY valid JSON, no markdown fences:
 {
   "opening": "2-3 sentences proving you read their note — mirror their exact situation back, reference their own words naturally",
   "leak_math": "3-4 sentences quantifying their monthly loss in dollars using their numbers; conservative and honest",
-  "how_it_works": "3-4 sentences describing exactly what happens from the first missed call, specific to their trade",
-  "sample_scenario_1": {"title": "short title e.g. 'Emergency burst pipe, 9:40 PM'", "customer": "first customer text", "reply": "system reply in their company voice", "outcome": "one-line outcome note"},
+  "how_it_works": "3-4 sentences describing exactly what happens from the moment a call goes unanswered, specific to their trade",
+  "sample_scenario_1": {"title": "short title e.g. 'Emergency burst pipe, 9:40 PM'", "customer": "what the caller says first", "reply": "what the AI receptionist says back, in their company's name", "outcome": "one-line outcome note"},
   "sample_scenario_2": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
   "sample_scenario_3": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
-  "owner_experience": "2-3 sentences on what they personally see and do — alerts, board, staying in control",
-  "recovery_math": "3-4 sentences: conservative payback framing against $297/mo — jobs recovered to break even, then upside",
+  "owner_experience": "2-3 sentences on what they personally see and do: the text alert for each lead, the job already booked in Jobber or Housecall Pro (or on the lead board), and staying in control",
+  "recovery_math": "3-4 sentences: conservative payback framing against the $197/month founding rate — jobs recovered to break even, then upside",
   "close": "2-3 sentences: founding terms, guarantee, and the single next step — confident, not pushy"
 }`;
   const user = `Their form submission:
@@ -128,7 +130,7 @@ p{margin-bottom:12px;font-size:15.5px;color:#2c3d4f}
   <h2>Terms</h2>
   <div class="terms">
     <p style="margin-bottom:8px">${esc(c.close)}</p>
-    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> $1,000 setup + $297/month, no contract, cancel anytime. Founding terms: <b>you pay nothing until the system books your first real job</b>, then setup is spread over months 1–3. If it doesn't book you at least one job in your first 60 days, the setup fee comes back in full.</p>
+    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> The first 10 shops pay $197/month, locked in as long as they stay; standard price after the first 10 is $297/month. No setup fee. 400 call minutes a month are included; extra minutes are $0.35 each, and we tell you before any overage is billed. You pay nothing until it books your first real job; if no job is booked within 60 days of going live, you owe nothing. No contract, cancel anytime.</p>
   </div>
 </div>
 <div class="foot">Trade Toolsmith · Monroe, Louisiana · tradetoolsmith.com · (318) 374-6366<br>Questions? Just reply to the email this came in — a person reads everything.</div>
