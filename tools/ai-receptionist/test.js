@@ -15,7 +15,7 @@ const agentConfig = require('../../retell/agent_config.json');
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
   'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
-  'OWNER_ALERT_FROM_NUMBER', 'ADMIN_SECRET'
+  'OWNER_ALERT_FROM_NUMBER', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
@@ -2526,6 +2526,58 @@ async function main() {
         Object.keys(writes[0].value.entries).length === 1;
     } finally {
       store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-VOICE-ONLY', 'founder email reports a skipped payment text for a voice-only client', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding', sms_disabled: true });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      FOUNDING_PAYMENT_LINK: 'https://pay.example/founding',
+      OWNER_ALERT_FROM_NUMBER: null
+    });
+    const oldSendSms = twilio.sendSms;
+    twilio.sendSms = originals.sendSms;
+    try {
+      await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
+        outcome: 'booked',
+        name: 'First lead'
+      });
+      return state.sms.length === 0 && state.emails.length === 1 &&
+        state.emails[0].text.includes('NOT delivered') &&
+        state.emails[0].text.includes('The link must be sent manually.');
+    } finally {
+      twilio.sendSms = oldSendSms;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-CENTRAL-FROM', 'payment trigger text uses the configured central alert number', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding', sms_disabled: true });
+    resetState(client);
+    state.mailEnabled = true;
+    const centralNumber = '+13185550010';
+    const restoreEnv = overrideEnv({
+      FOUNDING_PAYMENT_LINK: 'https://pay.example/founding',
+      OWNER_ALERT_FROM_NUMBER: centralNumber
+    });
+    const oldSendSms = twilio.sendSms;
+    twilio.sendSms = async (from, to, body) => {
+      state.sms.push({ from, to, body });
+      return { ok: true, sid: 'SM_PAYMENT_TRIGGER' };
+    };
+    try {
+      await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
+        outcome: 'booked',
+        name: 'First lead'
+      });
+      return state.sms.length === 1 && state.sms[0].from === centralNumber &&
+        state.sms[0].to === client.owner_phone && state.emails.length === 1 &&
+        state.emails[0].text.includes('The founding payment link was sent automatically.');
+    } finally {
+      twilio.sendSms = oldSendSms;
+      restoreEnv();
     }
   });
 
