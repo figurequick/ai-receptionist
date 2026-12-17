@@ -1881,6 +1881,7 @@ async function main() {
         defaultGreeting.includes('please feel free to text this number as well') &&
         calls.length === 2 &&
         calls[0].from === '+13375550124' &&
+        calls[0].body.includes('Line called: +13185550111') &&
         calls[1].from === '+13185550111';
     } finally {
       global.Twilio = oldTwilio;

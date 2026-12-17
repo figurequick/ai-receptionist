@@ -20,7 +20,7 @@ exports.handler = function(context, event, callback) {
     client.messages.create({
       from: alertFrom,
       to: alertTo,
-      body: `SYSTEM FALLBACK ACTIVE — a customer CALLED during an outage and got the fallback greeting.\nCaller: ${from}\n\nCall them back manually right now — the automated text-back system is down.`
+      body: `SYSTEM FALLBACK ACTIVE — a customer CALLED during an outage and got the fallback greeting.\nCaller: ${from}\nLine called: ${to}\n\nCall them back manually right now — the automated text-back system is down.`
     }).then(done).catch((e) => { console.error('voice fallback alert failed', e); done(); });
   } else {
     done();
