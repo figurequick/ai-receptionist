@@ -3,7 +3,7 @@
 // This is what API-level acceptance can never tell you: silent carrier filtering shows up
 // here as undelivered with error codes (30032 toll-free unverified, 30034 A2P unregistered,
 // 30035 spam-filter blocks) — the exact failure modes that kill this product invisibly.
-const { validSignature } = require('../lib/twilio');
+const { verifyTwilioRequest } = require('../lib/twilio');
 const { incr } = require('../lib/metrics');
 const { getJson, putJson, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
@@ -13,7 +13,7 @@ const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.co
 const ALERT_CODES = { '30032': 'toll-free number unverified', '30034': 'A2P 10DLC unregistered/flagged', '30035': 'carrier spam filter block', '30005': 'handset unreachable/off (repeats = dead number)', '21610': 'unsubscribed recipient' };
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) { return { statusCode: 403, body: 'forbidden' }; }
+  if (!await verifyTwilioRequest(event)) { return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const sid = params.get('MessageSid') || params.get('SmsSid') || '';
   const status = params.get('MessageStatus') || '';

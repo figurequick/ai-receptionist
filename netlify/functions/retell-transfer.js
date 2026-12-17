@@ -1,5 +1,5 @@
 const { getClientByNumber } = require('../lib/store');
-const { enabled, twiml, xmlEscape } = require('../lib/twilio');
+const { enabled, twiml, xmlEscape, accountSidForClient } = require('../lib/twilio');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 
@@ -52,7 +52,7 @@ exports.handler = async event => {
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
       const twilioResponse = await fetch(
-        `https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${callSid}.json`,
+        `https://api.twilio.com/2010-04-01/Accounts/${accountSidForClient(client)}/Calls/${callSid}.json`,
         {
           method: 'POST',
           headers: {

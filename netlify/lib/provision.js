@@ -1,0 +1,96 @@
+const API_BASE = 'https://api.twilio.com/2010-04-01';
+
+function authorization() {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID || '';
+  const authToken = process.env.TWILIO_AUTH_TOKEN || '';
+  return 'Basic ' + Buffer.from(`${accountSid}:${authToken}`).toString('base64');
+}
+
+async function request(url, { method = 'GET', body } = {}) {
+  const headers = { Authorization: authorization() };
+  const options = { method, headers };
+  if (body) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    options.body = body;
+  }
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Twilio request failed (${response.status}): ${detail}`);
+  }
+  return response.json();
+}
+
+async function provisionContractor(
+  { clientId, areaCode, existing = {}, onSubaccount },
+  { voiceUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-voice', smsUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-sms' } = {}
+) {
+  if (!/^[a-z0-9-]{3,40}$/.test(String(clientId || ''))) throw new Error('invalid client id');
+  if (!/^\d{3}$/.test(String(areaCode || ''))) throw new Error('invalid area code');
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
+    throw new Error('Twilio main-account credentials are not configured');
+  }
+
+  const mainAccountSid = process.env.TWILIO_ACCOUNT_SID;
+  let subaccountSid = existing.twilio_subaccount_sid;
+  if (subaccountSid) {
+    const account = await request(`${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}.json`);
+    if (account.owner_account_sid !== mainAccountSid || account.status !== 'active') {
+      throw new Error('existing subaccount must be active and owned by the main account');
+    }
+  } else {
+    const account = await request(`${API_BASE}/Accounts.json`, {
+      method: 'POST',
+      body: new URLSearchParams({ FriendlyName: `tt-${clientId}` }).toString()
+    });
+    subaccountSid = account.sid;
+    if (!subaccountSid) throw new Error('Twilio did not return a subaccount SID');
+    await onSubaccount?.(subaccountSid);
+  }
+
+  if (existing.twilio_number && existing.twilio_number_sid) {
+    return {
+      subaccountSid,
+      numberSid: existing.twilio_number_sid,
+      number: existing.twilio_number
+    };
+  }
+
+  const query = new URLSearchParams({
+    AreaCode: areaCode,
+    VoiceEnabled: 'true',
+    PageSize: '5'
+  });
+  const available = await request(
+    `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${query.toString()}`
+  );
+  const numbers = available.available_phone_numbers || [];
+  if (!numbers.length) throw new Error('no local numbers available in area code ' + areaCode);
+
+  const bought = await request(`${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/IncomingPhoneNumbers.json`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      PhoneNumber: numbers[0].phone_number,
+      VoiceUrl: voiceUrl,
+      VoiceMethod: 'POST',
+      SmsUrl: smsUrl,
+      SmsMethod: 'POST',
+      FriendlyName: `tt-${clientId}`
+    }).toString()
+  });
+  if (!bought.sid || !bought.phone_number) throw new Error('Twilio did not return the purchased number');
+  return { subaccountSid, numberSid: bought.sid, number: bought.phone_number };
+}
+
+async function setSubaccountStatus(subSid, status) {
+  if (status !== 'suspended' && status !== 'active') {
+    throw new Error('subaccount status must be suspended or active');
+  }
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
+    throw new Error('Twilio main-account credentials are not configured');
+  }
+  const body = new URLSearchParams({ Status: status }).toString();
+  return request(`${API_BASE}/Accounts/${encodeURIComponent(subSid)}.json`, { method: 'POST', body });
+}
+
+module.exports = { provisionContractor, setSubaccountStatus };
