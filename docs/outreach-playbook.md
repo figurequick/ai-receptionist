@@ -70,7 +70,8 @@ the selling. Never more than two sentences before they talk again.
    their demo call before calling back.)*
 5. **Bridge:** "What'd you think? ... For you it answers as [Business], and you keep your number."
 6. **Close:** "197 a month for the first ten shops, locked in. No setup fee, no contract, cancel anytime. You
-   pay nothing until it books you a real job — no job in 60 days, you owe nothing."
+   pay nothing until it books you a real job — no job in 60 days, you owe nothing. Want me to set
+   yours up? Takes 15 minutes."
 7. **Referral (every yes and every friendly no):** "Who else do you know that's always slammed?"
 
 ## Objections v4 — one line, then back to the demo
