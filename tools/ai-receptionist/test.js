@@ -1529,6 +1529,30 @@ async function main() {
       result.byClientUsd['qa-a'] === 0.136 && result.byClientUsd['qa-b'] === 0.064;
   });
 
+  await test('T-RETELL-SPEND-WINDOW', 'Retell spend excludes calls at or after untilMs while retaining the sinceMs boundary', async () => {
+    let requests = 0;
+    const result = await spendSince(1000, {
+      untilMs: 2000,
+      env: { RETELL_API_KEY: 'retell-test-key' },
+      fetchImpl: async () => {
+        requests++;
+        return twilioApiResponse({
+          items: [
+            { start_timestamp: 2500, call_cost: { combined_cost: 100 } },
+            { start_timestamp: 2000, call_cost: { combined_cost: 100 } },
+            { start_timestamp: 1500, call_cost: { combined_cost: 2 }, metadata: { client_id: 'in-window' } },
+            { start_timestamp: 1000, call_cost: { combined_cost: 3 }, metadata: { client_id: 'boundary' } },
+            { start_timestamp: 999, call_cost: { combined_cost: 100 }, metadata: { client_id: 'old' } }
+          ],
+          has_more: false
+        });
+      }
+    });
+    return requests === 1 && result.totalCents === 5 &&
+      result.byClientCents['in-window'] === 2 && result.byClientCents.boundary === 3 &&
+      !Object.prototype.hasOwnProperty.call(result.byClientCents, 'old');
+  });
+
   await test('T-RETELL-SPEND-PAGE-CAP', 'Retell spend collection stops after twenty pages', async () => {
     let requests = 0;
     const result = await spendSince(1000, {
@@ -1574,12 +1598,52 @@ async function main() {
       const today = new Date().toISOString().slice(0, 10);
       const email = state.emails[0];
       return first.statusCode === 200 && second.statusCode === 200 &&
-        requests.length === 2 && state.emails.length === 1 &&
+        requests.length === 4 && state.emails.length === 1 &&
         email.to === 'owner@example.com' &&
         email.subject.includes('$12.50') &&
-        email.text.includes('Retell spend since UTC midnight: $12.50') &&
+        email.text.includes(`Retell spend for UTC day ${today}: $12.50`) &&
         email.text.includes('qa-contractor: $12.50') &&
         state.kv.has(`retell-spend-alert/${today}`);
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-YESTERDAY', 'watchdog reports over-threshold spend for the completed UTC day once', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_DAILY_ALERT_USD: '10',
+      OWNER_EMAIL: 'owner@example.com'
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const todayStartMs = Date.parse(`${today}T00:00:00.000Z`);
+    const yesterday = new Date(todayStartMs - 86400000).toISOString().slice(0, 10);
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({
+        items: [{
+          start_timestamp: todayStartMs - 3600000,
+          call_cost: { combined_cost: 1200 },
+          metadata: { client_id: 'qa-yesterday' }
+        }],
+        has_more: false
+      });
+    };
+    try {
+      const handler = fresh('../../netlify/functions/ops-watchdog.js').handler;
+      const first = await handler();
+      const second = await handler();
+      return first.statusCode === 200 && second.statusCode === 200 &&
+        requests.length === 4 && state.emails.length === 1 &&
+        state.emails[0].text.includes(`Retell spend for UTC day ${yesterday}: $12.00`) &&
+        state.emails[0].text.includes('qa-yesterday: $12.00') &&
+        state.kv.has(`retell-spend-alert/${yesterday}`) &&
+        !state.kv.has(`retell-spend-alert/${today}`);
     } finally {
       global.fetch = oldFetch;
       restoreEnv();

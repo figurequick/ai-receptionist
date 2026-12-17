@@ -1,7 +1,11 @@
 const API_URL = 'https://api.retellai.com/v3/list-calls';
 const MAX_PAGES = 20;
 
-async function spendSince(sinceMs, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+async function spendSince(sinceMs, {
+  untilMs,
+  env = process.env,
+  fetchImpl = globalThis.fetch
+} = {}) {
   if (!env.RETELL_API_KEY) throw new Error('RETELL_API_KEY is not configured');
   if (typeof fetchImpl !== 'function') throw new Error('fetch is not available');
 
@@ -33,6 +37,7 @@ async function spendSince(sinceMs, { env = process.env, fetchImpl = globalThis.f
         foundOlderCall = true;
         break;
       }
+      if (Number.isFinite(startTimestamp) && untilMs != null && startTimestamp >= untilMs) continue;
       const cents = Number(item.call_cost && item.call_cost.combined_cost);
       if (!Number.isFinite(cents)) continue;
       totalCents += cents;
