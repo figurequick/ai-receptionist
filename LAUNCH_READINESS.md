@@ -50,6 +50,16 @@ Stabilization mode effective 2026-12-14. Production commit at baseline: `c9f014e
 1. 13/14 scenario fails are single-turn test-design artifacts; qualification machinery proven by mem-full-journey pass.
 2. REAL DEFECT CANDIDATE (Gate 3): "AC stopped cooling, need somebody today" not urgency-flagged.
 
+### Gate 1 re-baseline (2026-12-17)
+
+- **Gate:** 1 — Production stability.
+- **Status:** **BLOCKED** — every executed check passed; some production probes and suites were skipped to preserve the read-only constraint.
+- **What was tested:** Per the owner-provided relation, production is on master sync merge `4f1b6ea` (runtime `7078a2b`; runtime identity was not re-verified). Netlify listed published deploy `6b2363e4ad9e2afaf0d0cfd3` as ready/production. `npm ci`, `npm audit` (0 vulnerabilities), `tools/build.py` (23 pages), `check-js`, and AI receptionist tests (78/78) passed. Production GETs: homepage 200, health 200, monitor 200, combined board 302→200, wrong-token board 403. `public-stats` was skipped because it can write a cache blob. GET+OPTIONS on 22 safe functions (44 requests) all returned non-404.
+- **What was fixed:** No runtime changes; the production sync is already merged as `4f1b6ea`. This entry records the re-baseline evidence only.
+- **Evidence:** `/home/ubuntu/backups/gate1-rebaseline-npm-ci.txt`, `/home/ubuntu/backups/gate1-rebaseline-npm-audit.txt`, `/home/ubuntu/backups/gate1-rebaseline-build.txt`, `/home/ubuntu/backups/gate1-rebaseline-check-js.txt`, `/home/ubuntu/backups/gate1-rebaseline-ai-tests.txt`, `/home/ubuntu/backups/gate1-rebaseline-production-get.txt`, `/home/ubuntu/backups/gate1-rebaseline-function-probes.txt`, `/home/ubuntu/backups/gate1-rebaseline-netlify-deploys.txt`.
+- **Remaining blocker:** Valid-token board GET was skipped because a cold read can write a snapshot. Unsafe/uncertain functions were skipped: `alert-escalation`, `call-reconcile`, `data-backup`, `followup-partials`, `followup-sequence`, `ops-watchdog`, `owner-nudge`, `public-stats`, `review-requests`, `sms-recovery`, `submission-created`, `twilio-sms`, `twilio-voice`, `usage-alert`, and `weekly-report` can write data, send messages/calls, or email; Twilio webhook rejection paths can also write metrics. `full-qa` and `gap-tests` were skipped because they send signed production webhooks and/or write production data; `chaos` because it reaches live store/metric paths; `brain-regression` because it calls the live model API and was not required; `live-fire` because it can place real calls and send SMS.
+- **Next action:** Recheck skipped paths only through a verified no-write method or under separate explicit authorization.
+
 ## Gate 2: Missed-call text-back — BLOCKED
 
 **GATE 2: MISSED-CALL RECOVERY**
