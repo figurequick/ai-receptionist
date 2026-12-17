@@ -19,7 +19,7 @@ exports.handler = async (event) => {
     if (!client) return { statusCode: 404, body: 'client not found' };
     if (!client.terms_token) {
       client.terms_token = crypto.randomBytes(16).toString('hex');
-      await saveClient(client);
+      await putJson('clients/' + client.id, client);
     }
     return {
       statusCode: 200,

@@ -58,20 +58,29 @@ function loadHandler(target, mocks) {
 
 function makeStore(initial = {}) {
   const data = new Map(Object.entries(initial).map(([key, value]) => [key, clone(value)]));
+  const writes = [];
   let saves = 0;
   return {
     data,
+    writes,
     get saves() { return saves; },
     module: {
       getJson: async key => clone(data.get(key) || null),
       saveClient: async client => {
         saves++;
-        data.set('clients/' + client.id, clone(client));
+        const key = 'clients/' + client.id;
+        data.set(key, clone(client));
+        writes.push(key);
+        if (client.twilio_number) writes.push('clients/index');
+        writes.push('clients/ids');
       },
       listClients: async () => [],
       listConvos: async () => [],
       getConvo: async () => null,
-      putJson: async (key, value) => data.set(key, clone(value)),
+      putJson: async (key, value) => {
+        writes.push(key);
+        data.set(key, clone(value));
+      },
       deleteKey: async key => data.delete(key)
     }
   };
@@ -169,6 +178,7 @@ test('T-TERMS-POST-VERSION-MISMATCH-409', async () => {
       assertHeaders(result);
     }
     assert.equal(store.saves, 0);
+    assert.equal(store.writes.length, 0);
     assert.deepEqual(store.data.get('clients/shop'), original);
   } finally {
     loaded.restore();
@@ -219,6 +229,7 @@ test('T-TERMS-POST-VALIDATION-SAVES-NOTHING', async () => {
       assertHeaders(result);
     }
     assert.equal(store.saves, 0);
+    assert.equal(store.writes.length, 0);
     assert.deepEqual(store.data.get('clients/shop'), original);
   } finally {
     loaded.restore();
@@ -227,7 +238,12 @@ test('T-TERMS-POST-VALIDATION-SAVES-NOTHING', async () => {
 
 test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
   const store = makeStore({
-    'clients/shop': { id: 'shop', business_name: 'Shop Plumbing', terms_token: 'secret' }
+    'clients/shop': {
+      id: 'shop',
+      business_name: 'Shop Plumbing',
+      terms_token: 'secret',
+      twilio_number: '+13185550123'
+    }
   });
   const sent = [];
   const restoreEnv = withEnv({ OWNER_SMS_EMAIL: 'jacob@example.com' });
@@ -264,6 +280,8 @@ test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0].to, 'jacob@example.com');
     assert.equal(sent[0].subject, 'Terms accepted: Shop Plumbing by <script>Owner</script>');
+    assert.equal(store.saves, 0);
+    assert.deepEqual(store.writes, ['clients/shop']);
   } finally {
     loaded.restore();
     restoreEnv();
@@ -272,7 +290,12 @@ test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
 
 test('T-TERMS-POST-FORWARDED-IP-FALLBACK', async () => {
   const store = makeStore({
-    'clients/shop': { id: 'shop', business_name: 'Shop Plumbing', terms_token: 'secret' }
+    'clients/shop': {
+      id: 'shop',
+      business_name: 'Shop Plumbing',
+      terms_token: 'secret',
+      twilio_number: '+13185550123'
+    }
   });
   const loaded = termsHandler(store);
   try {
@@ -281,6 +304,7 @@ test('T-TERMS-POST-FORWARDED-IP-FALLBACK', async () => {
     }, { headers: { 'x-forwarded-for': '198.51.100.2, 198.51.100.3' } }));
     assert.equal(result.statusCode, 200);
     assert.equal(store.data.get('clients/shop').terms_acceptance.ip, '198.51.100.2');
+    assert.deepEqual(store.writes, ['clients/shop']);
   } finally {
     loaded.restore();
   }
@@ -308,6 +332,7 @@ test('T-TERMS-POST-REPEAT-DOES-NOT-OVERWRITE', async () => {
     assert.equal(store.data.get('clients/shop').terms_acceptance.accepted_at, acceptedAt);
     assert.equal(store.data.get('clients/shop').terms_acceptance.name, 'First Owner');
     assert.equal(store.saves, 0);
+    assert.equal(store.writes.length, 0);
     assert.equal(emails, 0);
 
     const getResult = await loaded.handler(request('GET', { c: 'shop', t: 'secret' }));
@@ -327,6 +352,7 @@ test('T-TERMS-POST-OLDER-ACCEPTANCE-HISTORY', async () => {
       id: 'shop',
       business_name: 'Shop Plumbing',
       terms_token: 'secret',
+      twilio_number: '+13185550123',
       terms_acceptance: oldAcceptance,
       terms_history: [{ version: '2024-01-01', name: 'Earlier Owner' }]
     }
@@ -344,6 +370,7 @@ test('T-TERMS-POST-OLDER-ACCEPTANCE-HISTORY', async () => {
     ]);
     assert.equal(saved.terms_acceptance.version, '2026-12-09');
     assert.equal(saved.terms_acceptance.name, 'New Owner');
+    assert.deepEqual(store.writes, ['clients/shop']);
   } finally {
     loaded.restore();
   }
@@ -351,7 +378,12 @@ test('T-TERMS-POST-OLDER-ACCEPTANCE-HISTORY', async () => {
 
 test('T-TERMS-POST-MAIL-FAILURE-DOES-NOT-FAIL', async () => {
   const store = makeStore({
-    'clients/shop': { id: 'shop', business_name: 'Shop Plumbing', terms_token: 'secret' }
+    'clients/shop': {
+      id: 'shop',
+      business_name: 'Shop Plumbing',
+      terms_token: 'secret',
+      twilio_number: '+13185550123'
+    }
   });
   const restoreEnv = withEnv({ OWNER_SMS_EMAIL: 'jacob@example.com' });
   const originalError = console.error;
@@ -363,7 +395,8 @@ test('T-TERMS-POST-MAIL-FAILURE-DOES-NOT-FAIL', async () => {
     }));
     assert.equal(result.statusCode, 200);
     assert.equal(store.data.get('clients/shop').terms_acceptance.name, 'Owner Name');
-    assert.equal(store.saves, 1);
+    assert.equal(store.saves, 0);
+    assert.deepEqual(store.writes, ['clients/shop']);
   } finally {
     loaded.restore();
     restoreEnv();
@@ -389,6 +422,7 @@ test('T-ADMIN-TERMS-LINK-AND-EXISTING-BEHAVIOR', async () => {
     'clients/shop': {
       id: 'shop',
       business_name: 'Shop Plumbing',
+      twilio_number: '+13185550123',
       terms_acceptance: { version: '2026-12-09', name: 'Owner Name' }
     },
     'clients/managed': {
@@ -442,7 +476,8 @@ test('T-ADMIN-TERMS-LINK-AND-EXISTING-BEHAVIOR', async () => {
       body: JSON.stringify({ secret: 'admin-secret', terms_link: { client_id: 'shop' } })
     });
     assert.equal(JSON.parse(second.body).url, firstBody.url);
-    assert.equal(store.saves, 1);
+    assert.equal(store.saves, 0);
+    assert.deepEqual(store.writes, ['clients/shop']);
 
     const provisioned = await loaded.handler({
       httpMethod: 'POST',

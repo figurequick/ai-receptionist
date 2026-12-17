@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { getJson, saveClient } = require('../lib/store');
+const { getJson, putJson } = require('../lib/store');
 const { send } = require('../lib/mail');
 const { TERMS_VERSION } = require('../lib/terms');
 
@@ -155,7 +155,7 @@ exports.handler = async event => {
     ip: firstHeader(request, 'x-nf-client-connection-ip').trim() || forwardedFor || null,
     user_agent: firstHeader(request, 'user-agent').slice(0, 300)
   };
-  await saveClient(client);
+  await putJson('clients/' + client.id, client);
 
   if (process.env.OWNER_SMS_EMAIL) {
     try {
