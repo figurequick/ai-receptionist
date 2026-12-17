@@ -14,7 +14,7 @@ const agentConfig = require('../../retell/agent_config.json');
 
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
-  'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET'
+  'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
@@ -153,6 +153,20 @@ function fresh(relativePath) {
   const resolved = require.resolve(relativePath);
   delete require.cache[resolved];
   return require(relativePath);
+}
+
+function overrideEnv(values) {
+  const previous = Object.fromEntries(Object.keys(values).map(key => [key, process.env[key]]));
+  for (const [key, value] of Object.entries(values)) {
+    if (value == null) delete process.env[key];
+    else process.env[key] = value;
+  }
+  return () => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
 }
 
 function voiceEvent(callSid = 'CA_AI_QA', from = '+13185550123', to = state.client.twilio_number) {
@@ -454,6 +468,185 @@ async function main() {
         convo.messages.some(m => m.direction === 'in' && m.body === 'My business name is Bayou Test Plumbing');
     } finally {
       brain.think = oldThink;
+    }
+  });
+
+  await test('T-OUTREACH-SMS-RECORD', 'outreach SMS stores the inbound SID and still forwards by email and SMS', async () => {
+    const outreachNumber = '+13187688330';
+    const ownerPhone = '+13373290173';
+    const from = '+13185550123';
+    const client = Object.assign(clientBase(), { id: 'tt-outreach', twilio_number: outreachNumber });
+    resetState(client);
+    const restoreEnv = overrideEnv({ OWNER_PHONE: ownerPhone, OUTREACH_NUMBER: outreachNumber });
+    try {
+      const result = await fresh('../../netlify/functions/outreach-sms.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: from,
+          To: outreachNumber,
+          Body: 'Please text the appointment details.',
+          MessageSid: 'SM_OUTREACH_RECORD'
+        }).toString()
+      });
+      const convo = state.convos.get(convoKey(client.id, from));
+      const inbound = convo && convo.messages.find(message => message.sid === 'SM_OUTREACH_RECORD');
+      return result.statusCode === 200 && result.body === twilio.twiml('') &&
+        convo && convo.channel === 'sms' && convo.service === 'Outreach reply' &&
+        inbound && inbound.direction === 'in' && inbound.body === 'Please text the appointment details.' &&
+        inbound.sid === 'SM_OUTREACH_RECORD' && !!inbound.at &&
+        state.emails.length === 1 && state.emails[0].subject === `Outreach reply from ${from}` &&
+        state.emails[0].text.includes('Please text the appointment details.') &&
+        state.sms.length === 1 && state.sms[0].from === outreachNumber &&
+        state.sms[0].to === ownerPhone && state.sms[0].body.includes('Please text the appointment details.');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-OUTREACH-SMS-DEDUP', 'outreach SMS retry does not append the same MessageSid twice', async () => {
+    const outreachNumber = '+13187688330';
+    const from = '+13185550123';
+    const client = Object.assign(clientBase(), { id: 'tt-outreach', twilio_number: outreachNumber });
+    resetState(client);
+    const restoreEnv = overrideEnv({ OUTREACH_NUMBER: outreachNumber });
+    try {
+      const handler = fresh('../../netlify/functions/outreach-sms.js').handler;
+      const event = {
+        headers: {},
+        body: new URLSearchParams({
+          From: from,
+          To: outreachNumber,
+          Body: 'Can you call me back?',
+          MessageSid: 'SM_OUTREACH_DUPLICATE'
+        }).toString()
+      };
+      await handler(event);
+      await handler(event);
+      const convo = state.convos.get(convoKey(client.id, from));
+      return convo.messages.filter(message => message.sid === 'SM_OUTREACH_DUPLICATE').length === 1;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-OUTREACH-SMS-NO-CLIENT', 'outreach SMS still forwards when no client is configured', async () => {
+    const outreachNumber = '+13187688330';
+    const ownerPhone = '+13373290173';
+    const from = '+13185550123';
+    resetState(Object.assign(clientBase(), { twilio_number: '+13185550111' }));
+    const restoreEnv = overrideEnv({ OWNER_PHONE: ownerPhone, OUTREACH_NUMBER: outreachNumber });
+    try {
+      const result = await fresh('../../netlify/functions/outreach-sms.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: from,
+          To: outreachNumber,
+          Body: 'I am returning your call.',
+          MessageSid: 'SM_OUTREACH_NO_CLIENT'
+        }).toString()
+      });
+      return result.statusCode === 200 && state.saves === 0 &&
+        state.emails.length === 1 && state.emails[0].text.includes('I am returning your call.') &&
+        state.sms.length === 1 && state.sms[0].to === ownerPhone;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-OUTREACH-VOICE-RECORD', 'outreach calls are saved as voice-only and keep the Dial TwiML', async () => {
+    const outreachNumber = '+13187688330';
+    const ownerPhone = '+13373290173';
+    const from = '+13185550123';
+    const client = Object.assign(clientBase(), { id: 'tt-outreach', twilio_number: outreachNumber });
+    resetState(client);
+    const restoreEnv = overrideEnv({ OWNER_PHONE: ownerPhone, OUTREACH_NUMBER: outreachNumber });
+    try {
+      const result = await fresh('../../netlify/functions/outreach-voice.js').handler({
+        body: new URLSearchParams({ From: from, To: outreachNumber, CallSid: 'CA_OUTREACH_RECORD' }).toString()
+      });
+      const convo = state.convos.get(convoKey(client.id, from));
+      const inbound = convo && convo.messages.find(message => message.call_sid === 'CA_OUTREACH_RECORD');
+      return result.statusCode === 200 &&
+        result.headers['Content-Type'] === 'text/xml' &&
+        result.body === twilio.twiml(`<Dial><Number>${ownerPhone}</Number></Dial>`) &&
+        convo && convo.channel === 'voice' && convo.service === 'Outreach reply' &&
+        inbound && inbound.direction === 'in' && inbound.body === '[call — forwarded to your cell]' &&
+        inbound.voice_only === true && !!inbound.at;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-OUTREACH-VOICE-OWNER', 'outreach owner calling their own line is not recorded', async () => {
+    const outreachNumber = '+13187688330';
+    const ownerPhone = '+13373290173';
+    const client = Object.assign(clientBase(), { id: 'tt-outreach', twilio_number: outreachNumber });
+    resetState(client);
+    const restoreEnv = overrideEnv({ OWNER_PHONE: ownerPhone, OUTREACH_NUMBER: outreachNumber });
+    try {
+      const result = await fresh('../../netlify/functions/outreach-voice.js').handler({
+        body: new URLSearchParams({
+          From: '+1 (337) 329-0173',
+          To: outreachNumber,
+          CallSid: 'CA_OUTREACH_OWNER'
+        }).toString()
+      });
+      return result.statusCode === 200 && result.body ===
+        twilio.twiml(`<Dial><Number>${ownerPhone}</Number></Dial>`) &&
+        state.saves === 0 && state.convos.size === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-OUTREACH-STORE-FAILURE', 'store failures do not block outreach SMS forwards or voice TwiML', async () => {
+    const outreachNumber = '+13187688330';
+    const ownerPhone = '+13373290173';
+    const from = '+13185550123';
+    const client = Object.assign(clientBase(), { id: 'tt-outreach', twilio_number: outreachNumber });
+    resetState(client);
+    const restoreEnv = overrideEnv({ OWNER_PHONE: ownerPhone, OUTREACH_NUMBER: outreachNumber });
+    const originalLookup = store.getClientByNumber;
+    store.getClientByNumber = async () => { throw new Error('store unavailable'); };
+    try {
+      const smsResult = await fresh('../../netlify/functions/outreach-sms.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: from,
+          To: outreachNumber,
+          Body: 'Still trying to reach you.',
+          MessageSid: 'SM_OUTREACH_STORE_FAILURE'
+        }).toString()
+      });
+      const voiceResult = await fresh('../../netlify/functions/outreach-voice.js').handler({
+        body: new URLSearchParams({
+          From: from,
+          To: outreachNumber,
+          CallSid: 'CA_OUTREACH_STORE_FAILURE'
+        }).toString()
+      });
+      return smsResult.statusCode === 200 && smsResult.body === twilio.twiml('') &&
+        state.emails.length === 1 && state.sms.length === 1 &&
+        voiceResult.statusCode === 200 && voiceResult.body ===
+          twilio.twiml(`<Dial><Number>${ownerPhone}</Number></Dial>`);
+    } finally {
+      store.getClientByNumber = originalLookup;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PUBLIC-STATS-OUTREACH-INTERNAL', 'outreach client is excluded from public customer totals', async () => {
+    resetState();
+    const originalListClients = store.listClients;
+    const originalListConvos = store.listConvos;
+    store.listClients = async () => [{ id: 'tt-outreach', status: 'active' }];
+    store.listConvos = async () => [];
+    try {
+      const result = await fresh('../../netlify/functions/public-stats.js').handler({});
+      return result.statusCode === 200 && JSON.parse(result.body).customers === 0;
+    } finally {
+      store.listClients = originalListClients;
+      store.listConvos = originalListConvos;
     }
   });
 
@@ -1570,7 +1763,10 @@ main().catch(error => {
     '../../netlify/functions/board-link.js',
     '../../netlify/functions/retell-webhook.js',
     '../../netlify/functions/retell-transfer.js',
-    '../../netlify/functions/voice-texter-background.js'
+    '../../netlify/functions/voice-texter-background.js',
+    '../../netlify/functions/outreach-sms.js',
+    '../../netlify/functions/outreach-voice.js',
+    '../../netlify/functions/public-stats.js'
   ]) {
     delete require.cache[require.resolve(relative)];
   }
