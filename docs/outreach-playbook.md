@@ -62,8 +62,12 @@ the selling. Never more than two sentences before they talk again.
    [Business], gets the job, books it into Jobber or Housecall Pro — or your lead board — and
    texts you." *(Check the Ships table — fallback until booking/texts are live: "…gets the job
    details, and sends you the lead right away on your lead board and email.")*
-4. **Demo:** "Don't take my word for it. Call 318-515-8267 right now like a customer — I'll
-   hold." *(Silence while they try it.)*
+4. **Demo (merged into the call):** "Don't take my word for it. Hang on — I'll patch it in right
+   now. Talk to it like a customer with a real job." *(Add Call → 318-515-8267 → Merge, then go
+   quiet. The demo sees Jacob's cell as the caller, so the lead and alert come to Jacob. Use a
+   routine job, not an emergency, because an emergency tries to ring Jacob's cell, which is busy
+   on the call. Can't merge? "I'll hang up. Call it, I'll call you back in 5." Check the board for
+   their demo call before calling back.)*
 5. **Bridge:** "What'd you think? ... For you it answers as [Business], and you keep your number."
 6. **Close:** "$297 a month flat, $1,000 setup, no contract. You pay nothing until it books you
    a real job — and no job in 60 days, setup's refunded. Want me to set yours up? Takes 15
