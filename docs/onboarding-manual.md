@@ -76,13 +76,16 @@ Send `POST /.netlify/functions/client-admin` with `Content-Type: application/jso
       "trade": "plumbing",
       "city": "Lafayette",
       "owner_phone": "+13375550123",
-      "owner_email": "owner@example.com"
+      "owner_email": "owner@example.com",
+      "terms": "founding"
     },
     "area_code": "337",
     "near_number": "+13375550123"
   }
 }
 ```
+
+`lead-outcome.js` only sends the founding payment trigger when `client.terms === 'founding'`.
 
 This creates a dedicated Twilio subaccount and local number with the voice/SMS webhook
 URLs, then stores the subaccount SID, number/SID, voice-only flags, board token, and client
@@ -194,11 +197,9 @@ Script for the call:
 
 ## Billing operations
 
-- Standard: Stripe subscription created at signup; the payment link is sent after
-  rehearsal success for founding customers (they pay NOTHING before first booked job).
-- Founding-deferred: when the first job lands on the board and the customer confirms
-  it's real, send the payment link with a congratulations note — the ask is framed
-  as a celebration, not an invoice.
+- Standard: Stripe subscription created at signup.
+- Founding: save a card at setup via the 60-day-trial $197/month Stripe link. When the
+  first job books, end the trial in Stripe; if there's no job, cancel before day 60.
 - Failed payment: retry logic in Stripe + personal text at day 3, not a dunning robot.
 
 ## Cancellation (hopefully never, but it's part of the manual)

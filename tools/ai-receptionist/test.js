@@ -1,5 +1,6 @@
 const assert = require('assert');
 const crypto = require('crypto');
+const Module = require('module');
 
 const store = require('../../netlify/lib/store');
 const twilio = require('../../netlify/lib/twilio');
@@ -16,7 +17,7 @@ const agentConfig = require('../../retell/agent_config.json');
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
   'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
-  'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
+  'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_SMS_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
   'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
   'RETELL_AGENT_VERSION'
 ];
@@ -139,6 +140,7 @@ store.saveConvo = async (clientId, phone, convo) => {
 };
 store.saveLead = async (clientId, phone, lead) => {
   state.leads.push({ clientId, phone, lead: clone(lead) });
+  state.kv.set(`leads/${clientId}/${encodeURIComponent(phone)}`, clone(lead));
   return lead;
 };
 store.getJson = async (key, fallback) => state.kv.has(key) ? clone(state.kv.get(key)) : fallback;
@@ -349,6 +351,20 @@ async function runWebhook(payload, { base64 = false, signature, timestamp, rawUr
   return fresh('../../netlify/functions/retell-webhook.js').handler(event);
 }
 
+async function boardEntriesFor(clientId) {
+  return store.loadBoardEntries(clientId, {
+    readBoardSnapshot: async () => null,
+    listLeads: async requestedId => state.leads
+      .filter(record => record.clientId === requestedId)
+      .map(record => ({
+        phone: record.phone,
+        convo: clone(state.convos.get(convoKey(requestedId, record.phone))),
+        lead: clone(record.lead)
+      })),
+    putJson: async () => {}
+  });
+}
+
 function transferPayload({
   callSid = `CA${'a'.repeat(32)}`,
   toNumber = '+13185550111',
@@ -439,9 +455,10 @@ async function main() {
   delete process.env.SITE_URL;
   process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
 
-  await test('T-FOUNDING-PAYMENT-COPY', 'payment link SMS uses the $197 founding rate without setup-fee copy', async () => {
+  await test('T-PAYMENT-TRIGGER-EMAILS-ONCE', 'founding trigger emails owner and founder once without sending SMS', async () => {
     resetState();
-    const restoreEnv = overrideEnv({ FOUNDING_PAYMENT_LINK: 'https://payment.example/founding' });
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
     try {
       const payment = fresh('../../netlify/functions/lead-outcome.js');
       const client = Object.assign(clientBase(), {
@@ -449,10 +466,140 @@ async function main() {
         terms: 'founding',
         payment_triggered_at: null
       });
-      await payment.triggerPaymentCheck(client, { outcome: 'booked', name: 'Test Customer' });
-      const body = state.sms[0] ? state.sms[0].body : '';
-      return state.sms.length === 1 && body.includes('$197/month') && !body.includes('$1,000');
+      const convo = { outcome: 'booked', name: 'Test Customer' };
+      await payment.triggerPaymentCheck(client, convo);
+      await payment.triggerPaymentCheck(client, convo);
+      const ownerEmail = state.emails.find(email => email.to === client.owner_email);
+      const founderEmail = state.emails.find(email => email.to === 'founder@example.com');
+      return state.sms.length === 0 && state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' && state.emails[1].to === client.owner_email &&
+        ownerEmail && ownerEmail.subject === 'Your first booked job through Trade Toolsmith' &&
+        ownerEmail.text === "Congratulations on the first booked job from your Trade Toolsmith line. As agreed, your $197/month founding plan starts today and is billed to the card you saved at setup. Your rate stays locked while you're subscribed. Thank you for being a founding shop. — Jacob, Trade Toolsmith" &&
+        founderEmail && founderEmail.subject === `PAYMENT TRIGGER: ${client.business_name} booked their first job` &&
+        founderEmail.text === `${client.business_name}'s first booked job was just confirmed (Test Customer). End their trial now in Stripe: Customers → ${client.business_name} → subscription → End trial now. If they have no card on file, send them https://buy.stripe.com/14A6oGdQie4K8dggp0g3605.`;
     } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-NOT-OK-RETRIES', 'a not-ok founder email clears the marker and retries both messages', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    let failFounder = true;
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === 'founder@example.com' && failFounder) {
+        failFounder = false;
+        return { ok: false };
+      }
+      state.emails.push(clone(message));
+      return { ok: true };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const convo = { outcome: 'booked', name: 'First lead' };
+      await payment.triggerPaymentCheck(client, convo);
+      const savedAfterFailure = state.kv.get('clients/' + client.id);
+      const markerCleared = !client.payment_triggered_at &&
+        savedAfterFailure && !savedAfterFailure.payment_triggered_at;
+      const ownerNotSent = state.emails.length === 0;
+      await payment.triggerPaymentCheck(client, convo);
+      return markerCleared && ownerNotSent && attempts.length === 3 &&
+        attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === 'founder@example.com' &&
+        attempts[2].to === client.owner_email &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' &&
+        state.emails[1].to === client.owner_email &&
+        client.payment_triggered_at &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        state.sms.length === 0;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-FAILURE-PRESERVES-CLIENT-EDITS', 'a failed founder email preserves client edits made while sending', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    mail.send = async message => {
+      attempts.push(clone(message));
+      const key = 'clients/' + client.id;
+      const stored = state.kv.get(key);
+      state.kv.set(key, Object.assign({}, stored, { business_name: 'Edited Name' }));
+      return { ok: false };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      await payment.triggerPaymentCheck(client, { outcome: 'booked', name: 'First lead' });
+      const saved = state.kv.get('clients/' + client.id);
+      return attempts.length === 1 &&
+        attempts[0].to === 'founder@example.com' &&
+        saved.business_name === 'Edited Name' &&
+        !saved.payment_triggered_at &&
+        !client.payment_triggered_at;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-THROW-RETRIES', 'a thrown founder email clears the marker and retries both messages', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    let failFounder = true;
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === 'founder@example.com' && failFounder) {
+        failFounder = false;
+        throw new Error('mock founder email failure');
+      }
+      state.emails.push(clone(message));
+      return { ok: true };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const convo = { outcome: 'booked', name: 'First lead' };
+      await payment.triggerPaymentCheck(client, convo);
+      const savedAfterFailure = state.kv.get('clients/' + client.id);
+      const markerCleared = !client.payment_triggered_at &&
+        savedAfterFailure && !savedAfterFailure.payment_triggered_at;
+      const ownerNotSent = state.emails.length === 0;
+      await payment.triggerPaymentCheck(client, convo);
+      return markerCleared && ownerNotSent && attempts.length === 3 &&
+        attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === 'founder@example.com' &&
+        attempts[2].to === client.owner_email &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' &&
+        state.emails[1].to === client.owner_email &&
+        client.payment_triggered_at &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        state.sms.length === 0;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
       restoreEnv();
     }
   });
@@ -3143,6 +3290,31 @@ async function main() {
     }
   });
 
+  await test('T-WEBHOOK-VOICE-LEAD', 'non-spam AI calls create qualified voice leads with extracted fields', async () => {
+    resetState();
+    const result = await runWebhook(callPayload({
+      callId: 'retell-call-voice-lead',
+      fields: { text_consent: false }
+    }));
+    const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+    const record = state.leads[0];
+    const board = await boardEntriesFor(state.client.id);
+    return result.statusCode === 200 && state.leads.length === 1 &&
+      record.clientId === state.client.id && record.phone === '+13185550123' &&
+      record.lead.client_id === state.client.id &&
+      record.lead.customer_phone === '+13185550123' &&
+      record.lead.name === 'Alex Smith' &&
+      record.lead.service === 'Burst pipe repair' &&
+      record.lead.urgency === 'urgent' &&
+      record.lead.address === '123 Oak St' &&
+      record.lead.status === 'active' &&
+      record.lead.summary === 'Caller needs a burst pipe repair.' &&
+      record.lead.created_at === convo.created_at &&
+      record.lead.channel === 'voice' &&
+      record.lead.retell_call_id === 'retell-call-voice-lead' &&
+      board.length === 1 && board[0].qualified === true && board[0].outcome === null;
+  });
+
   await test('T-WEBHOOK-SMS-DISABLED-CONSENT', 'voice-only contractors never invoke the text worker even if analysis says consent was given', async () => {
     resetState(Object.assign(clientBase(), { sms_disabled: true }));
     let workerCalls = 0;
@@ -3362,6 +3534,112 @@ async function main() {
     }
   });
 
+  await test('T-BOARD-OUTCOME-HISTORY-BOOKED', 'board booked stats include archived and current bookings', async () => {
+    const client = Object.assign(clientBase(), { id: 'tt-support', board_token: 'support-board-token' });
+    resetState(client);
+    state.kv.set('clients/' + client.id, client);
+    const historyPhone = '+13185550123';
+    const currentPhone = '+13185550124';
+    const history = [{ outcome: 'booked', outcome_at: new Date().toISOString() }];
+    const sourceEntries = [
+      {
+        phone: historyPhone,
+        convo: {
+          customer_phone: historyPhone,
+          name: 'Archived booking',
+          status: 'active',
+          updated_at: new Date().toISOString(),
+          outcome: null,
+          outcome_history: history,
+          messages: []
+        },
+        lead: null
+      },
+      {
+        phone: currentPhone,
+        convo: {
+          customer_phone: currentPhone,
+          name: 'Current booking',
+          status: 'closed',
+          updated_at: new Date().toISOString(),
+          outcome: 'booked',
+          messages: []
+        },
+        lead: null
+      }
+    ];
+    const entries = await originals.loadBoardEntries(client.id, {
+      readBoardSnapshot: async () => null,
+      listLeads: async () => sourceEntries,
+      putJson: async () => {}
+    });
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async id => id === client.id ? clone(entries) : [];
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: client.id, token: client.board_token }
+      });
+      const body = JSON.parse(result.body);
+      const archived = body.leads.find(lead => lead.phone === historyPhone);
+      return result.statusCode === 200 &&
+        body.stats.booked === 2 &&
+        archived.outcome_history.length === 1 &&
+        archived.outcome_history[0].outcome === 'booked';
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-WEEKLY-REPORT-OUTCOME-HISTORY-BOOKED', 'weekly report counts history bookings only when they fall within the week', async () => {
+    const client = Object.assign(clientBase(), { id: 'weekly-history-client' });
+    const phone = '+13185550123';
+    const now = Date.now();
+    const convo = {
+      customer_phone: phone,
+      name: 'Weekly lead',
+      service: 'Repair',
+      urgency: 'routine',
+      status: 'active',
+      updated_at: new Date(now).toISOString(),
+      outcome: null,
+      outcome_history: [],
+      messages: []
+    };
+    const originalListClients = store.listClients;
+    const originalListConvos = store.listConvos;
+    const originalMailEnabled = state.mailEnabled;
+    const previousEmails = state.emails.slice();
+    store.listClients = async () => [clone(client)];
+    store.listConvos = async id => id === client.id ? [clone(convo)] : [];
+    state.mailEnabled = true;
+    state.emails.length = 0;
+    try {
+      const report = fresh('../../netlify/functions/weekly-report.js');
+      convo.outcome_history = [{
+        outcome: 'booked',
+        outcome_at: new Date(now - 2 * 24 * 3600e3).toISOString()
+      }];
+      await report.handler({});
+      const recentText = state.emails[0] && state.emails[0].text;
+
+      state.emails.length = 0;
+      convo.outcome_history = [{
+        outcome: 'booked',
+        outcome_at: new Date(now - 8 * 24 * 3600e3).toISOString()
+      }];
+      await report.handler({});
+      const oldText = state.emails[0] && state.emails[0].text;
+      return recentText && recentText.includes('Marked as booked jobs: 1') &&
+        oldText && !oldText.includes('Marked as booked jobs:');
+    } finally {
+      store.listClients = originalListClients;
+      store.listConvos = originalListConvos;
+      state.mailEnabled = originalMailEnabled;
+      state.emails.splice(0, state.emails.length, ...previousEmails);
+      delete require.cache[require.resolve('../../netlify/functions/weekly-report.js')];
+    }
+  });
+
   await test('T-BOARD-MERGED-CLIENT-ISOLATION', 'a merged client board still shows only that client’s own leads', async () => {
     const sales = Object.assign(clientBase(), { id: 'tt-sales', board_token: 'sales-board-token', board_label: 'Sales' });
     resetState(sales);
@@ -3438,83 +3716,62 @@ async function main() {
     }
   });
 
-  await test('T-PAYMENT-TRIGGER-VOICE-ONLY', 'founder email reports a skipped payment text for a voice-only client', async () => {
-    const client = Object.assign(clientBase(), { terms: 'founding', sms_disabled: true });
+  await test('T-PAYMENT-TRIGGER-NON-FOUNDING', 'non-founding clients do not trigger payment emails or SMS', async () => {
+    const client = Object.assign(clientBase(), { terms: 'standard', sms_disabled: true });
     resetState(client);
     state.mailEnabled = true;
-    const restoreEnv = overrideEnv({
-      FOUNDING_PAYMENT_LINK: 'https://pay.example/founding',
-      OWNER_ALERT_FROM_NUMBER: null
+    await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
+      outcome: 'booked',
+      name: 'First lead'
     });
-    const oldSendSms = twilio.sendSms;
-    let sendCalls = 0;
-    twilio.sendSms = async () => { sendCalls++; return { ok: true, sid: 'SHOULD_NOT_SEND' }; };
-    try {
-      await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
-        outcome: 'booked',
-        name: 'First lead'
-      });
-      return sendCalls === 0 && state.emails.length === 1 &&
-        state.emails[0].text.includes('NOT delivered') &&
-        state.emails[0].text.includes('The link must be sent manually.');
-    } finally {
-      twilio.sendSms = oldSendSms;
-      restoreEnv();
-    }
+    return state.sms.length === 0 && state.emails.length === 0 &&
+      !client.payment_triggered_at && !state.kv.has('clients/' + client.id);
   });
 
-  await test('T-PAYMENT-TRIGGER-SEND-THROWS', 'founder email still gives manual instructions when the SMS send throws', async () => {
+  await test('T-PAYMENT-TRIGGER-EMAIL-FAILURE', 'founder email still sends when the owner email fails', async () => {
     const client = Object.assign(clientBase(), { terms: 'founding' });
     resetState(client);
     state.mailEnabled = true;
-    const restoreEnv = overrideEnv({
-      FOUNDING_PAYMENT_LINK: 'https://pay.example/founding',
-      OWNER_ALERT_FROM_NUMBER: null
-    });
-    const oldSendSms = twilio.sendSms;
-    let attemptedFrom = null;
-    twilio.sendSms = async from => {
-      attemptedFrom = from;
-      throw new Error('mock SMS failure');
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === client.owner_email) throw new Error('mock owner email failure');
+      state.emails.push(clone(message));
+      return { ok: true };
     };
+    console.error = () => {};
     try {
       await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
         outcome: 'booked',
         name: 'First lead'
       });
-      return attemptedFrom === client.twilio_number && state.emails.length === 1 &&
-        state.emails[0].text.includes('NOT delivered') &&
-        state.emails[0].text.includes('The link must be sent manually.');
+      return attempts.length === 2 && attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === client.owner_email && state.emails.length === 1 &&
+        state.emails[0].to === 'founder@example.com';
     } finally {
-      twilio.sendSms = oldSendSms;
+      mail.send = originalSend;
+      console.error = originalError;
       restoreEnv();
     }
   });
 
-  await test('T-PAYMENT-TRIGGER-CENTRAL-FROM', 'payment trigger text uses the configured central alert number', async () => {
+  await test('T-PAYMENT-TRIGGER-FOUNDER-RECIPIENT', 'founder email falls back to OWNER_EMAIL', async () => {
     const client = Object.assign(clientBase(), { terms: 'founding', sms_disabled: true });
     resetState(client);
     state.mailEnabled = true;
-    const centralNumber = '+13185550010';
-    const restoreEnv = overrideEnv({
-      FOUNDING_PAYMENT_LINK: 'https://pay.example/founding',
-      OWNER_ALERT_FROM_NUMBER: centralNumber
-    });
-    const oldSendSms = twilio.sendSms;
-    twilio.sendSms = async (from, to, body) => {
-      state.sms.push({ from, to, body });
-      return { ok: true, sid: 'SM_PAYMENT_TRIGGER' };
-    };
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: null, OWNER_EMAIL: 'founder@example.com' });
     try {
       await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
         outcome: 'booked',
         name: 'First lead'
       });
-      return state.sms.length === 1 && state.sms[0].from === centralNumber &&
-        state.sms[0].to === client.owner_phone && state.emails.length === 1 &&
-        state.emails[0].text.includes('The founding payment link was sent automatically.');
+      return state.sms.length === 0 && state.emails.length === 2 &&
+        state.emails.some(email => email.to === 'founder@example.com' &&
+          email.subject === `PAYMENT TRIGGER: ${client.business_name} booked their first job`);
     } finally {
-      twilio.sendSms = oldSendSms;
       restoreEnv();
     }
   });
@@ -3605,6 +3862,53 @@ async function main() {
     }
   });
 
+  await test('T-LEAD-OUTCOME-VOICE-FOUNDING-PAYMENT', 'booking a voice lead triggers founding emails once without SMS', async () => {
+    const client = Object.assign(clientBase(), {
+      id: 'voice-founding-client',
+      terms: 'founding',
+      owner_email: 'contractor@example.com'
+    });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalListClients = store.listClients;
+    try {
+      const webhookResult = await runWebhook(callPayload({
+        callId: 'retell-founding-voice-lead',
+        fields: { text_consent: false }
+      }));
+      const phone = '+13185550123';
+      const lead = state.kv.get(`leads/${client.id}/${encodeURIComponent(phone)}`);
+      store.listClients = async () => [clone(state.kv.get('clients/' + client.id) || client)];
+      const event = {
+        queryStringParameters: {
+          client: client.id,
+          token: client.board_token,
+          phone,
+          outcome: 'booked',
+          json: '1'
+        }
+      };
+      const outcomeResult = await fresh('../../netlify/functions/lead-outcome.js').handler(event);
+      const repeatedResult = await fresh('../../netlify/functions/lead-outcome.js').handler(event);
+      const paymentEmails = state.emails.filter(email =>
+        email.subject === 'Your first booked job through Trade Toolsmith' ||
+        email.subject.startsWith('PAYMENT TRIGGER:')
+      );
+      return webhookResult.statusCode === 200 && lead && lead.channel === 'voice' &&
+        outcomeResult.statusCode === 200 && repeatedResult.statusCode === 200 &&
+        state.kv.get(`leads/${client.id}/${encodeURIComponent(phone)}`).outcome === 'booked' &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        paymentEmails.length === 2 &&
+        paymentEmails.some(email => email.to === client.owner_email) &&
+        paymentEmails.some(email => email.to === 'founder@example.com') &&
+        state.sms.length === 0;
+    } finally {
+      store.listClients = originalListClients;
+      restoreEnv();
+    }
+  });
+
   await test('T-WEBHOOK-BOARD-LINK', 'Retell owner alert uses the configured combined-board link', async () => {
     resetState();
     state.client.board_link = 'https://tradetoolsmith.com/b/combined-board';
@@ -3637,13 +3941,146 @@ async function main() {
   await test('T-WEBHOOK-SPAM', 'spam calls are saved but do not alert owner or invoke the worker', async () => {
     resetState();
     state.mailEnabled = true;
+    const previousOutcomeAt = '2026-01-01T12:00:00.000Z';
+    state.convos.set(convoKey(state.client.id, '+13185550123'), {
+      client_id: state.client.id,
+      customer_phone: '+13185550123',
+      status: 'closed',
+      outcome: 'booked',
+      outcome_at: previousOutcomeAt,
+      outcome_history: [],
+      messages: [],
+      created_at: '2026-01-01T11:00:00.000Z'
+    });
     const result = await runWebhook(callPayload({
       callId: 'retell-spam-call',
       fields: { is_spam: true, text_consent: false }
     }));
+    const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
     return result.statusCode === 200 && state.saves === 1 &&
       state.convos.has(convoKey(state.client.id, '+13185550123')) &&
+      state.leads.length === 0 && convo.outcome === 'booked' &&
+      convo.outcome_at === previousOutcomeAt && convo.status === 'closed' &&
+      convo.outcome_history.length === 0 &&
       state.ownerAlerts.length === 0 && state.emails.length === 0 && state.workerCalls.length === 0;
+  });
+
+  await test('T-WEBHOOK-RETURNING-CALLER-OUTCOME-RESET', 'returning callers archive the previous outcome and reopen the board lead', async () => {
+    resetState();
+    const previousOutcomeAt = '2026-01-01T12:00:00.000Z';
+    state.convos.set(convoKey(state.client.id, '+13185550123'), {
+      client_id: state.client.id,
+      customer_phone: '+13185550123',
+      status: 'closed',
+      outcome: 'booked',
+      outcome_at: previousOutcomeAt,
+      outcome_history: [],
+      messages: [],
+      created_at: '2026-01-01T11:00:00.000Z'
+    });
+    const result = await runWebhook(callPayload({
+      callId: 'retell-returning-caller',
+      fields: { text_consent: false }
+    }));
+    const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+    const board = await boardEntriesFor(state.client.id);
+    return result.statusCode === 200 && state.saves === 1 &&
+      convo.outcome === null && convo.outcome_at === null && convo.status === 'active' &&
+      convo.outcome_history.length === 1 &&
+      convo.outcome_history[0].outcome === 'booked' &&
+      convo.outcome_history[0].outcome_at === previousOutcomeAt &&
+      board.length === 1 && board[0].qualified === true && board[0].outcome === null;
+  });
+
+  await test('T-WEBHOOK-LEAD-SAVE-FAILURE', 'lead persistence failure does not block owner notifications or response', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const originalSaveLead = store.saveLead;
+    const originalError = console.error;
+    store.saveLead = async () => { throw new Error('mock lead save failure'); };
+    console.error = () => {};
+    try {
+      const result = await runWebhook(callPayload({
+        callId: 'retell-lead-save-failure',
+        fields: { text_consent: false }
+      }));
+      return result.statusCode === 200 && state.saves === 1 &&
+        state.leads.length === 0 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1;
+    } finally {
+      store.saveLead = originalSaveLead;
+      console.error = originalError;
+    }
+  });
+
+  await test('T-STORE-OUTCOME-RESET', 'saveConvo preserves an explicitly archived outcome reset', async () => {
+    const storePath = require.resolve('../../netlify/lib/store');
+    const blobsPath = require.resolve('@netlify/blobs');
+    const originalStoreModule = require.cache[storePath];
+    const originalBlobsModule = require.cache[blobsPath];
+    const records = new Map();
+    const memoryStore = {
+      async get(key) {
+        return records.has(key) ? clone(records.get(key)) : null;
+      },
+      async setJSON(key, value) {
+        records.set(key, clone(value));
+      },
+      async delete(key) {
+        records.delete(key);
+      }
+    };
+    const mockBlobsModule = new Module(blobsPath);
+    mockBlobsModule.filename = blobsPath;
+    mockBlobsModule.loaded = true;
+    mockBlobsModule.exports = { getStore: () => memoryStore };
+    require.cache[blobsPath] = mockBlobsModule;
+    delete require.cache[storePath];
+    try {
+      const isolatedStore = require('../../netlify/lib/store');
+      const clientId = 'outcome-reset-client';
+      const phone = '+13185550123';
+      const previousOutcomeAt = '2026-01-01T12:00:00.000Z';
+      const original = {
+        client_id: clientId,
+        customer_phone: phone,
+        status: 'active',
+        outcome: null,
+        outcome_at: null,
+        messages: [],
+        created_at: '2026-01-01T11:00:00.000Z'
+      };
+      await isolatedStore.saveConvo(clientId, phone, original);
+      const ownerOutcome = Object.assign({}, original, {
+        status: 'closed',
+        outcome: 'booked',
+        outcome_at: previousOutcomeAt
+      });
+      await isolatedStore.saveConvo(clientId, phone, ownerOutcome);
+      await isolatedStore.saveConvo(clientId, phone, original);
+      const afterStaleSave = await isolatedStore.getConvo(clientId, phone);
+      const reopened = Object.assign({}, afterStaleSave, {
+        status: 'active',
+        outcome: null,
+        outcome_at: null,
+        outcome_history: [{ outcome: 'booked', outcome_at: previousOutcomeAt }],
+        messages: afterStaleSave.messages.concat([
+          { direction: 'in', body: '[AI call] New job', at: '2026-01-02T11:00:00.000Z' }
+        ])
+      });
+      await isolatedStore.saveConvo(clientId, phone, reopened);
+      const saved = await isolatedStore.getConvo(clientId, phone);
+      return afterStaleSave.status === 'closed' && afterStaleSave.outcome === 'booked' &&
+        saved.status === 'active' && saved.outcome === null && saved.outcome_at === null &&
+        saved.outcome_history.length === 1 &&
+        saved.outcome_history[0].outcome === 'booked' &&
+        saved.outcome_history[0].outcome_at === previousOutcomeAt;
+    } finally {
+      delete require.cache[storePath];
+      if (originalStoreModule) require.cache[storePath] = originalStoreModule;
+      if (originalBlobsModule) require.cache[blobsPath] = originalBlobsModule;
+      else delete require.cache[blobsPath];
+    }
   });
 
   await test('T-WEBHOOK-EMERGENCY', 'emergency urgency prefixes the owner alert and falls back to job summary', async () => {

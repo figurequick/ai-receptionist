@@ -39,7 +39,11 @@ async function run() {
     }
     const qualified = leads.filter(l => l.lead);
     const urgent = leads.filter(l => (l.convo.urgency) === 'emergency').length;
-    const booked = leads.filter(l => l.lead && l.lead.outcome === 'booked').length;
+    const booked = leads.filter(l => l.lead && l.lead.outcome === 'booked').length +
+      leads.reduce((total, l) => total + (Array.isArray(l.convo.outcome_history)
+        ? l.convo.outcome_history.filter(item =>
+          item.outcome === 'booked' && Date.parse(item.outcome_at) >= since).length
+        : 0), 0);
     const lost = leads.filter(l => l.lead && l.lead.outcome === 'lost').length;
     const awaiting = qualified.filter(l => !l.lead.outcome);
     const followupsSent = leads.reduce((n, l) => n + (l.convo.followup_count || 0), 0);

@@ -70,6 +70,11 @@ async function saveConvo(clientId, phone, convo) {
   convo.updated_at = new Date().toISOString();
   const existing = await getJson(convoKey(clientId, phone), null);
   if (existing && Array.isArray(existing.messages) && Array.isArray(convo.messages)) {
+    const outcomeReset = !!existing.outcome && convo.outcome === null &&
+      Array.isArray(convo.outcome_history) &&
+      convo.outcome_history.some(entry =>
+        entry && entry.outcome === existing.outcome && entry.outcome_at === existing.outcome_at
+      );
     const seen = new Set();
     const union = [...existing.messages, ...convo.messages].filter(m => {
       const k = (m.at || '') + '|' + (m.direction || '') + '|' + (m.body || '') +
@@ -89,6 +94,7 @@ async function saveConvo(clientId, phone, convo) {
     // a lost ack means nudges keep hammering an owner who already responded, and a lost
     // outcome means the payment-trigger reporting and board go wrong. (2026-12-14 audit)
     for (const f of ['owner_ack_at', 'outcome', 'outcome_at', 'warm_sent_at', 'review_sent_at', 'review_request_at']) {
+      if (outcomeReset && (f === 'outcome' || f === 'outcome_at')) continue;
       if (existing[f] && !convo[f]) convo[f] = existing[f];
     }
     // monotonic counters take the max — a lost increment means duplicate warm texts/nudges
@@ -97,7 +103,7 @@ async function saveConvo(clientId, phone, convo) {
     }
     // closed is a one-way door unless deliberately re-opened: a stale in-flight save must
     // not resurrect a conversation the system or owner already closed
-    if (existing.status === 'closed' && convo.status === 'active' && existing.outcome) convo.status = 'closed';
+    if (existing.status === 'closed' && convo.status === 'active' && existing.outcome && !outcomeReset) convo.status = 'closed';
     if (!convo.created_at && existing.created_at) convo.created_at = existing.created_at;
   }
   await putJson(convoKey(clientId, phone), convo);
@@ -145,6 +151,7 @@ function convoToEntry(phone, convo, lead) {
     updated_at: convo.updated_at,
     qualified: !!lead,
     outcome: (lead && lead.outcome) || convo.outcome || null,
+    outcome_history: Array.isArray(convo.outcome_history) ? convo.outcome_history : [],
     acked: !!convo.owner_ack_at,
     messages: (convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
   };
