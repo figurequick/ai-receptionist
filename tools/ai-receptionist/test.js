@@ -1866,6 +1866,9 @@ async function main() {
         }
       })
     };
+    const oldConsoleError = console.error;
+    const errors = [];
+    console.error = (...args) => errors.push(args);
     try {
       const voiceOnlyGreeting = await invoke({
         From: '+13185550123',
@@ -1876,14 +1879,23 @@ async function main() {
         From: '+13185550123',
         To: '+13185550111'
       }, Object.assign({}, context, { FALLBACK_ALERT_FROM: '' }));
+      await invoke({
+        From: '+13185550123',
+        To: '+13185550222',
+        voice_only: '1'
+      }, Object.assign({}, context, { FALLBACK_ALERT_FROM: '' }));
       return voiceOnlyGreeting.includes('brief technical hiccup') &&
         !voiceOnlyGreeting.includes('feel free to text this number') &&
         defaultGreeting.includes('please feel free to text this number as well') &&
         calls.length === 2 &&
         calls[0].from === '+13375550124' &&
         calls[0].body.includes('Line called: +13185550111') &&
-        calls[1].from === '+13185550111';
+        calls[1].from === '+13185550111' &&
+        errors.length === 1 &&
+        errors[0][0] === 'FALLBACK_ALERT_FROM not set; cannot alert for subaccount number' &&
+        errors[0][1] === '+13185550222';
     } finally {
+      console.error = oldConsoleError;
       global.Twilio = oldTwilio;
     }
   });

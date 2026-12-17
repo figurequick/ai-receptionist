@@ -97,6 +97,9 @@ Set `OWNER_ALERT_FROM_NUMBER` only after its A2P campaign is approved. Until the
 voice-only contractor alerts go to email and the board; do not send owner alert SMS from
 the contractor's number.
 
+Deploying the `tt-fallback` Twilio Serverless service requires `FALLBACK_ALERT_FROM` to be
+a main-account SMS-capable number, such as the demo number `+13185158267`.
+
 ## PHASE 2 — Rehearsal with the customer (15-minute call, next business day)
 
 Script for the call:

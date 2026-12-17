@@ -16,6 +16,11 @@ exports.handler = function(context, event, callback) {
   const alertTo = context.FALLBACK_ALERT_PHONE;
   const alertFrom = context.FALLBACK_ALERT_FROM || to;
   const done = () => callback(null, twiml);
+  if (voiceOnly && !context.FALLBACK_ALERT_FROM) {
+    console.error('FALLBACK_ALERT_FROM not set; cannot alert for subaccount number', to);
+    done();
+    return;
+  }
   if (alertTo) {
     client.messages.create({
       from: alertFrom,
