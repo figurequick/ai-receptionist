@@ -5,6 +5,7 @@ const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
+const { bookLead } = require('../lib/jobber');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -115,21 +116,22 @@ exports.handler = async (event) => {
     return response(500, 'save failed');
   }
 
+  const lead = {
+    client_id: client.id,
+    customer_phone: leadPhone,
+    name: name || null,
+    service: job || null,
+    urgency,
+    address: address || null,
+    status: convo.status,
+    summary: summary || null,
+    created_at: convo.created_at,
+    channel: 'voice',
+    retell_call_id: callId
+  };
   if (fields.is_spam !== true) {
     try {
-      await saveLead(client.id, leadPhone, {
-        client_id: client.id,
-        customer_phone: leadPhone,
-        name: name || null,
-        service: job || null,
-        urgency,
-        address: address || null,
-        status: convo.status,
-        summary: summary || null,
-        created_at: convo.created_at,
-        channel: 'voice',
-        retell_call_id: callId
-      });
+      await saveLead(client.id, leadPhone, lead);
     } catch (error) { console.error('AI call lead save failed', client.id, leadPhone, error); }
   }
 
@@ -165,6 +167,40 @@ exports.handler = async (event) => {
           text: emailBody
         });
       } catch (error) { console.error('AI call email failed', error); }
+    }
+  }
+
+  if (fields.is_spam !== true && client.jobber_connected_at) {
+    try {
+      const booking = await bookLead(client, Object.assign({}, lead, { callback_time: callbackTime }), convo);
+      const savedConvo = await getConvo(client.id, leadPhone);
+      if (!savedConvo) throw new Error('Conversation missing after Jobber booking');
+      Object.assign(savedConvo, booking, { jobber_booked_at: new Date().toISOString() });
+      await saveConvo(client.id, leadPhone, savedConvo);
+    } catch (error) {
+      console.error('Jobber booking failed', client.id, error);
+      if (process.env.OWNER_EMAIL) {
+        try {
+          const result = await send({
+            to: process.env.OWNER_EMAIL,
+            subject: `Jobber booking failed: ${client.business_name}`,
+            text: [
+              `Business: ${client.business_name}`,
+              `Name: ${name || 'Caller'}`,
+              `Phone: ${leadPhone}`,
+              `Service: ${job || 'Service request'}`,
+              `Urgency: ${urgency}`,
+              `Callback time: ${callbackTime || 'Not provided'}`,
+              `Address: ${address || 'Not provided'}`,
+              `Summary: ${summary || 'Not provided'}`,
+              'The lead is on their board and the owner was alerted.'
+            ].join('\n')
+          });
+          if (result && result.ok === false) console.error('Jobber booking failure email failed', client.id);
+        } catch (emailError) {
+          console.error('Jobber booking failure email failed', client.id, emailError);
+        }
+      }
     }
   }
 
