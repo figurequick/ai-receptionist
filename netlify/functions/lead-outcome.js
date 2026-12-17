@@ -48,15 +48,19 @@ async function triggerPaymentCheck(client, convo) {
   let smsResult = null;
   try {
     if (client.owner_phone) {
-      // The congratulations always sends. Payment details are included only when the
-      // link is configured — the literal string "undefined" must never reach a customer.
+      // Payment details are included only when the link is configured — the literal
+      // string "undefined" must never reach a customer.
       // Without a link, the owner hears that Jacob follows up personally instead.
       const paymentPart = link
         ? ` As agreed, founding terms activate now: the $1,000 setup is split into 3 monthly payments of $333 (months 1-3), then just the $297/mo flat rate — nothing else changes. Details: ${link}`
         : ` Jacob will personally follow up today with the simple payment setup — nothing else changes about your service.`;
-      const from = process.env.OWNER_ALERT_FROM_NUMBER || client.twilio_number;
-      smsResult = await twilio.sendSms(from, client.owner_phone,
-        `Congrats on the first booked job — that's the system proving itself.${paymentPart} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
+      const from = process.env.OWNER_ALERT_FROM_NUMBER || (client.sms_disabled ? null : client.twilio_number);
+      if (from) {
+        try {
+          smsResult = await twilio.sendSms(from, client.owner_phone,
+            `Congrats on the first booked job — that's the system proving itself.${paymentPart} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
+        } catch (e) { console.error('payment trigger SMS failed', e); }
+      }
     }
     if (mail.enabled()) {
       await mail.send({

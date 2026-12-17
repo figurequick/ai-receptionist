@@ -2538,13 +2538,42 @@ async function main() {
       OWNER_ALERT_FROM_NUMBER: null
     });
     const oldSendSms = twilio.sendSms;
-    twilio.sendSms = originals.sendSms;
+    let sendCalls = 0;
+    twilio.sendSms = async () => { sendCalls++; return { ok: true, sid: 'SHOULD_NOT_SEND' }; };
     try {
       await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
         outcome: 'booked',
         name: 'First lead'
       });
-      return state.sms.length === 0 && state.emails.length === 1 &&
+      return sendCalls === 0 && state.emails.length === 1 &&
+        state.emails[0].text.includes('NOT delivered') &&
+        state.emails[0].text.includes('The link must be sent manually.');
+    } finally {
+      twilio.sendSms = oldSendSms;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-SEND-THROWS', 'founder email still gives manual instructions when the SMS send throws', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      FOUNDING_PAYMENT_LINK: 'https://pay.example/founding',
+      OWNER_ALERT_FROM_NUMBER: null
+    });
+    const oldSendSms = twilio.sendSms;
+    let attemptedFrom = null;
+    twilio.sendSms = async from => {
+      attemptedFrom = from;
+      throw new Error('mock SMS failure');
+    };
+    try {
+      await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
+        outcome: 'booked',
+        name: 'First lead'
+      });
+      return attemptedFrom === client.twilio_number && state.emails.length === 1 &&
         state.emails[0].text.includes('NOT delivered') &&
         state.emails[0].text.includes('The link must be sent manually.');
     } finally {
