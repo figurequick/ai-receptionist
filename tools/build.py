@@ -30,7 +30,7 @@ demos = {t['key']: t['demo'] for t in trades}
 meta = {t['key']: {'eyebrow': t['eyebrow'], 'form_trade': t['form_trade'], 'placeholder': t['placeholder']} for t in trades}
 demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).replace('</', '<\\/')
 
-PRODUCT_DESCRIPTION = "AI receptionist for plumbing and HVAC companies: answers unanswered calls in the company's name, qualifies the job and sends the owner the lead."
+PRODUCT_DESCRIPTION = "AI receptionist for plumbing and HVAC companies: answers unanswered calls in the company's name, qualifies the job, books it into Jobber or Housecall Pro and texts the owner every lead."
 
 def jsonld(p, url):
     faq = [("What does the full system cost?", "The first 10 shops pay the founding rate of $197/month, locked in as long as they stay. The standard price after the founding 10 is $297/month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
@@ -47,8 +47,9 @@ def jsonld_home(url):
            ("What happens with a real emergency?", "It recognizes emergencies like an active leak, no heat or no cooling, and flags the lead as an emergency so you know to call back first."),
            ("Do I need a website?", "No. It runs on the phone number you already have. Your lead board opens in any web browser, on any phone."),
            ("Does it text my customers?", "No. Your receptionist works by voice only. Customers talk to it on the phone, and the lead comes to you."),
+           ("Does it book jobs into my software?", "Yes. It books jobs straight into Jobber or Housecall Pro. On ServiceTitan, another system or none at all, every lead lands on your live lead board and in a text to you."),
            ("Do you charge per minute or per message?", "400 call minutes are included each month. Extra minutes are $0.35 each, and we'll tell you before any overage is billed."),
-           ("How is this different from an answering service?", "An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, puts a complete lead on your board, and costs one flat monthly rate with 400 minutes included."),
+           ("How is this different from an answering service?", "An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate with 400 minutes included."),
            ("What does it cost after the founding spots are gone?", "The standard price after the first 10 founding shops is $297/month. The first 10 shops pay $197/month, locked in as long as they stay. There is no setup fee."),
            ("What if it doesn't book me anything?", "You pay nothing until it books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing. No contract, cancel anytime."),
            ("What happens after I submit the form?", "Your plan starts writing itself immediately — drafted around your trade, your numbers, your own words — then Jacob personally reviews every word before it reaches you, usually the same day. You'll never be added to a spam list.")]
