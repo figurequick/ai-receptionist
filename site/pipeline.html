@@ -97,6 +97,7 @@
       })
       .catch(function(){ toast('Call failed — check connection'); });
   }
+  window.clickToCall = clickToCall;
   function isDue(p){ return p.follow_up && p.follow_up <= todayStr() && p.stage !== 'won' && p.stage !== 'lost'; }
 
   function api(method, body){

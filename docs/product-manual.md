@@ -58,10 +58,10 @@ Five moving parts. That's all:
 
 ### Phone numbers (Twilio)
 - **Customer numbers**: one per shop, bought at onboarding, voice + SMS webhooks wired in.
-- **+1 (855) 679-5203**: the demo line. Pretend customer line for "Acadiana Plumbing & HVAC" —
-  the fictional company prospects test-drive.
+- **+1 (318) 515-8267**: the demo line. It always answers as "Acadiana Plumbing & HVAC";
+  prospects text or call it like a customer. Full list: `docs/phone-lines.md`.
 - **+1 (844) 335-1865**: our own sales line — sells Trade Toolsmith itself by text.
-- **+1 (318) 515-8267**: the outreach line. Cold-call follow-ups come here; inbound texts
+- **+1 (318) 768-8330**: the outreach line (click-to-call caller ID). Cold-call follow-ups come here; inbound texts
   forward to Jacob by email instantly, inbound calls ring his cell directly.
 
 ### The brain

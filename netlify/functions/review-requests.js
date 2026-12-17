@@ -32,6 +32,7 @@ async function run() {
     for (const convo of convos) {
       if (!convo.review_request_at || convo.review_sent_at) { continue; }
       if (Date.now() < Date.parse(convo.review_request_at)) { continue; }
+      if (!convo.written_consent_at) { skipped++; continue; }
       const first = (convo.name || '').split(' ')[0];
       const body = first
         ? `Hi ${first} — thanks for choosing ${client.business_name}! If we earned it, a quick Google review means the world to a local business: ${client.google_review_link}`

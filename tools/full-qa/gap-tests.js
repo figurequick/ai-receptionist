@@ -545,7 +545,9 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         disabledVoice.body.includes("Hi, thanks for calling QA Remediation Plumbing! We're on a job right now and can't pick up.") &&
         disabledVoice.body.includes("No problem — we'll make sure the team knows you called.") &&
         !disabledVoice.body.includes('Old greeting promising a text') &&
-        missedCallConvo?.messages.some(message => message.direction === 'in' && message.body === '[missed call]' && message.voice_only === true) &&
+        missedCallConvo?.messages.some(message => message.direction === 'in' &&
+          message.body === '[missed call]' && message.call_sid === 'CA_QA_MCS_001' &&
+          message.voice_only === true) &&
         ownerAlerts().length === 1 && ownerAlerts()[0].body.includes('Automatic text-back is OFF') &&
         successfulCustomerSms().length === 0,
         `worker=${state.fetchCalls.length}, owner alerts=${ownerAlerts().length}`);
@@ -563,9 +565,97 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         headers: {},
         body: new URLSearchParams({ CallSid: 'CA_QA_MCS_002', To: toNumber, From: customer }).toString()
       });
-      check('G-mcs-2', 'explicitly enabled voice flow retains its greeting and worker call',
-        workerCalls === 1 && enabledVoice.body.includes('Original production greeting'),
-        `worker calls=${workerCalls}`);
+      const enabledMissedCall = storedConvo()?.messages.find(message => message.body === '[missed call]');
+      const enabledOwnerEmail = state.mail.find(message => message.to === enabledClient.owner_email);
+      check('G-mcs-2', 'enabled voice flow asks for press-2 consent without invoking the worker',
+        workerCalls === 0 &&
+        enabledVoice.body.includes("Hi, thanks for calling QA Remediation Plumbing! We're on a job right now and can't pick up.") &&
+        enabledVoice.body.includes('press 2') &&
+        enabledVoice.body.includes('message and data rates may apply') &&
+        enabledVoice.body.includes('HELP') && enabledVoice.body.includes('STOP') &&
+        enabledVoice.body.includes('slash S M S') &&
+        !enabledVoice.body.includes('Original production greeting') &&
+        enabledVoice.body.includes('<Gather input="speech dtmf" numDigits="1"') &&
+        enabledVoice.body.includes("No problem — we'll make sure the team knows you called.") &&
+        enabledMissedCall?.call_sid === 'CA_QA_MCS_002' && enabledMissedCall.voice_only === true &&
+        ownerAlerts().length === 1 &&
+        ownerAlerts()[0].body === `Missed call from ${customer} to QA Remediation Plumbing. Please call them back.` &&
+        enabledOwnerEmail?.text === `Missed call from ${customer} to QA Remediation Plumbing. Please call them back.`,
+        `worker calls=${workerCalls}, owner alerts=${ownerAlerts().length}, missed call recorded=${!!enabledMissedCall}`);
+
+      reset([enabledClient]);
+      const pressedCallSid = 'CA_QA_PRESS2_001';
+      const press2Invocations = [];
+      state.fetchHandler = async (url, options) => {
+        if (String(url) === workerUrl) {
+          const saved = copy(storedConvo());
+          const params = new URLSearchParams(options.body);
+          press2Invocations.push({
+            savedConsent: saved?.sms_consent,
+            savedInbound: saved?.messages.find(message => message.body === '[pressed 2 — asked for a text]'),
+            params
+          });
+        }
+        return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+      };
+      const press2 = await load('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: customer, To: toNumber, Digits: '2', CallSid: pressedCallSid
+        }).toString()
+      });
+      const press2Convo = storedConvo();
+      const press2Params = press2Invocations[0]?.params;
+      check('G-ivr-press2-1', 'pressing 2 saves call-bound consent before invoking the worker',
+        press2.body.includes("Thanks — we're texting you now from this number. Talk soon.") &&
+        press2Convo?.sms_consent?.method === 'ivr-keypress' &&
+        press2Convo.sms_consent.digits === '2' &&
+        press2Convo.sms_consent.call_sid === pressedCallSid &&
+        press2Convo.sms_consent.number === toNumber &&
+        press2Convo.sms_consent.script_version === 'ivr-2026-12-14' &&
+        press2Invocations.length === 1 &&
+        press2Invocations[0].savedConsent?.call_sid === pressedCallSid &&
+        press2Invocations[0].savedInbound?.call_sid === pressedCallSid &&
+        press2Invocations[0].savedInbound?.voice_only === true &&
+        press2Params?.get('secret') === process.env.INTERNAL_WEBHOOK_SECRET &&
+        press2Params?.get('caller') === customer &&
+        press2Params?.get('toNumber') === toNumber &&
+        press2Params?.get('clientId') === clientId &&
+        press2Params?.get('callSid') === pressedCallSid,
+        `invoke count=${press2Invocations.length}, saved SID=${press2Convo?.sms_consent?.call_sid}`);
+
+      reset([enabledClient]);
+      state.convos.set(key(clientId, customer), {
+        client_id: clientId, customer_phone: customer, channel: 'sms', status: 'closed',
+        messages: [], created_at: new Date().toISOString()
+      });
+      let closedInvokeCount = 0;
+      state.fetchHandler = async url => {
+        if (String(url) === workerUrl) closedInvokeCount++;
+        return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+      };
+      const closedPress2 = await load('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: customer, To: toNumber, Digits: '2', CallSid: 'CA_QA_PRESS2_CLOSED'
+        }).toString()
+      });
+      check('G-ivr-press2-closed', 'pressing 2 on a closed thread records no consent and does not invoke the worker',
+        closedPress2.body.includes("You've opted out of texts from us. Text START to this number to turn them back on. We'll let the team know you called.") &&
+        !storedConvo()?.sms_consent && closedInvokeCount === 0 && state.sms.length === 0,
+        `invoke count=${closedInvokeCount}, consent=${!!storedConvo()?.sms_consent}`);
+
+      reset([disabledClient]);
+      const disabledPress2 = await load('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: customer, To: toNumber, Digits: '2', CallSid: 'CA_QA_PRESS2_DISABLED'
+        }).toString()
+      });
+      check('G-ivr-press2-disabled', 'pressing 2 while SMS is disabled does not record consent',
+        disabledPress2.body.includes("No problem — we'll make sure the team knows you called.") &&
+        !storedConvo()?.sms_consent && state.fetchCalls.length === 0 && state.sms.length === 0,
+        `consent=${!!storedConvo()?.sms_consent}, invokes=${state.fetchCalls.length}`);
 
       reset([disabledClient]);
       const speech = 'Please call about a roof leak.';
@@ -598,9 +688,73 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
           clientId, callSid: 'CA_QA_MCS_003'
         }).toString()
       });
-      check('G-mcs-4', 'disabled background worker sends no SMS',
-        worker.statusCode === 200 && worker.body === 'missed-call sms disabled' && state.sms.length === 0,
+      check('G-mcs-4', 'background worker returns no consent without a matching call-bound grant',
+        worker.statusCode === 200 && worker.body === 'no consent' && state.sms.length === 0,
         `status=${worker.statusCode}, sends=${state.sms.length}`);
+
+      reset([defaultClient()]);
+      const helpResult = await runSms('SM_QA_HELP_001', customer, toNumber, '  hElP  ');
+      const infoResult = await runSms('SM_QA_INFO_001', customer, toNumber, ' INFO ');
+      const helpConvo = storedConvo();
+      check('G-help-1', 'HELP and INFO are saved without AI or any SMS reply',
+        helpResult.statusCode === 200 && helpResult.body === '<Response/>' &&
+        infoResult.statusCode === 200 && infoResult.body === '<Response/>' &&
+        helpConvo?.messages.filter(message => message.direction === 'in').length === 2 &&
+        !helpConvo?.processing && state.thinkCalls === 0 && state.sms.length === 0,
+        `inbound=${helpConvo?.messages.filter(message => message.direction === 'in').length}, think=${state.thinkCalls}, sends=${state.sms.length}`);
+
+      reset([enabledClient]);
+      const noConsentWorker = await load('../../netlify/functions/voice-texter-background.js').handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET, caller: customer, toNumber,
+          clientId, callSid: 'CA_QA_WORKER_NO_CONSENT'
+        }).toString()
+      });
+      state.convos.set(key(clientId, customer), {
+        client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+        sms_consent: { call_sid: 'CA_QA_WORKER_DIFFERENT_SID' },
+        messages: [], created_at: new Date().toISOString()
+      });
+      const mismatchedConsentWorker = await load('../../netlify/functions/voice-texter-background.js').handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET, caller: customer, toNumber,
+          clientId, callSid: 'CA_QA_WORKER_MISMATCH'
+        }).toString()
+      });
+      check('G-worker-consent-1', 'worker sends nothing without matching call-bound consent',
+        noConsentWorker.statusCode === 200 && noConsentWorker.body === 'no consent' &&
+        mismatchedConsentWorker.statusCode === 200 && mismatchedConsentWorker.body === 'no consent' &&
+        state.sms.length === 0 && state.thinkCalls === 0,
+        `no consent=${noConsentWorker.body}, mismatched=${mismatchedConsentWorker.body}, sends=${state.sms.length}`);
+
+      reset([enabledClient]);
+      const openerCallSid = 'CA_QA_OPENER_SID_001';
+      state.convos.set(key(clientId, customer), {
+        client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+        sms_consent: { call_sid: openerCallSid }, messages: [], created_at: new Date().toISOString()
+      });
+      const confirmationText = `${enabledClient.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`;
+      const openerWorker = load('../../netlify/functions/voice-texter-background.js');
+      await openerWorker.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET, caller: customer, toNumber,
+          clientId, callSid: openerCallSid
+        }).toString()
+      });
+      await openerWorker.handler({
+        body: new URLSearchParams({
+          secret: process.env.INTERNAL_WEBHOOK_SECRET, caller: customer, toNumber,
+          clientId, callSid: openerCallSid
+        }).toString()
+      });
+      const openerMessage = storedConvo()?.messages.find(message => message.direction === 'out');
+      check('G-call-sid-1', 'voice opener stores its call SID',
+        state.sms.filter(message => message.recipient === customer).length === 1 &&
+        openerMessage?.call_sid === openerCallSid &&
+        openerMessage.body === confirmationText &&
+        (openerMessage.body.match(/\bSTOP\b/g) || []).length === 1 &&
+        state.thinkCalls === 0 && state.mail.length === 0,
+        `call_sid=${openerMessage?.call_sid || 'missing'}, sends=${state.sms.filter(message => message.recipient === customer).length}`);
 
       const reconcileClient = Object.assign({}, disabledClient, { number: toNumber });
       reset([reconcileClient]);
@@ -618,6 +772,66 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         state.mail.some(message => message.text.includes('NOT RECOVERED')),
         `gaps=${JSON.parse(reconcile.body).gaps}, SMS=${state.sms.length}`);
 
+      const enabledReconcileClient = Object.assign({}, enabledClient, { number: toNumber });
+      const handledCallSid = 'CA_QA_RECONCILE_HANDLED_001';
+      reset([enabledReconcileClient]);
+      state.convos.set(key(clientId, customer), {
+        client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+        messages: [{
+          direction: 'in', body: '[missed call]',
+          at: new Date(Date.now() - 3600000).toISOString(),
+          call_sid: handledCallSid, voice_only: true
+        }],
+        created_at: new Date(Date.now() - 3600000).toISOString()
+      });
+      state.fetchHandler = async () => ({
+        ok: true, status: 200,
+        json: async () => ({ calls: [{
+          sid: handledCallSid, direction: 'inbound', from: customer,
+          start_time: new Date(Date.now() - 3600000).toISOString(),
+          status: 'no-answer', duration: '0'
+        }] }),
+        text: async () => ''
+      });
+      const handledReconcile = await load('../../netlify/functions/call-reconcile.js').handler();
+      check('G-reconcile-handled-1', 'voice-only call record prevents recovery and NOT RECOVERED alert',
+        JSON.parse(handledReconcile.body).gaps === 0 && state.sms.length === 0 &&
+        !state.mail.some(message => message.text.includes('NOT RECOVERED')),
+        `gaps=${JSON.parse(handledReconcile.body).gaps}, SMS=${state.sms.length}`);
+
+      const recoveryCallSid = 'CA_QA_RECONCILE_SID_001';
+      reset([enabledReconcileClient]);
+      state.convos.set(key(clientId, customer), {
+        client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+        sms_consent: { method: 'ivr-keypress', digits: '2', call_sid: recoveryCallSid },
+        messages: [{
+          direction: 'in', body: '[missed call]', call_sid: recoveryCallSid,
+          at: new Date(Date.now() - 3600000).toISOString(), voice_only: true
+        }, {
+          direction: 'out', body: 'Failed opener', call_sid: recoveryCallSid,
+          at: new Date(Date.now() - 3500000).toISOString(), failed: true
+        }],
+        created_at: new Date(Date.now() - 3600000).toISOString()
+      });
+      state.fetchHandler = async () => ({
+        ok: true, status: 200,
+        json: async () => ({ calls: [{
+          sid: recoveryCallSid, direction: 'inbound', from: customer,
+          start_time: new Date(Date.now() - 3600000).toISOString(),
+          status: 'no-answer', duration: '0'
+        }] }),
+        text: async () => ''
+      });
+      const recovered = await load('../../netlify/functions/call-reconcile.js').handler();
+      const recoveryMessage = storedConvo()?.messages.find(message => message.recovered);
+      check('G-call-sid-2', 'call reconciliation recovers only matching consent and stores the call SID',
+        JSON.parse(recovered.body).gaps === 0 &&
+        state.sms.filter(message => message.recipient === customer).length === 1 &&
+        recoveryMessage?.call_sid === recoveryCallSid &&
+        recoveryMessage.body === confirmationText &&
+        !state.mail.some(message => message.text.includes('NOT RECOVERED')),
+        `call_sid=${recoveryMessage?.call_sid || 'missing'}, gaps=${JSON.parse(recovered.body).gaps}`);
+
       const RealDate = global.Date;
       let followupNow = Date.parse('2025-01-15T18:00:00.000Z');
       global.Date = class MockDate extends RealDate {
@@ -633,6 +847,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
             { direction: 'in', body: '[missed call]', at: voiceOnlyAt, voice_only: true },
             { direction: 'in', body: 'Please call about a roof leak. [left by voice]', at: voiceOnlyAt, voice_only: true }
           ],
+          written_consent_at: voiceOnlyAt,
           created_at: voiceOnlyAt
         });
         const followups = load('../../netlify/functions/followup-sequence.js');
@@ -658,18 +873,84 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
         reset([enabledClient]);
         followupNow = Date.parse('2025-01-15T18:00:00.000Z');
+        state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' });
         await load('../../netlify/functions/twilio-voice-action.js').handler({
           headers: {},
-          body: new URLSearchParams({ From: customer, To: toNumber, SpeechResult: 'Need a water heater repair.' }).toString()
+          body: new URLSearchParams({
+            From: customer, To: toNumber, Digits: '2', CallSid: 'CA_QA_MCS_008'
+          }).toString()
         });
         const enabledVoicemail = storedConvo();
+        enabledVoicemail.written_consent_at = new RealDate(followupNow).toISOString();
+        enabledVoicemail.service = 'water heater repair';
+        enabledVoicemail.messages.push({
+          direction: 'in', body: 'I still need a water heater repair.',
+          at: new RealDate(followupNow).toISOString()
+        });
+        await store.saveConvo(clientId, customer, enabledVoicemail);
         const enabledInbound = enabledVoicemail?.messages.find(message => message.direction === 'in');
         followupNow += 3 * 3600000;
         state.sms.length = 0;
         await load('../../netlify/functions/followup-sequence.js').handler();
-        check('G-mcs-8', 'enabled voicemail stays ordinary inbound and remains eligible as before',
-          enabledInbound && !enabledInbound.voice_only && successfulCustomerSms().length === 1,
-          `inbound voice_only=${enabledInbound?.voice_only}, follow-up SMS=${successfulCustomerSms().length}`);
+        check('G-mcs-8', 'press-2 consent followed by a real text remains eligible with written consent',
+          enabledInbound?.body === '[pressed 2 — asked for a text]' && enabledInbound.voice_only === true &&
+          enabledVoicemail.sms_consent?.call_sid === 'CA_QA_MCS_008' &&
+          successfulCustomerSms().length === 1,
+          `consent SID=${enabledVoicemail.sms_consent?.call_sid}, follow-up SMS=${successfulCustomerSms().length}`);
+
+        const inboundAt = new RealDate(Date.parse('2025-01-15T15:00:00.000Z')).toISOString();
+        reset([defaultClient()]);
+        followupNow = Date.parse('2025-01-15T18:00:00.000Z');
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/followup-sequence.js').handler();
+        check('G-consent-followup-1', 'due follow-up is withheld without written consent',
+          successfulCustomerSms().length === 0,
+          `customer SMS=${successfulCustomerSms().length}`);
+
+        reset([defaultClient()]);
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          written_consent_at: inboundAt, created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/followup-sequence.js').handler();
+        check('G-consent-followup-2', 'due follow-up sends when written consent is present',
+          successfulCustomerSms().length === 1,
+          `customer SMS=${successfulCustomerSms().length}`);
+
+        const reviewClient = Object.assign({}, defaultClient(), {
+          google_review_link: 'https://reviews.example/qa'
+        });
+        const reviewRequestAt = new RealDate(followupNow - 3600000).toISOString();
+        reset([reviewClient]);
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          review_request_at: reviewRequestAt, created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/review-requests.js').handler();
+        check('G-consent-review-1', 'review request is withheld without written consent',
+          successfulCustomerSms().length === 0,
+          `customer SMS=${successfulCustomerSms().length}`);
+
+        reset([reviewClient]);
+        state.convos.set(key(clientId, customer), {
+          client_id: clientId, customer_phone: customer, channel: 'sms', status: 'active',
+          messages: [{ direction: 'in', body: 'Need a water heater repair.', at: inboundAt }],
+          written_consent_at: inboundAt, review_request_at: reviewRequestAt, created_at: inboundAt
+        });
+        state.sms.length = 0;
+        await load('../../netlify/functions/review-requests.js').handler();
+        check('G-consent-review-2', 'review request sends when written consent is present',
+          successfulCustomerSms().length === 1,
+          `customer SMS=${successfulCustomerSms().length}`);
       } finally {
         global.Date = RealDate;
       }
@@ -1083,9 +1364,30 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const envKeys = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TT_MARKETING_NUMBER', 'OWNER_SMS_EMAIL', 'META_CAPI_TOKEN', 'META_PIXEL_ID'];
     const oldEnv = {};
     for (const key of envKeys) oldEnv[key] = process.env[key];
+    const storeFns = {
+      getClientByNumber: store.getClientByNumber,
+      getConvo: store.getConvo,
+      saveConvo: store.saveConvo
+    };
+    const marketingNumber = '+18556795203';
+    const marketingClient = {
+      id: 'qa-consent-client', business_name: 'Trade Toolsmith', twilio_number: marketingNumber
+    };
+    const formConvos = new Map();
+    const formConvoKey = (clientId, phone) => `${clientId}|${phone}`;
+    let failFormSave = false;
+    store.getClientByNumber = async number => number === marketingNumber ? marketingClient : null;
+    store.getConvo = async (clientId, phone) => {
+      const convo = formConvos.get(formConvoKey(clientId, phone));
+      return convo ? JSON.parse(JSON.stringify(convo)) : null;
+    };
+    store.saveConvo = async (clientId, phone, convo) => {
+      if (failFormSave) throw new Error('QA consent store failed');
+      formConvos.set(formConvoKey(clientId, phone), JSON.parse(JSON.stringify(convo)));
+    };
     process.env.TWILIO_ACCOUNT_SID = 'ACqaConsent';
     process.env.TWILIO_AUTH_TOKEN = 'qa-consent-token';
-    process.env.TT_MARKETING_NUMBER = '+18556795203';
+    process.env.TT_MARKETING_NUMBER = marketingNumber;
     process.env.OWNER_SMS_EMAIL = '';
     process.env.META_CAPI_TOKEN = '';
     process.env.META_PIXEL_ID = '';
@@ -1115,25 +1417,53 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       await submission.handler({ body: JSON.stringify({ payload: noConsent }) });
       const noConsentEmail = capturedMail.filter(message => message.to === noConsent.data.email);
       check('G-consent-2', 'lead without SMS consent gets email but no SMS',
-        capturedSms.length === 0 && noConsentEmail.length === 1,
+        capturedSms.length === 0 && noConsentEmail.length === 1 &&
+        !formConvos.has(formConvoKey(marketingClient.id, noConsent.data.phone)),
         `caller SMS=${capturedSms.length}, lead emails=${noConsentEmail.length}`);
 
       capturedSms.length = 0;
       capturedMail.length = 0;
       const withConsent = {
         form_name: 'tool-request',
-        data: { name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550195', sms_consent: 'yes', problem: 'A missed call' }
+        data: {
+          name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550195',
+          sms_consent: 'yes', problem: 'A missed call', page: 'plumbing'
+        }
       };
       await submission.handler({ body: JSON.stringify({ payload: withConsent }) });
       const consentSms = capturedSms.filter(message => message.to === withConsent.data.phone);
+      const consentConvo = formConvos.get(formConvoKey(marketingClient.id, withConsent.data.phone));
       check('G-consent-3', 'explicit SMS consent enables one lead text with opt-out language',
         consentSms.length === 1 && consentSms[0].body.endsWith('Reply STOP to opt out.') &&
         fetches.every(url => url.startsWith('https://tradetoolsmith.com/.netlify/functions/plan-draft-background')),
         `caller SMS=${consentSms.length}, suffix=${!!(consentSms[0] && consentSms[0].body.endsWith('Reply STOP to opt out.'))}`);
+      check('G-consent-form-1', 'successful consent text records written consent and outbound message',
+        !!consentConvo?.written_consent_at && consentConvo.written_consent_source === 'website-form' &&
+        consentConvo.written_consent_page === 'plumbing' &&
+        consentConvo.messages.some(message => message.direction === 'out' && message.auto === true &&
+          message.body === consentSms[0]?.body),
+        `source=${consentConvo?.written_consent_source}, page=${consentConvo?.written_consent_page}`);
+
+      capturedSms.length = 0;
+      const failingConsent = {
+        form_name: 'tool-request',
+        data: { name: 'QA Customer', email: 'qa-consent@example.com', phone: '+15005550196', sms_consent: 'yes', problem: 'A missed call' }
+      };
+      failFormSave = true;
+      const storeFailureResult = await submission.handler({ body: JSON.stringify({ payload: failingConsent }) });
+      failFormSave = false;
+      check('G-consent-form-2', 'store failure after the consent text does not fail the form handler',
+        storeFailureResult.statusCode === 200 &&
+        capturedSms.filter(message => message.to === failingConsent.data.phone).length === 1 &&
+        !formConvos.has(formConvoKey(marketingClient.id, failingConsent.data.phone)),
+        `status=${storeFailureResult.statusCode}, text=${capturedSms.length}`);
     } finally {
       global.fetch = originalFetch;
       twilioLib.sendSms = originalSendSms;
       mailLib.send = originalMailSend;
+      store.getClientByNumber = storeFns.getClientByNumber;
+      store.getConvo = storeFns.getConvo;
+      store.saveConvo = storeFns.saveConvo;
       delete require.cache[require.resolve('../../netlify/functions/submission-created.js')];
       for (const key of envKeys) {
         if (oldEnv[key] === undefined) delete process.env[key];
@@ -1193,12 +1523,20 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
     try {
       const worker = require('../../netlify/functions/voice-texter-background.js');
-      const runWorker = (callSid) => worker.handler({
-        body: new URLSearchParams({
-          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
-          clientId, callSid
-        }).toString()
-      });
+      const runWorker = async callSid => {
+        const convo = await store.getConvo(clientId, caller) || {
+          client_id: clientId, customer_phone: caller, channel: 'sms', status: 'active',
+          messages: [], created_at: new Date().toISOString()
+        };
+        convo.sms_consent = { method: 'ivr-keypress', digits: '2', call_sid: callSid };
+        await store.saveConvo(clientId, caller, convo);
+        return worker.handler({
+          body: new URLSearchParams({
+            secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
+            clientId, callSid
+          }).toString()
+        });
+      };
       const outbound = async () => {
         const convo = await store.getConvo(clientId, caller);
         return [...convo.messages].reverse().find(message => message.direction === 'out');
@@ -1209,19 +1547,22 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       await runWorker(`CAqaOptOutNew${suffix}`);
       const newCallerSms = captured.filter(message => message.to === caller);
       const newCallerOutbound = await outbound();
-      check('G-optout-1', 'new voice opener includes the opt-out line exactly once and is stored verbatim',
-        newCallerSms.length === 1 && newCallerSms[0].body.endsWith(optOutLine) &&
-        newCallerSms[0].body.split(optOutLine).length - 1 === 1 &&
-        newCallerOutbound.body === newCallerSms[0].body,
+      const expectedConfirmation = `${demoClient.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`;
+      check('G-optout-1', 'consented voice opener sends the exact confirmation and stores its call SID',
+        newCallerSms.length === 1 && newCallerSms[0].body === expectedConfirmation &&
+        (newCallerSms[0].body.match(/\bSTOP\b/g) || []).length === 1 &&
+        newCallerOutbound.body === newCallerSms[0].body &&
+        newCallerOutbound.call_sid === `CAqaOptOutNew${suffix}`,
         `caller SMS=${newCallerSms.length}, stored exact=${!!(newCallerOutbound && newCallerSms[0] && newCallerOutbound.body === newCallerSms[0].body)}`);
 
       await seedConvo([{ direction: 'out', body: 'Prior successful reply', at: new Date(Date.now() - 6 * 60e3).toISOString() }]);
       captured.length = 0;
       await runWorker(`CAqaOptOutRepeat${suffix}`);
       const repeatSms = captured.filter(message => message.to === caller);
-      check('G-optout-2', 'repeat caller with a prior successful outbound does not get the line again',
-        repeatSms.length === 1 && !repeatSms[0].body.includes(optOutLine),
-        `caller SMS=${repeatSms.length}, contains line=${!!(repeatSms[0] && repeatSms[0].body.includes(optOutLine))}`);
+      check('G-optout-2', 'a consented repeat opener keeps its single STOP disclosure',
+        repeatSms.length === 1 && repeatSms[0].body === expectedConfirmation &&
+        (repeatSms[0].body.match(/\bSTOP\b/g) || []).length === 1,
+        `caller SMS=${repeatSms.length}, STOP count=${repeatSms[0]?.body.match(/\bSTOP\b/g)?.length || 0}`);
 
       await seedConvo([{
         direction: 'out', body: 'Failed prior reply',
@@ -1231,21 +1572,19 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       await runWorker(`CAqaOptOutRetry${suffix}`);
       const retrySms = captured.filter(message => message.to === caller);
       const retryOutbound = await outbound();
-      check('G-optout-3', 'failed outbound does not suppress the opt-out line on retry',
-        retrySms.length === 1 && retrySms[0].body.endsWith(optOutLine) &&
-        retryOutbound.body === retrySms[0].body,
+      check('G-optout-3', 'failed outbound retries the exact confirmation without duplicating STOP',
+        retrySms.length === 1 && retrySms[0].body === expectedConfirmation &&
+        (retrySms[0].body.match(/\bSTOP\b/g) || []).length === 1 &&
+        retryOutbound.body === retrySms[0].body &&
+        retryOutbound.call_sid === `CAqaOptOutRetry${suffix}`,
         `caller SMS=${retrySms.length}, stored exact=${!!(retryOutbound && retrySms[0] && retryOutbound.body === retrySms[0].body)}`);
 
       await clearConvo();
-      captured.length = 0;
-      reply = 'x'.repeat(400);
-      await runWorker(`CAqaOptOutLength${suffix}`);
-      const lengthSms = captured.filter(message => message.to === caller);
-      const lengthOutbound = await outbound();
-      check('G-optout-5', '400-character voice reply plus opt-out line stays within 425 characters',
-        lengthSms.length === 1 && lengthSms[0].body.length <= 425 &&
-        lengthSms[0].body.endsWith(optOutLine) && lengthOutbound.body === lengthSms[0].body,
-        `sent length=${lengthSms[0]?.body.length}, stored exact=${!!(lengthOutbound && lengthSms[0] && lengthOutbound.body === lengthSms[0].body)}`);
+      const longFirstText = twilioLib.withOptOut({ messages: [] }, 'x'.repeat(400), demoClient);
+      check('G-optout-5', '400-character first text with branding and opt-out stays within 425 characters',
+        longFirstText.length <= 425 && longFirstText.includes(`${demoClient.business_name}: `) &&
+        longFirstText.endsWith(optOutLine),
+        `sent length=${longFirstText.length}`);
     } finally {
       brain.think = realThink;
       twilioLib.sendSms = realSendSms;
@@ -1317,8 +1656,10 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       const secondOutbound = [...afterSecond.messages].reverse().find(message => message.direction === 'out');
       check('G-optout-4', 'SMS conversation gets the opt-out line only on its first AI reply',
         !!demoClient && thinkCalls === 2 && firstSms?.body.endsWith('Reply STOP to opt out.') &&
+        firstSms.body.startsWith(`${demoClient.business_name}: `) &&
         firstSms.body.split('Reply STOP to opt out.').length - 1 === 1 &&
         firstOutbound?.body === firstSms.body && !!secondSms && !secondSms.body.includes('Reply STOP to opt out.') &&
+        !secondSms.body.startsWith(`${demoClient.business_name}: `) &&
         secondOutbound?.body === secondSms.body,
         `think calls=${thinkCalls}, first suffix=${!!(firstSms && firstSms.body.endsWith('Reply STOP to opt out.'))}, second suffix=${!!(secondSms && secondSms.body.includes('Reply STOP to opt out.'))}`);
     } finally {
@@ -1345,6 +1686,32 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     check('G-followup-1', 'all three follow-ups identify the business when configured',
       allBranded && !noBusinessN2.includes('us here'),
       'checked touches 1–3 with and without service; timing constants are not exported');
+  }
+
+  {
+    const client = { business_name: 'QA Test Plumbing' };
+    const first = twilioLib.withOptOut({ messages: [] }, 'Hello, how can we help?', client);
+    check('G-brand-1', 'first text prefixes a missing business name and adds STOP',
+      first === 'QA Test Plumbing: Hello, how can we help? Reply STOP to opt out.',
+      first);
+
+    const alreadyNamed = twilioLib.withOptOut(
+      { messages: [] }, 'QA test plumbing here — thanks for reaching out.', client
+    );
+    check('G-brand-2', 'first text that already names the business is not double-prefixed',
+      alreadyNamed.startsWith('QA test plumbing here') &&
+      (alreadyNamed.match(/QA test plumbing/ig) || []).length === 1 &&
+      alreadyNamed.endsWith('Reply STOP to opt out.'),
+      alreadyNamed);
+
+    const secondBody = 'Thanks, we will follow up shortly.';
+    const second = twilioLib.withOptOut(
+      { messages: [{ direction: 'out', body: 'Earlier successful text.' }] },
+      secondBody, client
+    );
+    check('G-brand-3', 'later texts remain unchanged without another prefix or STOP line',
+      second === secondBody,
+      second);
   }
 
   // ── closed-thread voice regressions ───────────────────────────────────
@@ -1391,19 +1758,20 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       }
     };
     const oldOutbound = new Date(Date.now() - 10 * 60e3).toISOString();
-    const makeConvo = (status) => ({
+    const makeConvo = (status, consentCallSid = null) => ({
       client_id: clientId, customer_phone: caller, channel: 'sms', status,
       messages: [
         { direction: 'in', body: 'QA voice test', at: new Date(Date.now() - 11 * 60e3).toISOString() },
         { direction: 'out', body: 'Previous reply', at: oldOutbound }
       ],
+      ...(consentCallSid ? { sms_consent: { method: 'ivr-keypress', digits: '2', call_sid: consentCallSid } } : {}),
       created_at: new Date(Date.now() - 12 * 60e3).toISOString()
     });
 
     try {
       delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
       const background = require('../../netlify/functions/voice-texter-background.js');
-      await resetConvo(makeConvo('closed'));
+      await resetConvo(makeConvo('closed', 'CAqaClosedThread'));
       sent.sms.length = 0; sent.mail.length = 0;
       const closedBefore = await store.getConvo(clientId, caller);
       const closedResult = await background.handler({
@@ -1415,17 +1783,15 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       const closedAfter = await store.getConvo(clientId, caller);
       const callerSms = sent.sms.filter(m => m.frm === caller);
       const ownerEmails = sent.mail.filter(m => m.to === demoClient?.owner_email);
-      check('G-closed-1', 'closed missed-call thread stays silent and notifies owner once',
+      check('G-closed-1', 'closed missed-call thread stays silent without a routine owner notice',
         !!demoClient && closedResult.statusCode === 200 &&
-        closedResult.body === 'closed thread — owner notified, no text' &&
-        callerSms.length === 0 && ownerEmails.length === 1 &&
-        ownerEmails[0].subject === `Missed call from opted-out/closed contact — ${caller}` &&
-        /system did NOT text them/i.test(ownerEmails[0].text) &&
+        closedResult.body === 'closed thread — no text' &&
+        callerSms.length === 0 && ownerEmails.length === 0 &&
         closedAfter.messages.length === closedBefore.messages.length &&
         !closedAfter.opener_pending_at && !closedAfter.opener_call_sid,
         `status=${closedResult.statusCode}, caller SMS=${callerSms.length}, owner email=${ownerEmails.length}`);
 
-      await resetConvo(makeConvo('active'));
+      await resetConvo(makeConvo('active', 'CAqaActiveRepeat'));
       sent.sms.length = 0; sent.mail.length = 0;
       await background.handler({
         body: new URLSearchParams({
@@ -1435,7 +1801,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       });
       const repeatCallerSms = sent.sms.filter(m => m.frm === caller);
       check('G-closed-2', 'active repeat caller still gets an opener after five quiet minutes',
-        repeatCallerSms.length === 1 && repeatCallerSms[0].body === 'QA repeat caller opener',
+        repeatCallerSms.length === 1 &&
+        repeatCallerSms[0].body === `${demoClient.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`,
         `caller SMS=${repeatCallerSms.length}`);
 
       delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
@@ -1446,20 +1813,24 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       const thinkCallsBefore = thinkCalls;
       const actionResult = await voiceAction.handler({
         headers: {},
-        body: new URLSearchParams({ From: caller, To: toNumber, SpeechResult: speech }).toString()
+        body: new URLSearchParams({
+          From: caller, To: toNumber, SpeechResult: speech, CallSid: 'CAqaClosedVoiceMessage'
+        }).toString()
       });
       const recorded = await store.getConvo(clientId, caller);
       const voiceCallerSms = sent.sms.filter(m => m.frm === caller);
+      const voiceOwnerSms = sent.sms.filter(m => m.frm === demoClient?.owner_phone);
       const voiceOwnerEmails = sent.mail.filter(m => m.to === demoClient?.owner_email);
       check('G-closed-3', 'closed voice message is recorded without caller text or AI response',
         !!demoClient && actionResult.statusCode === 200 &&
         actionResult.body.includes("Got it — we've passed your message to the team.") &&
         voiceCallerSms.length === 0 &&
-        recorded.messages.some(m => m.direction === 'in' && m.body === speech + ' [left by voice]') &&
+        recorded.messages.some(m => m.direction === 'in' && m.body === speech + ' [left by voice]' &&
+          m.call_sid === 'CAqaClosedVoiceMessage' && m.voice_only === true) &&
+        voiceOwnerSms.length === 1 &&
+        voiceOwnerSms[0].body === `Missed call from ${caller} to ${demoClient.business_name} — caller said "${speech}". Please call them back.` &&
         voiceOwnerEmails.length === 1 &&
-        voiceOwnerEmails[0].subject === `Voice message from opted-out/closed contact — ${caller}` &&
-        /system did NOT text them/i.test(voiceOwnerEmails[0].text) &&
-        /Message: Please call about a roof leak\./.test(voiceOwnerEmails[0].text) &&
+        voiceOwnerEmails[0].text.includes(`Missed call from ${caller} to ${demoClient.business_name} — caller said "${speech}". Please call them back.`) &&
         thinkCalls === thinkCallsBefore,
         `caller SMS=${voiceCallerSms.length}, recorded=${recorded.messages.some(m => m.body === speech + ' [left by voice]')}`);
 
@@ -1467,6 +1838,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         client_id: clientId, customer_phone: caller, channel: 'sms', status: 'active',
         messages: [], created_at: new Date().toISOString()
       };
+      emptyConvo.sms_consent = { method: 'ivr-keypress', digits: '2', call_sid: 'CAqaFailedFirst' };
       await resetConvo(emptyConvo);
       twilioLib.sendSms = async (from, recipient, body) => {
         sent.sms.push({ to: from, frm: recipient, body });
@@ -1485,7 +1857,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       const lastFailedOutbound = [...afterFailure.messages].reverse().find(m => m.direction === 'out');
       const failedOwnerAlert = sent.sms.find(m => m.frm === demoClient?.owner_phone && /FAILED/.test(m.body));
       check('G-failed-1', 'failed opener is marked failed and owner receives failure alert',
-        !!lastFailedOutbound && lastFailedOutbound.failed === true && !!failedOwnerAlert,
+        !!lastFailedOutbound && lastFailedOutbound.failed === true &&
+        lastFailedOutbound.call_sid === 'CAqaFailedFirst' && !!failedOwnerAlert,
         `failed=${!!(lastFailedOutbound && lastFailedOutbound.failed)}, owner alert=${!!failedOwnerAlert}`);
 
       twilioLib.sendSms = async (from, recipient, body) => {
@@ -1494,17 +1867,51 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       };
       delete require.cache[require.resolve('../../netlify/functions/voice-texter-background.js')];
       const retryBackground = require('../../netlify/functions/voice-texter-background.js');
-      sent.sms.length = 0; sent.mail.length = 0;
-      await retryBackground.handler({
-        body: new URLSearchParams({
-          secret: process.env.INTERNAL_WEBHOOK_SECRET || '', caller, toNumber,
-          clientId, callSid: 'CAqaFailedRetry'
-        }).toString()
-      });
-      const retrySms = sent.sms.filter(m => m.frm === caller);
-      check('G-failed-2', 'repeat call retries after a failed opener within one minute',
-        retrySms.length === 1 && retrySms[0].body === 'QA repeat caller opener Reply STOP to opt out.',
-        `caller SMS=${retrySms.length}`);
+      const retryCallSid = 'CAqaFailedRetry';
+      const failedAt = Date.parse(lastFailedOutbound.at);
+      const RealDate = global.Date;
+      const retryOriginalFetch = global.fetch;
+      const workerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
+      let workerInvokes = 0;
+      global.Date = class FixedDate extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [failedAt])); }
+        static now() { return failedAt; }
+      };
+      global.fetch = async (url, options) => {
+        if (String(url) === workerUrl) {
+          workerInvokes++;
+          await retryBackground.handler({ body: options.body });
+          return { ok: true, status: 200 };
+        }
+        return retryOriginalFetch(url, options);
+      };
+      try {
+        delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
+        const retryAction = require('../../netlify/functions/twilio-voice-action.js');
+        sent.sms.length = 0; sent.mail.length = 0;
+        const retryResult = await retryAction.handler({
+          headers: {},
+          body: new URLSearchParams({
+            From: caller, To: toNumber, Digits: '2', CallSid: retryCallSid
+          }).toString()
+        });
+        const retrySms = sent.sms.filter(m => m.frm === caller);
+        const retryMessages = (await store.getConvo(clientId, caller)).messages;
+        const retryOutbound = retryMessages.find(message =>
+          message.direction === 'out' && message.call_sid === retryCallSid
+        );
+        check('G-failed-2', 'second press-2 retries after a failed opener within one minute',
+          retryResult.statusCode === 200 && workerInvokes === 1 && retrySms.length === 1 &&
+          retrySms[0].body === `${demoClient.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.` &&
+          !!retryOutbound && !retryOutbound.failed &&
+          retryMessages.some(message => message.direction === 'out' &&
+            message.call_sid === 'CAqaFailedFirst' && message.failed === true),
+          `worker invokes=${workerInvokes}, caller SMS=${retrySms.length}, retry saved=${!!retryOutbound}, failed record retained=${retryMessages.some(message => message.call_sid === 'CAqaFailedFirst' && message.failed === true)}`);
+      } finally {
+        global.fetch = retryOriginalFetch;
+        global.Date = RealDate;
+        delete require.cache[require.resolve('../../netlify/functions/twilio-voice-action.js')];
+      }
 
       const voiceWorkerUrl = 'https://tradetoolsmith.com/.netlify/functions/voice-texter-background';
       const originalFetch = global.fetch;
@@ -1532,8 +1939,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
           headers: {},
           body: new URLSearchParams({ CallSid: failedCallSid, To: toNumber, From: caller }).toString()
         });
-        check('G-failed-3', 'voice gate invokes worker when only recent outbound failed',
-          workerFetches.length === 1 && workerFetches[0].url === voiceWorkerUrl,
+        check('G-failed-3', 'voice webhook does not invoke worker for recent failed outbound without keypad consent',
+          workerFetches.length === 0,
           `worker fetches=${workerFetches.length}`);
 
         const recentSuccessful = {
@@ -1547,7 +1954,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
           headers: {},
           body: new URLSearchParams({ CallSid: 'CAqaRecentSuccess' + Date.now(), To: toNumber, From: caller }).toString()
         });
-        check('G-failed-4', 'voice gate still suppresses opener after recent successful outbound',
+        check('G-failed-4', 'voice webhook does not invoke worker after recent successful outbound',
           workerFetches.length === 0,
           `worker fetches=${workerFetches.length}`);
       } finally {
@@ -1698,10 +2105,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       owner_alerted: true, qualified: true, qualified_at: new Date(Date.now() - 20 * 60e3).toISOString(),
       name: 'Test Customer', service: 'burst pipe', urgency: 'emergency', updated_at: new Date(Date.now() - 20 * 60e3).toISOString()
     };
-    try { await store.deleteKey('convos/qa-gaptest/' + encodeURIComponent(phone)); } catch (e) {}
-    try { await store.deleteKey('convo/qa-gaptest/' + encodeURIComponent(phone)); } catch (e) {}
-    try { await store.deleteKey('convos/qa-gaptest/' + phone); } catch (e) {}
-    try { await store.deleteKey('convo/qa-gaptest/' + phone); } catch (e) {}
+    await store.deleteKey(`convos/qa-gaptest/${encodeURIComponent(phone)}`);
     await store.saveConvo('qa-gaptest', phone, convo);
 
     sent.sms.length = 0; sent.mail.length = 0;
@@ -1716,6 +2120,9 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     const warm = sent.sms.find(m => /next in line|finishing up on a job/i.test(m.body));
     check('G5.1', 'customer warm text sent (once)', !!warm, warm ? '' : 'no warm text captured');
     check('G5.2', 'warm text branded with business name', warm && /QA Gap Test Plumbing/.test(warm.body), warm ? '' : 'missing');
+    check('G5.4', 'first customer warm text includes the STOP line',
+      warm && warm.body.endsWith('Reply STOP to opt out.'),
+      warm ? warm.body.slice(-24) : 'no warm text captured');
 
     // second run: warm text must NOT repeat, nudge count should increment then cap
     sent.sms.length = 0;
@@ -1772,15 +2179,18 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     await lo.triggerPaymentCheck(client2, convo);
     check('G2.4', 'payment trigger fires only once ever', sent.sms.length === 0 && sent.mail.length === 0, `sms=${sent.sms.length} mail=${sent.mail.length}`);
 
-    // missing-link regression: no "undefined" may ever reach the customer, congrats still sends
-    const savedLink = process.env.FOUNDING_PAYMENT_LINK;
     delete process.env.FOUNDING_PAYMENT_LINK;
     sent.sms.length = 0; sent.mail.length = 0;
-    await lo.triggerPaymentCheck(Object.assign({}, client, { id: 'qa-gaptest-nolink', payment_triggered_at: undefined }), convo);
-    const allBodies = sent.sms.map(m => m.body).join(' ') + ' ' + sent.mail.map(m => (m.text || '') + (m.subject || '')).join(' ');
-    check('G2.5', 'no literal "undefined" in any payment-trigger message without link configured', !/undefined/.test(allBodies), allBodies.slice(0, 100));
-    const fallbackCopy = sent.sms.find(m => /personally follow up/i.test(m.body));
-    check('G2.6', 'without link: customer gets congrats + personal-followup message', !!fallbackCopy, fallbackCopy ? '' : 'no fallback copy captured');
+    await lo.triggerPaymentCheck(Object.assign({}, client, {
+      id: 'qa-gaptest-nolink', payment_triggered_at: undefined
+    }), convo);
+    const allBodies = sent.sms.map(message => message.body).join(' ') +
+      ' ' + sent.mail.map(message => (message.text || '') + (message.subject || '')).join(' ');
+    check('G2.5', 'no literal "undefined" in any payment-trigger message without link configured',
+      !/undefined/.test(allBodies), allBodies.slice(0, 100));
+    const fallbackCopy = sent.sms.find(message => /personally follow up/i.test(message.body));
+    check('G2.6', 'without link: payment-trigger message explains the personal follow-up',
+      !!fallbackCopy, fallbackCopy ? '' : 'no fallback copy captured');
     if (originalPaymentLink === undefined) delete process.env.FOUNDING_PAYMENT_LINK;
     else process.env.FOUNDING_PAYMENT_LINK = originalPaymentLink;
   }

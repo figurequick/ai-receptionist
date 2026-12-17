@@ -65,6 +65,7 @@ header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
 .addr svg{color:var(--blue);flex-shrink:0}
 .meta{font-size:12px;color:var(--mut);margin-top:9px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .meta .dot{opacity:.4}
+.meta .source{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:var(--bluebg);color:var(--blue);font-size:10px;font-weight:700;line-height:1.3}
 .summary{font-size:13.5px;margin:10px 0 0;color:#33404f;line-height:1.5;background:#f8fafc;border-radius:10px;padding:9px 12px;border-left:3px solid var(--line)}
 .u-emergency .summary{border-left-color:#fca5a5}
 
@@ -226,7 +227,8 @@ header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
         '<div class="who">'+displayName+'</div>'+
         '<div class="svc">'+svcParts.join(' · ')+'</div></div></div>'+
         '<span class="badge '+badgeClass+'">'+badgeText+'</span></div>'+
-        '<div class="meta">'+phoneSvg.replace('width="15" height="15"','width="11" height="11"')+' '+esc(l.phone)+'<span class="dot">·</span>'+esc(relTime(l.updated_at))+'</div>'+
+        '<div class="meta">'+phoneSvg.replace('width="15" height="15"','width="11" height="11"')+' '+esc(l.phone)+'<span class="dot">·</span>'+esc(relTime(l.updated_at))+
+        (l.source?'<span class="dot">·</span><span class="source">'+esc(l.source)+'</span>':'')+'</div>'+
         (l.address?'<a class="addr" href="https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(l.address)+'" target="_blank" rel="noopener" style="margin-top:7px">'+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'+'<span>'+esc(l.address)+'</span><span style="margin-left:auto;font-size:11px;color:var(--blue);font-weight:700">NAVIGATE →</span></a>':'')+
         (l.summary?'<p class="summary">'+esc(l.summary)+'</p>':'')+
         actionsHtml+
@@ -240,7 +242,8 @@ header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
 
       var mark=function(outcome,btn){
         btn.disabled=true;btn.textContent='Saving…';
-        fetch('/.netlify/functions/lead-outcome?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||'')+'&phone='+encodeURIComponent(l.phone)+'&outcome='+outcome+'&json=1')
+        var leadClientParam=l.client_id&&l.client_id!==q.get('client')?'&lead_client='+encodeURIComponent(l.client_id):'';
+        fetch('/.netlify/functions/lead-outcome?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||'')+'&phone='+encodeURIComponent(l.phone)+'&outcome='+outcome+leadClientParam+'&json=1')
           .then(function(r){if(!r.ok)throw 0;return r.json?r.json():{}})
           .then(function(){
             var acts=el.querySelectorAll('.actions');

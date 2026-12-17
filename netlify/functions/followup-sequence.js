@@ -87,6 +87,7 @@ async function run() {
       if (convo.outcome) { skipped++; continue; }
       if (convo.handoff_alerted) { skipped++; continue; } // handed to the owner personally — never double-text
       if (convo.owner_ack_at) { skipped++; continue; } // owner tapped "I'm on it" — they own the conversation now
+      if (!convo.written_consent_at) { skipped++; continue; }
       const inboundCount = (convo.messages || []).filter(m => m.direction === 'in' && !m.voice_only).length;
       if (!inboundCount) { skipped++; continue; } // never replied — no pestering
 

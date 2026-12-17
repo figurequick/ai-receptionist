@@ -3,9 +3,9 @@
 // which means a real customer called, nobody answered, AND no text-back fired — the exact
 // failure this product exists to prevent. This cron runs daily, pulls yesterday's actual
 // inbound calls per client number straight from the Twilio call log (the carrier-side truth),
-// and compares each caller against our conversations. Any caller with no text-back recorded
-// is a dropped event: we alert Jacob with the details so the customer can be recovered manually.
-const { listClients, listConvos, getConvo } = require('../lib/store');
+// and compares each caller against our conversations. It recovers only calls with matching
+// call-bound consent; otherwise unhandled calls are alerted for manual recovery.
+const { listClients, listConvos } = require('../lib/store');
 const { sendSms, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
@@ -56,6 +56,7 @@ exports.handler = async () => {
         .filter(c => (c.messages || []).some(m => m.direction === 'out'))
         .map(c => c.customer_phone)
     );
+    const convoByPhone = new Map(convos.map(convo => [convo.customer_phone, convo]));
     const normalize = p => (p || '').replace(/\D/g, '').slice(-10);
     const engaged = new Set([...activePhones].map(normalize));
 
@@ -63,35 +64,43 @@ exports.handler = async () => {
       const callerNorm = normalize(call.from);
       // Owner's own phone and system test numbers aren't leads — skip if it matches the owner.
       if (client.owner_phone && normalize(client.owner_phone) === callerNorm) continue;
-      if (!engaged.has(callerNorm)) {
-        // AUTO-RECOVERY: the timed follow-up path. A dropped carrier event means this caller
-        // has heard nothing since they called. Fire the text-back now — hours late is imperfect,
-        // silence is fatal. Skip demo clients (nobody real to recover) and mark the recovery
-        // in the conversation so the owner sees what happened.
-        let recovered = false;
-        if (missedCallSmsEnabled(client) && !client.demo && ['no-answer', 'completed', 'busy'].includes(call.status)) {
-          try {
-            const convo = (await getConvo(client.id, call.from)) ||
-              { client_id: client.id, customer_phone: call.from, channel: 'sms', status: 'active', messages: [], created_at: new Date().toISOString() };
-            const recoveryText = withOptOut(convo, `Hi, this is ${client.business_name} — so sorry, we see you called and we missed you! What can we help you with?`);
-            const r = await sendSms(number, call.from, recoveryText);
-            if (r && r.ok) {
-              recovered = true;
-              convo.messages.push({ direction: 'out', body: recoveryText, at: new Date().toISOString(), auto: true, recovered: true });
-              const { saveConvo } = require('../lib/store');
-              await saveConvo(client.id, call.from, convo);
-            }
-          } catch (e) { console.error('auto-recovery failed for', call.from, e); }
-        }
-        gaps.push({
-          business: client.business_name || client.id,
-          number, caller: call.from,
-          at: call.start_time,
-          duration: call.duration,
-          status: call.status,
-          recovered
-        });
+      const convo = convoByPhone.get(call.from);
+      const messages = (convo && convo.messages) || [];
+      const callRecorded = messages.some(message => message.call_sid === call.sid);
+      const consentMatches = convo?.sms_consent?.call_sid === call.sid;
+      const successfulOutbound = messages.some(message =>
+        message.direction === 'out' && !message.failed && message.call_sid === call.sid
+      );
+      let recovered = false;
+      if (consentMatches && !successfulOutbound && missedCallSmsEnabled(client) &&
+          !client.demo && ['no-answer', 'completed', 'busy'].includes(call.status)) {
+        try {
+          const recoveryText = withOptOut(
+            convo,
+            `${client.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`,
+            client
+          );
+          const r = await sendSms(number, call.from, recoveryText);
+          if (r && r.ok) {
+            recovered = true;
+            convo.messages.push({
+              direction: 'out', body: recoveryText, at: new Date().toISOString(),
+              auto: true, recovered: true, call_sid: call.sid
+            });
+            const { saveConvo } = require('../lib/store');
+            await saveConvo(client.id, call.from, convo);
+          }
+        } catch (e) { console.error('auto-recovery failed for', call.from, e); }
       }
+      if (callRecorded || recovered || engaged.has(callerNorm)) continue;
+      gaps.push({
+        business: client.business_name || client.id,
+        number, caller: call.from,
+        at: call.start_time,
+        duration: call.duration,
+        status: call.status,
+        recovered: false
+      });
     }
   }
 

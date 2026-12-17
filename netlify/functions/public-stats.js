@@ -7,7 +7,7 @@ const { listClients, listConvos, getJson, putJson } = store;
 
 const CACHE_KEY = 'system/public-stats-cache';
 const CACHE_MS = 15 * 60e3;
-const INTERNAL = new Set(['demo-ridgeline', 'tt-support', 'tt-sales']);
+const INTERNAL = new Set(['demo-ridgeline', 'tt-support', 'tt-sales', 'tt-outreach']);
 
 async function compute() {
   const clients = (await listClients()).filter(c => !INTERNAL.has(c.id));

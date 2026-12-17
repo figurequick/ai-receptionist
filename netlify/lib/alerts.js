@@ -6,7 +6,7 @@
 const { sendSms } = require('./twilio');
 const { putJson, putJsonIfNew } = require('./store');
 const { send, enabled: mailEnabled } = require('./mail');
-const { boardUrl } = require('./links');
+const { boardShortUrl } = require('./links');
 
 async function sendOwnerAlert(client, body, meta) {
   const res = await sendSms(client.twilio_number, client.owner_phone, body);
@@ -49,7 +49,7 @@ async function alertInterrupted(client, toNumber, from, body, sid) {
       await send({
         to: client.owner_email,
         subject: `NEEDS YOU — interrupted text from ${from}`,
-        text: `${message}\n\n${boardUrl(client)}`
+        text: `${message}\n\n${boardShortUrl(client)}`
       });
     } catch (e) { console.error('interrupted email failed', e); }
   }

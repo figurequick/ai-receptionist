@@ -1,13 +1,31 @@
 // Minimal Twilio REST helper (no SDK dependency).
 const enabled = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+const isTextableNumber = number => /^\+1\d{10}$/.test(String(number || ''));
 const OPT_OUT_LINE = 'Reply STOP to opt out.';
-function withOptOut(convo, body) {
+function withOptOut(convo, body, client) {
   const priorOut = ((convo && convo.messages) || []).some(m => m.direction === 'out' && !m.failed);
-  return priorOut || !body ? body : body + ' ' + OPT_OUT_LINE;
+  if (priorOut || !body) return body;
+  const businessName = client && client.business_name;
+  const prefix = businessName && !String(body).toLowerCase().includes(String(businessName).toLowerCase())
+    ? `${businessName}: `
+    : '';
+  const suffix = /\bSTOP\b/i.test(String(body)) ? '' : ' ' + OPT_OUT_LINE;
+  const availableBodyLength = 425 - prefix.length - suffix.length;
+  const identifiedBody = prefix
+    ? prefix + String(body).slice(0, Math.max(0, availableBodyLength))
+    : body;
+  return identifiedBody + suffix;
 }
-const missedCallSmsEnabled = client => !!client && client.missed_call_sms === true;
+const missedCallSmsEnabled = client => !!client && client.sms_disabled !== true && client.missed_call_sms === true;
 
 async function sendSms(from, to, body) {
+  try {
+    const client = await require('./store').getClientByNumber(from);
+    if (client && client.sms_disabled === true) {
+      console.log('sms disabled for', from, '— not sending');
+      return { ok: false, skipped: true, disabled: true };
+    }
+  } catch (e) {}
   if (!enabled()) { console.log('twilio not configured; would text', to, body); return { skipped: true }; }
   const auth = Buffer.from(process.env.TWILIO_ACCOUNT_SID + ':' + process.env.TWILIO_AUTH_TOKEN).toString('base64');
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`, {
@@ -39,13 +57,31 @@ const xmlEscape = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&
 function validSignature(event) {
   if (!enabled()) return true; // local/dev only; production always has the token
   const crypto = require('crypto');
-  const sig = event.headers['x-twilio-signature'] || event.headers['X-Twilio-Signature'];
+  const headers = event.headers || {};
+  const sig = headers['x-twilio-signature'] || headers['X-Twilio-Signature'];
   if (!sig) return false;
-  const host = event.headers['x-forwarded-host'] || event.headers.host || '';
-  const proto = event.headers['x-forwarded-proto'] || 'https';
-  const path = (event.rawUrl ? new URL(event.rawUrl).pathname : null) || event.path || '';
-  const candidates = [`${proto}://${host}${path}`];
-  if (host && !host.includes('tradetoolsmith.com')) candidates.push(`https://tradetoolsmith.com${path}`);
+  const host = headers['x-forwarded-host'] || headers.host || '';
+  const proto = headers['x-forwarded-proto'] || 'https';
+  let rawUrl = null;
+  try { rawUrl = event.rawUrl ? new URL(event.rawUrl) : null; } catch (e) {}
+  const path = (rawUrl && rawUrl.pathname) || event.path || '';
+  let query = rawUrl && rawUrl.search;
+  if (!query && typeof event.rawQuery === 'string' && event.rawQuery) {
+    query = event.rawQuery.startsWith('?') ? event.rawQuery : `?${event.rawQuery}`;
+  }
+  if (!query && event.queryStringParameters && Object.keys(event.queryStringParameters).length) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(event.queryStringParameters)) {
+      for (const item of Array.isArray(value) ? value : [value]) {
+        if (item != null) params.append(key, String(item));
+      }
+    }
+    const serialized = params.toString();
+    if (serialized) query = `?${serialized}`;
+  }
+  const signedPath = path + (query || '');
+  const candidates = [`${proto}://${host}${signedPath}`];
+  if (host && !host.includes('tradetoolsmith.com')) candidates.push(`https://tradetoolsmith.com${signedPath}`);
   const params = new URLSearchParams(event.body || '');
   const keys = [...params.keys()].sort();
   for (const url of candidates) {
@@ -57,4 +93,4 @@ function validSignature(event) {
   return false;
 }
 
-module.exports = { enabled, sendSms, twiml, xmlEscape, validSignature, withOptOut, missedCallSmsEnabled };
+module.exports = { enabled, isTextableNumber, sendSms, twiml, xmlEscape, validSignature, withOptOut, missedCallSmsEnabled };

@@ -12,15 +12,15 @@ business phone.
 
 ## The pitch is the demo, not persuasion
 
-Every contact drives to one action: **text or call the demo line +1 (855) 679-5203 and watch
+Every contact drives to one action: **call the demo line (318) 515-8267 and watch
 what happens.** Nobody has to believe anything — they experience it in 30 seconds.
 
 ## Rules of the game
 
-- **All outreach runs through the dedicated line: (318) 515-8267 — never Jacob's personal cell.**
+- **All outreach runs through the dedicated outreach line: (318) 768-8330 (pipeline click-to-call shows it) — never Jacob's personal cell.** See `docs/phone-lines.md`.
   Cold calls and texts to strangers get numbers flagged; once a number shows "Scam Likely" or
   its texts stop delivering, it's nearly unrecoverable — and if that's your personal number it's
-  a life problem, not just a business problem. The 318 number is a local Monroe-area line:
+  a life problem, not just a business problem. The outreach line is a local 318 number:
   inbound calls to it forward straight to Jacob's cell, inbound texts get forwarded to his
   email and phone within seconds, so nothing is ever missed. It costs ~$2/month of insurance
   on the entire customer-acquisition engine.
@@ -86,13 +86,12 @@ If yes — this is the moment, do not waste it:
 > anyone come today' — go ahead, I'll wait."
 
 Then **stay silent and let the product talk.** When they react (they always react),
-deploy the closer — the personalized demo:
-> "Now here's the part that gets people. Tell it your business name and trade — go ahead,
-> text it 'my business is [Business Name]' — then text it again like you're your own customer."
+deploy the closer — the live demo:
+> "The demo always answers as Acadiana Plumbing & HVAC. Text or call (318) 515-8267 like
+> a customer — try describing a problem."
 
-*(The demo literally becomes THEIR company on the spot. Watching "Boudreaux Plumbing"
-catch a lead is a completely different feeling than watching a stranger's company do it —
-this is the moment most yeses happen.)*
+*(The demo stays configured as Acadiana Plumbing & HVAC; prospects see it from a customer's
+point of view.)*
 
 Then close — standard first:
 > "That's your business now, answering every call you can't — with your name on it.
@@ -205,7 +204,7 @@ payload. Keep the voicemail casual and short enough that the transcription previ
 Immediately after — the text, which does the real work:
 > "Jacob from Monroe — just left you a voicemail. I built a system that answers missed
 > calls by text in under a minute and catches the lead while you're on a job. Don't believe
-> me — watch it: text this number anything a customer would say: +1 (855) 679-5203.
+> me — watch it: text this number anything a customer would say: (318) 515-8267.
 > Takes 30 seconds, delete me after if it's not impressive."
 
 ## Follow-up text (next day, only if they tried the demo)

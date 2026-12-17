@@ -5,7 +5,7 @@ const { sendOwnerAlert, alertInterrupted } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
-const { ackUrl, boardUrl } = require('../lib/links');
+const { ackUrl, boardShortUrl } = require('../lib/links');
 
 // Twilio converts ANY non-empty non-TwiML webhook response body into an outbound SMS
 // to the sender — internal sentinel strings like 'closed-silent' were literally being
@@ -76,6 +76,26 @@ exports.handler = async (event) => {
     return EMPTY();
   }
 
+  if (/^(help|info)$/i.test(body.trim())) {
+    await saveDone();
+    return EMPTY();
+  }
+
+  if (client.sms_disabled === true) {
+    if (!convo.service) convo.service = 'Text to ' + (client.board_label || client.business_name) + ' line';
+    if (mailEnabled() && client.owner_email) {
+      try {
+        await send({
+          to: client.owner_email,
+          subject: `New text to ${client.board_label || client.business_name} line from ${from}`,
+          text: `${from} texted ${client.business_name} (${toNumber}):\n\n"${body}"\n\nThis line can't send texts, so call them back.\n\nBoard: ${boardShortUrl(client)}`
+        });
+      } catch (e) { console.error('sms-disabled owner email failed', e); }
+    }
+    await saveDone();
+    return EMPTY();
+  }
+
   // Strict consent posture: once a conversation is closed (STOP or natural end), the assistant
   // stays silent even if the customer texts again — a closed door stays closed until the owner
   // re-opens it manually. We still record the inbound so the owner sees it on the board.
@@ -117,12 +137,6 @@ exports.handler = async (event) => {
   // bad response), the customer still gets a human-sounding fallback instead of silence,
   // and the owner is alerted so they can jump in. Never let an AI failure become a dead lead.
   const inboundText = hasPhotos ? body + '\n(customer attached ' + numMedia + ' photo(s))' : body;
-  if (client.demo) {
-    try {
-      const declared = require('../lib/brain').detectDemoBiz(body);
-      if (declared && convo.demo_biz !== declared) convo.demo_biz = declared;
-    } catch (e) {}
-  }
   let brain;
   try {
     brain = await think(client, convo, inboundText);
@@ -133,7 +147,7 @@ exports.handler = async (event) => {
   if (!brain || !brain.reply) {
     const fallback = brain && brain.reply ? brain.reply :
       `Hi, this is ${client.business_name} — thanks for reaching out! What can we help you with today?`;
-    const fallbackReply = withOptOut(convo, fallback);
+    const fallbackReply = withOptOut(convo, fallback, client);
     customerSmsAttempted = true;
     const r = await sendSms(toNumber, from, fallbackReply);
     const replyFailed = !r || r.ok === false;
@@ -163,7 +177,7 @@ exports.handler = async (event) => {
 
   // Reply
   if (brain.reply) {
-    const reply = withOptOut(convo, brain.reply);
+    const reply = withOptOut(convo, brain.reply, client);
     customerSmsAttempted = true;
     const r = await sendSms(toNumber, from, reply);
     const replyFailed = !r || r.ok === false;
@@ -188,7 +202,7 @@ exports.handler = async (event) => {
       const line1 = `${urg} — ${convo.name || from}`;
       const line2 = `${convo.service || 'new job'}${convo.address ? ' · ' + convo.address : ''}`;
       const line3 = (convo.summary || '').slice(0, 120);
-      await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardUrl(client)}`, { kind: brain.handoff ? 'handoff' : 'qualified-lead', customer_phone: from });
+      await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `${line1}\n${line2}\n${line3}\nCustomer number: ${from}\nOn it? Tap: ${ackUrl(client, from)}\nUpdate your board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`, { kind: brain.handoff ? 'handoff' : 'qualified-lead', customer_phone: from });
       ownerAlertSent = true;
     } catch (e) { console.error('owner sms alert failed', e); }
   }

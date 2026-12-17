@@ -1,7 +1,7 @@
 // Lead board JSON API. Protected by a per-client token in the URL.
 // Read path is a single blob (the write-maintained snapshot); if a client's snapshot
 // doesn't exist yet (pre-snapshot data), it's built once here and persisted — self-healing migration.
-const { listLeads, readBoardSnapshot, mergeBoardEntry, getJson, putJson } = require('../lib/store');
+const { loadBoardEntries, getJson } = require('../lib/store');
 
 exports.handler = async (event) => {
   const clientId = (event.queryStringParameters || {}).client || '';
@@ -12,35 +12,22 @@ exports.handler = async (event) => {
   if (!client || !client.board_token || client.board_token !== token) {
     return { statusCode: 403, body: JSON.stringify({ error: 'forbidden' }) };
   }
-  let mapped;
-  const snap = await readBoardSnapshot(clientId);
-  if (snap && snap.entries && Object.keys(snap.entries).length) {
-    mapped = Object.values(snap.entries)
-      .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
-  } else {
-    // cold migration: legacy fan-out, then persist the snapshot so the next load is one read
-    const leads = await listLeads(clientId);
-    mapped = leads.map(l => ({
-      phone: l.phone,
-      name: l.convo.name || null,
-      service: l.convo.service || null,
-      urgency: l.convo.urgency || null,
-      status: l.convo.status,
-      summary: l.convo.summary || null,
-      address: l.convo.address || null,
-      updated_at: l.convo.updated_at,
-      qualified: !!l.lead,
-      outcome: (l.lead && l.lead.outcome) || l.convo.outcome || null,
-      acked: !!l.convo.owner_ack_at,
-      messages: (l.convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
-    }));
-    // single atomic write — concurrent mergeBoardEntry calls race read-modify-write and
-    // annihilate each other's entries (verified in testing 2026-12-13: 21-entry snapshot
-    // collapsed to 1). Build the whole snapshot in memory and write it once.
-    const entries = {};
-    for (const e of mapped) entries[e.phone] = e;
-    await putJson('board/' + clientId, { v: 1, entries, updated_at: new Date().toISOString() });
+  let mapped = (await loadBoardEntries(client.id)).map(entry => Object.assign({}, entry, {
+    client_id: client.id,
+    source: client.board_label || null
+  }));
+  const mergeIds = Array.isArray(client.board_merge) ? [...new Set(client.board_merge)] : [];
+  for (const mergedId of mergeIds) {
+    if (mergedId === client.id) continue;
+    const mergedClient = await getJson('clients/' + mergedId, null);
+    if (!mergedClient) continue;
+    const entries = await loadBoardEntries(mergedId);
+    mapped.push(...entries.map(entry => Object.assign({}, entry, {
+      client_id: mergedId,
+      source: mergedClient.board_label || mergedClient.business_name
+    })));
   }
+  mapped.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
   const stats = {
     total: mapped.length,

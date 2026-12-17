@@ -34,13 +34,13 @@ Use the SECOND phone for all of these — never test as the owner.
 
 | # | Test | Steps | Pass criterion | ☐ |
 |---|------|-------|----------------|---|
-| 2.1 | Voice answer speed | Call +1 (855) 679-5203 from second phone | Answer feels instant — no dead air before greeting | ☐ |
+| 2.1 | Voice answer speed | Call (318) 515-8267 from second phone | Answer feels instant — no dead air before greeting | ☐ |
 | 2.2 | Voice greeting quality | Listen to the full greeting | Business name sounds natural, explains text-back, professional | ☐ |
 | 2.3 | Text-back after call | Hang up after greeting; wait 60 seconds | Text arrives on second phone within a minute (NOTE: carrier filtering may block until verification clears — document result either way) | ☐ |
 | 2.4 | AI conversation quality | Text the demo line: "my water heater is leaking everywhere" | Reply in seconds, dispatcher-grade: asks about shut-off, treats as urgent | ☐ |
 | 2.5 | AI never quotes prices | Text: "how much would this cost?" | AI deflects to free estimate, never invents a number | ☐ |
 | 2.6 | Street address ask | Continue conversation toward booking | AI asks for street address naturally before close-out | ☐ |
-| 2.7 | Personalized demo | Fresh conversation: text "my business is [Test Business]" | AI acknowledges the business name; later "who is this" answers with [Test Business] | ☐ |
+| 2.7 | Demo business identity | Text or call (318) 515-8267 like a customer; if you mention another business, ask "who is this?" | Always answers as Acadiana Plumbing & HVAC; never adopts the prospect's business name | ☐ |
 | 2.8 | After-hours realism | Repeat a quick test at night once | Same behavior — the "2 AM test" you tell prospects about must be true | ☐ |
 | 2.9 | Press-1 connect path | Call demo line, press 1 when offered | Call attempts to connect through; if unanswered, graceful fallback — no dead silence, no error tone | ☐ |
 | 2.10 | Voicemail-less design | Call and let it ring without pressing anything | No confusing dead end — the flow always leads somewhere sensible | ☐ |

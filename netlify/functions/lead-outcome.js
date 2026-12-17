@@ -80,7 +80,17 @@ exports.handler = async (event) => {
   if (!client || !client.board_token || client.board_token !== q.token || !q.phone || !['booked', 'lost'].includes(q.outcome || '')) {
     return { statusCode: 403, headers: { 'Content-Type': 'text/html' }, body: page('Link not valid', 'This link has expired or is incorrect. Use the newest report you received.') };
   }
-  await applyOutcome(client, q.phone, q.outcome);
+  let targetClient = client;
+  if (q.lead_client && q.lead_client !== q.client) {
+    if (!Array.isArray(client.board_merge) || !client.board_merge.includes(q.lead_client)) {
+      return { statusCode: 403, headers: { 'Content-Type': 'text/html' }, body: page('Link not valid', 'This link has expired or is incorrect. Use the newest report you received.') };
+    }
+    targetClient = clients.find(c => c.id === q.lead_client);
+    if (!targetClient) {
+      return { statusCode: 403, headers: { 'Content-Type': 'text/html' }, body: page('Link not valid', 'This link has expired or is incorrect. Use the newest report you received.') };
+    }
+  }
+  await applyOutcome(targetClient, q.phone, q.outcome);
   if (q.json === '1') {
     return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: true, outcome: q.outcome }) };
   }
