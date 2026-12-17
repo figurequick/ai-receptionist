@@ -345,6 +345,24 @@ async function main() {
   delete process.env.SITE_URL;
   process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
 
+  await test('T-FOUNDING-PAYMENT-COPY', 'payment link SMS uses the $197 founding rate without setup-fee copy', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({ FOUNDING_PAYMENT_LINK: 'https://payment.example/founding' });
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const client = Object.assign(clientBase(), {
+        id: 'qa-founding-payment',
+        terms: 'founding',
+        payment_triggered_at: null
+      });
+      await payment.triggerPaymentCheck(client, { outcome: 'booked', name: 'Test Customer' });
+      const body = state.sms[0] ? state.sms[0].body : '';
+      return state.sms.length === 1 && body.includes('$197/month') && !body.includes('$1,000');
+    } finally {
+      restoreEnv();
+    }
+  });
+
   await test('T-CLEAN-SUMMARY-1', 'summary cleanup removes owner-alert callback tails', () =>
     brain.cleanSummary('Jacob reports a burst pipe flooding the kitchen at 123 Main St, Lafayette; water shut-off advised and owner alerted for emergency callback.') ===
       'Jacob reports a burst pipe flooding the kitchen at 123 Main St, Lafayette.');

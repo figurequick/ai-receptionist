@@ -52,7 +52,7 @@ async function triggerPaymentCheck(client, convo) {
       // link is configured — the literal string "undefined" must never reach a customer.
       // Without a link, the owner hears that Jacob follows up personally instead.
       const paymentPart = link
-        ? ` As agreed, founding terms activate now: the $1,000 setup is split into 3 monthly payments of $333 (months 1-3), then just the $297/mo flat rate — nothing else changes. Details: ${link}`
+        ? ` As agreed, your founding rate starts now: $197/month, locked in as long as you stay — no setup fee, nothing else changes. Details: ${link}`
         : ` Jacob will personally follow up today with the simple payment setup — nothing else changes about your service.`;
       await twilio.sendSms(client.twilio_number, client.owner_phone,
         `Congrats on the first booked job — that's the system proving itself.${paymentPart} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);

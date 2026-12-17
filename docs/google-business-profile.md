@@ -34,9 +34,9 @@ Google picks the method: phone/text (fastest), video recording of you + workspac
 
 ## STEP 3 — Copy-paste content package
 
-### Business description (750 char limit — this is 742):
+### Business description (750 char limit):
 ```
-Trade Toolsmith answers missed calls for plumbing and HVAC companies by text in under a minute. When you can't pick up — on a roof, under a house, elbow-deep in a unit — the customer gets an instant text that qualifies the job, collects details and photos, and books the work. No apps to learn, no contracts, flat monthly price. Built in Monroe, Louisiana by people who know the trades. If it doesn't book you a job in 60 days, you get every cent back. Serving plumbing, HVAC, electrical, roofing, and home service businesses across Louisiana.
+Trade Toolsmith answers missed calls for plumbing and HVAC companies by text in under a minute. When you can't pick up — on a roof, under a house, elbow-deep in a unit — the customer gets an instant text that qualifies the job, collects details and photos, and books the work. No apps to learn, no contracts, flat monthly price. Built in Monroe, Louisiana by people who know the trades. You pay nothing until it books your first real job; if no job is booked within 60 days of going live, you owe nothing. Serving plumbing, HVAC, electrical, roofing, and home service businesses across Louisiana.
 ```
 
 ### Services (add each as a service item):
@@ -71,7 +71,7 @@ A: "Under a minute. The moment your forwarding catches a missed call, the custom
 Q: "Do my customers need to download an app?"
 A: "No — everything happens over normal text messages. Your customers text like they already do; you get alerts on your own phone."
 Q: "What does it cost?"
-A: "$297/month flat, no contract. Setup is $1,000 but you pay nothing until the system books your first real job — then it's spread over your first three months. 60-day book-a-job-or-refund guarantee."
+A: "$197/month for the first 10 shops, locked in as long as they stay; standard price after that is $297/month. No setup fee. 400 call minutes are included; extra minutes are $0.35 each, and we tell you before any overage is billed. Nothing is charged until it books your first real job; no job in 60 days of going live means you owe nothing. No contract, cancel anytime."
 
 ## STEP 6 — After it's live
 
