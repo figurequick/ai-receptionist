@@ -81,7 +81,7 @@ exports.handler = async () => {
           .map(([clientId, dollars]) => `${clientId}: $${dollars.toFixed(2)}`)
           .join('\n');
         const result = await send({
-          to: OWNER_ALERT_EMAIL,
+          to: process.env.OWNER_EMAIL || OWNER_ALERT_EMAIL,
           subject: `Retell daily spend alert: $${spend.totalUsd.toFixed(2)}`,
           text: `Retell spend for UTC day ${window.date}: $${spend.totalUsd.toFixed(2)}\n\nPer client:\n${breakdown || 'No client metadata'}`
         });

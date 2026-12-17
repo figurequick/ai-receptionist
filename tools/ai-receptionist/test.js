@@ -1580,7 +1580,7 @@ async function main() {
     const restoreEnv = overrideEnv({
       RETELL_API_KEY: 'retell-test-key',
       RETELL_DAILY_ALERT_USD: '10',
-      OWNER_EMAIL: 'owner@example.com',
+      OWNER_EMAIL: 'jacob@tradetoolsmith.com',
       OWNER_ALERT_EMAIL: 'ops-owner@example.com'
     });
     const oldFetch = global.fetch;
@@ -1604,11 +1604,43 @@ async function main() {
       const email = state.emails[0];
       return first.statusCode === 200 && second.statusCode === 200 &&
         requests.length === 4 && state.emails.length === 1 &&
-        email.to === 'ops-owner@example.com' &&
+        email.to === 'jacob@tradetoolsmith.com' &&
         email.subject.includes('$12.50') &&
         email.text.includes(`Retell spend for UTC day ${today}: $12.50`) &&
         email.text.includes('qa-contractor: $12.50') &&
         state.kv.has(`retell-spend-alert/${today}`);
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-SPEND-RECIPIENT-FALLBACK', 'Retell spend email falls back to the watchdog owner when OWNER_EMAIL is unset', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_DAILY_ALERT_USD: '10',
+      OWNER_EMAIL: undefined,
+      OWNER_ALERT_EMAIL: 'ops-owner@example.com'
+    });
+    const oldFetch = global.fetch;
+    let requests = 0;
+    global.fetch = async () => {
+      requests++;
+      return twilioApiResponse({
+        items: [{
+          start_timestamp: Date.now(),
+          call_cost: { combined_cost: 1250 },
+          metadata: { client_id: 'qa-contractor' }
+        }],
+        has_more: false
+      });
+    };
+    try {
+      const response = await fresh('../../netlify/functions/ops-watchdog.js').handler();
+      return response.statusCode === 200 && requests === 2 &&
+        state.emails.length === 1 && state.emails[0].to === 'ops-owner@example.com';
     } finally {
       global.fetch = oldFetch;
       restoreEnv();
