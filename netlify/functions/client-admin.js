@@ -3,6 +3,7 @@
 const { saveClient, listClients, listConvos, getConvo, getJson, putJson, deleteKey } = require('../lib/store');
 const { provisionContractor, setSubaccountStatus } = require('../lib/provision');
 const { boardShortUrl } = require('../lib/links');
+const { termsAcceptUrl } = require('../lib/terms');
 const crypto = require('crypto');
 
 exports.handler = async (event) => {
@@ -10,6 +11,26 @@ exports.handler = async (event) => {
   let d;
   try { d = JSON.parse(event.body || '{}'); } catch (e) { return { statusCode: 400, body: 'bad json' }; }
   if (!process.env.ADMIN_SECRET || d.secret !== process.env.ADMIN_SECRET) return { statusCode: 403, body: 'forbidden' };
+
+  if (d.terms_link) {
+    const clientId = d.terms_link.client_id;
+    if (!clientId) return { statusCode: 400, body: 'need client_id' };
+    const client = await getJson('clients/' + clientId, null);
+    if (!client) return { statusCode: 404, body: 'client not found' };
+    if (!client.terms_token) {
+      client.terms_token = crypto.randomBytes(16).toString('hex');
+      await saveClient(client);
+    }
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ok: true,
+        url: termsAcceptUrl(client),
+        accepted: client.terms_acceptance || null
+      })
+    };
+  }
 
   if (d.provision) {
     const input = d.provision;
