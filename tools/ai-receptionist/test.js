@@ -2477,7 +2477,7 @@ async function main() {
   });
 
   let registrationRequest;
-  await test('T-RETELL-SUCCESS', 'AI registration uses required body and returns the Retell SIP Dial', async () => {
+  await test('T-RETELL-SUCCESS', 'AI registration suppresses caller texting and returns the Retell SIP Dial', async () => {
     const client = Object.assign(clientBase(), { ai_receptionist: true, trade: '', city: '' });
     const result = await runVoice({
       client,
@@ -2502,14 +2502,36 @@ async function main() {
       requestBody.retell_llm_dynamic_variables.business_name === client.business_name &&
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
       requestBody.retell_llm_dynamic_variables.city === '' &&
-      requestBody.retell_llm_dynamic_variables.text_ok === 'yes' &&
+      requestBody.retell_llm_dynamic_variables.text_ok === 'no' &&
       phoneStep === "You already have the caller's phone number from caller ID, so never ask for it." &&
-      textStep.includes('word for word') &&
-      textStep.includes('Can QA Remediation Plumbing text you a confirmation and updates about this request? Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out anytime. Our terms and privacy policy are linked in the text. Is it okay to text you, yes or no?') &&
+      textStep.includes('Do not ask about texting') &&
       result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
       result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
+  });
+
+  await test('T-VOICE-NO-TEXT-OFFER-DEMO', 'demo calls never offer caller confirmation texts', async () => {
+    let requestBody;
+    const client = Object.assign(clientBase(), {
+      id: 'demo-no-text-offer',
+      demo: true,
+      sms_disabled: false,
+      ai_receptionist: true
+    });
+    const result = await runVoice({
+      client,
+      caller: '+13185550123',
+      callSid: 'CA_DEMO_NO_TEXT_OFFER',
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_demo_no_text_offer' }) };
+      }
+    });
+    const dynamicVariables = requestBody.retell_llm_dynamic_variables;
+    return result.statusCode === 200 && dynamicVariables.text_ok === 'no' &&
+      dynamicVariables.text_step.includes('Do not ask about texting') &&
+      !dynamicVariables.text_step.includes('Can QA Remediation Plumbing text you');
   });
 
   await test('T-RETELL-AGENT-VERSION', 'Retell registration pins only a valid configured integer agent version', async () => {
