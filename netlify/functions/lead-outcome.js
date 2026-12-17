@@ -39,45 +39,27 @@ async function applyOutcome(client, phone, outcome) {
 async function triggerPaymentCheck(client, convo) {
   if (!convo || convo.outcome !== 'booked') return;
   if (client.payment_triggered_at || client.terms !== 'founding') return;
-  const { putJson, getJson } = require('../lib/store');
-  const twilio = require('../lib/twilio');
+  const { putJson } = require('../lib/store');
   const mail = require('../lib/mail');
   client.payment_triggered_at = new Date().toISOString();
   await putJson('clients/' + client.id, client);
-  const link = process.env.FOUNDING_PAYMENT_LINK;
-  let smsResult = null;
-  try {
-    if (client.owner_phone) {
-      // Payment details are included only when the link is configured — the literal
-      // string "undefined" must never reach a customer.
-      // Without a link, the owner hears that Jacob follows up personally instead.
-      const paymentPart = link
-        ? ` As agreed, your founding rate starts now: $197/month, locked in as long as you stay — no setup fee, nothing else changes. Details: ${link}`
-        : ` Jacob will personally follow up today with the simple payment setup — nothing else changes about your service.`;
-      const from = process.env.OWNER_ALERT_FROM_NUMBER || (client.sms_disabled ? null : client.twilio_number);
-      if (from) {
-        try {
-          smsResult = await twilio.sendSms(from, client.owner_phone,
-            `Congrats on the first booked job — that's the system proving itself.${paymentPart} — and thank you for betting on us early. — Jacob, Trade Toolsmith`);
-        } catch (e) { console.error('payment trigger SMS failed', e); }
-      }
-    }
-    if (mail.enabled()) {
+  if (!mail.enabled()) return;
+  if (client.owner_email) {
+    try {
       await mail.send({
-        to: process.env.OWNER_SMS_EMAIL || process.env.OWNER_EMAIL,
-        subject: `PAYMENT TRIGGER: ${client.business_name} booked their first job`,
-        text: `${client.business_name}'s first booked job was just confirmed${convo.name ? ' (' + convo.name + ')' : ''}.
-
-${link
-    ? (smsResult && smsResult.sid
-      ? 'The founding payment link was sent automatically.'
-      : 'The founding payment link text was NOT delivered (no alert number configured, or the line is voice-only). The link must be sent manually.')
-    : 'NO FOUNDING_PAYMENT_LINK configured — set it in Netlify env and send it manually this time.'}
-
-This is the moment the company made its first dollar of provable value.`
+        to: client.owner_email,
+        subject: 'Your first booked job through Trade Toolsmith',
+        text: "Congratulations on the first booked job from your Trade Toolsmith line. As agreed, your $197/month founding plan starts today and is billed to the card you saved at setup. Your rate stays locked while you're subscribed. Thank you for being a founding shop. — Jacob, Trade Toolsmith"
       });
-    }
-  } catch (e) { console.error('payment trigger send failed', e); }
+    } catch (e) { console.error('payment trigger owner email failed', e); }
+  }
+  try {
+    await mail.send({
+      to: process.env.OWNER_SMS_EMAIL || process.env.OWNER_EMAIL,
+      subject: `PAYMENT TRIGGER: ${client.business_name} booked their first job`,
+      text: `${client.business_name}'s first booked job was just confirmed${convo.name ? ' (' + convo.name + ')' : ''}. End their trial now in Stripe: Customers → ${client.business_name} → subscription → End trial now. If they have no card on file, send them https://buy.stripe.com/14A6oGdQie4K8dggp0g3605.`
+    });
+  } catch (e) { console.error('payment trigger founder email failed', e); }
 }
 
 exports.triggerPaymentCheck = triggerPaymentCheck;

@@ -1,5 +1,5 @@
 const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, putJsonIfNew, deleteKey } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
@@ -100,11 +100,37 @@ exports.handler = async (event) => {
     };
   }
 
+  if (fields.is_spam !== true && convo.outcome) {
+    convo.outcome_history = Array.isArray(convo.outcome_history) ? convo.outcome_history : [];
+    convo.outcome_history.push({ outcome: convo.outcome, outcome_at: convo.outcome_at });
+    convo.outcome = null;
+    convo.outcome_at = null;
+    convo.status = 'active';
+  }
+
   try {
     await saveConvo(client.id, leadPhone, convo);
   } catch (error) {
     try { await deleteKey(seenKey); } catch (deleteError) {}
     return response(500, 'save failed');
+  }
+
+  if (fields.is_spam !== true) {
+    try {
+      await saveLead(client.id, leadPhone, {
+        client_id: client.id,
+        customer_phone: leadPhone,
+        name: name || null,
+        service: job || null,
+        urgency,
+        address: address || null,
+        status: convo.status,
+        summary: summary || null,
+        created_at: convo.created_at,
+        channel: 'voice',
+        retell_call_id: callId
+      });
+    } catch (error) { console.error('AI call lead save failed', client.id, leadPhone, error); }
   }
 
   if (fields.is_spam !== true) {
