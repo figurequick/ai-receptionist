@@ -29,9 +29,11 @@ Within 1 hour of the yes, send this exact text/email (fill brackets):
 > 6. What areas do you serve? (so it never books outside your range)
 > 7. Send me your logo if you want it on your lead board (optional).
 >
-> Terms recap, in writing as promised: [standard: $1,000 setup + $297/month, cancel
-> anytime, 60-day book-a-job-or-setup-fee-back guarantee] / [founding: nothing due
-> until your first booked job, then standard terms, same guarantee].
+> Terms recap, in writing as promised: the first 10 shops pay $197/month, locked in as
+> long as they stay; standard price after the founding 10 is $297/month. No setup fee.
+> 400 call minutes are included each month; extra minutes are $0.35 each, and we'll tell
+> you before any overage is billed. Nothing is charged until your first real job is booked.
+> If no job is booked within 60 days of going live, you owe nothing. No contract, cancel anytime.
 
 Record in the CRM column of the outreach CSV: CLOSE DATE, TERMS TYPE, and the
 customer's answers when they arrive.
@@ -181,9 +183,9 @@ Script for the call:
   reward must be instant and visible or the machine stops.
 - Weekly summary every Monday (automate later; manual is fine at <10 customers).
 - Monthly tune review: read 5 random transcripts per customer, tighten notes.
-- Guarantee tracking: day 45 check-in — if no booked job visible by day 45, escalate
-  attention rather than waiting for day 60. The guarantee is a promise we intend
-  never to pay out — the fix is upstream attention, not refund processing.
+- Guarantee tracking: day 45 check-in — if no booked job is visible by day 45, escalate
+  attention rather than waiting for day 60. The guarantee is a promise we intend to honor;
+  the fix is upstream attention that helps the customer book a real job.
 - Cancellation-save playbook: any cancel request → same-day personal call from Jacob.
   "What's not working?" — fix the thing within 48h or let them go gracefully.
   Graceful exits become referrals; trapped customers become enemies.

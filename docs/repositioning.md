@@ -15,11 +15,14 @@
 
 | | |
 |---|---|
-| Setup | $1,000 one-time (founding; standard $1,500–2,500 later) |
-| Monthly | $297/month (standard $397–497 later) |
-| Guarantee | If the system doesn't recover or book at least one job you would have lost in the first 60 days, the setup fee is refunded |
+| Founding monthly | $197/month for the first 10 shops, locked in as long as they stay |
+| Standard monthly | $297/month after the founding 10 |
+| Setup | $0 |
+| Included calls | 400 call minutes per month; extra minutes are $0.35 each, with notice before any overage is billed |
+| Guarantee | Nothing is charged until the first real job is booked; no job within 60 days of going live means nothing is owed |
+| Contract | No contract, cancel anytime |
 
-Guarantee rationale: outcome-based, verifiable (lead board shows recovered leads), replaces the weaker "2 hours a week" guarantee for this offer.
+Guarantee rationale: outcome-based and verifiable on the lead board.
 
 ## Per-client operating cost (our margin)
 
@@ -29,9 +32,9 @@ Guarantee rationale: outcome-based, verifiable (lead board shows recovered leads
 | SMS volume (~600 msgs in+out) | ~$8 |
 | AI qualification (Claude/GPT API) | ~$3 |
 | Hosting/infra share | ~$2 |
-| **Total** | **~$15/month → 95% gross margin at $297** |
+| **Total** | **~$15/month baseline before included call-minute costs** |
 
-SMS compliance: toll-free verification (free, no A2P campaign fees) for low volume; upgrade to 10DLC local numbers ($4.50 brand + $15 campaign vetting one-time, client pays in setup) if volume grows.
+SMS compliance: toll-free verification (free, no A2P campaign fees) for low volume; upgrade to 10DLC local numbers ($4.50 brand + $15 campaign vetting one-time) if volume grows, with any added costs agreed in advance.
 
 ## How calls get captured per client (technical)
 
@@ -62,6 +65,6 @@ SMS compliance: toll-free verification (free, no A2P campaign fees) for low volu
 ## Stripe (live)
 
 - Product: prod_VmkVzXzZYhSyZ2 "Trade Toolsmith Lead Response System"
-- Monthly $297: price_1UlB0wD5K7qkLdipDhRa59sB
-- Setup $1,000: price_1UlB0wD5K7qkLdipYhRiL39B
-- Payment link (setup + subscription in one checkout): https://buy.stripe.com/14A4gydQi6Ci79cb4Gg3603
+- Founding monthly price ($197): `price_1UngyXD5K7qkLdipP66oxgHy`
+- Founding payment link: https://buy.stripe.com/00w28q4fI8KqctwfkWg3604
+- Retired-on-deploy IDs (leave untouched in Stripe until Jacob approves deployment): old monthly price `price_1UlB0wD5K7qkLdipDhRa59sB`, old setup price `price_1UlB0wD5K7qkLdipYhRiL39B`, and old payment link `plink_1UlB12D5K7qkLdipMUOYprqd`

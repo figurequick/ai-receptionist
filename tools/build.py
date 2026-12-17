@@ -34,23 +34,23 @@ demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).repl
 def jsonld(p, url):
     faq = [("Can you build a tool for any need?", "Yes. Every tool is custom, so if something in your business is slow, repetitive or getting missed, describe it and we'll plan a tool for it. If a tool isn't the right fix, we'll say so in the free plan and you pay nothing."),
            ("What can you build?", "Web-based tools that run in a browser on any phone or computer: instant quote calculators, job costing and margin trackers, intake and booking forms with automatic replies, crew schedule boards, customer status pages, and replacements for spreadsheets."),
-           ("How much does it cost?", "Founding members pay $297 per month plus a one-time $1,000 setup for the full lead-response system, which includes the calculator, missed-call text-back, instant form response and a lead board."),
-           ("What if it doesn't help?", "If the system doesn't recover or book at least one job you would have lost in your first 60 days, we refund the entire setup fee.")]
+           ("How much does it cost?", "The first 10 shops pay $197 per month, locked in as long as they stay. Standard price after the first 10 is $297 per month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
+           ("What if it doesn't help?", "You pay nothing until the system books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": f"Custom software tools for {p.get('plural') or 'trade and home-service businesses'}", "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
-         "offers": {"@type": "Offer", "price": "297", "priceCurrency": "USD", "description": "Per month plus one-time setup: lead-response system including quote calculator, missed-call text-back, instant form response and lead board"}},
+         "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\\/')
 
 def jsonld_home(url):
     faq = [("Do I have to change my business phone number?", "No. Your number stays exactly as it is. We set up conditional forwarding so that only calls you don't answer get picked up by the system."),
-           ("What if it doesn't book me anything?", "If the system doesn't recover or book at least one job you would have lost in your first 60 days, we refund the entire setup fee."),
-           ("How much does it cost?", "Founding members pay $297 per month plus a one-time $1,000 setup fee, covering missed-call text-back, instant form response, a quote calculator and a lead board."),
-           ("How is this different from an answering service?", "It answers in under a minute every time, qualifies the job, books directly into your calendar, and costs a flat monthly rate.")]
+           ("What if it doesn't book me anything?", "You pay nothing until the system books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing."),
+           ("How much does it cost?", "The first 10 shops pay $197 per month, locked in as long as they stay. Standard price after the first 10 is $297 per month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
+           ("How is this different from an answering service?", "It answers in under a minute every time, qualifies the job, books directly into your calendar, and costs one monthly rate.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": "Lead response system for trade and home-service businesses", "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
-         "offers": {"@type": "Offer", "price": "297", "priceCurrency": "USD", "description": "Per month plus one-time setup: missed-call text-back, instant form response, quote calculator and lead board"}},
+         "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\/')
 
 tpl = env.get_template('page.html.j2')

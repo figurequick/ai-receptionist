@@ -6,7 +6,6 @@
   "phone": "(337) 329-0173",
   "phone_tel": "+13373290173",
   "booking_url": "/book",
-  "guarantee_short": "Books you a job in 60 days or your setup fee back",
-  "guarantee_long": "If the system doesn't recover or book at least one job you'd have otherwise lost within 60 days of going live, tell us and we refund your setup fee in full.",
-  "reserve_url": "https://buy.stripe.com/14A4gydQi6Ci79cb4Gg3603"
+  "guarantee_short": "Books you a job in 60 days or you pay nothing",
+  "guarantee_long": "If the system doesn't book at least one real job within 60 days of going live, you owe nothing — you're never charged until it books your first job."
 }

@@ -202,6 +202,8 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 
 ## Gate 4: Sales funnel — NOT STARTED
 
+- Owner pricing decision (2026-12-17): $197/month founding for the first 10 shops, locked while they stay; standard $297/month, no setup fee, 400 call minutes included. Deploy and deactivation of old payment link `plink_1UlB12D5K7qkLdipMUOYprqd` await Jacob's approval.
+
 ## Gate 5: Final certification — NOT STARTED
 
 ## Outstanding blockers

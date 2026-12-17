@@ -24,7 +24,7 @@ Return ONLY valid JSON, no markdown fences:
   "sample_scenario_2": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
   "sample_scenario_3": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
   "owner_experience": "2-3 sentences on what they personally see and do — alerts, board, staying in control",
-  "recovery_math": "3-4 sentences: conservative payback framing against $297/mo — jobs recovered to break even, then upside",
+  "recovery_math": "3-4 sentences: conservative payback framing against the $197/month founding rate — jobs recovered to break even, then upside",
   "close": "2-3 sentences: founding terms, guarantee, and the single next step — confident, not pushy"
 }`;
   const user = `Their form submission:
@@ -128,7 +128,7 @@ p{margin-bottom:12px;font-size:15.5px;color:#2c3d4f}
   <h2>Terms</h2>
   <div class="terms">
     <p style="margin-bottom:8px">${esc(c.close)}</p>
-    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> $1,000 setup + $297/month, no contract, cancel anytime. Founding terms: <b>you pay nothing until the system books your first real job</b>, then setup is spread over months 1–3. If it doesn't book you at least one job in your first 60 days, the setup fee comes back in full.</p>
+    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> The first 10 shops pay $197/month, locked in as long as they stay; standard price after the first 10 is $297/month. No setup fee. 400 call minutes a month are included; extra minutes are $0.35 each, and we tell you before any overage is billed. You pay nothing until it books your first real job; if no job is booked within 60 days of going live, you owe nothing. No contract, cancel anytime.</p>
   </div>
 </div>
 <div class="foot">Trade Toolsmith · Monroe, Louisiana · tradetoolsmith.com · (318) 374-6366<br>Questions? Just reply to the email this came in — a person reads everything.</div>
