@@ -24,6 +24,7 @@ exports.handler = async (event) => {
       const provisioned = await provisionContractor({
         clientId: requested.id,
         areaCode: input.area_code,
+        nearNumber: input.near_number || requested.owner_phone,
         existing: existing || {},
         onSubaccount: async sid => {
           const partial = Object.assign({}, existing || {}, requested, {

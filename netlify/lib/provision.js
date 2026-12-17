@@ -1,4 +1,5 @@
 const API_BASE = 'https://api.twilio.com/2010-04-01';
+const USAGE_ALERT_URL = 'https://tradetoolsmith.com/.netlify/functions/usage-alert';
 
 function authorization() {
   const accountSid = process.env.TWILIO_ACCOUNT_SID || '';
@@ -21,9 +22,31 @@ async function request(url, { method = 'GET', body } = {}) {
   return response.json();
 }
 
+async function ensureUsageTrigger(subaccountSid) {
+  const url = `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/Usage/Triggers.json`;
+  const response = await request(url);
+  const triggers = response.usage_triggers || response.triggers || [];
+  if (triggers.some(trigger => trigger.callback_url === USAGE_ALERT_URL)) return;
+  await request(url, {
+    method: 'POST',
+    body: new URLSearchParams({
+      UsageCategory: 'totalprice',
+      TriggerBy: 'price',
+      TriggerValue: process.env.SUBACCOUNT_DAILY_USAGE_ALERT_USD || '5',
+      Recurring: 'daily',
+      CallbackUrl: USAGE_ALERT_URL,
+      CallbackMethod: 'POST'
+    }).toString()
+  });
+}
+
 async function provisionContractor(
-  { clientId, areaCode, existing = {}, onSubaccount },
-  { voiceUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-voice', smsUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-sms' } = {}
+  { clientId, areaCode, nearNumber, existing = {}, onSubaccount },
+  {
+    voiceUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-voice',
+    smsUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-sms',
+    voiceFallbackUrl = process.env.TWILIO_VOICE_FALLBACK_URL || 'https://tt-fallback-1421-prod.twil.io/voice-fallback?voice_only=1'
+  } = {}
 ) {
   const id = String(clientId || '');
   if (!/^[a-z0-9-]{3,40}$/.test(id) || id === 'ids' || id === 'index') {
@@ -34,24 +57,51 @@ async function provisionContractor(
     throw new Error('Twilio main-account credentials are not configured');
   }
 
+  const updateNumber = async (subSid, numberSid) => request(
+    `${API_BASE}/Accounts/${encodeURIComponent(subSid)}/IncomingPhoneNumbers/${encodeURIComponent(numberSid)}.json`,
+    {
+      method: 'POST',
+      body: new URLSearchParams({
+        VoiceUrl: voiceUrl,
+        VoiceMethod: 'POST',
+        SmsUrl: smsUrl,
+        SmsMethod: 'POST',
+        VoiceFallbackUrl: voiceFallbackUrl,
+        VoiceFallbackMethod: 'POST'
+      }).toString()
+    }
+  );
+
   const mainAccountSid = process.env.TWILIO_ACCOUNT_SID;
   let subaccountSid = existing.twilio_subaccount_sid;
+  let reusedSubaccount = !!subaccountSid;
   if (subaccountSid) {
     const account = await request(`${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}.json`);
     if (account.owner_account_sid !== mainAccountSid || account.status !== 'active') {
       throw new Error('existing subaccount must be active and owned by the main account');
     }
   } else {
-    const account = await request(`${API_BASE}/Accounts.json`, {
-      method: 'POST',
-      body: new URLSearchParams({ FriendlyName: `tt-${clientId}` }).toString()
-    });
-    subaccountSid = account.sid;
+    const accountQuery = new URLSearchParams({ FriendlyName: `tt-${clientId}`, Status: 'active' });
+    const accounts = await request(`${API_BASE}/Accounts.json?${accountQuery.toString()}`);
+    const orphan = (accounts.accounts || []).find(account => account.owner_account_sid === mainAccountSid);
+    if (orphan) {
+      subaccountSid = orphan.sid;
+      reusedSubaccount = true;
+    } else {
+      const account = await request(`${API_BASE}/Accounts.json`, {
+        method: 'POST',
+        body: new URLSearchParams({ FriendlyName: `tt-${clientId}` }).toString()
+      });
+      subaccountSid = account.sid;
+    }
     if (!subaccountSid) throw new Error('Twilio did not return a subaccount SID');
     await onSubaccount?.(subaccountSid);
   }
 
+  await ensureUsageTrigger(subaccountSid);
+
   if (existing.twilio_number && existing.twilio_number_sid) {
+    await updateNumber(subaccountSid, existing.twilio_number_sid);
     return {
       subaccountSid,
       numberSid: existing.twilio_number_sid,
@@ -59,12 +109,13 @@ async function provisionContractor(
     };
   }
 
-  if (existing.twilio_subaccount_sid) {
+  if (reusedSubaccount) {
     const owned = await request(
       `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/IncomingPhoneNumbers.json?PageSize=1`
     );
     const number = (owned.incoming_phone_numbers || [])[0];
     if (number && number.sid && number.phone_number) {
+      await updateNumber(subaccountSid, number.sid);
       return { subaccountSid, numberSid: number.sid, number: number.phone_number };
     }
   }
@@ -74,10 +125,22 @@ async function provisionContractor(
     VoiceEnabled: 'true',
     PageSize: '5'
   });
-  const available = await request(
+  let available = await request(
     `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${query.toString()}`
   );
-  const numbers = available.available_phone_numbers || [];
+  let numbers = available.available_phone_numbers || [];
+  if (!numbers.length && nearNumber) {
+    const nearQuery = new URLSearchParams({
+      NearNumber: nearNumber,
+      Distance: '50',
+      VoiceEnabled: 'true',
+      PageSize: '5'
+    });
+    available = await request(
+      `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${nearQuery.toString()}`
+    );
+    numbers = available.available_phone_numbers || [];
+  }
   if (!numbers.length) throw new Error('no local numbers available in area code ' + areaCode);
 
   const bought = await request(`${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/IncomingPhoneNumbers.json`, {
@@ -88,6 +151,8 @@ async function provisionContractor(
       VoiceMethod: 'POST',
       SmsUrl: smsUrl,
       SmsMethod: 'POST',
+      VoiceFallbackUrl: voiceFallbackUrl,
+      VoiceFallbackMethod: 'POST',
       FriendlyName: `tt-${clientId}`
     }).toString()
   });

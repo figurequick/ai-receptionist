@@ -7,7 +7,8 @@ const alerts = require('../../netlify/lib/alerts');
 const mail = require('../../netlify/lib/mail');
 const links = require('../../netlify/lib/links');
 const brain = require('../../netlify/lib/brain');
-const { verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
+const { registerPhoneCall, verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
+const { spendSince } = require('../../netlify/lib/retell-spend');
 const { workerBaseUrl } = require('../../netlify/lib/worker-url');
 const retellConfig = require('../../retell/llm_config.json');
 const agentConfig = require('../../retell/agent_config.json');
@@ -15,7 +16,9 @@ const agentConfig = require('../../retell/agent_config.json');
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
   'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
-  'OWNER_ALERT_FROM_NUMBER', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK'
+  'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
+  'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
+  'RETELL_AGENT_VERSION'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
@@ -1278,7 +1281,8 @@ async function main() {
   await test('T-PROVISION-HAPPY-PATH', 'contractor provisioning creates a subaccount, searches, and buys a configured local number', async () => {
     const restoreEnv = overrideEnv({
       TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
-      TWILIO_AUTH_TOKEN: 'main-account-token'
+      TWILIO_AUTH_TOKEN: 'main-account-token',
+      SUBACCOUNT_DAILY_USAGE_ALERT_USD: '7.5'
     });
     const provision = fresh('../../netlify/lib/provision.js');
     const requests = [];
@@ -1286,8 +1290,18 @@ async function main() {
     const oldFetch = global.fetch;
     global.fetch = async (url, options = {}) => {
       requests.push({ url: String(url), options });
-      if (requests.length === 1) return twilioApiResponse({ sid: TWILIO_SUB_SID });
-      if (requests.length === 2) {
+      if (String(url) === `https://api.twilio.com/2010-04-01/Accounts.json?FriendlyName=tt-qa-contractor&Status=active`) {
+        return twilioApiResponse({ accounts: [] });
+      }
+      if (String(url) === 'https://api.twilio.com/2010-04-01/Accounts.json') {
+        return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      }
+      if (String(url).includes('/Usage/Triggers.json')) {
+        return options.method === 'POST'
+          ? twilioApiResponse({ sid: 'UT_NEW' })
+          : twilioApiResponse({ usage_triggers: [] });
+      }
+      if (String(url).includes('/AvailablePhoneNumbers/')) {
         return twilioApiResponse({ available_phone_numbers: [{ phone_number: '+13185550123' }] });
       }
       return twilioApiResponse({ sid: 'PN' + '5'.repeat(32), phone_number: '+13185550123' });
@@ -1299,10 +1313,12 @@ async function main() {
         onSubaccount: async sid => callbacks.push(sid)
       }, {
         voiceUrl: 'https://test.example/voice',
-        smsUrl: 'https://test.example/sms'
+        smsUrl: 'https://test.example/sms',
+        voiceFallbackUrl: 'https://test.example/fallback'
       });
-      const createForm = new URLSearchParams(requests[0].options.body);
-      const buyForm = new URLSearchParams(requests[2].options.body);
+      const createForm = new URLSearchParams(requests[1].options.body);
+      const triggerForm = new URLSearchParams(requests[3].options.body);
+      const buyForm = new URLSearchParams(requests[5].options.body);
       const expectedAuth = `Basic ${Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64')}`;
       return JSON.stringify(result) === JSON.stringify({
         subaccountSid: TWILIO_SUB_SID,
@@ -1310,16 +1326,274 @@ async function main() {
         number: '+13185550123'
       }) &&
         callbacks.length === 1 && callbacks[0] === TWILIO_SUB_SID &&
-        requests.length === 3 &&
-        requests[0].url === 'https://api.twilio.com/2010-04-01/Accounts.json' &&
-        requests[0].options.method === 'POST' && createForm.get('FriendlyName') === 'tt-qa-contractor' &&
-        requests[1].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/AvailablePhoneNumbers/US/Local.json?AreaCode=318&VoiceEnabled=true&PageSize=5` &&
-        requests[2].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json` &&
+        requests.length === 6 &&
+        requests[0].url === 'https://api.twilio.com/2010-04-01/Accounts.json?FriendlyName=tt-qa-contractor&Status=active' &&
+        requests[0].options.method === 'GET' &&
+        requests[1].url === 'https://api.twilio.com/2010-04-01/Accounts.json' &&
+        requests[1].options.method === 'POST' && createForm.get('FriendlyName') === 'tt-qa-contractor' &&
+        requests[2].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
+        requests[2].options.method === 'GET' &&
+        requests[3].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
+        requests[3].options.method === 'POST' &&
+        triggerForm.get('UsageCategory') === 'totalprice' &&
+        triggerForm.get('TriggerBy') === 'price' &&
+        triggerForm.get('TriggerValue') === '7.5' &&
+        triggerForm.get('Recurring') === 'daily' &&
+        triggerForm.get('CallbackUrl') === 'https://tradetoolsmith.com/.netlify/functions/usage-alert' &&
+        triggerForm.get('CallbackMethod') === 'POST' &&
+        requests[4].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/AvailablePhoneNumbers/US/Local.json?AreaCode=318&VoiceEnabled=true&PageSize=5` &&
+        requests[5].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json` &&
         buyForm.get('PhoneNumber') === '+13185550123' &&
         buyForm.get('VoiceUrl') === 'https://test.example/voice' && buyForm.get('VoiceMethod') === 'POST' &&
         buyForm.get('SmsUrl') === 'https://test.example/sms' && buyForm.get('SmsMethod') === 'POST' &&
+        buyForm.get('VoiceFallbackUrl') === 'https://test.example/fallback' &&
+        buyForm.get('VoiceFallbackMethod') === 'POST' &&
         buyForm.get('FriendlyName') === 'tt-qa-contractor' &&
         requests.every(request => request.options.headers.Authorization === expectedAuth);
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-USAGE-ALERT-SIGNATURES', 'usage alert rejects unsigned callbacks and emails main and subaccount context for signed callbacks', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token',
+      OWNER_EMAIL: 'owner@example.com'
+    });
+    const oldVerifier = twilio.verifyTwilioRequest;
+    const oldFetch = global.fetch;
+    const requests = [];
+    twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({
+        owner_account_sid: TWILIO_MAIN_SID,
+        status: 'active',
+        auth_token: 'subaccount-token'
+      });
+    };
+    try {
+      resetState();
+      const handler = fresh('../../netlify/functions/usage-alert.js').handler;
+      const unsigned = await handler({
+        body: new URLSearchParams({ AccountSid: TWILIO_MAIN_SID, CurrentUsage: '1.25' }).toString()
+      });
+      const main = await handler(twilioEvent({
+        AccountSid: TWILIO_MAIN_SID,
+        CurrentUsage: '1.25'
+      }, 'main-account-token', 'usage-alert'));
+      const mainEmail = clone(state.emails[0]);
+      const subClient = Object.assign(clientBase(), {
+        id: 'qa-sub',
+        business_name: 'QA Sub Plumbing',
+        twilio_subaccount_sid: TWILIO_SUB_SID
+      });
+      resetState(subClient);
+      const subaccount = await handler(twilioEvent({
+        AccountSid: TWILIO_SUB_SID,
+        CurrentUsage: '2.50'
+      }, 'subaccount-token', 'usage-alert'));
+      return unsigned.statusCode === 403 &&
+        main.statusCode === 200 && subaccount.statusCode === 200 &&
+        mainEmail.subject.includes('main account') &&
+        mainEmail.text.includes('main account') &&
+        state.emails.length === 1 &&
+        state.emails[0].subject.includes('qa-sub (QA Sub Plumbing)') &&
+        state.emails[0].text.includes('qa-sub (QA Sub Plumbing)') &&
+        requests.length === 1 &&
+        requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json` &&
+        requests[0].options.headers.Authorization === `Basic ${Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64')}`;
+    } finally {
+      twilio.verifyTwilioRequest = oldVerifier;
+      twilio._resetSubaccountTokenCache();
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-USAGE-TRIGGER-FAILURE', 'a failed daily usage trigger prevents number provisioning', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) return twilioApiResponse({ accounts: [] });
+      if (String(url) === 'https://api.twilio.com/2010-04-01/Accounts.json') {
+        return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return options.method === 'POST'
+          ? twilioApiResponse('trigger service unavailable', 503)
+          : twilioApiResponse({ usage_triggers: [] });
+      }
+      throw new Error('number provisioning must not continue');
+    };
+    try {
+      let message = '';
+      try {
+        await provision.provisionContractor({ clientId: 'qa-trigger-failure', areaCode: '318' });
+      } catch (error) {
+        message = error.message;
+      }
+      return message.startsWith('Twilio request failed (503):') &&
+        requests.some(request => request.url.endsWith('/Usage/Triggers.json') && request.options.method === 'POST') &&
+        !requests.some(request => request.url.includes('/AvailablePhoneNumbers/'));
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-FALLBACK-DEFAULT', 'reused-number repair uses the configured voice fallback URL by default', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token',
+      TWILIO_VOICE_FALLBACK_URL: ''
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      return twilioApiResponse({});
+    };
+    try {
+      await provision.provisionContractor({
+        clientId: 'qa-default-fallback',
+        areaCode: '318',
+        existing: {
+          twilio_subaccount_sid: TWILIO_SUB_SID,
+          twilio_number_sid: 'PN_DEFAULT',
+          twilio_number: '+13185550133'
+        }
+      });
+      const form = new URLSearchParams(requests[2].options.body);
+      return requests[2].url.endsWith('/IncomingPhoneNumbers/PN_DEFAULT.json') &&
+        form.get('VoiceFallbackUrl') === 'https://tt-fallback-1421-prod.twil.io/voice-fallback?voice_only=1' &&
+        form.get('VoiceFallbackMethod') === 'POST';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-RETELL-SPEND-PAGINATION', 'Retell spend paginates, converts cents, groups clients, and stops at the first older call', async () => {
+    const sinceMs = Date.now();
+    const requests = [];
+    const pages = [
+      {
+        items: [
+          { start_timestamp: sinceMs + 2000, call_cost: { combined_cost: 13.6 }, metadata: { client_id: 'qa-a' } },
+          { start_timestamp: sinceMs + 1000, call_cost: { combined_cost: 6.4 }, metadata: { client_id: 'qa-b' } }
+        ],
+        has_more: true,
+        pagination_key: 'page-two'
+      },
+      {
+        items: [
+          { start_timestamp: sinceMs - 1, call_cost: { combined_cost: 500 }, metadata: { client_id: 'old' } },
+          { start_timestamp: sinceMs + 500, call_cost: { combined_cost: 900 }, metadata: { client_id: 'out-of-order' } }
+        ],
+        has_more: true,
+        pagination_key: 'page-three'
+      }
+    ];
+    const result = await spendSince(sinceMs, {
+      env: { RETELL_API_KEY: 'retell-test-key' },
+      fetchImpl: async (url, options) => {
+        requests.push({ url: String(url), options, payload: JSON.parse(options.body) });
+        return twilioApiResponse(pages[requests.length - 1]);
+      }
+    });
+    return requests.length === 2 &&
+      requests.every(request => request.url === 'https://api.retellai.com/v3/list-calls' && request.options.method === 'POST') &&
+      requests[0].payload.sort_order === 'descending' && requests[0].payload.limit === 100 &&
+      !Object.prototype.hasOwnProperty.call(requests[0].payload, 'filter_criteria') &&
+      requests[1].payload.pagination_key === 'page-two' &&
+      result.totalCents === 20 && result.totalUsd === 0.2 &&
+      result.byClientCents['qa-a'] === 13.6 && result.byClientCents['qa-b'] === 6.4 &&
+      result.byClientUsd['qa-a'] === 0.136 && result.byClientUsd['qa-b'] === 0.064;
+  });
+
+  await test('T-RETELL-SPEND-PAGE-CAP', 'Retell spend collection stops after twenty pages', async () => {
+    let requests = 0;
+    const result = await spendSince(1000, {
+      env: { RETELL_API_KEY: 'retell-test-key' },
+      fetchImpl: async (_url, options) => {
+        requests++;
+        const payload = JSON.parse(options.body);
+        return twilioApiResponse({
+          items: [{ start_timestamp: 1000, call_cost: { combined_cost: 1 }, metadata: { client_id: 'qa' } }],
+          has_more: true,
+          pagination_key: `page-${requests + (payload.pagination_key ? 1 : 0)}`
+        });
+      }
+    });
+    return requests === 20 && result.totalCents === 20;
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-SPEND', 'watchdog emails an over-threshold Retell daily total once per UTC day', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_DAILY_ALERT_USD: '10',
+      OWNER_EMAIL: 'owner@example.com'
+    });
+    const oldFetch = global.fetch;
+    const requests = [];
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({
+        items: [{
+          start_timestamp: Date.now(),
+          call_cost: { combined_cost: 1250 },
+          metadata: { client_id: 'qa-contractor' }
+        }],
+        has_more: false
+      });
+    };
+    try {
+      const handler = fresh('../../netlify/functions/ops-watchdog.js').handler;
+      const first = await handler();
+      const second = await handler();
+      const today = new Date().toISOString().slice(0, 10);
+      const email = state.emails[0];
+      return first.statusCode === 200 && second.statusCode === 200 &&
+        requests.length === 2 && state.emails.length === 1 &&
+        email.to === 'owner@example.com' &&
+        email.subject.includes('$12.50') &&
+        email.text.includes('Retell spend since UTC midnight: $12.50') &&
+        email.text.includes('qa-contractor: $12.50') &&
+        state.kv.has(`retell-spend-alert/${today}`);
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-ERROR', 'Retell spend failures are logged without failing the watchdog', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-test-key' });
+    const oldFetch = global.fetch;
+    global.fetch = async () => { throw new Error('mock Retell outage'); };
+    try {
+      const response = await fresh('../../netlify/functions/ops-watchdog.js').handler();
+      return response.statusCode === 200;
     } finally {
       global.fetch = oldFetch;
       restoreEnv();
@@ -1346,6 +1620,58 @@ async function main() {
     }
   });
 
+  await test('T-PROVISION-ORPHAN-SUBACCOUNT', 'contractor provisioning reuses an active owned subaccount found by friendly name', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const callbacks = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) {
+        return twilioApiResponse({
+          accounts: [{
+            sid: TWILIO_SUB_SID,
+            status: 'active',
+            owner_account_sid: TWILIO_MAIN_SID
+          }]
+        });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      if (String(url).endsWith('/IncomingPhoneNumbers.json?PageSize=1')) {
+        return twilioApiResponse({
+          incoming_phone_numbers: [{ sid: 'PN_ORPHAN', phone_number: '+13185550131' }]
+        });
+      }
+      return twilioApiResponse({});
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-orphan',
+        areaCode: '318',
+        onSubaccount: async sid => callbacks.push(sid)
+      });
+      return result.subaccountSid === TWILIO_SUB_SID &&
+        result.numberSid === 'PN_ORPHAN' &&
+        result.number === '+13185550131' &&
+        callbacks.length === 1 && callbacks[0] === TWILIO_SUB_SID &&
+        requests[0].url === 'https://api.twilio.com/2010-04-01/Accounts.json?FriendlyName=tt-qa-orphan&Status=active' &&
+        requests[0].options.method === 'GET' &&
+        !requests.some(request => request.url === 'https://api.twilio.com/2010-04-01/Accounts.json' && request.options.method === 'POST') &&
+        !requests.some(request => request.url.endsWith('/IncomingPhoneNumbers.json') && request.options.method === 'POST');
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
   await test('T-PROVISION-REUSE', 'contractor provisioning reuses an active subaccount and existing number', async () => {
     const restoreEnv = overrideEnv({
       TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
@@ -1356,10 +1682,15 @@ async function main() {
     const oldFetch = global.fetch;
     global.fetch = async (url, options) => {
       requests.push({ url: String(url), options });
-      return twilioApiResponse({
-        owner_account_sid: TWILIO_MAIN_SID,
-        status: 'active'
-      });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      return twilioApiResponse({});
     };
     try {
       const result = await provision.provisionContractor({
@@ -1370,11 +1701,27 @@ async function main() {
           twilio_number_sid: 'PN_EXISTING',
           twilio_number: '+13185550124'
         }
+      }, {
+        voiceUrl: 'https://test.example/voice',
+        smsUrl: 'https://test.example/sms',
+        voiceFallbackUrl: 'https://test.example/fallback'
       });
+      const updateForm = new URLSearchParams(requests[2].options.body);
       return result.subaccountSid === TWILIO_SUB_SID &&
         result.numberSid === 'PN_EXISTING' && result.number === '+13185550124' &&
-        requests.length === 1 &&
-        requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json`;
+        requests.length === 3 &&
+        requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json` &&
+        requests[1].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
+        requests[1].options.method === 'GET' &&
+        requests[2].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers/PN_EXISTING.json` &&
+        requests[2].options.method === 'POST' &&
+        !requests.some(request => request.url.endsWith('/Usage/Triggers.json') && request.options.method === 'POST') &&
+        updateForm.get('VoiceUrl') === 'https://test.example/voice' &&
+        updateForm.get('VoiceMethod') === 'POST' &&
+        updateForm.get('SmsUrl') === 'https://test.example/sms' &&
+        updateForm.get('SmsMethod') === 'POST' &&
+        updateForm.get('VoiceFallbackUrl') === 'https://test.example/fallback' &&
+        updateForm.get('VoiceFallbackMethod') === 'POST';
     } finally {
       global.fetch = oldFetch;
       restoreEnv();
@@ -1394,10 +1741,18 @@ async function main() {
       if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
         return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
       }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
       if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json?PageSize=1`)) {
         return twilioApiResponse({
           incoming_phone_numbers: [{ sid: 'PN_OWNED', phone_number: '+13185550129' }]
         });
+      }
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers/PN_OWNED.json`)) {
+        return twilioApiResponse({});
       }
       throw new Error('unexpected Twilio request');
     };
@@ -1406,20 +1761,129 @@ async function main() {
         clientId: 'qa-contractor',
         areaCode: '318',
         existing: { twilio_subaccount_sid: TWILIO_SUB_SID }
+      }, {
+        voiceUrl: 'https://test.example/voice',
+        smsUrl: 'https://test.example/sms',
+        voiceFallbackUrl: 'https://test.example/fallback'
       });
+      const updateForm = new URLSearchParams(requests[3].options.body);
       return JSON.stringify(result) === JSON.stringify({
         subaccountSid: TWILIO_SUB_SID,
         numberSid: 'PN_OWNED',
         number: '+13185550129'
       }) &&
-        requests.length === 2 &&
-        requests[1].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json?PageSize=1` &&
+        requests.length === 4 &&
+        requests[1].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
         requests[1].options.method === 'GET' &&
+        requests[2].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json?PageSize=1` &&
+        requests[2].options.method === 'GET' &&
+        requests[3].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers/PN_OWNED.json` &&
+        requests[3].options.method === 'POST' &&
+        updateForm.get('VoiceFallbackUrl') === 'https://test.example/fallback' &&
+        updateForm.get('VoiceFallbackMethod') === 'POST' &&
         !requests.some(request =>
           request.url.endsWith('/IncomingPhoneNumbers.json') && request.options.method === 'POST');
     } finally {
       global.fetch = oldFetch;
       restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-NEAR-NUMBER', 'contractor provisioning searches near the owner number when the area code has no inventory', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      if (String(url).endsWith('/IncomingPhoneNumbers.json?PageSize=1')) {
+        return twilioApiResponse({ incoming_phone_numbers: [] });
+      }
+      if (String(url).includes('/AvailablePhoneNumbers/')) {
+        return String(url).includes('NearNumber=')
+          ? twilioApiResponse({ available_phone_numbers: [{ phone_number: '+13185550132' }] })
+          : twilioApiResponse({ available_phone_numbers: [] });
+      }
+      return twilioApiResponse({ sid: 'PN_NEAR', phone_number: '+13185550132' });
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-near',
+        areaCode: '318',
+        nearNumber: '+13185550199',
+        existing: { twilio_subaccount_sid: TWILIO_SUB_SID }
+      });
+      return result.number === '+13185550132' &&
+        requests[3].url.endsWith('/AvailablePhoneNumbers/US/Local.json?AreaCode=318&VoiceEnabled=true&PageSize=5') &&
+        requests[4].url.endsWith('/AvailablePhoneNumbers/US/Local.json?NearNumber=%2B13185550199&Distance=50&VoiceEnabled=true&PageSize=5') &&
+        requests[5].url.endsWith('/IncomingPhoneNumbers.json') &&
+        requests[5].options.method === 'POST';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-FALLBACK-VOICE-ONLY', 'fallback suppresses text suggestion and supports the configured alert sender', async () => {
+    const fallback = fresh('../../tools/twilio-fallback/functions/voice-fallback.js');
+    const oldTwilio = global.Twilio;
+    const calls = [];
+    global.Twilio = {
+      twiml: {
+        VoiceResponse: class {
+          say(_options, text) { this.greeting = text; }
+          hangup() {}
+        }
+      }
+    };
+    const invoke = async (event, context) => {
+      let result;
+      await new Promise((resolve, reject) => {
+        fallback.handler(context, event, (error, twiml) => {
+          if (error) reject(error);
+          else { result = twiml; resolve(); }
+        });
+      });
+      return result.greeting;
+    };
+    const context = {
+      FALLBACK_ALERT_PHONE: '+13185550999',
+      FALLBACK_ALERT_FROM: '+13375550124',
+      getTwilioClient: () => ({
+        messages: {
+          create: async message => { calls.push(message); }
+        }
+      })
+    };
+    try {
+      const voiceOnlyGreeting = await invoke({
+        From: '+13185550123',
+        To: '+13185550111',
+        voice_only: '1'
+      }, context);
+      const defaultGreeting = await invoke({
+        From: '+13185550123',
+        To: '+13185550111'
+      }, Object.assign({}, context, { FALLBACK_ALERT_FROM: '' }));
+      return voiceOnlyGreeting.includes('brief technical hiccup') &&
+        !voiceOnlyGreeting.includes('feel free to text this number') &&
+        defaultGreeting.includes('please feel free to text this number as well') &&
+        calls.length === 2 &&
+        calls[0].from === '+13375550124' &&
+        calls[1].from === '+13185550111';
+    } finally {
+      global.Twilio = oldTwilio;
     }
   });
 
@@ -1433,9 +1897,16 @@ async function main() {
     const oldFetch = global.fetch;
     global.fetch = async (url, options = {}) => {
       requests.push({ url: String(url), options });
-      return requests.length === 1
-        ? twilioApiResponse({ sid: TWILIO_SUB_SID })
-        : twilioApiResponse({ available_phone_numbers: [] });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) return twilioApiResponse({ accounts: [] });
+      if (String(url) === 'https://api.twilio.com/2010-04-01/Accounts.json') {
+        return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return options.method === 'POST'
+          ? twilioApiResponse({ sid: 'UT_NEW' })
+          : twilioApiResponse({ usage_triggers: [] });
+      }
+      return twilioApiResponse({ available_phone_numbers: [] });
     };
     try {
       let message = '';
@@ -1445,7 +1916,10 @@ async function main() {
         message = error.message;
       }
       return message === 'no local numbers available in area code 318' &&
-        requests.length === 2 && !requests.some(request => request.url.endsWith('/IncomingPhoneNumbers.json'));
+        requests.length === 5 &&
+        requests[2].url.endsWith('/Usage/Triggers.json') &&
+        requests[3].url.endsWith('/Usage/Triggers.json') &&
+        !requests.some(request => request.url.endsWith('/IncomingPhoneNumbers.json'));
     } finally {
       global.fetch = oldFetch;
       restoreEnv();
@@ -1466,9 +1940,17 @@ async function main() {
     const oldFetch = global.fetch;
     global.fetch = async (url, options = {}) => {
       requests.push({ url: String(url), options });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) return twilioApiResponse({ accounts: [] });
       if (String(url).endsWith('/Accounts.json')) return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
       if (String(url).includes('/AvailablePhoneNumbers/')) {
-        return twilioApiResponse({ available_phone_numbers: [{ phone_number: '+13185550125' }] });
+        return String(url).includes('NearNumber=')
+          ? twilioApiResponse({ available_phone_numbers: [{ phone_number: '+13185550125' }] })
+          : twilioApiResponse({ available_phone_numbers: [] });
       }
       return twilioApiResponse({ sid: 'PN_ADMIN', phone_number: '+13185550125' });
     };
@@ -1478,8 +1960,9 @@ async function main() {
         body: JSON.stringify({
           secret: 'admin-test-secret',
           provision: {
-            client: { id: 'qa-admin', business_name: 'QA Admin Plumbing' },
-            area_code: '318'
+            client: { id: 'qa-admin', business_name: 'QA Admin Plumbing', owner_phone: '+13185550126' },
+            area_code: '318',
+            near_number: '+13185550127'
           }
         })
       };
@@ -1490,6 +1973,7 @@ async function main() {
         response.ok && response.number === '+13185550125' &&
         response.subaccount_sid === TWILIO_SUB_SID &&
         response.board_url === links.boardShortUrl(saved) &&
+        requests.some(request => request.url.endsWith('/AvailablePhoneNumbers/US/Local.json?NearNumber=%2B13185550127&Distance=50&VoiceEnabled=true&PageSize=5')) &&
         saved.twilio_number === '+13185550125' && saved.twilio_number_sid === 'PN_ADMIN' &&
         saved.twilio_subaccount_sid === TWILIO_SUB_SID &&
         saved.sms_disabled === true && saved.missed_call_sms === false &&
@@ -1520,7 +2004,7 @@ async function main() {
       });
       return success &&
         conflict.statusCode === 409 && conflict.body === 'client already has a main-account number' &&
-        badSecret.statusCode === 403 && requests.length === 3;
+        badSecret.statusCode === 403 && requests.length === 6;
     } finally {
       global.fetch = oldFetch;
       restoreEnv();
@@ -1713,6 +2197,36 @@ async function main() {
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
       result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
+  });
+
+  await test('T-RETELL-AGENT-VERSION', 'Retell registration pins only a valid configured integer agent version', async () => {
+    const captured = [];
+    const makeFetch = async (_url, options) => {
+      captured.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ call_id: 'call_qa_version' }) };
+    };
+    const base = {
+      client: clientBase(),
+      caller: '+13185550123',
+      toNumber: '+13185550111',
+      callSid: 'CA_RETELL_VERSION'
+    };
+    await registerPhoneCall(Object.assign({}, base, {
+      env: { RETELL_API_KEY: 'retell-test-key', RETELL_AGENT_ID: 'agent-test-id', RETELL_AGENT_VERSION: '42' },
+      fetchImpl: makeFetch
+    }));
+    await registerPhoneCall(Object.assign({}, base, {
+      env: { RETELL_API_KEY: 'retell-test-key', RETELL_AGENT_ID: 'agent-test-id' },
+      fetchImpl: makeFetch
+    }));
+    await registerPhoneCall(Object.assign({}, base, {
+      env: { RETELL_API_KEY: 'retell-test-key', RETELL_AGENT_ID: 'agent-test-id', RETELL_AGENT_VERSION: '4.2' },
+      fetchImpl: makeFetch
+    }));
+    return captured.length === 3 &&
+      captured[0].agent_version === 42 &&
+      !Object.prototype.hasOwnProperty.call(captured[1], 'agent_version') &&
+      !Object.prototype.hasOwnProperty.call(captured[2], 'agent_version');
   });
 
   await test('T-RETELL-SMS-DISABLED-TEXT-OK', 'voice-only contractor registration tells Retell not to ask for text consent', async () => {
