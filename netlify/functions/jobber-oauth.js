@@ -8,6 +8,8 @@ const headers = {
   'X-Robots-Tag': 'noindex',
   'Content-Type': 'text/html; charset=utf-8'
 };
+const STATE_COOKIE_NAME = 'tt_jobber_state';
+const STATE_COOKIE_PATH = '/.netlify/functions/jobber-oauth';
 
 function response(statusCode, body, extraHeaders = {}) {
   return { statusCode, headers: Object.assign({}, headers, extraHeaders), body };
@@ -65,12 +67,29 @@ function tokenMatches(stored, supplied) {
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
+function cookieValue(event, name) {
+  const eventHeaders = event && event.headers || {};
+  const cookieHeader = eventHeaders.cookie || eventHeaders.Cookie || '';
+  for (const part of String(cookieHeader).split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0 || part.slice(0, separator).trim() !== name) continue;
+    return part.slice(separator + 1).trim();
+  }
+  return '';
+}
+
 function base64url(buffer) {
   return buffer.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 function badState() {
   return response(400, renderPage('Jobber connection', 'This Jobber connection link is invalid or expired.'));
+}
+
+function callbackResponse(statusCode, body, extraHeaders = {}) {
+  return response(statusCode, body, Object.assign({}, extraHeaders, {
+    'Set-Cookie': `${STATE_COOKIE_NAME}=; Path=${STATE_COOKIE_PATH}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`
+  }));
 }
 
 async function start(params) {
@@ -95,31 +114,48 @@ async function start(params) {
     verifier,
     created_at: new Date().toISOString()
   });
-  return response(302, '', { Location: location });
+  return response(302, '', {
+    Location: location,
+    'Set-Cookie': `${STATE_COOKIE_NAME}=${state}; Path=${STATE_COOKIE_PATH}; HttpOnly; Secure; SameSite=Lax; Max-Age=900`
+  });
 }
 
-async function callback(params) {
+async function callback(params, event) {
   const states = params.getAll('state');
   if (states.length !== 1 || !states[0]) return badState();
   const state = states[0];
+  if (!tokenMatches(state, cookieValue(event, STATE_COOKIE_NAME))) {
+    return response(400, renderPage(
+      'Jobber connection',
+      'This connection was started in a different browser. Open your setup link again in this browser.'
+    ));
+  }
   const key = `jobber-oauth-state/${state}`;
   const saved = await getJson(key, null);
-  if (!saved) return badState();
+  if (!saved) return callbackResponse(400, renderPage(
+    'Jobber connection',
+    'This Jobber connection link is invalid or expired.'
+  ));
   await deleteKey(key);
 
   const createdAt = Date.parse(saved.created_at || '');
   if (!saved.client_id || !saved.verifier || !Number.isFinite(createdAt) ||
-      Date.now() - createdAt >= 15 * 60 * 1000) return badState();
+      Date.now() - createdAt >= 15 * 60 * 1000) {
+    return callbackResponse(400, renderPage(
+      'Jobber connection',
+      'This Jobber connection link is invalid or expired.'
+    ));
+  }
 
   const codes = params.getAll('code');
   const errors = params.getAll('error');
   const hasCode = codes.length === 1 && !!codes[0];
   const hasError = errors.length === 1 && !!errors[0];
   if (hasCode === hasError || codes.length > 1 || errors.length > 1) {
-    return response(400, renderPage('Jobber connection', 'The Jobber callback is invalid.'));
+    return callbackResponse(400, renderPage('Jobber connection', 'The Jobber callback is invalid.'));
   }
   if (hasError) {
-    return response(200, renderPage('Not connected', 'Jobber was not connected. You can close this page.'));
+    return callbackResponse(200, renderPage('Not connected', 'Jobber was not connected. You can close this page.'));
   }
 
   let tokens;
@@ -129,11 +165,11 @@ async function callback(params) {
     account = await getAccountWithToken(tokens.access_token);
   } catch (error) {
     console.error('Jobber OAuth callback failed', saved.client_id, error);
-    return response(502, renderPage('Jobber connection', 'Jobber could not be connected. Please try again.'));
+    return callbackResponse(502, renderPage('Jobber connection', 'Jobber could not be connected. Please try again.'));
   }
 
   const client = await getJson('clients/' + saved.client_id, null);
-  if (!client) return response(404, renderPage('Jobber connection', 'The client record was not found.'));
+  if (!client) return callbackResponse(404, renderPage('Jobber connection', 'The client record was not found.'));
   const connectedAt = new Date().toISOString();
   await putJson(`jobber/${client.id}`, {
     access_token: tokens.access_token,
@@ -160,7 +196,7 @@ async function callback(params) {
     }
   }
 
-  return response(200, renderPage(
+  return callbackResponse(200, renderPage(
     'Jobber connected',
     'Jobber is connected. New calls will appear in Jobber as requests.'
   ));
@@ -172,7 +208,7 @@ exports.handler = async event => {
   }
   const params = requestParams(event);
   if (params.has('c') || params.has('t')) return start(params);
-  return callback(params);
+  return callback(params, event);
 };
 
 exports.JOBBER_REDIRECT_URI = JOBBER_REDIRECT_URI;

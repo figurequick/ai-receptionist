@@ -4243,9 +4243,11 @@ async function main() {
       const location = new URL(good.headers.Location);
       const stateValue = location.searchParams.get('state');
       const saved = state.kv.get('jobber-oauth-state/' + stateValue);
+      const cookie = good.headers['Set-Cookie'];
       const expectedChallenge = crypto.createHash('sha256').update(saved.verifier).digest('base64url');
       return bad.statusCode === 404 && bad.body === 'Link not found' &&
         good.statusCode === 302 &&
+        cookie === `tt_jobber_state=${stateValue}; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=900` &&
         location.searchParams.get('redirect_uri') === 'https://tradetoolsmith.com/.netlify/functions/jobber-oauth' &&
         location.searchParams.get('client_id') === 'jobber-app-test-id' &&
         location.searchParams.get('code_challenge_method') === 'S256' &&
@@ -4275,36 +4277,75 @@ async function main() {
     };
     try {
       const oauth = fresh('../../netlify/functions/jobber-oauth.js');
-      const callback = query => oauth.handler({
+      const callback = (query, cookie) => oauth.handler({
         httpMethod: 'GET',
-        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?${query}`
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?${query}`,
+        headers: cookie ? { cookie: `tt_jobber_state=${cookie}` } : {}
       });
       const missing = await callback('code=ignored');
-      const unknown = await callback('code=ignored&state=unknown-state');
+      const unknown = await callback('code=ignored&state=unknown-state', 'unknown-state');
       const expiredState = 'expired-state';
       state.kv.set('jobber-oauth-state/' + expiredState, {
         client_id: 'client',
         verifier: 'verifier',
         created_at: new Date(Date.now() - 16 * 60 * 1000).toISOString()
       });
-      const expired = await callback(`code=ignored&state=${expiredState}`);
+      const expired = await callback(`code=ignored&state=${expiredState}`, expiredState);
       const reusedState = 'reused-state';
       state.kv.set('jobber-oauth-state/' + reusedState, {
         client_id: 'client',
         verifier: 'verifier',
         created_at: new Date().toISOString()
       });
-      const firstUse = await callback(`error=access_denied&state=${reusedState}`);
-      const reused = await callback(`code=ignored&state=${reusedState}`);
+      const firstUse = await callback(`error=access_denied&state=${reusedState}`, reusedState);
+      const reused = await callback(`code=ignored&state=${reusedState}`, reusedState);
       return missing.statusCode === 400 &&
         unknown.statusCode === 400 &&
         expired.statusCode === 400 && !state.kv.has('jobber-oauth-state/' + expiredState) &&
         firstUse.statusCode === 200 && firstUse.body.includes('Not connected') &&
+        firstUse.headers['Set-Cookie'].endsWith('Max-Age=0') &&
         reused.statusCode === 400 && !state.kv.has('jobber-oauth-state/' + reusedState) &&
         tokenFetches === 0;
     } finally {
       global.fetch = oldFetch;
       store.deleteKey = originalDelete;
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-BROWSER-BINDING', 'callbacks without the starting browser cookie keep state and never exchange tokens', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), { id: 'jobber-oauth-browser-binding' });
+    const stateValue = 'browser-bound-state';
+    state.kv.set('clients/' + client.id, client);
+    state.kv.set('jobber-oauth-state/' + stateValue, {
+      client_id: client.id,
+      verifier: 'A'.repeat(43),
+      created_at: new Date().toISOString()
+    });
+    const oldFetch = global.fetch;
+    let tokenFetches = 0;
+    global.fetch = async url => {
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') tokenFetches++;
+      throw new Error('Browser-mismatched callback must not fetch');
+    };
+    try {
+      const oauth = fresh('../../netlify/functions/jobber-oauth.js');
+      const invoke = headers => oauth.handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=authorization-code&state=${stateValue}`,
+        headers
+      });
+      const missing = await invoke({});
+      const wrong = await invoke({ Cookie: 'other=value; tt_jobber_state=wrong-state' });
+      const expectedMessage = 'This connection was started in a different browser. Open your setup link again in this browser.';
+      return missing.statusCode === 400 && missing.body.includes(expectedMessage) &&
+        wrong.statusCode === 400 && wrong.body.includes(expectedMessage) &&
+        state.kv.has('jobber-oauth-state/' + stateValue) &&
+        !state.kv.has('jobber/' + client.id) &&
+        !state.kv.get('clients/' + client.id).jobber_connected_at &&
+        tokenFetches === 0;
+    } finally {
+      global.fetch = oldFetch;
     }
   });
 
@@ -4369,11 +4410,13 @@ async function main() {
     try {
       const result = await fresh('../../netlify/functions/jobber-oauth.js').handler({
         httpMethod: 'GET',
-        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=authorization-code&state=${stateValue}`
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=authorization-code&state=${stateValue}`,
+        headers: { cookie: `tt_jobber_state=${stateValue}` }
       });
       const storedTokens = state.kv.get('jobber/' + client.id);
       const storedClient = state.kv.get('clients/' + client.id);
       return result.statusCode === 200 &&
+        result.headers['Set-Cookie'] === 'tt_jobber_state=; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=0' &&
         result.body.includes('Jobber is connected. New calls will appear in Jobber as requests.') &&
         fetches.length === 2 &&
         accountQueriedBeforeTokenSave &&
@@ -4428,9 +4471,11 @@ async function main() {
     try {
       const result = await fresh('../../netlify/functions/jobber-oauth.js').handler({
         httpMethod: 'GET',
-        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=bad-code&state=${stateValue}`
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=bad-code&state=${stateValue}`,
+        headers: { Cookie: `tt_jobber_state=${stateValue}` }
       });
       return result.statusCode === 502 &&
+        result.headers['Set-Cookie'].endsWith('Max-Age=0') &&
         !state.kv.has('jobber/' + client.id) &&
         !state.kv.get('clients/' + client.id).jobber_connected_at &&
         !state.kv.has('jobber-oauth-state/' + stateValue);
