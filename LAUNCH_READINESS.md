@@ -263,3 +263,11 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 - **Evidence (live):** Forged webhooks (main `AccountSid` and unknown `AccountSid`, no signature) returned 403. Support unanswered `CAf51a81…`: dial leg no-answer, `[missed call]` on the support board, alert email received (Jacob confirmed). Sales unanswered `CA32fc65…`: dial leg no-answer, `[missed call]` on the sales board, alert email received (Jacob confirmed). Demo AI call from Jacob's cell `CA615f9b…`: board entry with name, address and callback time; owner alert SMS delivered in the new short GSM format (2 segments; previously 3); demo confirmation text delivered. No SMS sent from support or sales.
 - **Not tested live:** subaccount provisioning in production (no contractor yet); the signed Twilio usage-trigger callback to `usage-alert`.
 - **Rollback:** restore deploy `6b241a10900ab6d0802afbdc` (PR #5).
+
+## No caller confirmation-text offer — PR #6 (2026-12-17)
+
+- **Gate / Status:** Gate 2 voice-only rescope **PASS** (deploy approved by Jacob in-session). Not a launch certification.
+- **What was fixed:** customer texting is retired, but the demo line still asked callers for text consent. `twilio-voice.js` now registers every Retell call with `textOk: false`. Owner alerts, inbound SMS and `sms_disabled` are unchanged.
+- **What was tested:** AI receptionist tests 132/132 and `check-js` passed. `deploy-prod.sh` gates: brain regression 60/61 (`demo-no-name-adoption` SMS-brain judge, "no regressions vs baseline"; SMS brain not touched by this change), syntax. Deploy `6b2423035f24317d2774f344` from commit `b0cff0e`; only `twilio-voice` was uploaded. Site and monitor returned 200. Pre-deploy backup: `/home/ubuntu/backups/prod-backup-20261217T175812-pre-pr6.json`.
+- **Evidence (live):** demo AI call from Jacob's cell `CA0b6521…` / Retell `call_b9cec5…`: `text_ok=no`, no-text `text_step`, and the transcript has no mention of texting. Board entry with name, address (1795 Louisville Avenue), urgency and summary. Owner alert SMS delivered; owner alert email received (Jacob confirmed). No caller confirmation SMS was sent (the PR #3 demo call at 17:50 UTC sent one).
+- **Rollback:** restore deploy `6b241f59ca212f1b559dc902` (PR #3).
