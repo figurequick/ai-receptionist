@@ -93,6 +93,15 @@ exports.handler = async () => {
         } catch (e) { console.error('auto-recovery failed for', call.from, e); }
       }
       if (callRecorded || recovered || engaged.has(callerNorm)) continue;
+      if (client.ring_owner_first === true) {
+        try {
+          const childCalls = await twilioGet(
+            accountSidForClient(client),
+            'Calls.json?' + new URLSearchParams({ ParentCallSid: call.sid, PageSize: '20' })
+          );
+          if ((childCalls.calls || []).some(child => child.status === 'completed')) continue;
+        } catch (e) { console.error('owner-first child call fetch failed for', call.sid, e); }
+      }
       gaps.push({
         business: client.business_name || client.id,
         number, caller: call.from,

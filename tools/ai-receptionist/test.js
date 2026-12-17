@@ -207,25 +207,54 @@ async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', caller = 
   }
 }
 
-async function runReconcile(clients) {
+async function runReconcile(clients, {
+  calls = [],
+  convos = [],
+  childCalls = [],
+  childFetchOk = true,
+  mailEnabled = false
+} = {}) {
   const oldFetch = global.fetch;
   const oldListClients = store.listClients;
   const oldListConvos = store.listConvos;
+  const oldMailEnabled = state.mailEnabled;
+  const oldEmails = state.emails.slice();
   const requests = [];
   store.listClients = async () => clone(clients);
-  store.listConvos = async () => [];
+  store.listConvos = async () => clone(convos);
+  state.mailEnabled = mailEnabled;
+  state.emails.length = 0;
   global.fetch = async (url, options) => {
     requests.push({ url: String(url), options });
-    return { ok: true, json: async () => ({ calls: [] }) };
+    const parsedUrl = new URL(String(url));
+    if (parsedUrl.searchParams.has('ParentCallSid')) {
+      return childFetchOk
+        ? { ok: true, json: async () => ({ calls: clone(childCalls) }) }
+        : { ok: false, status: 500, json: async () => ({}) };
+    }
+    return { ok: true, json: async () => ({ calls: clone(calls) }) };
   };
   try {
     const response = await fresh('../../netlify/functions/call-reconcile.js').handler();
-    return { response, requests };
+    return { response, requests, emails: state.emails.slice() };
   } finally {
     global.fetch = oldFetch;
     store.listClients = oldListClients;
     store.listConvos = oldListConvos;
+    state.mailEnabled = oldMailEnabled;
+    state.emails.splice(0, state.emails.length, ...oldEmails);
   }
+}
+
+function reconcileInboundCall(sid) {
+  return {
+    sid,
+    from: '+13185550123',
+    direction: 'inbound',
+    start_time: new Date().toISOString(),
+    duration: '0',
+    status: 'no-answer'
+  };
 }
 
 function signTwilio(url, bodyParams = {}, token = process.env.TWILIO_AUTH_TOKEN) {
@@ -661,6 +690,122 @@ async function main() {
       return !Object.prototype.hasOwnProperty.call(client, 'number') &&
         response.statusCode === 200 && requests.length === 1 &&
         url.searchParams.get('To') === client.twilio_number;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-COMPLETED', 'owner-answered ring-first calls are not reported as gaps', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), {
+        id: 'qa-reconcile-owner-ring',
+        ring_owner_first: true,
+        twilio_subaccount_sid: TWILIO_SUB_SID
+      });
+      const call = reconcileInboundCall('CA_RECON_OWNER_COMPLETED');
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [call],
+        childCalls: [{ sid: 'CA_RECON_OWNER_LEG', status: 'completed' }],
+        mailEnabled: true
+      });
+      const childRequest = requests.find(request =>
+        new URL(request.url).searchParams.has('ParentCallSid')
+      );
+      const childUrl = childRequest && new URL(childRequest.url);
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 0 &&
+        emails.length === 0 && childUrl &&
+        childUrl.pathname === `/2010-04-01/Accounts/${TWILIO_SUB_SID}/Calls.json` &&
+        childUrl.searchParams.get('ParentCallSid') === call.sid &&
+        childUrl.searchParams.get('PageSize') === '20';
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-NO-ANSWER', 'ring-first calls with no-answer child legs remain gaps', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), { ring_owner_first: true });
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [reconcileInboundCall('CA_RECON_OWNER_NO_ANSWER')],
+        childCalls: [{ sid: 'CA_RECON_OWNER_LEG', status: 'no-answer' }],
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 1 &&
+        requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 1 &&
+        emails[0].text.includes('NOT RECOVERED — needs manual callback NOW');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-CHILD-FAILURE', 'child-leg lookup failures fall through to gap alerts', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), { ring_owner_first: true });
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [reconcileInboundCall('CA_RECON_OWNER_CHILD_FAILURE')],
+        childFetchOk: false,
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 1 &&
+        requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 1 &&
+        emails[0].text.includes('NOT RECOVERED — needs manual callback NOW');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-NO-OWNER-RING-FLAG', 'clients without ring_owner_first are not queried for child legs', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = clientBase();
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [reconcileInboundCall('CA_RECON_NO_OWNER_RING')],
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 1 &&
+        !requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 1;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-RECORDED', 'recorded ring-first calls skip child-leg lookup', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), { ring_owner_first: true });
+      const call = reconcileInboundCall('CA_RECON_OWNER_RECORDED');
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [call],
+        convos: [{
+          customer_phone: call.from,
+          messages: [{ direction: 'in', call_sid: call.sid }]
+        }],
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 0 &&
+        !requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 0;
     } finally {
       restoreEnv();
     }
