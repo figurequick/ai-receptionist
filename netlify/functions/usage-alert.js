@@ -10,7 +10,7 @@ exports.handler = async (event) => {
     ? Buffer.from(event.body || '', 'base64').toString('utf8')
     : (event && event.body) || '';
   const params = new URLSearchParams(body);
-  const usage = params.get('CurrentUsage') || params.get('Usage') || 'unknown';
+  const usage = params.get('CurrentValue') || params.get('CurrentUsage') || params.get('Usage') || 'unknown';
   const category = params.get('UsageCategory') || 'totalprice';
   const accountSid = params.get('AccountSid');
   let accountName = 'main account';

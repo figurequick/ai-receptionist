@@ -1382,6 +1382,7 @@ async function main() {
       });
       const main = await handler(twilioEvent({
         AccountSid: TWILIO_MAIN_SID,
+        CurrentValue: '1.75',
         CurrentUsage: '1.25'
       }, 'main-account-token', 'usage-alert'));
       const mainEmail = clone(state.emails[0]);
@@ -1393,15 +1394,18 @@ async function main() {
       resetState(subClient);
       const subaccount = await handler(twilioEvent({
         AccountSid: TWILIO_SUB_SID,
+        CurrentValue: '3.00',
         CurrentUsage: '2.50'
       }, 'subaccount-token', 'usage-alert'));
       return unsigned.statusCode === 403 &&
         main.statusCode === 200 && subaccount.statusCode === 200 &&
         mainEmail.subject.includes('main account') &&
         mainEmail.text.includes('main account') &&
+        mainEmail.text.includes('Current usage: 1.75') &&
         state.emails.length === 1 &&
         state.emails[0].subject.includes('qa-sub (QA Sub Plumbing)') &&
         state.emails[0].text.includes('qa-sub (QA Sub Plumbing)') &&
+        state.emails[0].text.includes('Current usage: 3.00') &&
         requests.length === 1 &&
         requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json` &&
         requests[0].options.headers.Authorization === `Basic ${Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64')}`;
