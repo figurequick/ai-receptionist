@@ -178,7 +178,7 @@ function callbackValue(lead, convo, key, fallback = '') {
 }
 
 function normalizeAddress(value) {
-  return String(value || '').toLowerCase().replace(/\p{P}/gu, '').replace(/\s+/g, ' ').trim();
+  return String(value || '').toLowerCase().replace(/\p{P}/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 async function bookLead(client, lead, convo) {
