@@ -33,6 +33,15 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="Google.en-US-Neural2-F">Thanks for calling. Please try again in a moment.</Say><Hangup/>`) };
   }
 
+  if (client.ring_owner_first === true && client.owner_phone) {
+    const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: toNumber }).toString()}`;
+    const callerId = callerTextable ? '' : ` callerId="${xmlEscape(toNumber)}"`;
+    const body = twiml(
+      `<Dial${callerId} timeout="12" action="${xmlEscape(bridgeUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
+    );
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
+  }
+
   const now = new Date().toISOString();
   let convo = await getConvo(client.id, caller);
   if (!convo) {

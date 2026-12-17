@@ -470,7 +470,61 @@ async function main() {
     const result = await runVoice({ client: fallbackClient, callSid: 'CA_AI_OFF', mailEnabled: true });
     return result.statusCode === 200 && result.body === expectedFallback &&
       state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
-      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123' &&
+      state.saves === 1 && state.convos.size === 1;
+  });
+
+  await test('T-OWNER-RING-FIRST', 'owner-first client dials the owner without writing a missed-call lead', async () => {
+    const client = Object.assign(clientBase(), { ring_owner_first: true });
+    const result = await runVoice({ client, callSid: 'CA_OWNER_RING_FIRST' });
+    const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: client.twilio_number }).toString()}`;
+    return result.statusCode === 200 &&
+      result.body === twilio.twiml(`<Dial timeout="12" action="${twilio.xmlEscape(bridgeUrl)}" method="POST">${twilio.xmlEscape(client.owner_phone)}</Dial>`) &&
+      !result.body.includes('callerId=') &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+      state.saves === 0 && state.convos.size === 0;
+  });
+
+  await test('T-OWNER-RING-ANONYMOUS', 'owner-first dial uses the called line as caller ID for anonymous callers', async () => {
+    const client = Object.assign(clientBase(), { ring_owner_first: true });
+    const result = await runVoice({ client, callSid: 'CA_OWNER_RING_ANONYMOUS', caller: 'Anonymous' });
+    return result.statusCode === 200 &&
+      result.body.includes(`<Dial callerId="${twilio.xmlEscape(client.twilio_number)}" timeout="12"`) &&
+      result.body.includes('step=owner-ring-done&amp;to=%2B13185550111') &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+      state.saves === 0 && state.convos.size === 0;
+  });
+
+  await test('T-OWNER-RING-NO-PHONE', 'owner-first flag without an owner phone keeps the existing missed-call flow', async () => {
+    const client = Object.assign(clientBase(), { owner_phone: '' });
+    const summarize = () => {
+      const convo = state.convos.get(convoKey(client.id, '+13185550123'));
+      return {
+        saves: state.saves,
+        convo: convo && {
+          client_id: convo.client_id,
+          customer_phone: convo.customer_phone,
+          channel: convo.channel,
+          status: convo.status,
+          created: !!convo.created_at,
+          messages: convo.messages.map(({ direction, body, call_sid, voice_only }) => ({
+            direction, body, call_sid, voice_only
+          }))
+        },
+        alerts: state.ownerAlerts.map(({ body, meta }) => ({ body, meta })),
+        emails: state.emails.map(({ to, subject, text }) => ({ to, subject, text }))
+      };
+    };
+    const flagged = await runVoice({
+      client: Object.assign({}, client, { ring_owner_first: true }),
+      callSid: 'CA_OWNER_RING_NO_PHONE',
+      mailEnabled: true
+    });
+    const flaggedState = summarize();
+    const legacy = await runVoice({ client, callSid: 'CA_OWNER_RING_NO_PHONE', mailEnabled: true });
+    return flagged.statusCode === 200 && flagged.body === expectedFallback &&
+      legacy.statusCode === 200 && legacy.body === expectedFallback &&
+      JSON.stringify(flaggedState) === JSON.stringify(summarize());
   });
 
   await test('T-SMS-DISABLED-VOICE-PROMPT', 'sms-disabled missed calls get the no-text prompt and email alert', async () => {
@@ -1089,6 +1143,48 @@ async function main() {
     });
     return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
       state.ownerAlerts.length === 0 && state.emails.length === 0;
+  });
+
+  await test('T-BRIDGE-OWNER-RING-COMPLETED', 'completed owner-first call hangs up without a missed-call lead or alert', async () => {
+    resetState();
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    const completed = await bridge.handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=owner-ring-done&to=%2B13185550111',
+      body: new URLSearchParams({
+        DialCallStatus: 'completed',
+        From: '+13185550123',
+        CallSid: 'CA_OWNER_RING_COMPLETED'
+      }).toString()
+    });
+    return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+      state.saves === 0 && state.convos.size === 0;
+  });
+
+  await test('T-BRIDGE-OWNER-RING-FAILED', 'unanswered owner-first calls save the missed-call lead, alert once, and play the existing prompt', async () => {
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    for (const status of ['no-answer', 'busy', 'failed']) {
+      resetState();
+      const caller = '+13185550123';
+      const callSid = `CA_OWNER_RING_${status.toUpperCase().replace('-', '_')}`;
+      const result = await bridge.handler({
+        headers: {},
+        rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=owner-ring-done&to=%2B13185550111',
+        body: new URLSearchParams({ DialCallStatus: status, From: caller, CallSid: callSid }).toString()
+      });
+      const convo = state.convos.get(convoKey(state.client.id, caller));
+      if (result.statusCode !== 200 || result.body !== expectedFallback ||
+          state.saves !== 1 || !convo || convo.client_id !== state.client.id ||
+          convo.customer_phone !== caller || convo.channel !== 'sms' || convo.status !== 'active' ||
+          !convo.created_at || convo.messages.length !== 1 ||
+          convo.messages[0].direction !== 'in' || convo.messages[0].body !== '[missed call]' ||
+          !convo.messages[0].at || convo.messages[0].call_sid !== callSid ||
+          convo.messages[0].voice_only !== true ||
+          state.ownerAlerts.length !== 1 || state.ownerAlerts[0].meta.kind !== 'missed-call' ||
+          state.ownerAlerts[0].meta.customer_phone !== caller) return false;
+    }
+    return true;
   });
 
   await test('T-BRIDGE-TRANSFER-DONE', 'emergency transfer callback hangs up on success and reports failed owner transfers', async () => {

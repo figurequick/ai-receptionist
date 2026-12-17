@@ -248,3 +248,11 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 - **Evidence:** The `tt-sales` change is in backup `/home/ubuntu/backups/tt-sales-client-pre-sms-disable-*.json`. Every outbound SMS from +18443351865 since 2026-12-15 was undelivered with Twilio 30032 (toll-free unverified); toll-free verifications HHdd8d7f and HH0c55b3 have been IN_REVIEW since 2026-12-11. A 2026-12-16 00:07 UTC missed-call text to +15036884626 was undelivered (30032). Support and Outreach have 30034 failures because the Sole Proprietor A2P registration covers one number.
 - **Remaining blocker:** Carrier registration for any customer number (EIN → Low-Volume Standard/ISV, or per-customer toll-free verification). The old 90010/30002 blocker appears resolved (no occurrences in ~36h), but ticket #30696624 is not confirmed closed.
 - **Next action:** Owner decision on the registration path.
+
+## Support/sales ring-owner-first deploy (2026-12-17)
+
+- **Gate / Status:** Gate 4 support/sales routing **PASS** (approved by Jacob in-session).
+- **What was tested:** before deploy, AI receptionist tests passed 83/83, `check-js` passed, and the `deploy-prod.sh` gates passed (brain regression 61/61, syntax). Deploy `6b241a10900ab6d0802afbdc` from PR #5 commit `ba35e19` (master `ec56c85` + 2 commits). The CDN diff changed 2 functions (`twilio-voice`, `voice-ai-bridge`) and 1 file. Site and monitor returned 200. `ring_owner_first: true` set on `tt-support` and `tt-sales`; no other client keys changed. Pre-change backup: `/home/ubuntu/backups/prod-backup-20261217T172016-pre-ring-owner-first.json`.
+- **Evidence (live, caller = demo line +13185158267):** Support answered: `CA4b13a8…` dial leg completed 6s, no board entry. Support unanswered: `CAfe19ec…` dial leg no-answer, `[missed call]` on the support board, owner alert received (Jacob confirmed). Sales answered: `CA1e4a8b…` dial leg completed 5s, no board entry. Sales unanswered: `CA084b6e…` dial leg no-answer, `[missed call]` on the sales board. No outbound SMS sent.
+- **Remaining limit:** if Jacob's phone is off or on Do Not Disturb, his carrier voicemail may answer first, and that message stays in his personal voicemail.
+- **Rollback:** restore deploy `6b2363e4ad9e2afaf0d0cfd3`, or set `ring_owner_first: false`.
