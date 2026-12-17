@@ -163,7 +163,7 @@
           <option value="">Choose one…</option>{% for o in trade_options %}<option{% if o == p.form_trade %} selected{% endif %}>{{ o }}</option>{% endfor %}
         </select><p class="err" id="trade-e">Please choose your trade.</p></div>
       <div class="f"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="160" aria-describedby="email-e" placeholder="you@yourbusiness.com"><p class="err" id="email-e">Please enter a valid email address.</p></div>
-      <p class="notice">By continuing, you agree we may email or call you about your request. See our <a href="/privacy.html" target="_blank">privacy policy</a>.</p>
+      <p class="notice">By continuing, you agree we may email or call you about your request. See our <a href="/privacy.html" target="_blank">privacy policy</a> and <a href="/terms.html" target="_blank">terms</a>.</p>
     </fieldset>
 
     <fieldset data-step="2" hidden>
@@ -200,6 +200,7 @@
         <div class="f"><label for="biz">Business name <span class="opt">(optional)</span></label><input id="biz" name="business" type="text" autocomplete="organization" maxlength="120"></div>
       </div>
       <div class="f"><label for="phone">Mobile <span class="opt">(optional, for a faster reply)</span></label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" inputmode="tel" aria-describedby="phone-e"><p class="err" id="phone-e">Please enter a valid phone number or leave it blank.</p></div>
+      <div class="f consent"><label><input type="checkbox" name="sms_consent" value="yes"> Text me about my request. I agree Trade Toolsmith may send text messages about my request to the mobile number above. Msg frequency varies. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out. Consent is not a condition of purchase. <a href="/privacy.html" target="_blank">Privacy</a> · <a href="/terms.html" target="_blank">Terms</a></label></div>
     </fieldset>
 
     <div class="formerr" id="formerr" role="alert">Something went wrong sending your request. Please try again in a moment.</div>
