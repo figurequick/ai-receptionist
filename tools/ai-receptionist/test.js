@@ -16,7 +16,7 @@ const agentConfig = require('../../retell/agent_config.json');
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
   'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
-  'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
+  'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
   'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
   'RETELL_AGENT_VERSION'
 ];
@@ -1580,7 +1580,8 @@ async function main() {
     const restoreEnv = overrideEnv({
       RETELL_API_KEY: 'retell-test-key',
       RETELL_DAILY_ALERT_USD: '10',
-      OWNER_EMAIL: 'owner@example.com'
+      OWNER_EMAIL: 'owner@example.com',
+      OWNER_ALERT_EMAIL: 'ops-owner@example.com'
     });
     const oldFetch = global.fetch;
     const requests = [];
@@ -1603,7 +1604,7 @@ async function main() {
       const email = state.emails[0];
       return first.statusCode === 200 && second.statusCode === 200 &&
         requests.length === 4 && state.emails.length === 1 &&
-        email.to === 'owner@example.com' &&
+        email.to === 'ops-owner@example.com' &&
         email.subject.includes('$12.50') &&
         email.text.includes(`Retell spend for UTC day ${today}: $12.50`) &&
         email.text.includes('qa-contractor: $12.50') &&
