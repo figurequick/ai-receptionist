@@ -416,6 +416,35 @@ async function main() {
     });
   });
 
+  await test('T-SMS-DISABLED-GUARD', 'sendSms skips disabled numbers before configuration checks while normal clients still send', async () => {
+    const from = '+13183746366';
+    const oldFetch = global.fetch;
+    const fetches = [];
+    global.fetch = async (url, options) => {
+      fetches.push({ url: String(url), options });
+      return { ok: true, clone: () => ({ json: async () => ({ sid: 'SM_NORMAL_SEND' }) }) };
+    };
+    try {
+      resetState(Object.assign(clientBase(), { id: 'tt-support', twilio_number: from, sms_disabled: true }));
+      const restoreTwilioEnv = overrideEnv({ TWILIO_ACCOUNT_SID: null, TWILIO_AUTH_TOKEN: null });
+      let disabledResult;
+      try {
+        disabledResult = await originals.sendSms(from, '+13185550123', 'must not send');
+      } finally {
+        restoreTwilioEnv();
+      }
+      const fetchesAfterDisabled = fetches.length;
+
+      resetState(Object.assign(clientBase(), { id: 'normal-line', twilio_number: from }));
+      const normalResult = await originals.sendSms(from, '+13185550123', 'normal message');
+      return disabledResult.ok === false && disabledResult.skipped === true && disabledResult.disabled === true &&
+        fetchesAfterDisabled === 0 && normalResult.ok === true && normalResult.sid === 'SM_NORMAL_SEND' &&
+        fetches.length === 1 && fetches[0].options.method === 'POST';
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
   const fallbackClient = Object.assign(clientBase(), { ai_receptionist: false });
   const expectedFallback = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Google.en-US-Neural2-F">Hi, thanks for calling QA Remediation Plumbing! We\'re on a job right now and can\'t pick up.</Say><Gather input="speech dtmf" numDigits="1" action="/.netlify/functions/twilio-voice-action" method="POST" speechTimeout="3" timeout="6" speechModel="phone_call"><Say voice="Google.en-US-Neural2-F">To get a text from QA Remediation Plumbing about this call, press 2. We\'ll only text about your request. Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out. Terms and privacy are at tradetoolsmith dot com slash S M S. Or, in one sentence, tell me what\'s going on and I\'ll pass it to the team. If this is an emergency, press 1.</Say></Gather><Say voice="Google.en-US-Neural2-F">No problem — we\'ll make sure the team knows you called.</Say><Hangup/></Response>';
 
@@ -424,6 +453,16 @@ async function main() {
     return result.statusCode === 200 && result.body === expectedFallback &&
       state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
       state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+  });
+
+  await test('T-SMS-DISABLED-VOICE-PROMPT', 'sms-disabled missed calls get the no-text prompt and email alert', async () => {
+    const client = Object.assign(clientBase(), { sms_disabled: true, missed_call_sms: true });
+    const result = await runVoice({ client, callSid: 'CA_SMS_DISABLED_PROMPT', mailEnabled: true });
+    return result.statusCode === 200 &&
+      !/press 2|get a text|only text/i.test(result.body) &&
+      result.body.includes('In one sentence, tell me what') &&
+      state.emails.length === 1 && state.emails[0].text.includes('Automatic text-back is OFF') &&
+      state.ownerAlerts.length === 1 && state.ownerAlerts[0].body.includes('Automatic text-back is OFF');
   });
 
   await test('T-DEMO-NO-NAME-ADOPTION', 'demo SMS keeps the configured business name when a prospect shares theirs', async () => {
@@ -471,13 +510,93 @@ async function main() {
     }
   });
 
-  await test('T-OUTREACH-SMS-RECORD', 'outreach SMS stores the inbound SID and still forwards by email and SMS', async () => {
-    const outreachNumber = '+13187688330';
-    const ownerPhone = '+13373290173';
+  await test('T-SMS-DISABLED-INBOUND', 'disabled SMS lines record, email once, skip AI and SMS, and still close on STOP', async () => {
     const from = '+13185550123';
-    const client = Object.assign(clientBase(), { id: 'tt-outreach', twilio_number: outreachNumber });
+    const client = Object.assign(clientBase(), {
+      id: 'tt-support',
+      twilio_number: '+13183746366',
+      board_label: 'Support',
+      sms_disabled: true,
+      missed_call_sms: true
+    });
     resetState(client);
-    const restoreEnv = overrideEnv({ OWNER_PHONE: ownerPhone, OUTREACH_NUMBER: outreachNumber });
+    state.mailEnabled = true;
+    const oldThink = brain.think;
+    let thinkCalls = 0;
+    brain.think = async () => {
+      thinkCalls++;
+      return { reply: 'This must not run.' };
+    };
+    try {
+      const handler = fresh('../../netlify/functions/twilio-sms.js').handler;
+      const first = await handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: from,
+          To: client.twilio_number,
+          Body: 'My pipe needs attention.',
+          MessageSid: 'SM_SUPPORT_DISABLED_TEXT'
+        }).toString()
+      });
+      const expectedEmail = `${from} texted ${client.business_name} (${client.twilio_number}):\n\n"My pipe needs attention."\n\nThis line can't send texts, so call them back.\n\nBoard: ${links.boardShortUrl(client)}`;
+      const stop = await handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: from,
+          To: client.twilio_number,
+          Body: 'STOP',
+          MessageSid: 'SM_SUPPORT_DISABLED_STOP'
+        }).toString()
+      });
+      const convo = state.convos.get(convoKey(client.id, from));
+      return first.statusCode === 200 && stop.statusCode === 200 &&
+        convo && convo.status === 'closed' && convo.service === 'Text to Support line' &&
+        convo.messages.some(message => message.sid === 'SM_SUPPORT_DISABLED_TEXT') &&
+        convo.messages.some(message => message.sid === 'SM_SUPPORT_DISABLED_STOP') &&
+        thinkCalls === 0 && state.sms.length === 0 &&
+        state.emails.length === 1 &&
+        state.emails[0].subject === `New text to Support line from ${from}` &&
+        state.emails[0].text === expectedEmail;
+    } finally {
+      brain.think = oldThink;
+    }
+  });
+
+  await test('T-VOICE-ACTION-SMS-DISABLED', 'disabled press-2 action does not invoke the voice texter', async () => {
+    const client = Object.assign(clientBase(), { sms_disabled: true, missed_call_sms: true });
+    resetState(client);
+    const oldFetch = global.fetch;
+    let fetchCalls = 0;
+    global.fetch = async () => {
+      fetchCalls++;
+      return { ok: true, status: 200 };
+    };
+    try {
+      const result = await fresh('../../netlify/functions/twilio-voice-action.js').handler({
+        headers: {},
+        body: new URLSearchParams({
+          From: '+13185550123',
+          To: client.twilio_number,
+          Digits: '2',
+          CallSid: 'CA_SMS_DISABLED_DIGIT_2'
+        }).toString()
+      });
+      return result.statusCode === 200 && result.body.includes('No problem — we') &&
+        !result.body.includes('texting you now') && fetchCalls === 0 &&
+        state.sms.length === 0 && state.saves === 0 && state.convos.size === 0;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-OUTREACH-SMS-RECORD', 'outreach SMS stores the inbound SID and forwards by email only', async () => {
+    const outreachNumber = '+13187688330';
+    const from = '+13185550123';
+    const client = Object.assign(clientBase(), {
+      id: 'tt-outreach', twilio_number: outreachNumber, board_label: 'Outreach', sms_disabled: true
+    });
+    resetState(client);
+    const restoreEnv = overrideEnv({ OUTREACH_NUMBER: outreachNumber });
     try {
       const result = await fresh('../../netlify/functions/outreach-sms.js').handler({
         headers: {},
@@ -496,8 +615,7 @@ async function main() {
         inbound.sid === 'SM_OUTREACH_RECORD' && !!inbound.at &&
         state.emails.length === 1 && state.emails[0].subject === `Outreach reply from ${from}` &&
         state.emails[0].text.includes('Please text the appointment details.') &&
-        state.sms.length === 1 && state.sms[0].from === outreachNumber &&
-        state.sms[0].to === ownerPhone && state.sms[0].body.includes('Please text the appointment details.');
+        state.sms.length === 0;
     } finally {
       restoreEnv();
     }
@@ -529,12 +647,11 @@ async function main() {
     }
   });
 
-  await test('T-OUTREACH-SMS-NO-CLIENT', 'outreach SMS still forwards when no client is configured', async () => {
+  await test('T-OUTREACH-SMS-NO-CLIENT', 'outreach SMS still emails when no client is configured', async () => {
     const outreachNumber = '+13187688330';
-    const ownerPhone = '+13373290173';
     const from = '+13185550123';
     resetState(Object.assign(clientBase(), { twilio_number: '+13185550111' }));
-    const restoreEnv = overrideEnv({ OWNER_PHONE: ownerPhone, OUTREACH_NUMBER: outreachNumber });
+    const restoreEnv = overrideEnv({ OUTREACH_NUMBER: outreachNumber });
     try {
       const result = await fresh('../../netlify/functions/outreach-sms.js').handler({
         headers: {},
@@ -547,7 +664,7 @@ async function main() {
       });
       return result.statusCode === 200 && state.saves === 0 &&
         state.emails.length === 1 && state.emails[0].text.includes('I am returning your call.') &&
-        state.sms.length === 1 && state.sms[0].to === ownerPhone;
+        state.sms.length === 0;
     } finally {
       restoreEnv();
     }
@@ -626,7 +743,7 @@ async function main() {
         }).toString()
       });
       return smsResult.statusCode === 200 && smsResult.body === twilio.twiml('') &&
-        state.emails.length === 1 && state.sms.length === 1 &&
+        state.emails.length === 1 && state.sms.length === 0 &&
         voiceResult.statusCode === 200 && voiceResult.body ===
           twilio.twiml(`<Dial><Number>${ownerPhone}</Number></Dial>`);
     } finally {

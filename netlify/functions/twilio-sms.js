@@ -81,6 +81,21 @@ exports.handler = async (event) => {
     return EMPTY();
   }
 
+  if (client.sms_disabled === true) {
+    if (!convo.service) convo.service = 'Text to ' + (client.board_label || client.business_name) + ' line';
+    if (mailEnabled() && client.owner_email) {
+      try {
+        await send({
+          to: client.owner_email,
+          subject: `New text to ${client.board_label || client.business_name} line from ${from}`,
+          text: `${from} texted ${client.business_name} (${toNumber}):\n\n"${body}"\n\nThis line can't send texts, so call them back.\n\nBoard: ${boardShortUrl(client)}`
+        });
+      } catch (e) { console.error('sms-disabled owner email failed', e); }
+    }
+    await saveDone();
+    return EMPTY();
+  }
+
   // Strict consent posture: once a conversation is closed (STOP or natural end), the assistant
   // stays silent even if the customer texts again — a closed door stays closed until the owner
   // re-opens it manually. We still record the inbound so the owner sees it on the board.

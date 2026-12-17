@@ -16,9 +16,16 @@ function withOptOut(convo, body, client) {
     : body;
   return identifiedBody + suffix;
 }
-const missedCallSmsEnabled = client => !!client && client.missed_call_sms === true;
+const missedCallSmsEnabled = client => !!client && client.sms_disabled !== true && client.missed_call_sms === true;
 
 async function sendSms(from, to, body) {
+  try {
+    const client = await require('./store').getClientByNumber(from);
+    if (client && client.sms_disabled === true) {
+      console.log('sms disabled for', from, '— not sending');
+      return { ok: false, skipped: true, disabled: true };
+    }
+  } catch (e) {}
   if (!enabled()) { console.log('twilio not configured; would text', to, body); return { skipped: true }; }
   const auth = Buffer.from(process.env.TWILIO_ACCOUNT_SID + ':' + process.env.TWILIO_AUTH_TOKEN).toString('base64');
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`, {

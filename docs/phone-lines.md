@@ -6,8 +6,8 @@ Last verified: 2026-12-16.
 | Number | Job | Calls go to | Texts go to | Give it to |
 |---|---|---|---|---|
 | **(318) 515-8267** | **Demo line.** AI receptionist answers as "Acadiana Plumbing & HVAC" (client `demo-ridgeline`) | AI receptionist (Retell). Emergencies transfer to Jacob's cell. Falls back to press-2 if the AI is down | Demo AI texting | Prospects: "call this number and try it" |
-| **(318) 768-8330** | **Outreach line.** Caller ID on pipeline click-to-call | Forwards straight to Jacob's cell (`outreach-voice`), showing the caller's number | Forwarded to Jacob by text and email (`outreach-sms`) | Nobody directly. Prospects see it when Jacob calls them |
-| **(318) 374-6366** | **Trade Toolsmith support line** (client `tt-support`). Listed on the website | Missed-call flow: greeting, then press-2 for a text-back. Jacob gets an alert | Trade Toolsmith AI texting | Website visitors and customers |
+| **(318) 768-8330** | **Outreach line.** Caller ID on pipeline click-to-call | Forwards straight to Jacob's cell (`outreach-voice`), showing the caller's number | Voice + board/email only — no texts sent (carrier-blocked, `sms_disabled: true`) | Nobody directly. Prospects see it when Jacob calls them |
+| **(318) 374-6366** | **Trade Toolsmith support line** (client `tt-support`). Listed on the website | Missed-call flow: greeting, then no-text voice prompt. Jacob gets an alert | Voice + board/email only — no texts sent (carrier-blocked, `sms_disabled: true`) | Website visitors and customers |
 | **(844) 335-1865** | **Trade Toolsmith sales line** (client `tt-sales`) | Missed-call flow, same as above | Trade Toolsmith AI texting | Spare. Not published right now |
 | **(855) 679-5203** | **Unused** toll-free number (no client) | "Please try again in a moment," then hang up | Not handled | Nobody. Don't give it out |
 
@@ -27,7 +27,7 @@ Jacob's cell: (337) 329-0173. It receives owner alerts, emergency transfers and 
 ## Combined lead board
 
 - One board for all Trade Toolsmith lines: https://tradetoolsmith.com/b/trade-2d2mxz (keep private; the link is the password).
-- Each lead is tagged with the line it came in on: **Support** (318) 374-6366, **Sales** (844) 335-1865, **Demo** (318) 515-8267.
-- Owner alerts from all three lines link to this board.
-- Config (client records, set via `client-admin`): `tt-support` has `board_label: "Support"` and `board_merge: ["tt-sales", "demo-ridgeline"]`; `tt-sales` and `demo-ridgeline` have `board_label` plus `board_link` set to the URL above.
+- Each lead is tagged with the line it came in on: **Support** (318) 374-6366, **Sales** (844) 335-1865, **Demo** (318) 515-8267, **Outreach** (318) 768-8330.
+- Owner alerts from all four lines link to this board.
+- Config (client records, set via `client-admin`): after creating `tt-outreach`, add it to `tt-support.board_merge` and set `board_label: "Outreach"`; `tt-sales` and `demo-ridgeline` have `board_label` plus `board_link` set to the URL above.
 - Repeatable for any customer with several numbers: set `board_merge` on the main client and `board_label`/`board_link` on the others. No code change.

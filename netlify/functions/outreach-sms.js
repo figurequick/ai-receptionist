@@ -1,11 +1,8 @@
-// Inbound texts to the outreach line. These are warm leads calling/texting back after a cold call —
-// Jacob must see them immediately. Email is the reliable channel; SMS forward is best-effort
-// (unregistered 10DLC filtering can eat it), so email always fires too.
-const { validSignature, sendSms, twiml } = require('../lib/twilio');
+// Inbound texts to the outreach line are warm leads replying to a cold call.
+// The line can't text, so record replies on the board and forward them by email only.
+const { validSignature, twiml } = require('../lib/twilio');
 const mail = require('../lib/mail');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
-
-const OWNER_PHONE = process.env.OWNER_PHONE || '+13373290173';
 
 exports.handler = async (event) => {
   if (!validSignature(event)) {
@@ -42,9 +39,6 @@ exports.handler = async (event) => {
       text: summary
     });
   } catch (e) { console.error('outreach email forward failed', e); }
-  try {
-    await sendSms(outreachNumber, OWNER_PHONE, `Outreach reply\n${from}:\n${body.slice(0, 900)}`);
-  } catch (e) { console.error('outreach sms forward failed', e); }
 
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('') };
 };
