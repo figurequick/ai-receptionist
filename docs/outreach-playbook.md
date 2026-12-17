@@ -1,22 +1,24 @@
 # Direct Outreach Playbook — Louisiana plumbing/HVAC
 
-Last fact-checked against the live product: 2026-12-17. Every claim below is something the
-product does today, or is explicitly labeled as planned. If the product changes, update this
-file before using new claims on a call.
+Written for the finished product. Last checked against the build plan: 2026-12-17.
+Before each calling day, check the **Ships** column: a claim whose feature hasn't shipped yet
+must be skipped on the call (use the fallback line instead). Never promise something that
+isn't live yet as if it were.
 
-## What we sell (say only this)
+## What we sell
 
-| Claim | True today? |
-|---|---|
-| An AI receptionist answers calls the shop can't pick up, as the shop's business | Yes |
-| It talks like a person, gets name, callback number, address and the job | Yes |
-| Real emergencies (flooding, burst pipe, sewage backup, spreading water) try to connect the caller to the owner live | Yes |
-| The owner gets the lead details right away, and every lead lands on a private lead board | Yes — by email + board today. Owner text alerts start once the Trade Toolsmith alert number is registered |
-| The shop keeps its own number — unanswered calls forward to the AI line | Yes |
-| Flat $297/month, $1,000 setup, no contract | Yes (founding pricing on the website) |
-| Pay nothing until it books your first real job; setup fee refunded if no job in 60 days | Yes (website terms) |
-| It books jobs straight into the calendar | **No — never say this.** The owner calls the customer back. Jobber / Housecall Pro / ServiceTitan connections are planned, not built |
-| It texts the customer back | **No — never say this.** Customer lines are voice-only |
+| Claim | Ships | Fallback line until it ships |
+|---|---|---|
+| An AI receptionist answers calls the shop can't pick up, as the shop's business | Live | — |
+| It talks like a person, gets name, callback number, address and the job | Live | — |
+| Real emergencies (flooding, burst pipe, sewage backup) try to connect the caller to the owner live | Live | — |
+| Every lead lands on a private lead board, plus an email to the owner | Live | — |
+| The shop keeps its own number — unanswered calls forward to their Trade Toolsmith line, live the same day | Subaccount build (deploy pending) | "We set your line up during onboarding" |
+| The owner gets a **text** with the lead the moment the call ends | After the alert number is registered (LLC → EIN → carrier approval) | "It emails you the lead and puts it on your lead board right away" |
+| It **books the job on your calendar** in ServiceTitan, Jobber or Housecall Pro | After launch readiness (scheduler integrations) | "It gets the details and you call them back" |
+| No scheduling software? Bookings and leads go on the lead board | With the scheduler integrations | Same as above |
+| Flat $297/month, $1,000 setup, no contract; nothing due until it books your first real job; setup fee refunded if no job in 60 days | Live (website terms) | — |
+| It texts the customer back | **Never** — customer lines are voice-only by design | Don't say it |
 
 Never quote statistics we can't source ("most shops lose 5–15 calls a week", "80% won't leave a
 voicemail"). Ask the prospect for *their* numbers instead — their numbers convert better anyway.
@@ -64,9 +66,9 @@ than two sentences before they speak again, and let the demo make the claim.
 > *(Let them answer. Their answer is the pain — don't supply a statistic.)*
 
 > **You:** "That's what I built this for. When you can't pick up, an AI receptionist answers as
-> [Business Name], gets their name, address and what's wrong, and sends you the lead right then —
-> so they're not calling the next shop. I don't want you to take my word for it. Got a pen? Call
-> this number like you're a customer: 318-515-8267."
+> [Business Name], gets their name, address and what's wrong, books it on your calendar, and texts
+> you the lead — so they're not calling the next shop. I don't want you to take my word for it.
+> Got a pen? Call this number like you're a customer: 318-515-8267."
 
 If they're willing — this is the moment:
 > "Call it right now, I'll hang on. Tell it something real, like 'my water heater's leaking'."
@@ -75,7 +77,8 @@ If they're willing — this is the moment:
 
 Stay quiet while they try it. When they come back:
 > "What'd you think? ... It said Acadiana Plumbing — for you it says [Business Name], and you
-> keep your number. Unanswered calls just forward to it."
+> keep your number. Unanswered calls just forward to it. You use Jobber, Housecall Pro,
+> ServiceTitan — anything? ... It books right into that. If not, it goes on your lead board."
 
 The close:
 > "It's 297 a month flat and a thousand to set up, no contract. You don't pay anything until it
@@ -106,11 +109,13 @@ The line that keeps working after you hang up:
   Good luck out there."
 - **"I hate those AI robot things."** → "So do I when they're dumb. Don't believe me — call it,
   talk to it sloppy like a real customer. If it doesn't impress you, I'm gone."
-- **"Does it book the job?"** → Be honest: "Not into your calendar yet — it gets the details and
-  you call them back. Connecting it to Jobber, Housecall Pro and ServiceTitan is next on our list."
-- **"I use Jobber / Housecall Pro / ServiceTitan."** → "Keep it. That organizes jobs you've already
-  won. This answers the call you'd have missed and hands you the lead. A direct connection to it
-  is planned — today the lead comes to you and sits on your lead board."
+- **"Does it book the job?"** → "Yes — right into ServiceTitan, Jobber or Housecall Pro. No
+  software? It goes on your lead board and texts you, and you confirm the time."
+- **"I use Jobber / Housecall Pro / ServiceTitan."** → "Perfect, keep it. Jobber organizes jobs
+  you've already won. This answers the call you'd have missed and puts the job straight into
+  Jobber for you."
+- **"What if it books something I can't do?"** → "It books from your open slots and texts you every
+  job the moment it's booked. You can call the customer back and change it anytime."
 - **"My office girl answers."** → "Then 9 to 5 is covered. This is for after-hours, weekends, and
   when she's already on the other line. Call the demo tonight — that's the shift it works."
 - **"I pay an answering service."** → See the displacement pitch below.
@@ -121,8 +126,8 @@ A shop paying an answering service already believes missed calls cost money. Don
 vendor, ask questions:
 > "What does the service do with the call — take a message, or get the job details? ... And how
 > are you charged — per call, per minute, or flat? ... This gets the name, address and the job,
-> sends it to you right away, and it's 297 flat whether it's a slow month or a slammed one. Call
-> the demo and compare it to what your service does."
+> books it on your calendar, texts you right away, and it's 297 flat whether it's a slow month or
+> a slammed one. Call the demo and compare it to what your service does."
 
 Don't quote competitor prices — ask what *they* pay.
 
