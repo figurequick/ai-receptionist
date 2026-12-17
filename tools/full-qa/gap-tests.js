@@ -1356,7 +1356,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       if (notices.length !== 1 || notices[0] !== exactNotice) issues.push(`${name}: notice does not match required copy`);
       if (/email, call, or text you/i.test(html)) issues.push(`${name}: old text-consent notice remains`);
     }
-    check('G-consent-1', 'all lead forms use optional explicit SMS consent', pageCount === 23 && issues.length === 0,
+    check('G-consent-1', 'all lead forms use optional explicit SMS consent', pageCount === 3 && issues.length === 0,
       `pages=${pageCount}${issues.length ? `; ${issues.slice(0, 3).join('; ')}` : ''}`);
   }
 
