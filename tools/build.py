@@ -10,7 +10,7 @@ env = Environment(loader=FileSystemLoader(str(R/'templates')), autoescape=select
 # Price A/B test: variant a = $29/month, variant b = $99/month + $299 setup. Visitors are assigned in the page <head> (?pv=a|b overrides).
 env.filters['pvp'] = lambda s: Markup(str(escape(s)).replace('$29/month', "<span class='pv-a'>$29/month</span><span class='pv-b'>$99/month</span>"))
 ver = str(int(time.time()))
-TRADE_OPTIONS_EXTRA = ['Roofing','HVAC','Plumbing','Electrical','Remodeling / general contractor','Landscaping / lawn care','Painting','Cleaning / janitorial','Pest control','Pool / spa','Flooring / tile','Fencing / decks','Other home service','Other (not a trade)']
+TRADE_OPTIONS = ['Plumbing','HVAC','Plumbing & HVAC both','Other']
 HIDDEN = ['mm','lead_event_id','fbp','fbc','ua','utm_source','utm_medium','utm_campaign','utm_content','utm_term','click_id','source_referrer','landing_page','page','headline_variant','price_variant','submitted_at','lead_score']
 START = ['email','trade','page','mm','lead_event_id','fbp','fbc','ua','headline_variant','price_variant','utm_source','utm_campaign','utm_content','click_id','landing_page']
 
@@ -26,30 +26,35 @@ def price(d):
     lo, hi = math.floor(p*.92/step+.5)*step, math.floor(p*1.08/step+.5)*step
     return f"${lo:,.0f} – ${hi:,.0f}" + (f"<small>{d['per']}</small>" if d.get('per') else '')
 
-seen=set(); TRADE_OPTIONS=[x for x in [t['form_trade'] for t in trades]+TRADE_OPTIONS_EXTRA if not (x in seen or seen.add(x))]
 demos = {t['key']: t['demo'] for t in trades}
 meta = {t['key']: {'eyebrow': t['eyebrow'], 'form_trade': t['form_trade'], 'placeholder': t['placeholder']} for t in trades}
 demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).replace('</', '<\\/')
 
+PRODUCT_DESCRIPTION = "AI receptionist for plumbing and HVAC companies: answers unanswered calls in the company's name, qualifies the job and sends the owner the lead."
+
 def jsonld(p, url):
-    faq = [("Can you build a tool for any need?", "Yes. Every tool is custom, so if something in your business is slow, repetitive or getting missed, describe it and we'll plan a tool for it. If a tool isn't the right fix, we'll say so in the free plan and you pay nothing."),
-           ("What can you build?", "Web-based tools that run in a browser on any phone or computer: instant quote calculators, job costing and margin trackers, intake and booking forms with automatic replies, crew schedule boards, customer status pages, and replacements for spreadsheets."),
-           ("How much does it cost?", "The first 10 shops pay $197 per month, locked in as long as they stay. Standard price after the first 10 is $297 per month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
-           ("What if it doesn't help?", "You pay nothing until the system books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing.")]
+    faq = [("What does the full system cost?", "The first 10 shops pay the founding rate of $197/month, locked in as long as they stay. The standard price after the founding 10 is $297/month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
+           ("What if it doesn't help?", "You pay nothing until it books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing. No contract, cancel anytime.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
-        {"@type": "Service", "name": f"Custom software tools for {p.get('plural') or 'trade and home-service businesses'}", "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
+        {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": PRODUCT_DESCRIPTION, "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
          "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\\/')
 
 def jsonld_home(url):
-    faq = [("Do I have to change my business phone number?", "No. Your number stays exactly as it is. We set up conditional forwarding so that only calls you don't answer get picked up by the system."),
-           ("What if it doesn't book me anything?", "You pay nothing until the system books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing."),
-           ("How much does it cost?", "The first 10 shops pay $197 per month, locked in as long as they stay. Standard price after the first 10 is $297 per month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
-           ("How is this different from an answering service?", "It answers in under a minute every time, qualifies the job, books directly into your calendar, and costs one monthly rate.")]
+    faq = [("Do I have to change my business phone number?", "No. Your number stays exactly as it is. We turn on conditional forwarding, a carrier setting that takes about five minutes, so only the calls you don't answer go to your receptionist. When you pick up, nothing changes."),
+           ("Will callers know it's not a person?", "Yes. It tells every caller they've reached your company's virtual assistant and that the call is recorded. It's friendly, quick and gets straight to the job, which is what callers want when something is broken."),
+           ("What happens with a real emergency?", "It recognizes emergencies like an active leak, no heat or no cooling, and flags the lead as an emergency so you know to call back first."),
+           ("Do I need a website?", "No. It runs on the phone number you already have. Your lead board opens in any web browser, on any phone."),
+           ("Does it text my customers?", "No. Your receptionist works by voice only. Customers talk to it on the phone, and the lead comes to you."),
+           ("Do you charge per minute or per message?", "400 call minutes are included each month. Extra minutes are $0.35 each, and we'll tell you before any overage is billed."),
+           ("How is this different from an answering service?", "An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, puts a complete lead on your board, and costs one flat monthly rate with 400 minutes included."),
+           ("What does it cost after the founding spots are gone?", "The standard price after the first 10 founding shops is $297/month. The first 10 shops pay $197/month, locked in as long as they stay. There is no setup fee."),
+           ("What if it doesn't book me anything?", "You pay nothing until it books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing. No contract, cancel anytime."),
+           ("What happens after I submit the form?", "Your plan starts writing itself immediately — drafted around your trade, your numbers, your own words — then Jacob personally reviews every word before it reaches you, usually the same day. You'll never be added to a spam list.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
-        {"@type": "Service", "name": "Lead response system for trade and home-service businesses", "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
+        {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": PRODUCT_DESCRIPTION, "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
          "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\/')
 

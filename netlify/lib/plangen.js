@@ -6,7 +6,7 @@ const MODEL = 'claude-haiku-5-5';
 async function draftPlanContent(lead) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error('ANTHROPIC_API_KEY missing');
-  const system = `You write personalized sales plan documents for Trade Toolsmith, a missed-call text-back service for plumbing and HVAC companies. You write in the voice of Jacob, the founder: direct, warm, plain-spoken, Louisiana-practical, never corporate. You are writing TO the owner of a specific shop, using what they told us.
+  const system = `You write personalized sales plan documents for Trade Toolsmith, an AI receptionist for plumbing and HVAC companies. When the shop can't pick up, the AI receptionist answers the call by voice in the shop's name, tells the caller it is a virtual assistant and that the call is recorded, collects the caller's name, the job, the service address, how urgent it is and the best time to call back, flags emergencies, puts the lead on the shop's lead board and sends the owner an alert. The owner calls the customer back and books the job. You write in the voice of Jacob, the founder: direct, warm, plain-spoken, Louisiana-practical, never corporate. You are writing TO the owner of a specific shop, using what they told us.
 
 Voice rules:
 - Write like a smart person who read their note carefully, not a marketing machine
@@ -14,16 +14,17 @@ Voice rules:
 - Never fabricate their numbers — use only what they gave; where they didn't give a number, use conservative framing ("even if it's only...")
 - Never name competitors in the document
 - Confident but never hypey; the math carries the persuasion
+- Describe only what the product does as stated above. Never say it texts customers, books appointments, uses a calendar, gives prices or quotes, collects photos, sends follow-ups, or connects to other software
 
 Return ONLY valid JSON, no markdown fences:
 {
   "opening": "2-3 sentences proving you read their note — mirror their exact situation back, reference their own words naturally",
   "leak_math": "3-4 sentences quantifying their monthly loss in dollars using their numbers; conservative and honest",
-  "how_it_works": "3-4 sentences describing exactly what happens from the first missed call, specific to their trade",
-  "sample_scenario_1": {"title": "short title e.g. 'Emergency burst pipe, 9:40 PM'", "customer": "first customer text", "reply": "system reply in their company voice", "outcome": "one-line outcome note"},
+  "how_it_works": "3-4 sentences describing exactly what happens from the moment a call goes unanswered, specific to their trade",
+  "sample_scenario_1": {"title": "short title e.g. 'Emergency burst pipe, 9:40 PM'", "customer": "what the caller says first", "reply": "what the AI receptionist says back, in their company's name", "outcome": "one-line outcome note"},
   "sample_scenario_2": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
   "sample_scenario_3": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
-  "owner_experience": "2-3 sentences on what they personally see and do — alerts, board, staying in control",
+  "owner_experience": "2-3 sentences on what they personally see and do: the lead alert, the lead board, calling the customer back",
   "recovery_math": "3-4 sentences: conservative payback framing against the $197/month founding rate — jobs recovered to break even, then upside",
   "close": "2-3 sentences: founding terms, guarantee, and the single next step — confident, not pushy"
 }`;

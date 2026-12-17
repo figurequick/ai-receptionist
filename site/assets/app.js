@@ -82,13 +82,18 @@ if(demo&&D){
 var pdThread=document.getElementById('thread');
 if(pdThread){
   var PD=[
-    {who:'out',t:'Hi! This is Acadiana Plumbing & HVAC — sorry we missed your call. What can we help you with?'},
-    {who:'in',t:'AC just died and it is 95 degrees in the house, can someone come today?'},
-    {who:'out',t:'Sorry to hear that — we will get you taken care of fast. Is it blowing warm air, or not running at all?'},
-    {who:'in',t:'not running at all, the unit is about 12 years old'},
-    {who:'out',t:'Got it. Text a photo of the model sticker if you can. We have a tech open today at 3 PM or 5:30 — which works better?'},
-    {who:'in',t:'5:30 works'},
-    {who:'booked',t:'Booked: today 5:30 PM · Owner notified with photos and job details'}
+    {who:'out',t:'Thanks for calling Acadiana Plumbing & HVAC. You\u2019ve reached our virtual assistant, and this call is recorded. How can we help you today?'},
+    {who:'in',t:'My AC went out. It\u2019s blowing hot air.'},
+    {who:'out',t:'Got it, your AC is blowing hot air. Let me get a few details so the team can help. What\u2019s your name?'},
+    {who:'in',t:'Mike Daigle.'},
+    {who:'out',t:'Thanks, Mike. What\u2019s the address where you need the AC looked at?'},
+    {who:'in',t:'412 Oak Street.'},
+    {who:'out',t:'So that\u2019s 412 Oak Street. How urgent is this? Do you need someone out today?'},
+    {who:'in',t:'Today, please.'},
+    {who:'out',t:'Understood. What time works best for the team to call you back?'},
+    {who:'in',t:'As soon as possible.'},
+    {who:'out',t:'Thanks, Mike. Someone from Acadiana Plumbing & HVAC will call you back as soon as possible.'},
+    {who:'booked',t:'Lead on the board \u00b7 Owner alerted \u00b7 Callback: ASAP'}
   ];
   var pdTimers=[],pdStarted=false,pdDone=false;
   function pdClear(){pdTimers.forEach(clearTimeout);pdTimers=[];pdThread.querySelectorAll('.bub,.typing').forEach(function(x){x.remove()});}
@@ -112,9 +117,9 @@ if(pdThread){
         at+=m.who==='booked'?600:1500;
       }
     });
-    pdAfter(at,function(){status.textContent='74 seconds. No apps. No missed job.';pdDone=true;track('demo_finish')});
+    pdAfter(at,function(){status.textContent='About a minute. No voicemail. No lost job.';pdDone=true;track('demo_finish')});
   }
-  function pdRestart(){pdStarted=false;pdDone=false;document.getElementById('pd-status').textContent='Watch a real sequence';pdPlay();track('demo_replay')}
+  function pdRestart(){pdStarted=false;pdDone=false;document.getElementById('pd-status').textContent='Watch a real call';pdPlay();track('demo_replay')}
   document.getElementById('pd-replay').addEventListener('click',pdRestart);
   var ww=document.getElementById('watch-work');
   if(ww){ww.addEventListener('click',function(){
