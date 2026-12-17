@@ -1,7 +1,7 @@
 const { twiml, xmlEscape, verifyTwilioRequest, accountMatchesClient } = require('../lib/twilio');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
-const { getClientByNumber } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 
 function queryParams(event) {
   let query = '';
@@ -41,6 +41,23 @@ exports.handler = async (event) => {
   }
   const accountSid = new URLSearchParams(event.body || '').get('AccountSid');
   if (!accountMatchesClient(client, accountSid)) return { statusCode: 403, body: 'forbidden' };
+
+  if (step === 'owner-ring-done') {
+    const form = new URLSearchParams(event.body || '');
+    if (form.get('DialCallStatus') === 'completed') return xmlResponse(twiml('<Hangup/>'));
+    const caller = form.get('From') || '';
+    const callSid = form.get('CallSid') || '';
+    const now = new Date().toISOString();
+    let convo = await getConvo(client.id, caller);
+    if (!convo) {
+      convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
+    }
+    convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid, voice_only: true });
+    await saveConvo(client.id, caller, convo);
+    try { await sendMissedCallAlert(client, toNumber, caller); }
+    catch (e) { console.error('missed call owner alert failed', e); }
+    return xmlResponse(pressTwoTwiml(client));
+  }
 
   if (step === 'refer') {
     if (!client.owner_phone) {
