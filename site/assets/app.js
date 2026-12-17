@@ -4,7 +4,7 @@
 var CFG={metaPixel:'1443347537882599',ga4:'G-JBK7G517VY',msUet:'',redditPixel:''};
 window.dataLayer=window.dataLayer||[];
 function track(ev,p){p=Object.assign({price_variant:window.TT_PV||(function(){try{return localStorage.getItem('tt_pv')}catch(e){}})()||'a'},p);window.dataLayer.push(Object.assign({event:ev},p||{}));
-  if(window.fbq){var std={generate_lead:'Lead',reservation_paid:'Purchase',lead_email_captured:'Contact'}[ev]||(ev==='cta_click'&&p.cta==='reserve-49'?'InitiateCheckout':0);if(std)fbq('track',std,p,{eventID:(ev==='generate_lead'&&window.TT_LEAD_EID)?window.TT_LEAD_EID:ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});else fbq('trackCustom',ev,p);}
+  if(window.fbq){var std={generate_lead:'Lead',reservation_paid:'Purchase',lead_email_captured:'Contact'}[ev]||(ev==='cta_click'&&p.cta==='reserve-49'?'InitiateCheckout':(ev==='cta_click'&&p.cta==='demo-line'?'Contact':0));if(std)fbq('track',std,p,{eventID:(ev==='generate_lead'&&window.TT_LEAD_EID)?window.TT_LEAD_EID:ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});else fbq('trackCustom',ev,p);}
   if(window.gtag)gtag('event',ev,p||{});
   if(window.uetq&&ev==='generate_lead')window.uetq.push('event','submit_lead_form',{});
   if(window.rdt&&ev==='generate_lead')rdt('track','Lead');}
