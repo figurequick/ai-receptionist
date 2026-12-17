@@ -26,27 +26,31 @@ async function registerPhoneCall({
   try {
     const controller = new AbortControllerImpl();
     timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const requestBody = {
+      agent_id: env.RETELL_AGENT_ID,
+      from_number: caller,
+      to_number: toNumber,
+      direction: 'inbound',
+      metadata: { client_id: client.id, call_sid: callSid },
+      retell_llm_dynamic_variables: {
+        business_name: client.business_name,
+        trade: client.trade || 'home service',
+        city: client.city || '',
+        text_ok: textOk ? 'yes' : 'no',
+        text_step: textStep,
+        phone_step: phoneStep
+      }
+    };
+    if (typeof env.RETELL_AGENT_VERSION === 'string' && /^-?\d+$/.test(env.RETELL_AGENT_VERSION)) {
+      requestBody.agent_version = Number(env.RETELL_AGENT_VERSION);
+    }
     const response = await fetchImpl('https://api.retellai.com/v2/register-phone-call', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.RETELL_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        agent_id: env.RETELL_AGENT_ID,
-        from_number: caller,
-        to_number: toNumber,
-        direction: 'inbound',
-        metadata: { client_id: client.id, call_sid: callSid },
-        retell_llm_dynamic_variables: {
-          business_name: client.business_name,
-          trade: client.trade || 'home service',
-          city: client.city || '',
-          text_ok: textOk ? 'yes' : 'no',
-          text_step: textStep,
-          phone_step: phoneStep
-        }
-      }),
+      body: JSON.stringify(requestBody),
       signal: controller.signal
     });
     if (!response || !response.ok) return null;

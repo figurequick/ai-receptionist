@@ -6,14 +6,14 @@
 // and compares each caller against our conversations. It recovers only calls with matching
 // call-bound consent; otherwise unhandled calls are alerted for manual recovery.
 const { listClients, listConvos } = require('../lib/store');
-const { sendSms, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
+const { sendSms, withOptOut, missedCallSmsEnabled, accountSidForClient } = require('../lib/twilio');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
 
-async function twilioGet(path) {
+async function twilioGet(accountSid, path) {
   const auth = Buffer.from(process.env.TWILIO_ACCOUNT_SID + ':' + process.env.TWILIO_AUTH_TOKEN).toString('base64');
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/${path}`, {
+  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/${path}`, {
     headers: { Authorization: 'Basic ' + auth }
   });
   if (!r.ok) throw new Error('twilio api ' + r.status);
@@ -30,7 +30,7 @@ exports.handler = async () => {
   let checked = 0;
 
   for (const client of clients) {
-    const number = client.number;
+    const number = client.twilio_number;
     if (!number) continue;
     let calls;
     try {
@@ -39,7 +39,7 @@ exports.handler = async () => {
         'StartTime>': since.toISOString().slice(0, 10),
         PageSize: '100'
       });
-      const data = await twilioGet(`Calls.json?${qs}`);
+      const data = await twilioGet(accountSidForClient(client), `Calls.json?${qs}`);
       calls = data.calls || [];
     } catch (e) {
       console.error('call log fetch failed for', number, e);
@@ -93,6 +93,15 @@ exports.handler = async () => {
         } catch (e) { console.error('auto-recovery failed for', call.from, e); }
       }
       if (callRecorded || recovered || engaged.has(callerNorm)) continue;
+      if (client.ring_owner_first === true) {
+        try {
+          const childCalls = await twilioGet(
+            accountSidForClient(client),
+            'Calls.json?' + new URLSearchParams({ ParentCallSid: call.sid, PageSize: '20' })
+          );
+          if ((childCalls.calls || []).some(child => child.status === 'completed')) continue;
+        } catch (e) { console.error('owner-first child call fetch failed for', call.sid, e); }
+      }
       gaps.push({
         business: client.business_name || client.id,
         number, caller: call.from,

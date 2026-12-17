@@ -1,4 +1,4 @@
-const { twiml, xmlEscape, validSignature } = require('../lib/twilio');
+const { twiml, xmlEscape, verifyTwilioRequest, accountMatchesClient } = require('../lib/twilio');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
@@ -22,7 +22,7 @@ function xmlResponse(body) {
 }
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) return { statusCode: 403, body: 'forbidden' };
+  if (!await verifyTwilioRequest(event)) return { statusCode: 403, body: 'forbidden' };
   const query = queryParams(event);
   const step = query.get('step') || '';
   const toNumber = query.get('to') || '';
@@ -39,6 +39,8 @@ exports.handler = async (event) => {
   if (!client) {
     return xmlResponse(twiml('<Say voice="Polly.Joanna-Generative"><s>Thanks for calling.</s><break time="400ms"/><s>Please try again in a moment.</s></Say><Hangup/>'));
   }
+  const accountSid = new URLSearchParams(event.body || '').get('AccountSid');
+  if (!accountMatchesClient(client, accountSid)) return { statusCode: 403, body: 'forbidden' };
 
   if (step === 'owner-ring-done') {
     const form = new URLSearchParams(event.body || '');

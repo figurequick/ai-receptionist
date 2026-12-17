@@ -1,4 +1,4 @@
-const { sendOwnerAlert } = require('../lib/alerts');
+const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
@@ -112,7 +112,15 @@ exports.handler = async (event) => {
       ? caller
       : (spokenE164 || 'number not given (caller ID hidden)');
     const label = `New lead from AI call: ${name || 'Caller'} — ${job || 'service request'} — ${address || 'not provided'} — ${urgency}. Call back: ${callbackLabel}.`;
-    const alertBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`;
+    const alertBody = aiCallAlertSms({
+      urgency,
+      name,
+      job,
+      address,
+      callback: callbackLabel,
+      callbackTime,
+      board: boardShortUrl(client).replace(/^https:\/\//, '')
+    });
     const emailBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client)}`;
     if (client.owner_phone) {
       try {
@@ -134,7 +142,7 @@ exports.handler = async (event) => {
     }
   }
 
-  if (textConsent && isTextableNumber(caller)) {
+  if (textConsent && isTextableNumber(caller) && client.sms_disabled !== true) {
     try {
       await fetch(workerUrl(event), {
         method: 'POST',

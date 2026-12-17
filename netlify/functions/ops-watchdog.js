@@ -6,14 +6,17 @@
 //  4. Event-drop detection: zero inbound events today after 2pm CT on a weekday
 //     while yesterday had 3+ — carrier events may not be reaching us
 //  5. Webhook rejection spike (>5/day) — misconfiguration or hostile probing
-const { getJson, listClients } = require('../lib/store');
+const { getJson, listClients, putJson } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
+const { spendSince } = require('../lib/retell-spend');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
 
 exports.handler = async () => {
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const todayStartMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const today = new Date(todayStartMs).toISOString().slice(0, 10);
+  const yesterdayStartMs = todayStartMs - 86400000;
+  const yesterday = new Date(yesterdayStartMs).toISOString().slice(0, 10);
   const t = (await getJson('metrics/' + today, {})) || {};
   const y = (await getJson('metrics/' + yesterday, {})) || {};
   const alerts = [];
@@ -61,6 +64,34 @@ exports.handler = async () => {
   }
   if ((t.webhook_rejected || 0) > 5) {
     alerts.push(`${t.webhook_rejected} bad-signature webhook hits today — misconfiguration or probing; verify nothing legitimate is being rejected`);
+  }
+
+  const spendWindows = [
+    { date: yesterday, sinceMs: yesterdayStartMs, untilMs: todayStartMs },
+    { date: today, sinceMs: todayStartMs }
+  ];
+  for (const window of spendWindows) {
+    try {
+      const options = window.untilMs == null ? undefined : { untilMs: window.untilMs };
+      const spend = await spendSince(window.sinceMs, options);
+      const threshold = Number(process.env.RETELL_DAILY_ALERT_USD || '10');
+      const alertKey = `retell-spend-alert/${window.date}`;
+      if (spend.totalUsd > threshold && !(await getJson(alertKey, null))) {
+        const breakdown = Object.entries(spend.byClientUsd)
+          .map(([clientId, dollars]) => `${clientId}: $${dollars.toFixed(2)}`)
+          .join('\n');
+        const result = await send({
+          to: process.env.OWNER_EMAIL || OWNER_ALERT_EMAIL,
+          subject: `Retell daily spend alert: $${spend.totalUsd.toFixed(2)}`,
+          text: `Retell spend for UTC day ${window.date}: $${spend.totalUsd.toFixed(2)}\n\nPer client:\n${breakdown || 'No client metadata'}`
+        });
+        if (result && result.ok) {
+          await putJson(alertKey, { alerted_at: new Date().toISOString(), total_usd: spend.totalUsd });
+        }
+      }
+    } catch (error) {
+      console.error(`Retell spend check failed for ${window.date}`, error);
+    }
   }
 
   if (alerts.length) {
