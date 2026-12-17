@@ -179,6 +179,19 @@ exports.handler = async (event) => {
       await saveConvo(client.id, leadPhone, savedConvo);
     } catch (error) {
       console.error('Jobber booking failed', client.id, error);
+      if (error && error.jobberPartial) {
+        try {
+          const savedConvo = await getConvo(client.id, leadPhone);
+          if (!savedConvo) throw new Error('Conversation missing after partial Jobber booking');
+          const partialIds = Object.fromEntries(
+            Object.entries(error.jobberPartial).filter(([, value]) => value != null)
+          );
+          Object.assign(savedConvo, partialIds);
+          await saveConvo(client.id, leadPhone, savedConvo);
+        } catch (partialSaveError) {
+          console.error('Jobber partial booking save failed', client.id, partialSaveError);
+        }
+      }
       if (process.env.OWNER_EMAIL) {
         try {
           const result = await send({
@@ -193,6 +206,7 @@ exports.handler = async (event) => {
               `Callback time: ${callbackTime || 'Not provided'}`,
               `Address: ${address || 'Not provided'}`,
               `Summary: ${summary || 'Not provided'}`,
+              `Error: ${error && error.message || error}`,
               'The lead is on their board and the owner was alerted.'
             ].join('\n')
           });

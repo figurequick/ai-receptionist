@@ -174,6 +174,9 @@ function callbackValue(lead, convo, key, fallback = '') {
 async function bookLead(client, lead, convo) {
   let clientId = convo && convo.jobber_client_id;
   let propertyId = convo && convo.jobber_property_id;
+  let createdJobberClient;
+  let createdAddress = '';
+  let createdClient = false;
 
   if (!clientId) {
     const callerPhone = callbackValue(lead, convo, 'customer_phone', callbackValue(lead, convo, 'phone'));
@@ -184,52 +187,66 @@ async function bookLead(client, lead, convo) {
     if (callerPhone && !/^hidden-/i.test(callerPhone)) {
       input.phones = [{ number: callerPhone, primary: true, description: 'MOBILE' }];
     }
-    const address = callbackValue(lead, convo, 'address');
-    if (address) input.properties = [{ address: { street1: address } }];
+    createdAddress = callbackValue(lead, convo, 'address');
+    if (createdAddress) input.properties = [{ address: { street1: createdAddress } }];
 
     const created = await graphql(client.id, QUERIES.clientCreate, { input });
-    const jobberClient = created.clientCreate && created.clientCreate.client;
-    clientId = jobberClient && jobberClient.id;
+    createdJobberClient = created.clientCreate && created.clientCreate.client;
+    clientId = createdJobberClient && createdJobberClient.id;
     if (!clientId) throw new Error('Jobber clientCreate returned no client id');
-    if (address) {
-      const properties = jobberClient.clientProperties && jobberClient.clientProperties.nodes;
+    createdClient = true;
+  }
+
+  let requestId = null;
+  try {
+    if (createdAddress) {
+      const properties = createdJobberClient.clientProperties && createdJobberClient.clientProperties.nodes;
       propertyId = properties && properties[0] && properties[0].id;
       if (!propertyId) throw new Error('Jobber clientCreate returned no property id');
     }
+
+    const urgency = callbackValue(lead, convo, 'urgency');
+    const service = callbackValue(lead, convo, 'service') || 'Service request';
+    const urgencyPrefix = urgency === 'emergency' ? 'EMERGENCY: ' : urgency === 'urgent' ? 'URGENT: ' : '';
+    const requestInput = {
+      clientId,
+      title: `${urgencyPrefix}${service}`.slice(0, 120)
+    };
+    if (propertyId) requestInput.propertyId = propertyId;
+
+    const requestData = await graphql(client.id, QUERIES.requestCreate, { input: requestInput });
+    requestId = requestData.requestCreate && requestData.requestCreate.request &&
+      requestData.requestCreate.request.id;
+    if (!requestId) throw new Error('Jobber requestCreate returned no request id');
+
+    const note = [
+      `Urgency: ${urgency || 'Not provided'}`,
+      `Callback time: ${callbackValue(lead, convo, 'callback_time') || 'Not provided'}`,
+      `Phone: ${callbackValue(lead, convo, 'customer_phone', callbackValue(lead, convo, 'phone')) || 'Not provided'}`,
+      `Address: ${callbackValue(lead, convo, 'address') || 'Not provided'}`,
+      `Summary: ${callbackValue(lead, convo, 'summary') || 'Not provided'}`,
+      'Created by the Trade Toolsmith AI receptionist'
+    ].join(' | ');
+    await graphql(client.id, QUERIES.requestCreateNote, {
+      requestId,
+      input: { message: note }
+    });
+
+    return {
+      jobber_client_id: clientId,
+      jobber_property_id: propertyId || null,
+      jobber_request_id: requestId
+    };
+  } catch (error) {
+    if (!createdClient) throw error;
+    const failure = error instanceof Error ? error : new Error(String(error));
+    failure.jobberPartial = {
+      jobber_client_id: clientId,
+      jobber_property_id: propertyId || null,
+      jobber_request_id: requestId || null
+    };
+    throw failure;
   }
-
-  const urgency = callbackValue(lead, convo, 'urgency');
-  const service = callbackValue(lead, convo, 'service') || 'Service request';
-  const urgencyPrefix = urgency === 'emergency' ? 'EMERGENCY: ' : urgency === 'urgent' ? 'URGENT: ' : '';
-  const requestInput = {
-    clientId,
-    title: `${urgencyPrefix}${service}`.slice(0, 120)
-  };
-  if (propertyId) requestInput.propertyId = propertyId;
-
-  const requestData = await graphql(client.id, QUERIES.requestCreate, { input: requestInput });
-  const requestId = requestData.requestCreate && requestData.requestCreate.request &&
-    requestData.requestCreate.request.id;
-  if (!requestId) throw new Error('Jobber requestCreate returned no request id');
-
-  const note = [
-    `Urgency: ${urgency || 'Not provided'}`,
-    `Callback time: ${callbackValue(lead, convo, 'callback_time') || 'Not provided'}`,
-    `Phone: ${callbackValue(lead, convo, 'customer_phone', callbackValue(lead, convo, 'phone')) || 'Not provided'}`,
-    `Address: ${callbackValue(lead, convo, 'address') || 'Not provided'}`,
-    `Summary: ${callbackValue(lead, convo, 'summary') || 'Not provided'}`,
-    'Created by the Trade Toolsmith AI receptionist'
-  ].join(' | ');
-  await graphql(client.id, QUERIES.requestCreateNote, {
-    requestId,
-    input: { message: note }
-  });
-
-  return {
-    jobber_client_id: clientId,
-    jobber_property_id: propertyId || null,
-    jobber_request_id: requestId
-  };
 }
 
 module.exports = {

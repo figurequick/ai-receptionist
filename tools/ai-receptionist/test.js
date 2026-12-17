@@ -4683,13 +4683,20 @@ async function main() {
         };
       };
       const result = await runWebhook(callPayload({ callId }));
+      const failureEmail = state.emails[1] && state.emails[1].text || '';
+      const errorMessage = shouldThrow
+        ? 'simulated Jobber network failure'
+        : 'Jobber mutation error: Invalid client';
       return result.statusCode === 200 && result.body === 'ok' &&
         state.leads.length === 1 && state.ownerAlerts.length === 1 &&
         state.emails.length === 2 &&
         state.emails[0].to === 'owner@example.com' &&
         state.emails[1].to === 'founder@example.com' &&
         state.emails[1].subject === 'Jobber booking failed: QA Remediation Plumbing' &&
-        state.emails[1].text.includes('lead is on their board and the owner was alerted.');
+        failureEmail.includes(`Error: ${errorMessage}`) &&
+        failureEmail.includes('lead is on their board and the owner was alerted.') &&
+        !failureEmail.includes('mock-access-token') &&
+        !failureEmail.includes('mock-refresh-token');
     };
     try {
       const userErrorsHandled = await runFailure('retell-jobber-user-errors', false);
@@ -4698,6 +4705,124 @@ async function main() {
     } finally {
       global.fetch = oldFetch;
       alerts.sendOwnerAlert = originalAlert;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-PARTIAL-RETRY', 'partial Jobber booking saves created IDs and reuses the client on retry', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    state.mailEnabled = true;
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    const caller = '+13185550123';
+    const key = convoKey(state.client.id, caller);
+    let clientCreates = 0;
+    const requestInputs = [];
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: {
+                  id: 'partial-jobber-client',
+                  clientProperties: { nodes: [{ id: 'partial-jobber-property' }] }
+                },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInputs.push(request.variables.input);
+        if (requestInputs.length === 1) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: {
+                requestCreate: {
+                  request: null,
+                  userErrors: [{ message: 'Request denied by Jobber', path: ['input'] }]
+                }
+              }
+            })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { requestCreate: { request: { id: 'partial-retry-request' }, userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { requestCreateNote: { requestNote: { id: 'partial-retry-note' }, userErrors: [] } }
+          })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const first = await runWebhook(callPayload({ callId: 'retell-jobber-partial-first' }));
+      const firstConvo = state.convos.get(key);
+      const partialState = {
+        clientId: firstConvo.jobber_client_id,
+        propertyId: firstConvo.jobber_property_id,
+        requestId: firstConvo.jobber_request_id || null,
+        bookedAt: firstConvo.jobber_booked_at || null
+      };
+      const failureEmail = state.emails.find(email =>
+        email.to === 'founder@example.com' && email.subject === 'Jobber booking failed: QA Remediation Plumbing');
+      const firstCallValid = first.statusCode === 200 && first.body === 'ok' &&
+        partialState.clientId === 'partial-jobber-client' &&
+        partialState.propertyId === 'partial-jobber-property' &&
+        partialState.requestId === null &&
+        partialState.bookedAt === null &&
+        failureEmail && failureEmail.text.includes('Error: Jobber mutation error: Request denied by Jobber') &&
+        !failureEmail.text.includes('mock-access-token') &&
+        !failureEmail.text.includes('mock-refresh-token');
+
+      const second = await runWebhook(callPayload({ callId: 'retell-jobber-partial-retry' }));
+      const savedConvo = state.convos.get(key);
+      return firstCallValid &&
+        second.statusCode === 200 && second.body === 'ok' &&
+        clientCreates === 1 && requestInputs.length === 2 &&
+        requestInputs[0].clientId === 'partial-jobber-client' &&
+        requestInputs[0].propertyId === 'partial-jobber-property' &&
+        requestInputs[1].clientId === 'partial-jobber-client' &&
+        requestInputs[1].propertyId === 'partial-jobber-property' &&
+        savedConvo.jobber_client_id === 'partial-jobber-client' &&
+        savedConvo.jobber_property_id === 'partial-jobber-property' &&
+        savedConvo.jobber_request_id === 'partial-retry-request' &&
+        !!savedConvo.jobber_booked_at;
+    } finally {
+      global.fetch = oldFetch;
       mail.send = originalSend;
       restoreEnv();
     }
