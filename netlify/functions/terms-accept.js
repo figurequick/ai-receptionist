@@ -69,13 +69,14 @@ function renderPage(client, token, { name = '', error = '' } = {}) {
   const message = error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : '';
   const accepted = client.terms_acceptance;
   const content = accepted && accepted.version === TERMS_VERSION
-    ? `<p>Accepted by ${escapeHtml(accepted.name)} on ${escapeHtml(String(accepted.accepted_at || '').slice(0, 10))}.</p>`
+    ? `${message}<p>Accepted by ${escapeHtml(accepted.name)} on ${escapeHtml(String(accepted.accepted_at || '').slice(0, 10))}.</p>`
     : `${message}
       <p>${pricingSummary}</p>
       <p><a href="/terms.html" target="_blank" rel="noopener noreferrer">Read the full Terms of Use</a></p>
       <form action="/accept" method="post">
         <input type="hidden" name="c" value="${safeClientId}">
         <input type="hidden" name="t" value="${safeToken}">
+        <input type="hidden" name="version" value="${TERMS_VERSION}">
         <label for="full_name">Your full name</label>
         <input id="full_name" name="full_name" type="text" value="${safeName}" minlength="2" maxlength="100" required>
         <label>
@@ -123,6 +124,12 @@ exports.handler = async event => {
   if (!client) return notFound();
 
   if (method === 'GET') return response(200, renderPage(client, params.get('t')));
+  if (params.get('version') !== TERMS_VERSION) {
+    return response(409, renderPage(client, params.get('t'), {
+      name: String(params.get('full_name') || '').trim(),
+      error: 'The terms were updated since you opened this page. Please review and agree again.'
+    }));
+  }
   if (client.terms_acceptance && client.terms_acceptance.version === TERMS_VERSION) {
     return response(200, renderPage(client, params.get('t')));
   }

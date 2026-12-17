@@ -153,6 +153,28 @@ test('T-TERMS-POST-TOKEN-404', async () => {
   }
 });
 
+test('T-TERMS-POST-VERSION-MISMATCH-409', async () => {
+  const original = { id: 'shop', business_name: 'Shop Plumbing', terms_token: 'secret' };
+  const store = makeStore({ 'clients/shop': original });
+  const loaded = termsHandler(store);
+  try {
+    for (const fields of [
+      { c: 'shop', t: 'secret', version: '2025-12-09', full_name: 'Owner Name', agree: 'yes' },
+      { c: 'shop', t: 'secret', full_name: 'Owner Name', agree: 'yes' }
+    ]) {
+      const result = await loaded.handler(request('POST', {}, fields));
+      assert.equal(result.statusCode, 409);
+      assert.match(result.body, /The terms were updated since you opened this page\. Please review and agree again\./);
+      assert.match(result.body, /name="version" value="2026-12-09"/);
+      assertHeaders(result);
+    }
+    assert.equal(store.saves, 0);
+    assert.deepEqual(store.data.get('clients/shop'), original);
+  } finally {
+    loaded.restore();
+  }
+});
+
 test('T-TERMS-GET-ESCAPES-CLIENT', async () => {
   const store = makeStore({
     'clients/shop': {
@@ -168,6 +190,7 @@ test('T-TERMS-GET-ESCAPES-CLIENT', async () => {
     assertHeaders(result);
     assert.match(result.body, /Terms for &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     assert.match(result.body, /Terms of Use \(version 2026-12-09\)/);
+    assert.match(result.body, /name="version" value="2026-12-09"/);
     assert.match(result.body, /The first 10 shops pay \$197\/month, locked in as long as you stay\. No setup fee\. 400 call minutes included each month; extra minutes are \$0\.35 each, and we'll tell you before any overage is billed\. Nothing is charged until your first real job is booked\. If no job is booked within 60 days of going live, you owe nothing\. No contract, cancel anytime\./);
     assert.match(result.body, /href="\/terms\.html" target="_blank"/);
     assert.match(result.body, /name="full_name" type="text"[^>]*required/);
@@ -184,10 +207,10 @@ test('T-TERMS-POST-VALIDATION-SAVES-NOTHING', async () => {
   const loaded = termsHandler(store);
   try {
     for (const fields of [
-      { c: 'shop', t: 'secret', full_name: '', agree: 'yes' },
-      { c: 'shop', t: 'secret', full_name: 'Owner Name' },
-      { c: 'shop', t: 'secret', full_name: 'A', agree: 'yes' },
-      { c: 'shop', t: 'secret', full_name: 'x'.repeat(101), agree: 'yes' }
+      { c: 'shop', t: 'secret', version: '2026-12-09', full_name: '', agree: 'yes' },
+      { c: 'shop', t: 'secret', version: '2026-12-09', full_name: 'Owner Name' },
+      { c: 'shop', t: 'secret', version: '2026-12-09', full_name: 'A', agree: 'yes' },
+      { c: 'shop', t: 'secret', version: '2026-12-09', full_name: 'x'.repeat(101), agree: 'yes' }
     ]) {
       const result = await loaded.handler(request('POST', {}, fields));
       assert.equal(result.statusCode, 400);
@@ -217,6 +240,7 @@ test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
     const result = await loaded.handler(request('POST', {}, {
       c: 'shop',
       t: 'secret',
+      version: '2026-12-09',
       full_name: '  <script>Owner</script>  ',
       agree: 'yes'
     }, {
@@ -253,7 +277,7 @@ test('T-TERMS-POST-FORWARDED-IP-FALLBACK', async () => {
   const loaded = termsHandler(store);
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', full_name: 'Owner Name', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-09', full_name: 'Owner Name', agree: 'yes'
     }, { headers: { 'x-forwarded-for': '198.51.100.2, 198.51.100.3' } }));
     assert.equal(result.statusCode, 200);
     assert.equal(store.data.get('clients/shop').terms_acceptance.ip, '198.51.100.2');
@@ -277,7 +301,7 @@ test('T-TERMS-POST-REPEAT-DOES-NOT-OVERWRITE', async () => {
   const loaded = termsHandler(store, async () => { emails++; });
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', full_name: 'Second Owner', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-09', full_name: 'Second Owner', agree: 'yes'
     }));
     assert.equal(result.statusCode, 200);
     assert.match(result.body, /Accepted by First Owner on 2026-01-02/);
@@ -310,7 +334,7 @@ test('T-TERMS-POST-OLDER-ACCEPTANCE-HISTORY', async () => {
   const loaded = termsHandler(store);
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', full_name: 'New Owner', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-09', full_name: 'New Owner', agree: 'yes'
     }));
     const saved = store.data.get('clients/shop');
     assert.equal(result.statusCode, 200);
@@ -335,7 +359,7 @@ test('T-TERMS-POST-MAIL-FAILURE-DOES-NOT-FAIL', async () => {
   const loaded = termsHandler(store, async () => { throw new Error('mail unavailable'); });
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', full_name: 'Owner Name', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-09', full_name: 'Owner Name', agree: 'yes'
     }));
     assert.equal(result.statusCode, 200);
     assert.equal(store.data.get('clients/shop').terms_acceptance.name, 'Owner Name');
