@@ -1326,6 +1326,26 @@ async function main() {
     }
   });
 
+  await test('T-PROVISION-RESERVED-IDS', 'contractor provisioning rejects client IDs that collide with store keys', async () => {
+    const provision = fresh('../../netlify/lib/provision.js');
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('unexpected Twilio request'); };
+    try {
+      const errors = [];
+      for (const clientId of ['ids', 'index']) {
+        try {
+          await provision.provisionContractor({ clientId, areaCode: '318' });
+        } catch (error) {
+          errors.push(error.message);
+        }
+      }
+      return errors.length === 2 && errors.every(message => message === 'invalid client id') && fetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
   await test('T-PROVISION-REUSE', 'contractor provisioning reuses an active subaccount and existing number', async () => {
     const restoreEnv = overrideEnv({
       TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
@@ -1508,6 +1528,28 @@ async function main() {
         retry.statusCode === 409 && creates === 1;
     } finally {
       global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-ADMIN-RESERVED-IDS', 'client-admin rejects reserved IDs in generic client saves', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({ ADMIN_SECRET: 'admin-test-secret' });
+    const handler = fresh('../../netlify/functions/client-admin.js').handler;
+    try {
+      const results = [];
+      for (const id of ['ids', 'index']) {
+        results.push(await handler({
+          httpMethod: 'POST',
+          body: JSON.stringify({
+            secret: 'admin-test-secret',
+            client: { id, business_name: 'Reserved ID', twilio_number: '+13185550130' }
+          })
+        }));
+      }
+      return results.every(result => result.statusCode === 400 && result.body === 'invalid client id') &&
+        !state.kv.has('clients/ids') && !state.kv.has('clients/index');
+    } finally {
       restoreEnv();
     }
   });

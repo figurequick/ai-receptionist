@@ -25,7 +25,10 @@ async function provisionContractor(
   { clientId, areaCode, existing = {}, onSubaccount },
   { voiceUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-voice', smsUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-sms' } = {}
 ) {
-  if (!/^[a-z0-9-]{3,40}$/.test(String(clientId || ''))) throw new Error('invalid client id');
+  const id = String(clientId || '');
+  if (!/^[a-z0-9-]{3,40}$/.test(id) || id === 'ids' || id === 'index') {
+    throw new Error('invalid client id');
+  }
   if (!/^\d{3}$/.test(String(areaCode || ''))) throw new Error('invalid area code');
   if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
     throw new Error('Twilio main-account credentials are not configured');
