@@ -12,12 +12,12 @@ isn't live yet as if it were.
 | An AI receptionist answers calls the shop can't pick up, as the shop's business | Live | — |
 | It talks like a person, gets name, callback number, address and the job | Live | — |
 | Real emergencies (flooding, burst pipe, sewage backup) try to connect the caller to the owner live | Live | — |
-| Every lead lands on a private lead board, plus an email to the owner | Live | — |
+| Every lead lands on a private lead board, plus a text and email to the owner | Live | — |
 | The shop keeps its own number — unanswered calls forward to their Trade Toolsmith line, live the same day | Subaccount build (deploy pending) | "We set your line up during onboarding" |
-| The owner gets a **text** with the lead the moment the call ends | After the alert number is registered (LLC → EIN → carrier approval) | "It emails you the lead and puts it on your lead board right away" |
-| It **books the job right into Jobber or Housecall Pro** | After launch readiness (scheduler integrations). Housecall Pro needs the shop on its MAX plan until we sign Housecall Pro's partner agreement | "It gets the details and you call them back" |
+| The owner gets a **text** with the lead the moment the call ends | After the alert number is registered (LLC → EIN → carrier approval) | — |
+| It **books the job right into Jobber or Housecall Pro** | After launch readiness (scheduler integrations). Housecall Pro needs the shop on its MAX plan until we sign Housecall Pro's partner agreement | — |
 | No Jobber or Housecall Pro? Every lead goes on their lead board and they book it | Live (lead board) | — |
-| ServiceTitan booking | **Don't claim.** Needs ServiceTitan App Marketplace certification | ServiceTitan shops get the lead board + alert |
+| ServiceTitan booking | **Don't claim.** Needs ServiceTitan App Marketplace certification | ServiceTitan shops get the lead board + text/email; their team books it |
 | First 10 shops pay $197/month, locked in as long as they stay; standard price after that is $297/month. No setup fee, no contract, cancel anytime. 400 call minutes included; extra minutes are $0.35 each, and we tell them before any overage is billed. Nothing is charged until the first real job; no job within 60 days means nothing is owed. | Live (website terms) | — |
 | It texts the customer back | **Never** — customer lines are voice-only by design | Don't say it |
 
@@ -58,10 +58,7 @@ the selling. Never more than two sentences before they talk again.
    call — want to hang up, or give me 30 seconds and then decide?"
 2. **Reason + problem:** "Reason I'm calling: you're on a job, the phone rings, it goes to
    voicemail — and they call the next shop. Does that happen to you?" *(Stop. Let them talk.)*
-3. **One-sentence solution:** "I built an AI receptionist that answers those calls as
-   [Business], gets the job details, puts the lead on your board and emails it to you right
-   away." *(Don't promise Jobber/Housecall Pro booking or owner text alerts yet — see the Ships
-   table.)*
+3. **One-sentence solution:** "I built an AI receptionist that answers those calls as [Business], gets the job, the address and how urgent it is, books it into your Jobber or Housecall Pro, and texts and emails you the lead right away. No scheduling software? It goes on your lead board."
 4. **Demo (merged into the call):** "Don't take my word for it. Hang on — I'll patch it in right
    now. Talk to it like a customer with a real job." *(Add Call → 318-515-8267 → Merge, then go
    quiet. The demo sees Jacob's cell as the caller, so the lead and alert come to Jacob. Use a
@@ -80,8 +77,8 @@ the selling. Never more than two sentences before they talk again.
 - **"I don't miss calls."** → "Then you're ahead. Save the number — call it tonight at 10 and see what your customers could get."
 - **"Too busy."** → "That's who it's for. Save 318-515-8267, call it tonight."
 - **"I hate AI robots."** → "Me too, when they're dumb. Call it, talk sloppy. Not impressed, I'm gone."
-- **"Does it book the job?"** → "Not yet. It gets the job, the address, how urgent it is and the best time to call back, puts it on your lead board and emails you, so you book it with one call."
-- **"I use ServiceTitan."** → "It puts every lead on your board and emails you; your team books it in ServiceTitan." (No direct ServiceTitan booking until certification.)
+- **"Does it book the job?"** → "Yes. It books it straight into Jobber or Housecall Pro. No scheduling software? It goes on your lead board, and you get a text and an email with the details."
+- **"I use ServiceTitan."** → "It puts every lead on your board and texts and emails you; your team books it in ServiceTitan."
 - **"I have an answering service."** → "Do they take a message, or book the job? What do you pay? This is $197 for founding shops, with 400 minutes included. Compare it to the demo." (Don't quote competitor prices.)
 - **"How'd you get my number?"** → "Louisiana licensing board list — it's public. I'm local, it's just me. Want off it? Done." Mark Lost + do not call.
 
