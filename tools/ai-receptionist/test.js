@@ -231,8 +231,8 @@ function signTwilio(url, bodyParams = {}, token = process.env.TWILIO_AUTH_TOKEN)
   return crypto.createHmac('sha1', token).update(data).digest('base64');
 }
 
-function twilioEvent(params, token = process.env.TWILIO_AUTH_TOKEN) {
-  const rawUrl = 'https://example.test/.netlify/functions/twilio-sms';
+function twilioEvent(params, token = process.env.TWILIO_AUTH_TOKEN, functionName = 'twilio-sms') {
+  const rawUrl = `https://example.test/.netlify/functions/${functionName}`;
   return {
     rawUrl,
     body: new URLSearchParams(params).toString(),
@@ -902,6 +902,56 @@ async function main() {
         state.sms.length === 0;
     } finally {
       restoreEnv();
+    }
+  });
+
+  await test('T-OUTREACH-SMS-MAIN-ACCOUNT', 'outreach SMS rejects a valid subaccount signature but accepts the main account', async () => {
+    const outreachNumber = '+13187688330';
+    const client = Object.assign(clientBase(), {
+      id: 'tt-outreach', twilio_number: outreachNumber, sms_disabled: true
+    });
+    resetState(client);
+    state.clients.push({ id: 'qa-subaccount', twilio_subaccount_sid: TWILIO_SUB_SID });
+    const restoreEnv = overrideEnv({
+      OUTREACH_NUMBER: outreachNumber,
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const oldFetch = global.fetch;
+    const oldVerifier = twilio.verifyTwilioRequest;
+    twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
+    global.fetch = async () => twilioApiResponse({
+      owner_account_sid: TWILIO_MAIN_SID,
+      status: 'active',
+      auth_token: 'subaccount-token'
+    });
+    twilio._resetSubaccountTokenCache();
+    try {
+      const params = {
+        From: '+13185550123',
+        To: outreachNumber,
+        Body: 'Please call me back.',
+        MessageSid: 'SM_OUTREACH_ACCOUNT'
+      };
+      const handler = fresh('../../netlify/functions/outreach-sms.js').handler;
+      const subaccount = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_SUB_SID }, params),
+        'subaccount-token',
+        'outreach-sms'
+      ));
+      const main = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_MAIN_SID }, params),
+        'main-account-token',
+        'outreach-sms'
+      ));
+      return subaccount.statusCode === 403 && subaccount.body === 'forbidden' &&
+        main.statusCode === 200 && main.body === twilio.twiml('') &&
+        state.emails.length === 1;
+    } finally {
+      global.fetch = oldFetch;
+      twilio.verifyTwilioRequest = oldVerifier;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
     }
   });
 
