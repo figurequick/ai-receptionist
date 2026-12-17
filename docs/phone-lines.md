@@ -11,7 +11,6 @@ Only the Demo line is SMS-capable.
 | **(318) 768-8330** | **Outreach line.** Caller ID on pipeline click-to-call | Forwards straight to Jacob's cell (`outreach-voice`), showing the caller's number | Voice + board/email only — no texts sent (carrier-blocked, `sms_disabled: true`) | Nobody directly. Prospects see it when Jacob calls them |
 | **(318) 374-6366** | **Trade Toolsmith support line** (client `tt-support`). Listed on the website | Missed-call flow: greeting, then no-text voice prompt. Jacob gets an alert | Voice + board/email only — no texts sent (carrier-blocked, `sms_disabled: true`) | Website visitors and customers |
 | **(844) 335-1865** | **Trade Toolsmith sales line** (client `tt-sales`) | Missed-call flow, same as above | Voice + board/email only — no texts sent (carrier-blocked, Twilio 30032 toll-free unverified; `sms_disabled: true`) | Spare. Not published right now |
-| **(855) 679-5203** | **Unused** toll-free number (no client) | "Please try again in a moment," then hang up | Not handled | Nobody. Don't give it out |
 
 Jacob's cell: (337) 329-0173. It receives owner alerts, emergency transfers and outreach callbacks.
 

@@ -75,7 +75,8 @@ Send `POST /.netlify/functions/client-admin` with `Content-Type: application/jso
       "owner_phone": "+13375550123",
       "owner_email": "owner@example.com"
     },
-    "area_code": "337"
+    "area_code": "337",
+    "near_number": "+13375550123"
   }
 }
 ```
@@ -85,6 +86,10 @@ URLs, then stores the subaccount SID, number/SID, voice-only flags, board token,
 settings. A failed number purchase keeps the subaccount SID for retry. Do not enable
 forwarding until a controlled test call creates a board lead and delivers the owner alert
 or email.
+
+Each contractor subaccount gets a daily Twilio usage alert at $5 (`SUBACCOUNT_DAILY_USAGE_ALERT_USD` can override the threshold). The assigned number also has an outage voice fallback; `TWILIO_VOICE_FALLBACK_URL` can override its default. `near_number` is optional and must be E.164; it is searched within 50 miles if the requested area code has no available numbers.
+
+To pin the Retell AI version, publish the desired version in Retell, then set `RETELL_AGENT_VERSION` in the environment.
 
 ### Central alert number
 
