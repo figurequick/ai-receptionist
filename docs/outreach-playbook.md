@@ -18,7 +18,7 @@ isn't live yet as if it were.
 | It **books the job right into Jobber or Housecall Pro** | After launch readiness (scheduler integrations). Housecall Pro needs the shop on its MAX plan until we sign Housecall Pro's partner agreement | "It gets the details and you call them back" |
 | No Jobber or Housecall Pro? Every lead goes on their lead board and they book it | Live (lead board) | — |
 | ServiceTitan booking | **Don't claim.** Needs ServiceTitan App Marketplace certification | ServiceTitan shops get the lead board + alert |
-| Flat $297/month, $1,000 setup, no contract; nothing due until it books your first real job; setup fee refunded if no job in 60 days | Live (website terms) | — |
+| First 10 shops pay $197/month, locked in as long as they stay; standard price after that is $297/month. No setup fee, no contract, cancel anytime. 400 call minutes included; extra minutes are $0.35 each, and we tell them before any overage is billed. Nothing is charged until the first real job; no job within 60 days means nothing is owed. | Live (website terms) | — |
 | It texts the customer back | **Never** — customer lines are voice-only by design | Don't say it |
 
 Never quote statistics we can't source ("most shops lose 5–15 calls a week", "80% won't leave a
@@ -69,20 +69,19 @@ the selling. Never more than two sentences before they talk again.
    on the call. Can't merge? "I'll hang up. Call it, I'll call you back in 5." Check the board for
    their demo call before calling back.)*
 5. **Bridge:** "What'd you think? ... For you it answers as [Business], and you keep your number."
-6. **Close:** "$297 a month flat, $1,000 setup, no contract. You pay nothing until it books you
-   a real job — and no job in 60 days, setup's refunded. Want me to set yours up? Takes 15
-   minutes."
+6. **Close:** "197 a month for the first ten shops, locked in. No setup fee, no contract, cancel anytime. You
+   pay nothing until it books you a real job — no job in 60 days, you owe nothing."
 7. **Referral (every yes and every friendly no):** "Who else do you know that's always slammed?"
 
 ## Objections v4 — one line, then back to the demo
 
-- **"How much?"** → "$297 flat, $1,000 setup, nothing due till it books you a job. Call the demo first."
+- **"How much?"** → "197 flat for founding shops, 400 minutes included. Extra minutes are 35 cents each, and we tell you before billing. Nothing due till it books you a job. Call the demo first."
 - **"I don't miss calls."** → "Then you're ahead. Save the number — call it tonight at 10 and see what your customers could get."
 - **"Too busy."** → "That's who it's for. Save 318-515-8267, call it tonight."
 - **"I hate AI robots."** → "Me too, when they're dumb. Call it, talk sloppy. Not impressed, I'm gone."
 - **"Does it book the job?"** → "Yes — into Jobber or Housecall Pro. Neither? Your lead board, and it texts you."
 - **"I use ServiceTitan."** → "It puts every lead on your board and texts you; your team books it in ServiceTitan." (No direct ServiceTitan booking until certification.)
-- **"I have an answering service."** → "Do they take a message, or book the job? What do you pay? This is $297 flat. Compare it to the demo." (Don't quote competitor prices.)
+- **"I have an answering service."** → "Do they take a message, or book the job? What do you pay? This is $197 for founding shops, with 400 minutes included. Compare it to the demo." (Don't quote competitor prices.)
 - **"How'd you get my number?"** → "Louisiana licensing board list — it's public. I'm local, it's just me. Want off it? Done." Mark Lost + do not call.
 
 ## Gatekeeper (office manager / spouse)
