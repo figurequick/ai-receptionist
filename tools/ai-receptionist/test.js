@@ -1381,6 +1381,48 @@ async function main() {
     }
   });
 
+  await test('T-PROVISION-REUSE-OWNED-NUMBER', 'contractor provisioning reuses a number already owned by an existing subaccount', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json?PageSize=1`)) {
+        return twilioApiResponse({
+          incoming_phone_numbers: [{ sid: 'PN_OWNED', phone_number: '+13185550129' }]
+        });
+      }
+      throw new Error('unexpected Twilio request');
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-contractor',
+        areaCode: '318',
+        existing: { twilio_subaccount_sid: TWILIO_SUB_SID }
+      });
+      return JSON.stringify(result) === JSON.stringify({
+        subaccountSid: TWILIO_SUB_SID,
+        numberSid: 'PN_OWNED',
+        number: '+13185550129'
+      }) &&
+        requests.length === 2 &&
+        requests[1].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json?PageSize=1` &&
+        requests[1].options.method === 'GET' &&
+        !requests.some(request =>
+          request.url.endsWith('/IncomingPhoneNumbers.json') && request.options.method === 'POST');
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
   await test('T-PROVISION-NO-NUMBERS', 'contractor provisioning reports an empty area-code search without a purchase', async () => {
     const restoreEnv = overrideEnv({
       TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,

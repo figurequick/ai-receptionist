@@ -59,6 +59,16 @@ async function provisionContractor(
     };
   }
 
+  if (existing.twilio_subaccount_sid) {
+    const owned = await request(
+      `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/IncomingPhoneNumbers.json?PageSize=1`
+    );
+    const number = (owned.incoming_phone_numbers || [])[0];
+    if (number && number.sid && number.phone_number) {
+      return { subaccountSid, numberSid: number.sid, number: number.phone_number };
+    }
+  }
+
   const query = new URLSearchParams({
     AreaCode: areaCode,
     VoiceEnabled: 'true',
