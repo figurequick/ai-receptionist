@@ -177,7 +177,10 @@ function errEl(el){var ids=(el.getAttribute('aria-describedby')||'').split(' ');
   for(var i=0;i<ids.length;i++){if(/-e$/.test(ids[i]))return document.getElementById(ids[i])}return null}
 function err(el,on){var e=errEl(el);if(e)e.classList.toggle('show',on);el.setAttribute('aria-invalid',on?'true':'false');}
 function valid(el){var v=(el.value||'').trim();
-  if(el.name==='phone')return !!v&&/^[+()\d\s.-]{7,30}$/.test(v)&&v.replace(/\D/g,'').length>=7;
+  if(el.name==='phone'){
+    var digits=v.replace(/\D/g,'');
+    return !!v&&/^[+()\d\s.-]{7,30}$/.test(v)&&(digits.length===10||(digits.length===11&&digits.charAt(0)==='1'));
+  }
   return !el.required||!!v;}
 function check(){var ok=true,first=null,fieldset=f.querySelector('fieldset[data-step="1"]');
   if(!fieldset)return false;
