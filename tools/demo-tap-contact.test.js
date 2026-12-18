@@ -28,14 +28,14 @@ assert.equal(fbqCalls[0][2].cta, 'demo-line');
 assert.match(fbqCalls[0][3].eventID, /^cta_click-/);
 
 context.ttTrack('cta_click', { cta: 'call-founder' });
-context.ttTrack('cta_click', { cta: 'text-founder' });
 assert.equal(fbqCalls[1][0], 'track');
 assert.equal(fbqCalls[1][1], 'Contact');
 assert.equal(fbqCalls[1][2].cta, 'call-founder');
 assert.match(fbqCalls[1][3].eventID, /^cta_click-/);
+context.ttTrack('cta_click', { cta: 'book-call' });
 assert.equal(fbqCalls[2][0], 'track');
-assert.equal(fbqCalls[2][1], 'Contact');
-assert.equal(fbqCalls[2][2].cta, 'text-founder');
+assert.equal(fbqCalls[2][1], 'Schedule');
+assert.equal(fbqCalls[2][2].cta, 'book-call');
 assert.match(fbqCalls[2][3].eventID, /^cta_click-/);
 
 context.ttTrack('cta_click', { cta: 'call-header' });
@@ -48,4 +48,4 @@ assert.equal(fbqCalls[4][1], 'Lead');
 assert.match(fbqCalls[4][3].eventID, /^generate_lead-/);
 
 assert.deepEqual(gtagCalls.map(call => call[1]), ['cta_click', 'cta_click', 'cta_click', 'cta_click', 'generate_lead']);
-console.log('demo and founder Contact tracking passed');
+console.log('demo, founder Contact, and booking Schedule tracking passed');
