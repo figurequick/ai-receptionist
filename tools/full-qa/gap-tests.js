@@ -1330,12 +1330,12 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     }
   }
 
-  // ── messaging consent + opt-out disclosure regressions ─────────────────
-  console.log('Messaging consent and opt-out disclosure');
+  // ── founder callback form contract ─────────────────────────────────────
+  console.log('Founder callback form contract');
   {
     const siteDir = path.join(__dirname, '../../site');
-    const exactNotice = '<p class="notice">By continuing, you agree we may email or call you about your request. See our <a href="/privacy.html" target="_blank">privacy policy</a> and <a href="/terms.html" target="_blank">terms</a>.</p>';
-    const requiredLabelText = ['Trade Toolsmith', 'Msg frequency varies', 'data rates', 'HELP', 'STOP', '/privacy.html', '/terms.html'];
+    const exactNotice = '<p class="notice">By tapping below, you agree Jacob may call you about your request. <a href="/privacy.html" target="_blank">Privacy policy</a> / <a href="/terms.html" target="_blank">terms</a>.</p>';
+    const removedFields = ['email', 'problem', 'hours_per_week', 'current_method', 'intent', 'business', 'sms_consent'];
     const issues = [];
     let pageCount = 0;
     for (const name of fs.readdirSync(siteDir).filter(name => name.endsWith('.html'))) {
@@ -1343,25 +1343,27 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       const form = html.match(/<form\b[^>]*\bname="tool-request"[^>]*>[\s\S]*?<\/form>/);
       if (!form || !/\bname="phone"/.test(form[0])) continue;
       pageCount++;
-      const controls = form[0].match(/<input\b[^>]*\bname="sms_consent"[^>]*>/g) || [];
-      if (controls.length !== 1) { issues.push(`${name}: consent control count=${controls.length}`); continue; }
-      const control = controls[0];
-      if (!/\btype="checkbox"/.test(control) || /\b(?:checked|required)\b/.test(control)) issues.push(`${name}: checkbox is not optional and unchecked`);
-      const controlAt = form[0].indexOf(control);
-      const labelStart = form[0].lastIndexOf('<label', controlAt);
-      const labelEnd = form[0].indexOf('</label>', controlAt);
-      const label = labelStart >= 0 && labelEnd >= 0 ? form[0].slice(labelStart, labelEnd) : '';
-      if (requiredLabelText.some(text => !label.includes(text))) issues.push(`${name}: incomplete consent label`);
+      const fieldsets = form[0].match(/<fieldset\b[^>]*>/g) || [];
+      if (fieldsets.length !== 1 || !/\bdata-step="1"/.test(fieldsets[0] || '')) issues.push(`${name}: form is not single-step`);
+      if (!/<input\b[^>]*\bname="name"[^>]*\bautocomplete="name"[^>]*\brequired\b/.test(form[0])) issues.push(`${name}: required name field is missing`);
+      if (!/<input\b[^>]*\bname="phone"[^>]*\btype="tel"[^>]*\brequired\b/.test(form[0])) issues.push(`${name}: required mobile field is missing`);
+      if (!/<select\b[^>]*\bname="trade"[^>]*\brequired\b/.test(form[0])) issues.push(`${name}: required trade field is missing`);
+      for (const field of removedFields) {
+        if (new RegExp(`\\bname="${field}"`).test(form[0])) issues.push(`${name}: removed field ${field} remains`);
+      }
+      if (/name="tool-start"|id="next"|id="back"|Step 1 of 3/.test(html)) issues.push(`${name}: old partial or multi-step form remains`);
+      if (!form[0].includes('Have Jacob call me within 15 minutes')) issues.push(`${name}: callback submit label is missing`);
       const notices = form[0].match(/<p class="notice">[\s\S]*?<\/p>/g) || [];
       if (notices.length !== 1 || notices[0] !== exactNotice) issues.push(`${name}: notice does not match required copy`);
-      if (/email, call, or text you/i.test(html)) issues.push(`${name}: old text-consent notice remains`);
     }
-    check('G-consent-1', 'all lead forms use optional explicit SMS consent', pageCount === 3 && issues.length === 0,
+    const appJs = fs.readFileSync(path.join(siteDir, 'assets/app.js'), 'utf8');
+    if (/savePartial|tool-start/.test(appJs)) issues.push('app.js retains the partial-form request');
+    check('G-callback-form', 'lead forms request name, mobile and trade for a Jacob callback', pageCount === 3 && issues.length === 0,
       `pages=${pageCount}${issues.length ? `; ${issues.slice(0, 3).join('; ')}` : ''}`);
   }
 
   {
-    const envKeys = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TT_MARKETING_NUMBER', 'OWNER_SMS_EMAIL', 'META_CAPI_TOKEN', 'META_PIXEL_ID'];
+    const envKeys = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TT_MARKETING_NUMBER', 'OWNER_EMAIL', 'OWNER_SMS_EMAIL', 'META_CAPI_TOKEN', 'META_PIXEL_ID'];
     const oldEnv = {};
     for (const key of envKeys) oldEnv[key] = process.env[key];
     const storeFns = {
@@ -1388,6 +1390,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     process.env.TWILIO_ACCOUNT_SID = 'ACqaConsent';
     process.env.TWILIO_AUTH_TOKEN = 'qa-consent-token';
     process.env.TT_MARKETING_NUMBER = marketingNumber;
+    process.env.OWNER_EMAIL = '';
     process.env.OWNER_SMS_EMAIL = '';
     process.env.META_CAPI_TOKEN = '';
     process.env.META_PIXEL_ID = '';
@@ -1416,8 +1419,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       };
       await submission.handler({ body: JSON.stringify({ payload: noConsent }) });
       const noConsentEmail = capturedMail.filter(message => message.to === noConsent.data.email);
-      check('G-consent-2', 'lead without SMS consent gets email but no SMS',
-        capturedSms.length === 0 && noConsentEmail.length === 1 &&
+      check('G-callback-1', 'website lead is not emailed or texted as a prospect',
+        capturedSms.length === 0 && noConsentEmail.length === 0 &&
         !formConvos.has(formConvoKey(marketingClient.id, noConsent.data.phone)),
         `caller SMS=${capturedSms.length}, lead emails=${noConsentEmail.length}`);
 
@@ -1433,16 +1436,12 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       await submission.handler({ body: JSON.stringify({ payload: withConsent }) });
       const consentSms = capturedSms.filter(message => message.to === withConsent.data.phone);
       const consentConvo = formConvos.get(formConvoKey(marketingClient.id, withConsent.data.phone));
-      check('G-consent-3', 'explicit SMS consent enables one lead text with opt-out language',
-        consentSms.length === 1 && consentSms[0].body.endsWith('Reply STOP to opt out.') &&
-        fetches.every(url => url.startsWith('https://tradetoolsmith.com/.netlify/functions/plan-draft-background')),
-        `caller SMS=${consentSms.length}, suffix=${!!(consentSms[0] && consentSms[0].body.endsWith('Reply STOP to opt out.'))}`);
-      check('G-consent-form-1', 'successful consent text records written consent and outbound message',
-        !!consentConvo?.written_consent_at && consentConvo.written_consent_source === 'website-form' &&
-        consentConvo.written_consent_page === 'plumbing' &&
-        consentConvo.messages.some(message => message.direction === 'out' && message.auto === true &&
-          message.body === consentSms[0]?.body),
-        `source=${consentConvo?.written_consent_source}, page=${consentConvo?.written_consent_page}`);
+      check('G-callback-2', 'legacy form SMS consent does not text the prospect or invoke plan drafting',
+        consentSms.length === 0 && fetches.every(url => !url.includes('plan-draft-background')),
+        `caller SMS=${consentSms.length}, plan-draft fetches=${fetches.filter(url => url.includes('plan-draft-background')).length}`);
+      check('G-callback-3', 'website lead does not create a prospect SMS conversation',
+        !consentConvo && !formConvos.has(formConvoKey(marketingClient.id, withConsent.data.phone)),
+        `conversation saved=${!!consentConvo}`);
 
       capturedSms.length = 0;
       const failingConsent = {
@@ -1452,9 +1451,9 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       failFormSave = true;
       const storeFailureResult = await submission.handler({ body: JSON.stringify({ payload: failingConsent }) });
       failFormSave = false;
-      check('G-consent-form-2', 'store failure after the consent text does not fail the form handler',
+      check('G-callback-4', 'legacy form consent does not send a text or require a prospect conversation',
         storeFailureResult.statusCode === 200 &&
-        capturedSms.filter(message => message.to === failingConsent.data.phone).length === 1 &&
+        capturedSms.filter(message => message.to === failingConsent.data.phone).length === 0 &&
         !formConvos.has(formConvoKey(marketingClient.id, failingConsent.data.phone)),
         `status=${storeFailureResult.statusCode}, text=${capturedSms.length}`);
     } finally {

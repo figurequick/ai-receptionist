@@ -4,7 +4,7 @@
 var CFG={metaPixel:'1443347537882599',ga4:'G-JBK7G517VY',msUet:'',redditPixel:''};
 window.dataLayer=window.dataLayer||[];
 function track(ev,p){p=Object.assign({price_variant:window.TT_PV||(function(){try{return localStorage.getItem('tt_pv')}catch(e){}})()||'a'},p);window.dataLayer.push(Object.assign({event:ev},p||{}));
-  if(window.fbq){var std={generate_lead:'Lead',reservation_paid:'Purchase',lead_email_captured:'Contact'}[ev]||(ev==='cta_click'&&p.cta==='reserve-49'?'InitiateCheckout':(ev==='cta_click'&&p.cta==='demo-line'?'Contact':0));if(std)fbq('track',std,p,{eventID:(ev==='generate_lead'&&window.TT_LEAD_EID)?window.TT_LEAD_EID:ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});else fbq('trackCustom',ev,p);}
+  if(window.fbq){var std={generate_lead:'Lead',reservation_paid:'Purchase',lead_email_captured:'Contact'}[ev]||(ev==='cta_click'&&p.cta==='reserve-49'?'InitiateCheckout':(ev==='cta_click'&&(p.cta==='demo-line'||p.cta==='call-founder')?'Contact':(ev==='cta_click'&&p.cta==='book-call'?'Schedule':0)));if(std)fbq('track',std,p,{eventID:(ev==='generate_lead'&&window.TT_LEAD_EID)?window.TT_LEAD_EID:ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});else fbq('trackCustom',ev,p);}
   if(window.gtag)gtag('event',ev,p||{});
   if(window.uetq&&ev==='generate_lead')window.uetq.push('event','submit_lead_form',{});
   if(window.rdt&&ev==='generate_lead')rdt('track','Lead');}
@@ -169,54 +169,39 @@ var capi={lead_event_id:window.TT_LEAD_EID,fbp:ck('_fbp'),fbc:fbc,ua:navigator.u
 Object.keys(capi).forEach(function(k){if(f.elements[k])f.elements[k].value=capi[k]});
 }catch(e){}
 track('headline_view',{variant:attr.headline_variant,page:attr.page});
-var tradeSel=document.getElementById('trade');tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
-
-var steps=[].slice.call(f.querySelectorAll('fieldset[data-step]')),cur=0,started=false;
-var next=document.getElementById('next'),back=document.getElementById('back'),sub=document.getElementById('submit'),pl=document.getElementById('progl'),bars=f.querySelectorAll('.prog i');
+var tradeSel=f.querySelector('[name="trade"]'),sub=document.getElementById('submit'),formError=document.getElementById('formerr'),started=false,sending=false;
+if(!tradeSel||!sub)return;
+tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
 f.addEventListener('input',function(){if(!started){started=true;track('form_start')}});
-function errEl(el){var g=el.closest('[role=radiogroup]');var ids=((g||el).getAttribute('aria-describedby')||'').split(' ');
+function errEl(el){var ids=(el.getAttribute('aria-describedby')||'').split(' ');
   for(var i=0;i<ids.length;i++){if(/-e$/.test(ids[i]))return document.getElementById(ids[i])}return null}
-function err(el,on){var e=errEl(el);if(e)e.classList.toggle('show',on);if(el.type!=='radio')el.setAttribute('aria-invalid',on?'true':'false');}
+function err(el,on){var e=errEl(el);if(e)e.classList.toggle('show',on);el.setAttribute('aria-invalid',on?'true':'false');}
 function valid(el){var v=(el.value||'').trim();
-  if(el.type==='radio')return !!f.querySelector('input[name="'+el.name+'"]:checked');
-  if(el.name==='phone')return !v||/^[+()\d\s.-]{7,30}$/.test(v)&&v.replace(/\D/g,'').length>=7;
-  if(el.required&&!v)return false;
-  if(el.type==='email')return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-  if(el.minLength>0&&v.length<el.minLength)return false;return true;}
-function check(i){var ok=true,first=null,seen={};
-  steps[i].querySelectorAll('input,select,textarea').forEach(function(el){if(seen[el.name])return;seen[el.name]=1;
-    if(!(el.required||el.name==='phone'))return;var g=valid(el);err(el,!g);if(!g&&ok){ok=false;first=el}});
+  if(el.name==='phone'){
+    var digits=v.replace(/\D/g,'');
+    return !!v&&/^[+()\d\s.-]{7,30}$/.test(v)&&(digits.length===10||(digits.length===11&&digits.charAt(0)==='1'));
+  }
+  return !el.required||!!v;}
+function check(){var ok=true,first=null,fieldset=f.querySelector('fieldset[data-step="1"]');
+  if(!fieldset)return false;
+  fieldset.querySelectorAll('input[required],select[required],textarea[required]').forEach(function(el){
+    var good=valid(el);err(el,!good);if(!good&&ok){ok=false;first=el}
+  });
   if(first)first.focus();return ok;}
-function live(e){var el=e.target;if(!(el.required||el.name==='phone'))return;if(el.getAttribute('aria-invalid')==='true'||el.type==='radio'){if(e.type==='change'||valid(el))err(el,!valid(el))}}
+function live(e){var el=e.target;if(!el.required)return;
+  if(el.getAttribute('aria-invalid')==='true'||e.type==='change')err(el,!valid(el))}
 f.addEventListener('change',live);f.addEventListener('input',live);
-function show(i){steps.forEach(function(s,j){s.hidden=j!==i});cur=i;back.hidden=i===0;next.hidden=i===steps.length-1;sub.hidden=i!==steps.length-1;
-  bars.forEach(function(b,j){b.classList.toggle('on',j<=i)});pl.textContent='Step '+(i+1)+' of '+steps.length;
-  var l=steps[i].querySelector('legend');if(l){l.setAttribute('tabindex','-1');l.focus({preventScroll:true})}
-  var r=f.getBoundingClientRect();if(r.top<0)f.scrollIntoView({behavior:'smooth',block:'start'});
-  track('form_step',{step:i+1});}
 function post(data){return fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data).toString()})}
-function savePartial(){var em=f.elements.email.value.trim().toLowerCase(),k='tt_start_'+em;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
-  var d={'form-name':'tool-start',email:em,trade:tradeSel.value};['page','headline_variant','price_variant','utm_source','utm_campaign','utm_content','click_id','landing_page'].forEach(function(n){d[n]=f.elements[n].value});
-  post(d).catch(function(){});track('lead_email_captured',{trade:tradeSel.value});}
-next.addEventListener('click',function(){if(!check(cur))return;if(cur===0)savePartial();show(cur+1)});
-back.addEventListener('click',function(){show(cur-1)});
-f.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName!=='TEXTAREA'&&cur<steps.length-1){e.preventDefault();next.click()}});
-function val(n){var x=f.querySelector('[name="'+n+'"]:checked');return x?x.value:''}
-function score(){var s=0;
-  s+={'Start right away':45,'Probably start':30,'Need to see the plan':15,'Just exploring':0}[val('intent')]||0;
-  s+={'10+':25,'6–10':18,'3–5':10,'1–2':3}[val('hours_per_week')]||0;
-  s+={'Voicemail':10,'A callback hours later':10,'An answering service':12,"Nothing — they're lost":8}[val('current_method')]||0;
-  if(f.elements.phone.value.trim())s+=10;if(f.elements.business.value.trim())s+=5;return Math.min(100,s);}
-var sending=false;
+function score(){var digits=f.elements.phone.value.replace(/\D/g,'').length;return (digits>=10?50:0)+(tradeSel.value?50:0)}
 f.addEventListener('submit',function(e){e.preventDefault();if(sending)return;
-  for(var i=0;i<steps.length;i++){if(!check(i)){show(i);check(i);return}}
-  sending=true;sub.disabled=true;sub.textContent='Sending…';document.getElementById('formerr').classList.remove('show');
-  f.elements.submitted_at.value=new Date().toISOString();var sc=score();f.elements.lead_score.value=sc;
+  if(!check())return;
+  sending=true;sub.disabled=true;sub.textContent='Sending…';if(formError)formError.classList.remove('show');
+  if(f.elements.submitted_at)f.elements.submitted_at.value=new Date().toISOString();
+  var sc=score();if(f.elements.lead_score)f.elements.lead_score.value=sc;
   post(new FormData(f)).then(function(r){if(!r.ok)throw new Error(r.status);
-    var it=val('intent');
-    track('generate_lead',{lead_score:sc,trade:tradeSel.value,intent:it,variant:attr.headline_variant,value:attr.price_variant==='b'?99:29,currency:'USD'});
-    try{sessionStorage.setItem('tt_lead',JSON.stringify({first:f.elements.name.value.split(' ')[0],intent:it}))}catch(x){}
+    track('generate_lead',{lead_score:sc,trade:tradeSel.value,variant:attr.headline_variant,value:attr.price_variant==='b'?99:29,currency:'USD'});
+    try{sessionStorage.setItem('tt_lead',JSON.stringify({first:f.elements.name.value.split(' ')[0]}))}catch(x){}
     setTimeout(function(){location.href='/thanks.html'},250);
-  }).catch(function(){sending=false;sub.disabled=false;sub.textContent='Send me my free plan';document.getElementById('formerr').classList.add('show')});
+  }).catch(function(){sending=false;sub.disabled=false;sub.textContent='Have Jacob call me within 15 minutes';if(formError)formError.classList.add('show')});
 });
 })();

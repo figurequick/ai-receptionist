@@ -4,13 +4,13 @@
     "demo": "plumbing",
     "form_trade": "",
     "title": "AI Receptionist for Plumbing & HVAC Companies | Trade Toolsmith",
-    "desc": "When you can't pick up, our AI receptionist answers in your company's name, qualifies the job and books it into Jobber or Housecall Pro. Built for plumbing and HVAC companies.",
+    "desc": "When you can't pick up, our AI receptionist answers in your company's name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. Built for plumbing and HVAC companies.",
     "eyebrow": "Built for plumbing & HVAC companies",
     "h1a": "Every missed call is a job for your competitor.",
     "h1a_em": "Never miss another one.",
     "h1b": "Every call answered.",
     "h1b_em": "Even when you can't pick up.",
-    "lead": "When you can't pick up, your AI receptionist answers in your company's name, gets the caller's name, job, address and urgency, and books the job into Jobber or Housecall Pro. You get a text with every lead the moment the call ends."
+    "lead": "When you can't pick up, your AI receptionist answers in your company's name, gets the caller's name, job, address and urgency, and books the job into Jobber, Housecall Pro or your Google or Outlook calendar. You get a text with every lead the moment the call ends."
   },
   "trades": [
     {
@@ -20,13 +20,13 @@
       "form_trade": "HVAC",
       "plural": "HVAC companies",
       "title": "AI Receptionist for HVAC Companies | Trade Toolsmith",
-      "desc": "When you can't pick up, an AI receptionist answers in your company's name, qualifies the call and books the job into Jobber or Housecall Pro. Built for HVAC companies.",
+      "desc": "When you can't pick up, an AI receptionist answers in your company's name, qualifies the call and books the job into Jobber, Housecall Pro or your Google or Outlook calendar. Built for HVAC companies.",
       "eyebrow": "For HVAC companies",
       "h1a": "Every missed call is a service call for your competitor.",
       "h1a_em": "Never miss another one.",
       "h1b": "No heat, no AC, no voicemail.",
       "h1b_em": "Every call answered, day or night.",
-      "lead": "When a system dies at 9 PM and you can't pick up, your AI receptionist answers in your company's name. It gets the caller's name, the problem, the address and how urgent it is, flags emergencies, books the job into Jobber or Housecall Pro, and texts you the details the moment the call ends.",
+      "lead": "When a system dies at 9 PM and you can't pick up, your AI receptionist answers in your company's name. It gets the caller's name, the problem, the address and how urgent it is, flags emergencies, books the job into Jobber, Housecall Pro or your Google or Outlook calendar, and texts you the details the moment the call ends.",
       "placeholder": "Example: People call asking what a new AC costs. We play phone tag for days and half of them book someone else.",
       "demo": {
         "title": "Estimate your new system",
@@ -112,7 +112,7 @@
         "h": "What your receptionist handles for HVAC companies",
         "p": [
           "HVAC calls spike exactly when you're busiest: the first heat wave, the first freeze, every evening after five. Each unanswered call is a homeowner dialing the next company on the list.",
-      "Your AI receptionist answers every call you can't take, asks the questions your dispatcher would, and books the job into Jobber or Housecall Pro. You get a text with every lead."
+      "Your AI receptionist answers every call you can't take, asks the questions your dispatcher would, and books the job into Jobber, Housecall Pro or your Google or Outlook calendar. You get a text with every lead."
         ],
         "tools": [
           [
@@ -137,13 +137,13 @@
       "form_trade": "Plumbing",
       "plural": "plumbing companies",
       "title": "AI Receptionist for Plumbers | Trade Toolsmith",
-      "desc": "When you're on a job and can't pick up, an AI receptionist answers in your company's name, qualifies the call and books the job into Jobber or Housecall Pro. Built for plumbers.",
+      "desc": "When you're on a job and can't pick up, an AI receptionist answers in your company's name, qualifies the call and books the job into Jobber, Housecall Pro or your Google or Outlook calendar. Built for plumbers.",
       "eyebrow": "For plumbing companies",
       "h1a": "Every missed call is a job for the next plumber.",
       "h1a_em": "Never miss another one.",
       "h1b": "You're under a sink. The phone rings.",
       "h1b_em": "Your receptionist answers.",
-      "lead": "When you're on a job and can't pick up, your AI receptionist answers in your company's name. It gets the caller's name, the problem, the address and how urgent it is, flags emergencies, books the job into Jobber or Housecall Pro, and texts you the details the moment the call ends.",
+      "lead": "When you're on a job and can't pick up, your AI receptionist answers in your company's name. It gets the caller's name, the problem, the address and how urgent it is, flags emergencies, books the job into Jobber, Housecall Pro or your Google or Outlook calendar, and texts you the details the moment the call ends.",
       "placeholder": "Example: We miss calls while we're on jobs and by the time we call back they've hired someone else.",
       "demo": {
         "title": "Water heater replacement estimate",
@@ -224,7 +224,7 @@
         "h": "What your receptionist handles for plumbing companies",
         "p": [
           "Plumbing calls are urgent, and the first company that answers usually gets the job. Leaks, clogs and no-hot-water calls don't wait for you to climb out from under a house.",
-      "Your AI receptionist answers every call you can't take, gets the details your plumber needs, and books the job into Jobber or Housecall Pro, so you show up knowing exactly what the job is."
+      "Your AI receptionist answers every call you can't take, gets the details your plumber needs, and books the job into Jobber, Housecall Pro or your Google or Outlook calendar, so you show up knowing exactly what the job is."
         ],
         "tools": [
           [
@@ -237,7 +237,7 @@
           ],
           [
             "Booked into your schedule",
-            "Straight into Jobber or Housecall Pro, or onto your lead board, with a text to you."
+            "Books into Jobber, Housecall Pro or your Google or Outlook calendar when connected. Without a connected calendar, each lead goes to your board, and you get a text."
           ]
         ]
       }

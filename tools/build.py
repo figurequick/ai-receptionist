@@ -12,7 +12,6 @@ env.filters['pvp'] = lambda s: Markup(str(escape(s)).replace('$29/month', "<span
 ver = str(int(time.time()))
 TRADE_OPTIONS = ['Plumbing','HVAC','Plumbing & HVAC both','Other']
 HIDDEN = ['mm','lead_event_id','fbp','fbc','ua','utm_source','utm_medium','utm_campaign','utm_content','utm_term','click_id','source_referrer','landing_page','page','headline_variant','price_variant','submitted_at','lead_score']
-START = ['email','trade','page','mm','lead_event_id','fbp','fbc','ua','headline_variant','price_variant','utm_source','utm_campaign','utm_content','click_id','landing_page']
 
 def price(d):
     """Mirror of the demo formula in assets/app.js."""
@@ -30,13 +29,13 @@ demos = {t['key']: t['demo'] for t in trades}
 meta = {t['key']: {'eyebrow': t['eyebrow'], 'form_trade': t['form_trade'], 'placeholder': t['placeholder']} for t in trades}
 demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).replace('</', '<\\/')
 
-PRODUCT_DESCRIPTION = "AI receptionist for plumbing and HVAC companies: answers unanswered calls in the company's name, qualifies the job, books it into Jobber or Housecall Pro and texts the owner every lead."
+PRODUCT_DESCRIPTION = "AI receptionist for plumbing and HVAC companies: answers unanswered calls in the company's name, qualifies the job, books it into Jobber, Housecall Pro or your Google or Outlook calendar, and texts the owner every lead."
 
 def jsonld(p, url):
     faq = [("What does the full system cost?", "The first 10 shops pay the founding rate of $197/month, locked in as long as they stay. The standard price after the founding 10 is $297/month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
-           ("What if it doesn't help?", "You pay nothing until it books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing. No contract, cancel anytime.")]
+           ("What if it doesn't help?", "You pay nothing until it books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
-        {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
+        {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('sales_tel') or site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": PRODUCT_DESCRIPTION, "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
          "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\\/')
@@ -47,14 +46,14 @@ def jsonld_home(url):
            ("What happens with a real emergency?", "It recognizes emergencies like an active leak, no heat or no cooling, and flags the lead as an emergency so you know to call back first."),
            ("Do I need a website?", "No. It runs on the phone number you already have. Your lead board opens in any web browser, on any phone."),
            ("Does it text my customers?", "No. Your receptionist works by voice only. Customers talk to it on the phone, and the lead comes to you."),
-           ("Does it book jobs into my software?", "Yes. It books jobs straight into Jobber or Housecall Pro. On ServiceTitan, another system or none at all, every lead lands on your live lead board and in a text to you."),
+           ("Does it book jobs into my software?", "Yes. It books jobs straight into Jobber, Housecall Pro or your Google or Outlook calendar. If you use ServiceTitan, another system or no scheduling software, each lead lands on your live lead board and in a text to you."),
            ("Do you charge per minute or per message?", "400 call minutes are included each month. Extra minutes are $0.35 each, and we'll tell you before any overage is billed."),
            ("How is this different from an answering service?", "An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate with 400 minutes included."),
            ("What does it cost after the founding spots are gone?", "The standard price after the first 10 founding shops is $297/month. The first 10 shops pay $197/month, locked in as long as they stay. There is no setup fee."),
-           ("What if it doesn't book me anything?", "You pay nothing until it books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing. No contract, cancel anytime."),
-           ("What happens after I submit the form?", "Your plan starts writing itself immediately — drafted around your trade, your numbers, your own words — then Jacob personally reviews every word before it reaches you, usually the same day. You'll never be added to a spam list.")]
+           ("What if it doesn't book me anything?", "You pay nothing until it books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime."),
+           ("What happens after I leave my number?", "Jacob calls you from (844) 335-1865 within 15 minutes. If it's a fit, setup is one short call, and nothing is charged until it books your first job.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
-        {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
+        {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('sales_tel') or site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": PRODUCT_DESCRIPTION, "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
          "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\/')
@@ -66,10 +65,10 @@ for p, fn, is_home in pages:
     dk = p['demo'] if is_home else p['key']
     url = site['base_url'] + '/' + ('' if is_home else fn)
     if is_home:
-        html = tpl_home.render(p=p, site=site, url=url, trades=trades, ver=ver, hidden=HIDDEN, start_fields=START,
+        html = tpl_home.render(p=p, site=site, url=url, trades=trades, ver=ver, hidden=HIDDEN,
                           jsonld=jsonld_home(url), trade_options=TRADE_OPTIONS)
     else:
-        html = tpl.render(p=p, site=site, url=url, is_home=is_home, trades=trades, ver=ver, hidden=HIDDEN, start_fields=START,
+        html = tpl.render(p=p, site=site, url=url, is_home=is_home, trades=trades, ver=ver, hidden=HIDDEN,
                       demo={'key': dk, 'd': demos[dk], 'out': price(demos[dk])}, demos_json=demos_json, jsonld=jsonld(p, url),
                       trade_options=TRADE_OPTIONS, placeholder=(bykey[dk]['placeholder'] if not is_home else ""))
     (R/'site'/fn).write_text(html)

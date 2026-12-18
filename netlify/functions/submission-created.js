@@ -1,67 +1,31 @@
-// Netlify runs this on every verified (non-spam) form submission.
-const { enabled, send, first } = require('../lib/mail');
+const { send } = require('../lib/mail');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
   if (!payload || payload.form_name !== 'tool-request') return { statusCode: 200, body: 'ignored' };
+
   const d = payload.data || {};
-  if (!enabled()) { console.log('email not configured; lead stored only'); return { statusCode: 200, body: 'stored' }; }
+  const clean = (value, max) => String(value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
+  const name = clean(d.name, 80);
+  const phone = clean(d.phone, 30);
+  const trade = clean(d.trade, 40);
+  const from = clean(d.utm_content, 80) || clean(d.page, 80);
+  const subject = `CALL BACK NOW: ${name} ${phone}`;
+  const text = `Call back within 15 min. ${name}, ${trade}, ${phone}. From: ${from}`.slice(0, 299);
+  const recipients = new Map();
 
-  const hot = d.intent === 'Start right away';
-  const site = process.env.SITE_URL || process.env.URL || '';
-  const booking = process.env.BOOKING_URL ? `\nWant to talk it through sooner? Pick a 30-minute call: ${process.env.BOOKING_URL}\n` : '';
-
-  await send({
-    to: d.email,
-    subject: 'Got it: your free plan is in progress',
-    text: `Hi ${first(d.name)},\n\nThanks for telling us what happens with your leads today. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nYour plan is already being drafted around what you told us — your trade, your numbers, your own words — and a real person reviews every line before it reaches you. Usually that's the same day. We may reply first with a quick question.\n${booking}\nOne thing worth trying right now: call your own business line from a friend's phone and don't answer. Whatever happens to that caller is what's costing you jobs — that's what we fix.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
+  [process.env.OWNER_EMAIL, process.env.OWNER_SMS_EMAIL].forEach((value) => {
+    const to = String(value || '').trim();
+    if (to && !recipients.has(to.toLowerCase())) recipients.set(to.toLowerCase(), to);
   });
 
-  // Instant text-back to leads who gave a phone: the product demonstrating itself.
-  if (d.phone && d.sms_consent === 'yes' && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TT_MARKETING_NUMBER) {
+  for (const to of recipients.values()) {
     try {
-      const twilio = require('../lib/twilio');
-      const hi = first(d.name);
-      const prob = String(d.problem || '').split(/[.!\n]/)[0].slice(0, 90);
-      const formText = `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. your plan is already being drafted — I review it myself before you see it, usually same-day. Quick question while it's in the works: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime. Reply STOP to opt out.`;
-      const sent = await twilio.sendSms(process.env.TT_MARKETING_NUMBER, d.phone, formText);
-      if (sent && sent.ok) {
-        try {
-          const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
-          const client = await getClientByNumber(process.env.TT_MARKETING_NUMBER);
-          if (client) {
-            const at = new Date().toISOString();
-            const convo = await getConvo(client.id, d.phone) || {
-              client_id: client.id, customer_phone: d.phone, channel: 'sms',
-              status: 'active', messages: [], created_at: at
-            };
-            convo.written_consent_at = at;
-            convo.written_consent_source = 'website-form';
-            convo.written_consent_page = d.page || d.landing_page || null;
-            if (!Array.isArray(convo.messages)) convo.messages = [];
-            convo.messages.push({ direction: 'out', body: formText, at, auto: true });
-            await saveConvo(client.id, d.phone, convo);
-          }
-        } catch (e) { console.error('lead SMS consent record failed', e); }
-      }
-    } catch (e) { console.error('lead sms failed', e); }
+      await send({ to, subject, text });
+    } catch (error) {
+      console.error('owner callback alert failed', error);
+    }
   }
-
-  const summary = `${hot ? 'HOT ' : ''}Lead [intent: ${d.intent || '?'}]: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone || d.email || ''}. Misses/wk: ${d.hours_per_week || '?'}, today: ${d.current_method || '?'}. ${String(d.problem || '').slice(0, 90)}`;
-  if (process.env.OWNER_SMS_EMAIL) await send({ to: process.env.OWNER_SMS_EMAIL, subject: hot ? 'HOT lead' : 'New lead', text: summary.slice(0, 300) });
-
-  // Kick off AI plan drafting in the background — the lead never waits on it.
-  try {
-    const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
-    await fetch('https://tradetoolsmith.com/.netlify/functions/plan-draft-background', {
-      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        secret, name: d.name || '', business: d.business || '', trade: d.trade || '',
-        email: d.email || '', phone: d.phone || '', current_method: d.current_method || '',
-        hours_per_week: d.hours_per_week || '', problem: d.problem || '', intent: d.intent || ''
-      }).toString()
-    });
-  } catch (e) { console.error('plan worker invoke failed', e); }
 
   // Meta Conversions API: server-side Lead event, deduped with the browser pixel via shared event_id.
   if (process.env.META_CAPI_TOKEN && process.env.META_PIXEL_ID) {
@@ -90,7 +54,10 @@ exports.handler = async (event) => {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
       });
       if (!r.ok) console.error('capi failed', r.status, (await r.text()).slice(0, 200));
-    } catch (e) { console.error('capi error', e); }
+    } catch (error) {
+      console.error('capi error', error);
+    }
   }
+
   return { statusCode: 200, body: 'ok' };
 };

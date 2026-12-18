@@ -88,7 +88,7 @@ The first 10 shops pay $197/month, locked in as long as they stay. The standard 
 after the founding 10 is $297/month. There is no setup fee. 400 call minutes are included
 each month; extra minutes are $0.35 each, and we tell you before any overage is billed.
 
-You pay nothing until it books your first real job. If no job is booked within 60 days of
+You pay nothing until it books your first real job. If no job is booked within 30 days of
 going live, you owe nothing. No contract, cancel anytime.
 
 ---
@@ -99,7 +99,7 @@ going live, you owe nothing. No contract, cancel anytime.
 - **Changed your services or area?** One text, updated same day.
 - **Something looks off?** Text us. We can see every conversation and fix it fast.
 - **Want out?** Cancel anytime. No contract. No hassle. And the guarantee stands —
-  you pay nothing until the first real job, and owe nothing if none is booked within 60 days.
+  you pay nothing until the first real job, and owe nothing if none is booked within 30 days.
 
 ---
 

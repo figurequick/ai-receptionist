@@ -34,7 +34,7 @@ For most guys? Voicemail. And here's the thing — they don't leave a message. T
 
 So I built something. The second you miss a call, that customer gets a text — thirty seconds later. Watch — it figures out what they need, gets their info, even books the estimate. You just check your phone when you climb down.
 
-Flat monthly price. No contract. And if it doesn't book you a job in sixty days, you get every cent of your setup money back.
+Flat monthly price. No contract. And if it doesn't book you a job in 30 days, you owe nothing.
 
 Hit the link — watch it catch a real lead. Takes two minutes. Then decide."
 
