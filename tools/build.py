@@ -34,7 +34,7 @@ PRODUCT_DESCRIPTION = "AI receptionist for plumbing and HVAC companies: answers 
 
 def jsonld(p, url):
     faq = [("What does the full system cost?", "The first 10 shops pay the founding rate of $197/month, locked in as long as they stay. The standard price after the founding 10 is $297/month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
-           ("What if it doesn't help?", "You pay nothing until it books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing. No contract, cancel anytime.")]
+           ("What if it doesn't help?", "You pay nothing until it books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": PRODUCT_DESCRIPTION, "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
@@ -51,7 +51,7 @@ def jsonld_home(url):
            ("Do you charge per minute or per message?", "400 call minutes are included each month. Extra minutes are $0.35 each, and we'll tell you before any overage is billed."),
            ("How is this different from an answering service?", "An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate with 400 minutes included."),
            ("What does it cost after the founding spots are gone?", "The standard price after the first 10 founding shops is $297/month. The first 10 shops pay $197/month, locked in as long as they stay. There is no setup fee."),
-           ("What if it doesn't book me anything?", "You pay nothing until it books your first real job. If it doesn't book you a job within 60 days of going live, you owe nothing. No contract, cancel anytime."),
+           ("What if it doesn't book me anything?", "You pay nothing until it books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime."),
            ("What happens after I submit the form?", "Your plan starts writing itself immediately — drafted around your trade, your numbers, your own words — then Jacob personally reviews every word before it reaches you, usually the same day. You'll never be added to a spam list.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},

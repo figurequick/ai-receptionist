@@ -201,7 +201,7 @@ test('T-TERMS-GET-ESCAPES-CLIENT', async () => {
     assert.match(result.body, /Terms for &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     assert.match(result.body, /Terms of Use \(version 2026-12-17\)/);
     assert.match(result.body, /name="version" value="2026-12-17"/);
-    assert.match(result.body, /The first 10 shops pay \$197\/month, locked in as long as you stay\. No setup fee\. 400 call minutes included each month; extra minutes are \$0\.35 each, and we'll tell you before any overage is billed\. Nothing is charged until your first real job is booked\. If no job is booked within 60 days of going live, you owe nothing\. No contract, cancel anytime\./);
+    assert.match(result.body, /The first 10 shops pay \$197\/month, locked in as long as you stay\. No setup fee\. 400 call minutes included each month; extra minutes are \$0\.35 each, and we'll tell you before any overage is billed\. Nothing is charged until your first real job is booked\. If no job is booked within 30 days of going live, you owe nothing\. No contract, cancel anytime\./);
     assert.match(result.body, /href="\/terms\.html" target="_blank"/);
     assert.match(result.body, /name="full_name" type="text"[^>]*required/);
     assert.match(result.body, /name="agree" type="checkbox" value="yes" required/);

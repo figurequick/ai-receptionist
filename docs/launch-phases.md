@@ -34,7 +34,7 @@ PROMOTION GATE to Phase 3 — all must hold for 2 consecutive weeks:
 - Per-client expected-volume baselines activate here (backlog item #1 — enough data exists)
 - Prompt iterations continue but ship only via regression-suite verification
 PROMOTION GATE to Phase 4:
-  1. Churn < 1 in first 5 customers through 60 days (the guarantee window)
+  1. Churn < 1 in first 5 customers through 30 days (the guarantee window)
   2. Booked-job attribution working across majority of clients
   3. Ops burden sustainable: alerts actionable, no daily manual review needed
 

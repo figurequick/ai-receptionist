@@ -15,7 +15,7 @@
 >
 > So I built something. The second you miss a call, the customer gets a text — like, thirty seconds later. It figures out what they need, gets their info, even books the estimate. You just check your phone when you climb down.
 >
-> It's a flat monthly price, no contract, and if it doesn't book you a job in 60 days you get your setup money back.
+> It's a flat monthly price, no contract, and if it doesn't book you a job in 30 days, you owe nothing.
 >
 > Link's right here — the plan's free, takes two minutes. That's it."
 

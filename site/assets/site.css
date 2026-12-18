@@ -125,6 +125,14 @@ header.top .btn{padding:9px 10px;font-size:13px;flex:none}.logo span:last-child{
 .mres strong small{display:inline;font-size:14px;color:#9fb3c8;font-weight:600}
 .demo-note{font-size:12px;color:var(--muted);margin:10px 0 0}
 .demo-under{margin:14px 0 0;color:#c9d5e1;font-size:14.5px;text-align:center}.demo-under a{color:#ffb68a;font-weight:700}
+.demo-caption{margin:0}
+.founder-contact{max-width:520px;margin:12px auto 0;padding:14px 16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);border-radius:12px}
+.founder-contact h3{margin:0 0 10px;color:#fff;font-size:17px;line-height:1.35}
+.founder-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.founder-actions .btn{min-height:44px;padding:9px 12px;font-size:14px}
+.founder-actions .btn-g{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.founder-actions .btn-g:hover{border-color:#fff;color:#fff}
+.founder-plan{display:inline-block;margin-top:8px;color:#ffb68a;font-size:13px}
 .founder{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:32px;max-width:860px}
 .founder .ph{width:120px;height:120px;border-radius:50%;object-fit:cover;background:#eef2f6;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;border:2px dashed #cfd8e1}
 .founder img.ph{border:0}

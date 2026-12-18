@@ -19,7 +19,7 @@
 | Standard monthly | $297/month after the founding 10 |
 | Setup | $0 |
 | Included calls | 400 call minutes per month; extra minutes are $0.35 each, with notice before any overage is billed |
-| Guarantee | Nothing is charged until the first real job is booked; no job within 60 days of going live means nothing is owed |
+| Guarantee | Nothing is charged until the first real job is booked; no job within 30 days of going live means nothing is owed |
 | Contract | No contract, cancel anytime |
 
 Guarantee rationale: outcome-based and verifiable on the lead board.

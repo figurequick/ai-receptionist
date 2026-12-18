@@ -41,7 +41,7 @@
 ### Already in place
 - Live-fire rehearsal before go-live (test call + test text with real owner phone)
 - Hypercare week with daily check-ins
-- 60-day book-a-job guarantee forcing accountability
+- 30-day book-a-job guarantee forcing accountability
 - Product verified end-to-end (QA sweep)
 
 ### Gaps competitors have that we don't (yet)

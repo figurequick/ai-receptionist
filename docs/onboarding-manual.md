@@ -33,7 +33,7 @@ Within 1 hour of the yes, send this exact text/email (fill brackets):
 > long as they stay; standard price after the founding 10 is $297/month. No setup fee.
 > 400 call minutes are included each month; extra minutes are $0.35 each, and we'll tell
 > you before any overage is billed. Nothing is charged until your first real job is booked.
-> If no job is booked within 60 days of going live, you owe nothing. No contract, cancel anytime.
+> If no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.
 
 Record in the CRM column of the outreach CSV: CLOSE DATE, TERMS TYPE, and the
 customer's answers when they arrive.
@@ -193,7 +193,7 @@ Script for the call:
 - Weekly summary every Monday (automate later; manual is fine at <10 customers).
 - Monthly tune review: read 5 random transcripts per customer, tighten notes.
 - Guarantee tracking: day 45 check-in — if no booked job is visible by day 45, escalate
-  attention rather than waiting for day 60. The guarantee is a promise we intend to honor;
+  attention rather than waiting for day 30. The guarantee is a promise we intend to honor;
   the fix is upstream attention that helps the customer book a real job.
 - Cancellation-save playbook: any cancel request → same-day personal call from Jacob.
   "What's not working?" — fix the thing within 48h or let them go gracefully.
@@ -202,8 +202,8 @@ Script for the call:
 ## Billing operations
 
 - Standard: Stripe subscription created at signup.
-- Founding: save a card at setup via the 60-day-trial $197/month Stripe link. When the
-  first job books, end the trial in Stripe; if there's no job, cancel before day 60.
+- Founding: save a card at setup via the 30-day-trial $197/month Stripe link. When the
+  first job books, end the trial in Stripe; if there's no job, cancel before day 30.
 - Failed payment: retry logic in Stripe + personal text at day 3, not a dunning robot.
 
 ## Cancellation (hopefully never, but it's part of the manual)
