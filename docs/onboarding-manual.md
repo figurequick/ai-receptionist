@@ -192,7 +192,7 @@ Script for the call:
   reward must be instant and visible or the machine stops.
 - Weekly summary every Monday (automate later; manual is fine at <10 customers).
 - Monthly tune review: read 5 random transcripts per customer, tighten notes.
-- Guarantee tracking: day 45 check-in — if no booked job is visible by day 45, escalate
+- Guarantee tracking: day 20 check-in — if no booked job is visible by day 20, escalate
   attention rather than waiting for day 30. The guarantee is a promise we intend to honor;
   the fix is upstream attention that helps the customer book a real job.
 - Cancellation-save playbook: any cancel request → same-day personal call from Jacob.
