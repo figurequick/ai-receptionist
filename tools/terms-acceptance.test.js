@@ -174,7 +174,7 @@ test('T-TERMS-POST-VERSION-MISMATCH-409', async () => {
       const result = await loaded.handler(request('POST', {}, fields));
       assert.equal(result.statusCode, 409);
       assert.match(result.body, /The terms were updated since you opened this page\. Please review and agree again\./);
-      assert.match(result.body, /name="version" value="2026-12-17"/);
+      assert.match(result.body, /name="version" value="2026-12-18"/);
       assertHeaders(result);
     }
     assert.equal(store.saves, 0);
@@ -199,8 +199,8 @@ test('T-TERMS-GET-ESCAPES-CLIENT', async () => {
     assert.equal(result.statusCode, 200);
     assertHeaders(result);
     assert.match(result.body, /Terms for &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
-    assert.match(result.body, /Terms of Use \(version 2026-12-17\)/);
-    assert.match(result.body, /name="version" value="2026-12-17"/);
+    assert.match(result.body, /Terms of Use \(version 2026-12-18\)/);
+    assert.match(result.body, /name="version" value="2026-12-18"/);
     assert.match(result.body, /The first 10 shops pay \$197\/month, locked in as long as you stay\. No setup fee\. 400 call minutes included each month; extra minutes are \$0\.35 each, and we'll tell you before any overage is billed\. Nothing is charged until your first real job is booked\. If no job is booked within 30 days of going live, you owe nothing\. No contract, cancel anytime\./);
     assert.match(result.body, /href="\/terms\.html" target="_blank"/);
     assert.match(result.body, /name="full_name" type="text"[^>]*required/);
@@ -217,10 +217,10 @@ test('T-TERMS-POST-VALIDATION-SAVES-NOTHING', async () => {
   const loaded = termsHandler(store);
   try {
     for (const fields of [
-      { c: 'shop', t: 'secret', version: '2026-12-17', full_name: '', agree: 'yes' },
-      { c: 'shop', t: 'secret', version: '2026-12-17', full_name: 'Owner Name' },
-      { c: 'shop', t: 'secret', version: '2026-12-17', full_name: 'A', agree: 'yes' },
-      { c: 'shop', t: 'secret', version: '2026-12-17', full_name: 'x'.repeat(101), agree: 'yes' }
+      { c: 'shop', t: 'secret', version: '2026-12-18', full_name: '', agree: 'yes' },
+      { c: 'shop', t: 'secret', version: '2026-12-18', full_name: 'Owner Name' },
+      { c: 'shop', t: 'secret', version: '2026-12-18', full_name: 'A', agree: 'yes' },
+      { c: 'shop', t: 'secret', version: '2026-12-18', full_name: 'x'.repeat(101), agree: 'yes' }
     ]) {
       const result = await loaded.handler(request('POST', {}, fields));
       assert.equal(result.statusCode, 400);
@@ -256,7 +256,7 @@ test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
     const result = await loaded.handler(request('POST', {}, {
       c: 'shop',
       t: 'secret',
-      version: '2026-12-17',
+      version: '2026-12-18',
       full_name: '  <script>Owner</script>  ',
       agree: 'yes'
     }, {
@@ -272,7 +272,7 @@ test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
     assertHeaders(result);
     assert.match(result.body, /Accepted by &lt;script&gt;Owner&lt;\/script&gt; on \d{4}-\d{2}-\d{2}/);
     assert.doesNotMatch(result.body, /<form/);
-    assert.equal(saved.terms_acceptance.version, '2026-12-17');
+    assert.equal(saved.terms_acceptance.version, '2026-12-18');
     assert.equal(saved.terms_acceptance.name, '<script>Owner</script>');
     assert.match(saved.terms_acceptance.accepted_at, /^\d{4}-\d\d-\d\dT.*Z$/);
     assert.equal(saved.terms_acceptance.ip, '203.0.113.8');
@@ -300,7 +300,7 @@ test('T-TERMS-POST-FORWARDED-IP-FALLBACK', async () => {
   const loaded = termsHandler(store);
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', version: '2026-12-17', full_name: 'Owner Name', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-18', full_name: 'Owner Name', agree: 'yes'
     }, { headers: { 'x-forwarded-for': '198.51.100.2, 198.51.100.3' } }));
     assert.equal(result.statusCode, 200);
     assert.equal(store.data.get('clients/shop').terms_acceptance.ip, '198.51.100.2');
@@ -317,7 +317,7 @@ test('T-TERMS-POST-REPEAT-DOES-NOT-OVERWRITE', async () => {
       id: 'shop',
       business_name: 'Shop Plumbing',
       terms_token: 'secret',
-      terms_acceptance: { version: '2026-12-17', accepted_at: acceptedAt, name: 'First Owner' }
+      terms_acceptance: { version: '2026-12-18', accepted_at: acceptedAt, name: 'First Owner' }
     }
   });
   let emails = 0;
@@ -325,7 +325,7 @@ test('T-TERMS-POST-REPEAT-DOES-NOT-OVERWRITE', async () => {
   const loaded = termsHandler(store, async () => { emails++; });
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', version: '2026-12-17', full_name: 'Second Owner', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-18', full_name: 'Second Owner', agree: 'yes'
     }));
     assert.equal(result.statusCode, 200);
     assert.match(result.body, /Accepted by First Owner on 2026-01-02/);
@@ -360,7 +360,7 @@ test('T-TERMS-POST-OLDER-ACCEPTANCE-HISTORY', async () => {
   const loaded = termsHandler(store);
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', version: '2026-12-17', full_name: 'New Owner', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-18', full_name: 'New Owner', agree: 'yes'
     }));
     const saved = store.data.get('clients/shop');
     assert.equal(result.statusCode, 200);
@@ -368,7 +368,7 @@ test('T-TERMS-POST-OLDER-ACCEPTANCE-HISTORY', async () => {
       { version: '2024-01-01', name: 'Earlier Owner' },
       oldAcceptance
     ]);
-    assert.equal(saved.terms_acceptance.version, '2026-12-17');
+    assert.equal(saved.terms_acceptance.version, '2026-12-18');
     assert.equal(saved.terms_acceptance.name, 'New Owner');
     assert.deepEqual(store.writes, ['clients/shop']);
   } finally {
@@ -391,7 +391,7 @@ test('T-TERMS-POST-MAIL-FAILURE-DOES-NOT-FAIL', async () => {
   const loaded = termsHandler(store, async () => { throw new Error('mail unavailable'); });
   try {
     const result = await loaded.handler(request('POST', {}, {
-      c: 'shop', t: 'secret', version: '2026-12-17', full_name: 'Owner Name', agree: 'yes'
+      c: 'shop', t: 'secret', version: '2026-12-18', full_name: 'Owner Name', agree: 'yes'
     }));
     assert.equal(result.statusCode, 200);
     assert.equal(store.data.get('clients/shop').terms_acceptance.name, 'Owner Name');
@@ -423,7 +423,7 @@ test('T-ADMIN-TERMS-LINK-AND-EXISTING-BEHAVIOR', async () => {
       id: 'shop',
       business_name: 'Shop Plumbing',
       twilio_number: '+13185550123',
-      terms_acceptance: { version: '2026-12-17', name: 'Owner Name' }
+      terms_acceptance: { version: '2026-12-18', name: 'Owner Name' }
     },
     'clients/managed': {
       id: 'managed',
