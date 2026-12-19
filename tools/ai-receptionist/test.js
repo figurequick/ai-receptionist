@@ -2668,12 +2668,29 @@ async function main() {
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
       requestBody.retell_llm_dynamic_variables.city === '' &&
       requestBody.retell_llm_dynamic_variables.text_ok === 'no' &&
+      requestBody.retell_llm_dynamic_variables.close_step === '' &&
       phoneStep === "You already have the caller's phone number from caller ID, so never ask for it." &&
       textStep.includes('Do not ask about texting') &&
       result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
       result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
+  });
+
+  await test('T-RETELL-DEMO-CLOSE', 'demo registration supplies the configured close sentence', async () => {
+    let requestBody;
+    const demoClose = 'One more thing: this was a demo of the Trade Toolsmith AI receptionist. Jacob, the founder, will call you back within 15 minutes to set one up for your shop.';
+    const client = Object.assign(clientBase(), { ai_receptionist: true, demo_close: demoClose });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_DEMO_CLOSE',
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_demo_close' }) };
+      }
+    });
+    return result.statusCode === 200 &&
+      requestBody.retell_llm_dynamic_variables.close_step === `Then say exactly: "${demoClose}"`;
   });
 
   await test('T-VOICE-NO-TEXT-OFFER-DEMO', 'demo calls never offer caller confirmation texts', async () => {
@@ -3128,6 +3145,7 @@ async function main() {
       !retellConfig.general_prompt.includes('TEXT CONSENT:') &&
       retellConfig.general_prompt.includes('{{phone_step}}') &&
       retellConfig.general_prompt.includes('Close by confirming the callback time') &&
+      retellConfig.general_prompt.includes('as soon as possible." {{close_step}} Then end the call.') &&
       !retellConfig.general_prompt.includes('Close with:') &&
       !!textConsent &&
       textConsent.description.includes('word for word') &&

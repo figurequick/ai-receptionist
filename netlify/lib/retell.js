@@ -38,7 +38,8 @@ async function registerPhoneCall({
         city: client.city || '',
         text_ok: textOk ? 'yes' : 'no',
         text_step: textStep,
-        phone_step: phoneStep
+        phone_step: phoneStep,
+        close_step: client.demo_close ? `Then say exactly: "${client.demo_close}"` : ''
       }
     };
     if (typeof env.RETELL_AGENT_VERSION === 'string' && /^-?\d+$/.test(env.RETELL_AGENT_VERSION)) {
