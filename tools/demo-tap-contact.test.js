@@ -9,10 +9,12 @@ const gtagCalls = [];
 const context = {
   document: {
     getElementById: () => null,
-    querySelectorAll: () => []
+    querySelectorAll: () => [],
+    createElement: () => ({}),
+    head: { appendChild: () => {} }
   },
   localStorage: {
-    getItem: key => key === 'tt_consent' ? 'no' : null
+    getItem: key => key === 'tt_consent' ? 'yes' : null
   },
   fbq: (...args) => fbqCalls.push(args),
   gtag: (...args) => gtagCalls.push(args)
@@ -20,6 +22,9 @@ const context = {
 context.window = context;
 
 vm.runInNewContext(source, context, { filename: 'site/assets/app.js' });
+fbqCalls.length = 0;
+gtagCalls.length = 0;
+context.gtag = (...args) => gtagCalls.push(args);
 
 context.ttTrack('cta_click', { cta: 'demo-line' });
 assert.equal(fbqCalls[0][0], 'track');
@@ -39,13 +44,12 @@ assert.equal(fbqCalls[2][2].cta, 'book-call');
 assert.match(fbqCalls[2][3].eventID, /^cta_click-/);
 
 context.ttTrack('cta_click', { cta: 'call-header' });
-assert.equal(fbqCalls[3][0], 'trackCustom');
-assert.equal(fbqCalls.filter(call => call[0] === 'track').length, 3);
+assert.equal(fbqCalls.length, 3);
 
 context.ttTrack('generate_lead', { source: 'test' });
-assert.equal(fbqCalls[4][0], 'track');
-assert.equal(fbqCalls[4][1], 'Lead');
-assert.match(fbqCalls[4][3].eventID, /^generate_lead-/);
+assert.equal(fbqCalls[3][0], 'track');
+assert.equal(fbqCalls[3][1], 'Lead');
+assert.match(fbqCalls[3][3].eventID, /^generate_lead-/);
 
 assert.deepEqual(gtagCalls.map(call => call[1]), ['cta_click', 'cta_click', 'cta_click', 'cta_click', 'generate_lead']);
-console.log('demo, founder Contact, and booking Schedule tracking passed');
+console.log('demo, founder Contact, booking Schedule, and GA4 tracking passed');
