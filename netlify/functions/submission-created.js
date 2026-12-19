@@ -11,7 +11,7 @@ exports.handler = async (event) => {
   const trade = clean(d.trade, 40);
   const from = clean(d.utm_content, 80) || clean(d.page, 80);
   const subject = `CALL BACK NOW: ${name} ${phone}`;
-  const text = `Call back within 15 min. ${name}${trade ? `, ${trade}` : ''}, ${phone}. From: ${from}`.slice(0, 299);
+  const text = `Call back same day. ${name}${trade ? `, ${trade}` : ''}, ${phone}. From: ${from}`.slice(0, 299);
   const recipients = new Map();
 
   [process.env.OWNER_EMAIL, process.env.OWNER_SMS_EMAIL].forEach((value) => {
