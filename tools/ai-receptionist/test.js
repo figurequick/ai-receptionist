@@ -2679,7 +2679,7 @@ async function main() {
 
   await test('T-RETELL-DEMO-CLOSE', 'demo registration supplies the configured close sentence', async () => {
     let requestBody;
-    const demoClose = 'One more thing: this was a demo of the Trade Toolsmith AI receptionist. Jacob, the founder, will call you back within 15 minutes to set one up for your shop.';
+    const demoClose = 'One more thing: that was a demo of the Trade Toolsmith AI receptionist, so nobody from Acadiana Plumbing & HVAC will call you. Jacob, the founder, will call you back the same day to set one up for your shop.';
     const client = Object.assign(clientBase(), { ai_receptionist: true, demo_close: demoClose });
     const result = await runVoice({
       client,
