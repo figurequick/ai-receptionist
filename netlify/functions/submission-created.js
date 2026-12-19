@@ -2,7 +2,7 @@ const { send } = require('../lib/mail');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
-  if (!payload || payload.form_name !== 'tool-request') return { statusCode: 200, body: 'ignored' };
+  if (!payload || !['tool-request', 'tool-request-v2'].includes(payload.form_name)) return { statusCode: 200, body: 'ignored' };
 
   const d = payload.data || {};
   const clean = (value, max) => String(value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
