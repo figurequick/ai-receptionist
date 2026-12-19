@@ -1347,7 +1347,9 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       if (fieldsets.length !== 1 || !/\bdata-step="1"/.test(fieldsets[0] || '')) issues.push(`${name}: form is not single-step`);
       if (!/<input\b[^>]*\bname="name"[^>]*\bautocomplete="name"[^>]*\brequired\b/.test(form[0])) issues.push(`${name}: required name field is missing`);
       if (!/<input\b[^>]*\bname="phone"[^>]*\btype="tel"[^>]*\brequired\b/.test(form[0])) issues.push(`${name}: required mobile field is missing`);
-      if (!/<select\b[^>]*\bname="trade"[^>]*\brequired\b/.test(form[0])) issues.push(`${name}: required trade field is missing`);
+      if (/<select\b[^>]*\bname="trade"/.test(form[0])) issues.push(`${name}: trade is still collected in a select`);
+      if (name === 'index.html' && /\bname="trade"/.test(form[0])) issues.push(`${name}: home form should not send a trade`);
+      if (name !== 'index.html' && !/<input\b[^>]*\btype="hidden"[^>]*\bname="trade"[^>]*\bvalue="(?:HVAC|Plumbing)"/.test(form[0])) issues.push(`${name}: known trade hidden field is missing`);
       for (const field of removedFields) {
         if (new RegExp(`\\bname="${field}"`).test(form[0])) issues.push(`${name}: removed field ${field} remains`);
       }
@@ -1358,7 +1360,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     }
     const appJs = fs.readFileSync(path.join(siteDir, 'assets/app.js'), 'utf8');
     if (/savePartial|tool-start/.test(appJs)) issues.push('app.js retains the partial-form request');
-    check('G-callback-form', 'lead forms request name, mobile and trade for a Jacob callback', pageCount === 3 && issues.length === 0,
+    check('G-callback-form', 'lead forms request name and mobile, with known trade only on trade pages', pageCount === 3 && issues.length === 0,
       `pages=${pageCount}${issues.length ? `; ${issues.slice(0, 3).join('; ')}` : ''}`);
   }
 

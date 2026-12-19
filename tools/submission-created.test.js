@@ -92,6 +92,21 @@ async function run() {
     assert.equal(fetchCalls.length, 2);
     assert.ok(fetchCalls.every(call => !call.url.includes('plan-draft-background')));
 
+    sent.length = 0;
+    const withoutTrade = {
+      form_name: 'tool-request',
+      data: { name: 'Casey Caller', phone: '+1 555 222 3333', page: 'home' }
+    };
+    await handler({ body: JSON.stringify({ payload: withoutTrade }) });
+
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'owner@example.com');
+    assert.equal(sent[0].subject, 'CALL BACK NOW: Casey Caller +1 555 222 3333');
+    assert.equal(sent[0].text, 'Call back within 15 min. Casey Caller, +1 555 222 3333. From: home');
+    assert.equal(sent[0].text.includes(',,') || sent[0].text.includes(', ,'), false);
+    assert.equal(fetchCalls.length, 3);
+    assert.ok(fetchCalls.every(call => !call.url.includes('plan-draft-background')));
+
     console.log('submission-created callback alerts and CAPI passed');
   } finally {
     global.fetch = oldFetch;
