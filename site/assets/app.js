@@ -147,7 +147,7 @@ if(roiV&&roiM&&roiC&&roiO){
     var v=Math.max(0,parseFloat(roiV.value)||0),m=Math.max(0,parseFloat(roiM.value)||0),c=Math.min(100,Math.max(1,parseFloat(roiC.value)||20))/100;
     var monthly=v*m*4.33*c;
     roiO.textContent='$'+Math.round(monthly).toLocaleString('en-US');
-    var ratio=monthly/297;
+    var ratio=monthly/197;
     roiNote.textContent=ratio>=1?('That is about '+Math.round(ratio)+'x the cost of the system — every month.'):'Even one recovered job every few months covers the system many times over.';
   }
   var roiTracked=false;
@@ -176,8 +176,8 @@ Object.keys(capi).forEach(function(k){if(f.elements[k])f.elements[k].value=capi[
 }catch(e){}
 track('headline_view',{variant:attr.headline_variant,page:attr.page});
 var tradeSel=f.querySelector('[name="trade"]'),sub=document.getElementById('submit'),formError=document.getElementById('formerr'),started=false,sending=false;
-if(!tradeSel||!sub)return;
-tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
+if(!sub)return;
+if(tradeSel)tradeSel.addEventListener('change',function(){tradeSel.dataset.touched='1'});
 f.addEventListener('input',function(){if(!started){started=true;track('form_start')}});
 function errEl(el){var ids=(el.getAttribute('aria-describedby')||'').split(' ');
   for(var i=0;i<ids.length;i++){if(/-e$/.test(ids[i]))return document.getElementById(ids[i])}return null}
@@ -198,14 +198,16 @@ function live(e){var el=e.target;if(!el.required)return;
   if(el.getAttribute('aria-invalid')==='true'||e.type==='change')err(el,!valid(el))}
 f.addEventListener('change',live);f.addEventListener('input',live);
 function post(data){return fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data).toString()})}
-function score(){var digits=f.elements.phone.value.replace(/\D/g,'').length;return (digits>=10?50:0)+(tradeSel.value?50:0)}
+function score(){var digits=f.elements.phone.value.replace(/\D/g,'').length;return (digits>=10?50:0)+(tradeSel&&tradeSel.value?50:0)}
 f.addEventListener('submit',function(e){e.preventDefault();if(sending)return;
   if(!check())return;
   sending=true;sub.disabled=true;sub.textContent='Sending…';if(formError)formError.classList.remove('show');
   if(f.elements.submitted_at)f.elements.submitted_at.value=new Date().toISOString();
   var sc=score();if(f.elements.lead_score)f.elements.lead_score.value=sc;
   post(new FormData(f)).then(function(r){if(!r.ok)throw new Error(r.status);
-    track('generate_lead',{lead_score:sc,trade:tradeSel.value,variant:attr.headline_variant,value:attr.price_variant==='b'?99:29,currency:'USD'});
+    var leadProps={lead_score:sc,variant:attr.headline_variant,value:attr.price_variant==='b'?99:29,currency:'USD'};
+    if(tradeSel&&tradeSel.value)leadProps.trade=tradeSel.value;
+    track('generate_lead',leadProps);
     try{sessionStorage.setItem('tt_lead',JSON.stringify({first:f.elements.name.value.split(' ')[0]}))}catch(x){}
     setTimeout(function(){location.href='/thanks.html'},250);
   }).catch(function(){sending=false;sub.disabled=false;sub.textContent='Have Jacob call me within 15 minutes';if(formError)formError.classList.add('show')});

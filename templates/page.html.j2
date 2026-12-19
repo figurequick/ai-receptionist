@@ -37,10 +37,14 @@
     <p class="lead">{{ p.lead|pvp }}</p>
     <div class="ctas"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a><a class="btn btn-g" href="#start" data-cta="hero">Talk to Jacob</a><a class="btn btn-g" href="#phonedemo" data-cta="hero-demo">Watch it work</a></div>
     <ul class="assure">
-      <li>{{ tick|safe }}Free demo. Talk to the founder directly</li>
       <li>{{ tick|safe }}{{ site.guarantee_short }}</li>
-      <li>{{ tick|safe }}No contract. Cancel anytime</li>
+      <li>{{ tick|safe }}$197/mo founding rate · {{ site.founding_spots_left }} of 10 spots left</li>
+      <li>{{ tick|safe }}No contract. Cancel anytime.</li>
     </ul>
+    <div class="hero-founder">
+      {% if site.founder_photo %}<img src="{{ site.founder_photo }}" alt="Jacob Levy" width="48" height="48">{% endif %}
+      <div><b>Jacob Levy, founder · Monroe, Louisiana</b><span>Sets up every system himself. You deal with him directly.</span></div>
+    </div>
   </div>
   <div>
     <div class="phone" id="phonedemo" role="group" aria-label="Demo: how the AI receptionist answers a call">
@@ -77,20 +81,6 @@
 {% endif %}
 {% include '_mid.html' %}
 
-<section id="founder" aria-labelledby="founder-h"><div class="wrap">
-  <p class="kicker">Who installs your system</p>
-  <h2 id="founder-h">A real person, not a ticket queue.</h2>
-  <div class="founder">
-    {% if site.founder_photo %}<img class="ph" src="{{ site.founder_photo }}" alt="{{ site.founder_name }}" width="120" height="120" loading="lazy">{% else %}<div class="ph" role="img" aria-label="Founder photo placeholder">Founder photo</div>{% endif %}
-    <div>
-      <h3>{% if site.founder_name %}{{ site.founder_name }}{% else %}<span class="placeholder">Founder name</span>{% endif %}</h3>
-      <p class="role">{{ site.founder_title }}</p>
-      <p>I install and tune every system myself, and you deal with me directly: from the first call to every adjustment after. No account managers, no hand-offs. I'm based in Monroe, Louisiana — same phone lines, same reality as your business.</p>
-      <p>{% if site.sales_phone %}Questions first? Call Jacob at <a href="tel:{{ site.sales_tel }}" data-cta="call-founder">{{ site.sales_phone }}</a>.{% else %}Questions first? Call Jacob at <span class="placeholder">phone number</span>.{% endif %}</p>
-    </div>
-  </div>
-</div></section>
-
 <section class="alt2" aria-label="Flat rate vs per-tech software"><div class="wrap">
   <div class="cmp-strip">
     <b>Unlike per-tech software that organizes jobs you already have</b> — this captures the leads you're losing today. One monthly rate, no per-user fees, no contract, and you pay nothing until it books your first real job.
@@ -102,6 +92,7 @@
   <p class="intro">Everything below is included. You pay nothing until it books your first real job.</p>
   <div class="price">
     <div class="plan"><span class="badge">Founding member</span>
+      <p class="spots-left">{{ site.founding_spots_left }} of 10 founding spots left</p>
       <div class="amt">$197<span> /month</span></div>
       <div class="setup-line">No setup fee — <b>pay nothing until it books your first job</b>. 400 call minutes a month included.</div>
       <p class="fine">Extra minutes are $0.35 each; we'll tell you before any overage is billed. Founding rate is locked in as long as you stay. Standard price after the first 10 shops is $297/month.</p>
@@ -117,9 +108,17 @@
       <p class="fine">One recovered job can cover months of the system.</p>
     </div>
     <div class="guar">
-      <h3>Our promises</h3>
-      <div class="row">{{ gtick|safe }}<div><b>The demo is free. Talk directly with Jacob.</b><p>See exactly how your receptionist would handle your calls. Nothing is charged until it books your first job.</p></div></div>
-      <div class="row">{{ gtick|safe }}<div><b>Pay nothing until it books your first real job.</b><p>If the system doesn't book you a job within 30 days of going live, you owe nothing.</p></div></div>
+      <div class="guar-guarantee">
+        <svg class="shield" viewBox="0 0 110 110" fill="none" aria-hidden="true">
+          <path d="M55 8l36 13v28c0 24-15.3 42.4-36 53-20.7-10.6-36-29-36-53V21l36-13z" fill="rgba(232,120,32,.12)" stroke="#e87820" stroke-width="2.5"/>
+          <path d="M38 55l12 12 24-26" stroke="#e87820" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h3>The 30-day guarantee, in writing.</h3>
+          <p>You pay nothing until the system books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime.</p>
+          <div class="terms">Applies to every new customer, automatically. Full terms are in our <a href="/terms.html">Terms of Service</a>.</div>
+        </div>
+      </div>
       <div class="row">{{ gtick|safe }}<div><b>If it's not a fit, we say so.</b><p>If your call volume doesn't justify it, Jacob will tell you honestly before you spend a dollar.</p></div></div>
       <div class="row">{{ gtick|safe }}<div><b>No contract. Your data stays yours.</b><p>Cancel anytime. We never sell your data or share it with lead marketplaces.</p></div></div>
     </div>
@@ -131,8 +130,8 @@
 <section id="start" class="start" aria-labelledby="start-h"><div class="wrap">
   <div>
     <p class="kicker" style="color:#ffb68a">Talk to Jacob</p>
-    <h2 id="start-h">Talk to Jacob, the founder</h2>
-    <p class="intro">Ask anything or get set up. No sales team, no pressure.</p>
+    <div class="start-heading">{% if site.founder_photo %}<img src="{{ site.founder_photo }}" alt="Jacob Levy" width="64" height="64">{% endif %}<h2 id="start-h">Talk to Jacob, the founder</h2></div>
+    <p class="intro">I'm Jacob, based in Monroe, Louisiana. I set up every system myself. Ask anything or get set up. No sales team, no pressure.</p>
     <div class="start-actions">
       <a class="btn btn-p" href="tel:{{ site.sales_tel }}" data-cta="call-founder">Call Jacob: {{ site.sales_phone }}</a>
       <a class="btn btn-g" href="{{ site.booking_url }}" target="_blank" rel="noopener" data-cta="book-call">Book a call</a>
@@ -143,16 +142,13 @@
     <input type="hidden" name="form-name" value="tool-request">
     <p class="hp" aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
     {% for h in hidden %}<input type="hidden" name="{{ h }}">{% endfor %}
+    <input type="hidden" name="trade" value="{{ p.form_trade }}">
 
     <fieldset data-step="1">
       <legend>Rather Jacob call you?</legend>
       <p class="help">Leave your number. Jacob calls you within 15 minutes.</p>
       <div class="f"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" required maxlength="100" aria-describedby="name-e"><p class="err" id="name-e">Please enter your name.</p></div>
       <div class="f"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required maxlength="30" inputmode="tel" aria-describedby="phone-e"><p class="err" id="phone-e">Please enter a 10-digit mobile number.</p></div>
-      <div class="f"><label for="trade">Your trade</label>
-        <select id="trade" name="trade" required aria-describedby="trade-e">
-          <option value="">Choose one…</option>{% for o in trade_options %}<option{% if o == p.form_trade %} selected{% endif %}>{{ o }}</option>{% endfor %}
-        </select><p class="err" id="trade-e">Please choose your trade.</p></div>
       <p class="notice">By tapping below, you agree Jacob may call you about your request. <a href="/privacy.html" target="_blank">Privacy policy</a> / <a href="/terms.html" target="_blank">terms</a>.</p>
     </fieldset>
 
