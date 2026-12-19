@@ -3,8 +3,9 @@
 // Ad/analytics IDs. Leave blank until the account exists; nothing loads while blank.
 var CFG={metaPixel:'1443347537882599',ga4:'G-JBK7G517VY',msUet:'',redditPixel:''};
 window.dataLayer=window.dataLayer||[];
-function track(ev,p){p=Object.assign({price_variant:window.TT_PV||(function(){try{return localStorage.getItem('tt_pv')}catch(e){}})()||'a'},p);window.dataLayer.push(Object.assign({event:ev},p||{}));
-  if(window.fbq){var std={generate_lead:'Lead',reservation_paid:'Purchase',lead_email_captured:'Contact'}[ev]||(ev==='cta_click'&&p.cta==='reserve-49'?'InitiateCheckout':(ev==='cta_click'&&(p.cta==='demo-line'||p.cta==='call-founder')?'Contact':(ev==='cta_click'&&p.cta==='book-call'?'Schedule':0)));if(std)fbq('track',std,p,{eventID:(ev==='generate_lead'&&window.TT_LEAD_EID)?window.TT_LEAD_EID:ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});else fbq('trackCustom',ev,p);}
+function track(ev,p){if(window.TT_NO_TRACK)return;
+  p=Object.assign({price_variant:window.TT_PV||(function(){try{return localStorage.getItem('tt_pv')}catch(e){}})()||'a'},p);window.dataLayer.push(Object.assign({event:ev},p||{}));
+  if(window.fbq){var std={generate_lead:'Lead',reservation_paid:'Purchase',lead_email_captured:'Contact'}[ev]||(ev==='cta_click'&&p.cta==='reserve-49'?'InitiateCheckout':(ev==='cta_click'&&(p.cta==='demo-line'||p.cta==='call-founder')?'Contact':(ev==='cta_click'&&p.cta==='book-call'?'Schedule':0)));if(std)fbq('track',std,p,{eventID:(ev==='generate_lead'&&window.TT_LEAD_EID)?window.TT_LEAD_EID:ev+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});}
   if(window.gtag)gtag('event',ev,p||{});
   if(window.uetq&&ev==='generate_lead')window.uetq.push('event','submit_lead_form',{});
   if(window.rdt&&ev==='generate_lead')rdt('track','Lead');}
@@ -17,13 +18,18 @@ function loadTags(){
   if(CFG.redditPixel){!function(w,d){if(!w.rdt){var p=w.rdt=function(){p.sendEvent?p.sendEvent.apply(p,arguments):p.callQueue.push(arguments)};p.callQueue=[];var t=d.createElement("script");t.src="https://www.redditstatic.com/ads/pixel.js",t.async=!0;var s=d.getElementsByTagName("script")[0];s.parentNode.insertBefore(t,s)}}(window,document);rdt('init',CFG.redditPixel);rdt('track','PageVisit');}
 }
 var anyTag=CFG.metaPixel||CFG.ga4||CFG.msUet||CFG.redditPixel;
-if(anyTag){var c=null;try{c=localStorage.getItem('tt_consent')}catch(e){}
-  if(c==='yes')loadTags();
-  else if(c!=='no'){var b=document.createElement('div');b.setAttribute('role','region');b.setAttribute('aria-label','Cookie choices');
+var c=null;try{c=localStorage.getItem('tt_consent')}catch(e){}
+window.TT_NO_TRACK=c==='no';
+if(anyTag&&c!=='no'){
+  loadTags();
+  if(c!=='yes'){var b=document.createElement('div');b.setAttribute('role','region');b.setAttribute('aria-label','Cookie choices');
     b.id='consent';
     b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:80;max-width:560px;margin:0 auto;background:#0b1b2b;color:#dbe5ee;padding:16px 18px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:14.5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
-    b.innerHTML='<span style="flex:1 1 260px">We use cookies to measure our ads. <a href="/privacy.html" style="color:#ffb68a">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes">Accept</button>';
-    b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();if(v==='yes')loadTags();dispatchEvent(new Event('scroll'));});
+    b.innerHTML='<span style="flex:1 1 260px">We use cookies to measure our ads. <a href="/privacy.html" style="color:#ffb68a">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes">OK</button>';
+    b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();
+      if(v==='no'){window.TT_NO_TRACK=true;if(window.fbq)window.fbq('consent','revoke');if(CFG.ga4)window['ga-disable-'+CFG.ga4]=true;if(window.uetq)window.uetq.push('consent','update',{ad_storage:'denied'});}
+      else window.TT_NO_TRACK=false;
+      dispatchEvent(new Event('scroll'));});
     document.body.appendChild(b);}}
 
 var y=document.getElementById('yr');if(y)y.textContent=new Date().getFullYear();
