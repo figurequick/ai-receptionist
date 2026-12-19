@@ -24,7 +24,7 @@ if(anyTag&&c!=='no'){
   loadTags();
   if(c!=='yes'){var b=document.createElement('div');b.setAttribute('role','region');b.setAttribute('aria-label','Cookie choices');
     b.id='consent';
-    b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:80;max-width:560px;margin:0 auto;background:#0b1b2b;color:#dbe5ee;padding:16px 18px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:14.5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:80;max-width:560px;margin:0 auto;background:#0b1b2b;color:#dbe5ee;padding:10px 14px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
     b.innerHTML='<span style="flex:1 1 260px">We use cookies to measure our ads. <a href="/privacy.html" style="color:#ffb68a">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes">OK</button>';
     b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();
       if(v==='no'){window.TT_NO_TRACK=true;if(window.fbq)window.fbq('consent','revoke');if(CFG.ga4)window['ga-disable-'+CFG.ga4]=true;if(window.uetq)window.uetq.push('consent','update',{ad_storage:'denied'});}
