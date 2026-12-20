@@ -65,6 +65,7 @@ table.cmp .us{background:#fff7f1}table.cmp thead .us{background:var(--brand);col
 .plan ul{list-style:none;padding:0;margin:24px 0 28px;display:grid;gap:11px}.plan li{display:flex;gap:10px;color:#dbe5ee}.plan li svg{flex:none;margin-top:3px}
 .plan .fine{color:#9fb3c8;font-size:13.5px;margin:14px 0 0}
 .spots-left{margin:0 0 10px;color:#ffb68a;font-size:14px;font-weight:700}
+.zero-first{font-size:20px;font-weight:800;color:#ff8a45;margin:0 0 6px}
 .guar{border:1px solid var(--line);border-radius:20px;padding:32px;background:#fff;display:flex;flex-direction:column;gap:18px}
 .guar h3{margin:0;font-size:20px}.guar p{margin:0;color:var(--muted)}
 .guar .row{display:flex;gap:14px}.guar .row .ic{flex:none;width:40px;height:40px;border-radius:10px;background:#e8f5ef;display:grid;place-items:center}

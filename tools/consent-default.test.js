@@ -76,7 +76,7 @@ assert.deepEqual(queuedCalls(unset.context).slice(0, 2), [
 assert.equal(unset.facebookScripts[0].src, 'https://connect.facebook.net/en_US/fbevents.js');
 assert.ok(unset.googleScripts[0].src.includes('googletagmanager.com/gtag/js?id=G-JBK7G517VY'));
 assert.equal(unset.bodyChildren.length, 1);
-assert.match(unset.bodyChildren[0].innerHTML, /We use cookies to measure our ads\./);
+assert.match(unset.bodyChildren[0].innerHTML, /We use cookies for ads\./);
 assert.match(unset.bodyChildren[0].innerHTML, />Decline</);
 assert.match(unset.bodyChildren[0].innerHTML, />OK</);
 
