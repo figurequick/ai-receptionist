@@ -2667,7 +2667,7 @@ async function main() {
       requestBody.metadata.call_sid === 'CA_RETELL_SUCCESS' &&
       requestBody.retell_llm_dynamic_variables.business_name === client.business_name &&
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
-      requestBody.retell_llm_dynamic_variables.city === '' &&
+      requestBody.retell_llm_dynamic_variables.city === 'the area' &&
       requestBody.retell_llm_dynamic_variables.text_ok === 'no' &&
       requestBody.retell_llm_dynamic_variables.close_step === '' &&
       phoneStep === "You already have the caller's phone number from caller ID, so never ask for it." &&

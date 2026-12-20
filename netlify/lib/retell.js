@@ -35,7 +35,7 @@ async function registerPhoneCall({
       retell_llm_dynamic_variables: {
         business_name: client.business_name,
         trade: client.trade || 'home service',
-        city: client.city || '',
+        city: client.city || 'the area',
         text_ok: textOk ? 'yes' : 'no',
         text_step: textStep,
         phone_step: phoneStep,
