@@ -28,23 +28,32 @@ async function twilioRequest(path, options = {}) {
 
 async function notifyFailure(reasons) {
   try {
-    await send({
+    const result = await send({
       to: OWNER_ALERT_EMAIL,
       subject: 'Demo line check FAILED',
       text: `Demo line check failed:\n\n${reasons.map(reason => `- ${reason}`).join('\n')}\n\nCall (318) 515-8267 to confirm`
     });
+    return result && (result.ok === true || result.skipped === true);
   } catch (error) {
     console.error('demo line check failure email failed', error && error.message);
+    return false;
   }
 }
 
 async function finish(key, state, timestamp, reasons) {
+  const notified = !reasons.length || await notifyFailure(reasons);
+  if (!notified) {
+    const pending = Object.assign({}, state);
+    delete pending.done;
+    await putJson(key, pending);
+    return result({ done: false, failed: true, retry: true, reasons });
+  }
+
   const completed = Object.assign({}, state, {
     done: true,
     completed_at: new Date(timestamp).toISOString()
   });
   await putJson(key, completed);
-  if (reasons.length) await notifyFailure(reasons);
   return result({ done: true, failed: reasons.length > 0, reasons });
 }
 
@@ -171,6 +180,7 @@ async function run(now = Date.now()) {
   }
 
   const reasons = [];
+  if (state.failure) reasons.push(state.failure);
   if (!state.call_sid || !Number.isFinite(placedAt)) {
     reasons.push('The stored demo call state is missing its call SID or placement time.');
   }

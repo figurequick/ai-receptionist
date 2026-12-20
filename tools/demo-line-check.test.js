@@ -24,6 +24,7 @@ const WEBHOOK_KEY = `demo-line-check-call/${TODAY}`;
 const EXPECTED_VOICE_URL = 'https://tradetoolsmith.com/.netlify/functions/twilio-voice';
 const blobs = new Map();
 const emails = [];
+let mailOutcomes = [];
 let requests = [];
 let run;
 
@@ -38,6 +39,7 @@ function response(data, status = 200) {
 function reset() {
   blobs.clear();
   emails.length = 0;
+  mailOutcomes = [];
   requests = [];
 }
 
@@ -110,7 +112,12 @@ async function runTests() {
     process.env.TWILIO_AUTH_TOKEN = 'twilio-test-token';
     store.getJson = async (key, fallback) => blobs.has(key) ? blobs.get(key) : fallback;
     store.putJson = async (key, value) => { blobs.set(key, structuredClone(value)); };
-    mail.send = async message => { emails.push(structuredClone(message)); return { ok: true }; };
+    mail.send = async message => {
+      emails.push(structuredClone(message));
+      const outcome = mailOutcomes.length ? mailOutcomes.shift() : { ok: true };
+      if (outcome instanceof Error) throw outcome;
+      return outcome;
+    };
     loadHandler();
 
     reset();
@@ -158,6 +165,37 @@ async function runTests() {
     assert.equal(callsRequest.url.searchParams.get('StartTime>'), TODAY);
     assert.ok(requests.some(request => request.url.searchParams.get('ParentCallSid') === 'CA_INBOUND'));
     console.log('✓ successful checks mark done without email');
+
+    reset();
+    setPlacedState();
+    validCalls();
+    mailOutcomes = [{ ok: false }, { ok: true }];
+    await run(NOW);
+    assert.equal(blobs.get(STATE_KEY).done, undefined);
+    assert.equal(blobs.get(STATE_KEY).call_sid, 'CA_TEST_CALL');
+    assert.equal(emails.length, 1);
+    await run(NOW + 10 * 60 * 1000);
+    assert.equal(blobs.get(STATE_KEY).done, true);
+    assert.equal(emails.length, 2);
+    console.log('✓ failed email leaves state retryable and a later run resends');
+
+    reset();
+    setPlacedState();
+    validCalls();
+    mailOutcomes = [new Error('mail unavailable')];
+    await run(NOW);
+    assert.equal(blobs.get(STATE_KEY).done, undefined);
+    assert.equal(emails.length, 1);
+    console.log('✓ thrown mail error leaves state retryable');
+
+    reset();
+    setPlacedState();
+    validCalls();
+    mailOutcomes = [{ skipped: true }];
+    await run(NOW);
+    assert.equal(blobs.get(STATE_KEY).done, true);
+    assert.equal(emails.length, 1);
+    console.log('✓ skipped mail is treated as complete');
 
     reset();
     setPlacedState();
