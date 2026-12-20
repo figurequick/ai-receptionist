@@ -114,6 +114,7 @@ footer.ft a{color:#c9d5e1;text-decoration:none}footer.ft a:hover{color:#fff}foot
 .cmp-wrap{overflow-x:auto}table.cmp{min-width:600px}
 .mobilecta{display:block;position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .25s}.mobilecta.show{transform:none}.mobilecta .btn{width:100%}
 header.top .btn{padding:9px 10px;font-size:13px;flex:none}.logo span:last-child{font-size:17px}}
+@media(max-width:359px){header.top .btn{padding:6px;font-size:11px}.logo span:last-child{font-size:15px}}
 @media (max-width:600px){.guar-guarantee{grid-template-columns:1fr;gap:10px}.guar .shield{width:40px;height:40px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 /* v2: live demo, trade picker, founder, chips */
