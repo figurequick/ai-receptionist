@@ -1,5 +1,5 @@
 const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo, saveLead, putJson, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
@@ -7,6 +7,7 @@ const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
 const { bookLead } = require('../lib/jobber');
 
+const CHECK_FROM = process.env.DEMO_CHECK_FROM_NUMBER || '+13183746366';
 const response = (statusCode, body) => ({ statusCode, body });
 
 function rawBody(event) {
@@ -55,6 +56,16 @@ exports.handler = async (event) => {
   try { isNew = await putJsonIfNew(seenKey, { at: now }); }
   catch (error) { return response(500, 'dedup unavailable'); }
   if (!isNew) return response(200, 'duplicate');
+
+  if (caller === CHECK_FROM && toNumber === process.env.TT_DEMO_NUMBER) {
+    const at = new Date().toISOString();
+    await putJson(`demo-line-check-call/${at.slice(0, 10)}`, {
+      call_id: callId,
+      at,
+      greeting_ok: /virtual assistant/i.test(call.transcript || '')
+    });
+    return response(200, 'demo check');
+  }
 
   const analysis = call.call_analysis || {};
   const fields = analysis.custom_analysis_data || {};

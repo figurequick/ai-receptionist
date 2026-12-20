@@ -19,7 +19,8 @@ const envKeys = [
   'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
   'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_SMS_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
   'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
-  'RETELL_AGENT_VERSION', 'JOBBER_CLIENT_ID', 'JOBBER_CLIENT_SECRET'
+  'RETELL_AGENT_VERSION', 'JOBBER_CLIENT_ID', 'JOBBER_CLIENT_SECRET',
+  'TT_DEMO_NUMBER', 'DEMO_CHECK_FROM_NUMBER'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
@@ -3253,6 +3254,62 @@ async function main() {
     const result = await runWebhook({ event: 'call_started', call: { call_id: 'not-analyzed' } });
     return result.statusCode === 200 && result.body === 'ignored' &&
       state.lookups.length === 0 && state.claims.length === 0 && state.saves === 0;
+  });
+
+  await test('T-WEBHOOK-DEMO-CHECK', 'demo-line test callback records greeting without lead-processing side effects', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom
+    });
+    try {
+      resetState({ twilio_number: demoNumber });
+      const payload = callPayload({
+        callId: 'retell-demo-line-check',
+        callSid: 'CA_DEMO_LINE_CHECK',
+        caller: checkFrom
+      });
+      payload.call.transcript = 'The virtual assistant answered the test call.';
+      const result = await runWebhook(payload);
+      const date = new Date().toISOString().slice(0, 10);
+      const record = state.kv.get(`demo-line-check-call/${date}`);
+      return result.statusCode === 200 && result.body === 'demo check' &&
+        record && record.call_id === 'retell-demo-line-check' &&
+        record.greeting_ok === true && Number.isFinite(Date.parse(record.at)) &&
+        state.claims.length === 1 &&
+        state.claims[0].key === 'retell-seen/retell-demo-line-check' &&
+        state.lookups.length === 1 && state.lookups[0] === demoNumber &&
+        state.saves === 0 && state.convos.size === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+        state.workerCalls.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-WEBHOOK-DEMO-CHECK-NORMAL', 'ordinary callers still use normal lead and alert processing with demo check enabled', async () => {
+    const demoNumber = '+13185558267';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: '+13183746366'
+    });
+    try {
+      resetState({ twilio_number: demoNumber });
+      state.mailEnabled = true;
+      const result = await runWebhook(callPayload({
+        callId: 'retell-demo-line-normal-caller',
+        callSid: 'CA_DEMO_LINE_NORMAL',
+        caller: '+13185550123'
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.saves === 1 && state.convos.size === 1 &&
+        state.leads.length === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1 &&
+        !state.kv.has(`demo-line-check-call/${new Date().toISOString().slice(0, 10)}`);
+    } finally {
+      restoreEnv();
+    }
   });
 
   await test('T-WEBHOOK-PERSIST-CONSENT', 'analyzed call saves extracted lead, consent, alerts, board link, and worker call', async () => {
