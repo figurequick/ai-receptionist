@@ -290,3 +290,4 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 .cmp-strip{background:#0b1b2b;color:#d7e2ec;border-radius:12px;padding:18px 22px;font-size:15.5px;line-height:1.5;text-align:center}
 .cmp-strip b{color:#f0935a}
 .alt2{padding:26px 0}
+@media(min-width:761px){[data-page="home"] .cta-note{text-align:left}}
