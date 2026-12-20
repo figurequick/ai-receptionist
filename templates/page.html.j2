@@ -35,7 +35,7 @@
     <h1 id="h1" data-a="{{ p.h1a }} <em>{{ p.h1a_em }}</em>" data-b="{{ p.h1b }} <em>{{ p.h1b_em|pvp }}</em>">{{ p.h1a }} <em>{{ p.h1a_em }}</em></h1>
     <script>(function(){var h=document.getElementById('h1'),q=(location.search.match(/[?&]h=([ab])/)||[])[1],v=q;try{v=v||localStorage.getItem('tt_hv');if(!v){v=Math.random()<.5?'a':'b';}localStorage.setItem('tt_hv',v)}catch(e){v=v||'a'}window.TT_HV=v;if(v==='b')h.innerHTML=h.getAttribute('data-b');})();</script>
     <p class="lead">{{ p.lead|pvp }}</p>
-    <div class="ctas"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a><a class="btn btn-g" href="#start" data-cta="hero">Get set up: Jacob calls you back the same day</a><a class="btn btn-g" href="#phonedemo" data-cta="hero-demo">Watch it work</a></div>
+    <div class="ctas"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a><a class="btn btn-w btn-setup" href="#start" data-cta="hero">Get set up</a><a class="btn btn-g" href="#phonedemo" data-cta="hero-demo">Watch it work</a><p class="cta-note">Jacob calls you back the same day.</p></div>
     <ul class="assure">
       <li>{{ tick|safe }}{{ site.guarantee_short }}</li>
       <li>{{ tick|safe }}$197/mo, locked in as long as you stay. Goes to $297/mo after the first 10 shops.</li>
@@ -62,7 +62,7 @@
           <a class="btn btn-p btn-sm" href="tel:{{ site.sales_tel }}" data-cta="call-founder">Call Jacob: {{ site.sales_phone }}</a>
 
         </div>
-        <a class="founder-plan" href="#start" data-cta="demo-under">Get set up: Jacob calls you back the same day</a>
+        <a class="btn btn-w btn-setup" href="#start" data-cta="demo-under">Get set up</a><p class="cta-note">Jacob calls you back the same day.</p>
       </div>
     </div>
   </div>
@@ -105,7 +105,7 @@
         <li>{{ otick|safe }}Emergencies flagged so you call back first</li>
         <li>{{ otick|safe }}Setup and testing done for you</li>
       </ul>
-      <a class="btn btn-p" href="#start" data-cta="pricing">Get set up: Jacob calls you back the same day</a>
+      <a class="btn btn-w btn-setup" href="#start" data-cta="pricing">Get set up</a><p class="cta-note">Jacob calls you back the same day.</p>
       <p class="fine">One recovered job can cover months of the system.</p>
     </div>
     <div class="guar">
@@ -154,7 +154,7 @@
 
     <div class="formerr" id="formerr" role="alert">Something went wrong sending your request. Please try again in a moment.</div>
     <div class="nav">
-      <button type="submit" class="btn btn-p" id="submit">Get set up</button>
+      <button type="submit" class="btn btn-w btn-setup" id="submit">Get set up</button>
     </div>
     <p class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Encrypted in transit. We never sell your information.</p>
     <p class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Protected by the 30-day book-a-job-or-pay-nothing guarantee. No contract, cancel anytime.</p>
@@ -162,7 +162,7 @@
 </div></section>
 </main>
 
-<div class="mobilecta" id="mcta"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo</a><a class="btn btn-g" href="#start" data-cta="sticky-setup">Get set up</a></div>
+<div class="mobilecta" id="mcta"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo</a><a class="btn btn-w btn-setup" href="#start" data-cta="sticky-setup">Get set up</a></div>
 <footer class="ft"><div class="wrap trades-ft"><b style="color:#fff">Built for plumbing &amp; HVAC</b><nav aria-label="Trades"><a href="/plumbing.html">Plumbing</a><a href="/hvac.html">HVAC</a></nav></div><div class="wrap">
   <div><b style="color:#fff">Trade Toolsmith</b><br>AI receptionist for plumbing and HVAC companies.</div>
   <nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="#start">Contact</a></nav>

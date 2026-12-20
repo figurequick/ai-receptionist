@@ -113,7 +113,7 @@ footer.ft a{color:#c9d5e1;text-decoration:none}footer.ft a:hover{color:#fff}foot
 @media (max-width:980px){.hero .wrap,.start .wrap,.price{grid-template-columns:1fr}.mock{transform:none;max-width:520px}.stats,.grid3{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr}nav.main{display:none}header.top .btn{margin-left:auto;white-space:nowrap}}
 @media (max-width:640px){section{padding:64px 0}.hero{padding:44px 0 60px}.stats,.stats.two,.grid3,.steps,.two,.chips{grid-template-columns:1fr}.form{padding:22px}.wrap{padding:0 18px}
 .cmp-wrap{overflow-x:auto}table.cmp{min-width:600px}
-.mobilecta{display:flex;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .25s}.mobilecta.show{transform:none}.mobilecta .btn{flex:1;padding:10px 8px;font-size:14px}
+.mobilecta{display:flex;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .25s}.mobilecta.show{transform:none}.mobilecta .btn{flex:1;padding:14px 8px;font-size:16px}
 header.top .btn{padding:9px 10px;font-size:13px;flex:none}.logo span:last-child{font-size:17px}}
 @media(max-width:359px){header.top .btn{padding:6px;font-size:11px}.logo span:last-child{font-size:15px}}
 @media (max-width:600px){.guar-guarantee{grid-template-columns:1fr;gap:10px}.guar .shield{width:40px;height:40px}}
@@ -144,7 +144,6 @@ header.top .btn{padding:9px 10px;font-size:13px;flex:none}.logo span:last-child{
 .founder-actions .btn-g{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
 .founder-actions .btn-p{color:#fff}
 .founder-actions .btn-g:hover{border-color:#fff;color:#fff}
-.founder-plan{display:inline-block;margin-top:8px;color:#ffb68a;font-size:13px}
 .founder{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:32px;max-width:860px}
 .founder .ph{width:120px;height:120px;border-radius:50%;object-fit:cover;background:#eef2f6;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;border:2px dashed #cfd8e1}
 .founder img.ph{border:0}
@@ -269,8 +268,17 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 
 [data-page="home"] .hero .ctas .btn{width:auto;max-width:340px;justify-content:center;text-align:center}
 @media(max-width:760px){[data-page="home"] .hero .ctas .btn{width:100%}}
-[data-page="home"] .hero .btn-w{background:#fff;color:var(--ink);border:1px solid #fff}
-[data-page="home"] .hero .btn-w:hover{background:#eef2f6;border-color:#eef2f6;color:var(--ink)}
+.btn-setup,.demo-under a.btn-setup{background:#fff;color:var(--ink);border:1px solid #fff;max-width:340px;line-height:1.55;flex-shrink:0}
+.btn-setup:hover,.demo-under a.btn-setup:hover{background:#eef2f6;border-color:#eef2f6;color:var(--ink)}
+.roi-out .btn-setup,.nav .btn-setup,.mobilecta .btn-setup,.roi-out .btn-setup:hover,.nav .btn-setup:hover,.mobilecta .btn-setup:hover{border-color:var(--ink)}
+@media(max-width:760px){.btn-setup{width:100%}}
+.nav .btn-setup{margin-left:auto}
+.mobilecta .btn-setup{width:auto;max-width:none}
+.founder-contact .btn-setup{display:flex;margin:10px auto 0}
+@media(min-width:761px){.founder-contact .btn-setup{width:fit-content}}
+.founder-contact .cta-note{margin:6px auto 0}
+.plan .cta-note{text-align:left;margin:6px 0 0}
+.roi-out .cta-note{color:var(--muted);margin:0}
 .cta-note{flex-basis:100%;margin:-2px 0 0;color:#c9d5e1;font-size:14px;max-width:340px;text-align:center}
 
 .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:26px}
@@ -290,4 +298,4 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 .cmp-strip{background:#0b1b2b;color:#d7e2ec;border-radius:12px;padding:18px 22px;font-size:15.5px;line-height:1.5;text-align:center}
 .cmp-strip b{color:#f0935a}
 .alt2{padding:26px 0}
-@media(min-width:761px){[data-page="home"] .cta-note{text-align:left}}
+@media(min-width:761px){.hero .cta-note{text-align:left}}
