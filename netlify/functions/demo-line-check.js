@@ -1,7 +1,7 @@
 const { getJson, putJson } = require('../lib/store');
 const { send } = require('../lib/mail');
+const { CHECK_FROM } = require('../lib/demo-check');
 
-const CHECK_FROM = process.env.DEMO_CHECK_FROM_NUMBER || '+13183746366';
 const DEMO = process.env.TT_DEMO_NUMBER;
 const EXPECTED_VOICE_URL = (process.env.SITE_URL || 'https://tradetoolsmith.com') + '/.netlify/functions/twilio-voice';
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
