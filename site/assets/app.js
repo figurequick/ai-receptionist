@@ -24,9 +24,11 @@ if(anyTag&&c!=='no'){
   loadTags();
   if(c!=='yes'){var b=document.createElement('div');b.setAttribute('role','region');b.setAttribute('aria-label','Cookie choices');
     b.id='consent';
-    b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:80;max-width:560px;margin:0 auto;background:#0b1b2b;color:#dbe5ee;padding:16px 18px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:14.5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
-    b.innerHTML='<span style="flex:1 1 260px">We use cookies to measure our ads. <a href="/privacy.html" style="color:#ffb68a">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes">OK</button>';
-    b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();
+    b.style.cssText='position:fixed;left:8px;right:auto;bottom:8px;z-index:80;max-width:560px;box-sizing:border-box;background:#0b1b2b;color:#dbe5ee;padding:6px 3px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:12px;display:flex;gap:4px;align-items:center;flex-wrap:nowrap';
+    b.innerHTML='<span style="flex:1 1 auto;min-width:0;white-space:nowrap">We use cookies for ads. <a href="/privacy.html" style="color:#ffb68a">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no" style="padding:4px 3px;min-height:40px;white-space:nowrap;font-size:11.5px">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes" style="padding:4px 3px;min-height:40px;white-space:nowrap;font-size:11.5px">OK</button>';
+    var fitBanner=function(){var w=document.documentElement.clientWidth||innerWidth,bw=Math.max(0,Math.min(560,w-16)),vv=window.visualViewport,visibleBottom=vv?vv.offsetTop+vv.height:innerHeight;b.style.width=bw+'px';b.style.left=Math.max(8,(w-bw)/2)+'px';b.style.bottom=Math.max(8,innerHeight-visibleBottom+8)+'px'};
+    fitBanner();addEventListener('resize',fitBanner,{passive:true});
+    b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();removeEventListener('resize',fitBanner);
       if(v==='no'){window.TT_NO_TRACK=true;if(window.fbq)window.fbq('consent','revoke');if(CFG.ga4)window['ga-disable-'+CFG.ga4]=true;if(window.uetq)window.uetq.push('consent','update',{ad_storage:'denied'});}
       else window.TT_NO_TRACK=false;
       dispatchEvent(new Event('scroll'));});
