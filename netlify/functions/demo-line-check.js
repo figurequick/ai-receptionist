@@ -149,9 +149,17 @@ async function verifyAgentPin(webhookRecord) {
         if (liveModel !== repoModel) {
           reasons.push('Live AI model differs from retell/llm_config.json.');
         }
-        const toolNames = tools => (Array.isArray(tools) ? tools : []).map(tool => tool && tool.name).sort();
-        if (!isDeepStrictEqual(toolNames(llm.general_tools), toolNames(llmConfig.general_tools))) {
+        const toolNames = tools => tools.map(tool => tool && tool.name).sort();
+        const liveTools = Array.isArray(llm.general_tools) ? llm.general_tools : [];
+        const repoTools = Array.isArray(llmConfig.general_tools) ? llmConfig.general_tools : [];
+        if (!isDeepStrictEqual(toolNames(liveTools), toolNames(repoTools))) {
           reasons.push('Live AI tools differ from retell/llm_config.json.');
+        }
+        for (const repoTool of repoTools) {
+          const liveTool = liveTools.find(tool => tool && tool.name === repoTool.name);
+          if (liveTool && !Object.keys(repoTool).every(key => isDeepStrictEqual(liveTool[key], repoTool[key]))) {
+            reasons.push(`Live AI tool "${repoTool.name}" settings differ from retell/llm_config.json.`);
+          }
         }
       }
     }

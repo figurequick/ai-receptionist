@@ -2751,6 +2751,7 @@ async function main() {
     version = '0',
     livePrompt = retellConfig.general_prompt,
     liveModel = retellConfig.model_config.primary.model,
+    liveTools,
     callVersion = 0,
     webhookRecord = { call_id: 'call-pin-test' }
   } = {}) => {
@@ -2768,6 +2769,7 @@ async function main() {
     liveLlm.is_published = true;
     liveLlm.general_prompt = livePrompt;
     liveLlm.model_config.primary.model = liveModel;
+    if (liveTools) liveLlm.general_tools = clone(liveTools);
     global.fetch = async (url, options = {}) => {
       const parsed = new URL(String(url));
       requests.push({ url: parsed, options });
@@ -2792,13 +2794,22 @@ async function main() {
   };
 
   await test('T-DEMO-AGENT-PIN-MATCH', 'the pinned live Retell agent matches repository configuration', async () => {
-    const { reasons, requests } = await runAgentPinCheck();
+    const liveTools = clone(retellConfig.general_tools);
+    liveTools[0].server_added_id = 'server-tool-id';
+    const { reasons, requests } = await runAgentPinCheck({ liveTools });
     return reasons.length === 0 &&
       requests.length === 3 &&
       requests.every(request => request.options.headers.Authorization === 'Bearer retell-pin-test-key') &&
       requests[0].url.searchParams.get('version') === '0' &&
       requests[1].url.searchParams.get('version') === '7' &&
       requests[2].url.pathname === '/v2/get-call/call-pin-test';
+  });
+
+  await test('T-DEMO-AGENT-PIN-TOOL-SETTINGS', 'transfer tool settings must match repo values', async () => {
+    const liveTools = clone(retellConfig.general_tools);
+    liveTools.find(tool => tool.name === 'transfer_to_owner').url = 'https://example.com/different-transfer';
+    const { reasons } = await runAgentPinCheck({ liveTools });
+    return reasons.includes('Live AI tool "transfer_to_owner" settings differ from retell/llm_config.json.');
   });
 
   await test('T-DEMO-AGENT-PIN-PROMPT', 'prompt drift adds a reason mentioning the prompt', async () => {
