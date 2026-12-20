@@ -1,5 +1,5 @@
 """Builds site/index.html and one page per trade from content/*.json + templates/. Run: python3 tools/build.py"""
-import json, math, time, pathlib
+import json, math, re, time, pathlib
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 R = pathlib.Path(__file__).resolve().parent.parent
@@ -9,7 +9,12 @@ trades = data['trades']; bykey = {t['key']: t for t in trades}
 env = Environment(loader=FileSystemLoader(str(R/'templates')), autoescape=select_autoescape(['html', 'j2']))
 # Price A/B test: variant a = $29/month, variant b = $99/month + $299 setup. Visitors are assigned in the page <head> (?pv=a|b overrides).
 env.filters['pvp'] = lambda s: Markup(str(escape(s)).replace('$29/month', "<span class='pv-a'>$29/month</span><span class='pv-b'>$99/month</span>"))
-ver = str(int(time.time()))
+existing_versions = [
+    int(version)
+    for page in (R/'site').glob('*.html')
+    for version in re.findall(r"/assets/(?:site\.css|app\.js)\?v=(\d+)", page.read_text())
+]
+ver = str(max(int(time.time()), max(existing_versions, default=0)))
 TRADE_OPTIONS = ['Plumbing','HVAC','Plumbing & HVAC both','Other']
 HIDDEN = ['mm','lead_event_id','fbp','fbc','ua','utm_source','utm_medium','utm_campaign','utm_content','utm_term','click_id','source_referrer','landing_page','page','headline_variant','price_variant','submitted_at','lead_score']
 
@@ -32,12 +37,12 @@ demos_json = json.dumps({'demos': demos, 'meta': meta}, ensure_ascii=False).repl
 PRODUCT_DESCRIPTION = "AI receptionist for plumbing and HVAC companies: answers unanswered calls in the company's name, qualifies the job, books it into Jobber, Housecall Pro or your Google or Outlook calendar, and texts the owner every lead."
 
 def jsonld(p, url):
-    faq = [("What does the full system cost?", "The first 10 shops pay the founding rate of $197/month, locked in as long as they stay. The standard price after the founding 10 is $297/month. There is no setup fee; 400 call minutes are included each month, with extra minutes at $0.35 each after we tell you before any overage is billed."),
+    faq = [("What does the full system cost?", "The first 10 shops pay the founding rate of $197/month, locked in as long as they stay. The standard price after the founding 10 is $297/month. There is no setup fee and no minute limit."),
            ("What if it doesn't help?", "You pay nothing until it books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('sales_tel') or site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": PRODUCT_DESCRIPTION, "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
-         "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
+         "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, no minute limit"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\\/')
 
 def jsonld_home(url):
@@ -47,15 +52,15 @@ def jsonld_home(url):
            ("Do I need a website?", "No. It runs on the phone number you already have. Your lead board opens in any web browser, on any phone."),
            ("Does it text my customers?", "No. Your receptionist works by voice only. Customers talk to it on the phone, and the lead comes to you."),
            ("Does it book jobs into my software?", "Yes. It books jobs straight into Jobber, Housecall Pro or your Google or Outlook calendar. If you use ServiceTitan, another system or no scheduling software, each lead lands on your live lead board and in a text to you."),
-           ("Do you charge per minute or per message?", "400 call minutes are included each month. Extra minutes are $0.35 each, and we'll tell you before any overage is billed."),
-           ("How is this different from an answering service?", "An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate with 400 minutes included."),
+           ("Do you charge per minute or per message?", "No. It's one flat monthly rate with no minute limit and no per-minute or per-message charges."),
+           ("How is this different from an answering service?", "An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate with no minute limit."),
            ("What does it cost after the founding spots are gone?", "The standard price after the first 10 founding shops is $297/month. The first 10 shops pay $197/month, locked in as long as they stay. There is no setup fee."),
            ("What if it doesn't book me anything?", "You pay nothing until it books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime."),
            ("What happens after I leave my number?", "Jacob calls you back the same day from (844) 335-1865. If it's a fit, setup is one short call, and nothing is charged until it books your first job.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [
         {k: v for k, v in {"@type": "Organization", "@id": site['base_url']+"/#org", "name": "Trade Toolsmith", "url": site['base_url']+"/", "logo": site['base_url']+"/assets/icon-512.png", "telephone": site.get('sales_tel') or site.get('phone_tel') or None, "founder": {"@type": "Person", "name": site.get('founder_name')} if site.get('founder_name') else None}.items() if v is not None},
         {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": PRODUCT_DESCRIPTION, "url": url, "provider": {"@id": site['base_url']+"/#org"}, "areaServed": "US",
-         "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, 400 call minutes included"}},
+         "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Per month, no setup fee, no minute limit"}},
         {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}]}).replace('</', '<\/')
 
 tpl = env.get_template('page.html.j2')

@@ -1354,8 +1354,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         if (new RegExp(`\\bname="${field}"`).test(form[0])) issues.push(`${name}: removed field ${field} remains`);
       }
       if (/name="tool-start"|id="next"|id="back"|Step 1 of 3/.test(html)) issues.push(`${name}: old partial or multi-step form remains`);
-      const expectedSubmitLabel = name === 'index.html' ? 'Get set up' : 'Have Jacob call me back';
-      if (!form[0].includes(expectedSubmitLabel)) issues.push(`${name}: callback submit label is missing`);
+      if (!form[0].includes('Get set up')) issues.push(`${name}: callback submit label is missing`);
       const notices = form[0].match(/<p class="notice">[\s\S]*?<\/p>/g) || [];
       if (notices.length !== 1 || notices[0] !== exactNotice) issues.push(`${name}: notice does not match required copy`);
     }

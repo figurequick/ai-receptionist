@@ -71,7 +71,7 @@ A: "Under a minute. The moment your forwarding catches a missed call, the custom
 Q: "Do my customers need to download an app?"
 A: "No — everything happens over normal text messages. Your customers text like they already do; you get alerts on your own phone."
 Q: "What does it cost?"
-A: "$197/month for the first 10 shops, locked in as long as they stay; standard price after that is $297/month. No setup fee. 400 call minutes are included; extra minutes are $0.35 each, and we tell you before any overage is billed. Nothing is charged until it books your first real job; no job in 30 days of going live means you owe nothing. No contract, cancel anytime."
+A: "$197/month for the first 10 shops, locked in as long as they stay; standard price after that is $297/month. No setup fee. No minute limit and no per-minute charges. Nothing is charged until it books your first real job; no job in 30 days of going live means you owe nothing. No contract, cancel anytime."
 
 ## STEP 6 — After it's live
 

@@ -19,7 +19,7 @@ demo board: https://tradetoolsmith.com/board.html?client=demo-ridgeline&token=de
 |---|------|-------|----------------|---|
 | 1.1 | Homepage loads | Open https://tradetoolsmith.com on your phone | Loads in under 3 seconds, looks professional, no broken images or layout | ☐ |
 | 1.2 | Comparison section | Scroll homepage to "Organizing jobs vs. capturing them" | Section renders cleanly, readable on mobile | ☐ |
-| 1.3 | Pricing honesty | Find pricing on homepage | Shows $197/month founding for first 10 shops, no setup fee, 400 minutes included, $0.35/minute overage notice, and updated guarantee | ☐ |
+| 1.3 | Pricing honesty | Find pricing on homepage | Shows $197/month founding for first 10 shops, no setup fee, no minute limit and no per-minute charges, and updated guarantee | ☐ |
 | 1.4 | Trade pages | Open /plumbing.html and /hvac.html on phone | Both load, per-tech comparison strip present, CTA buttons visible | ☐ |
 | 1.5 | Other trade pages spot-check | Open 3 more: /electrical.html, /roofing.html, /garage-door.html | All render correctly with correct trade language | ☐ |
 | 1.6 | Demo CTA | Tap the demo call-to-action on homepage | Triggers call or text to the demo line | ☐ |

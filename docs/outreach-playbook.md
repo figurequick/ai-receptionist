@@ -15,7 +15,7 @@ Internal status reference for Jacob. Per Jacob's decision (2026-12-17), calls de
 | It **books the job right into Jobber or Housecall Pro** | After launch readiness (scheduler integrations). Housecall Pro needs the shop on its MAX plan until we sign Housecall Pro's partner agreement | — |
 | No Jobber or Housecall Pro? Every lead goes on their lead board and they book it | Live (lead board) | — |
 | ServiceTitan booking | **Don't claim.** Needs ServiceTitan App Marketplace certification | ServiceTitan shops get the lead board + text/email; their team books it |
-| First 10 shops pay $197/month, locked in as long as they stay; standard price after that is $297/month. No setup fee, no contract, cancel anytime. 400 call minutes included; extra minutes are $0.35 each, and we tell them before any overage is billed. Nothing is charged until the first real job; no job within 30 days means nothing is owed. | Live (website terms) | — |
+| The first 10 founding shops pay $197 a month, locked in as long as they stay; standard price after that is $297 a month. No setup fee, no contract, cancel anytime. No minute limit and no per-minute charges. Nothing is charged until the first real job; no job within 30 days means nothing is owed. | Live (website terms) | — |
 | It texts the customer back | **Never** — customer lines are voice-only by design | Don't say it |
 
 Never quote statistics we can't source ("most shops lose 5–15 calls a week", "80% won't leave a
@@ -59,7 +59,7 @@ Objective: Every call has one goal: the owner hears the AI receptionist take a c
 
 ## Objections v5 — one line, then back to the demo
 
-- **"How much is it?"** — "$197 a month for founding shops, with 400 call minutes included. Extra minutes are 35 cents, and we tell you before you're ever billed for them. Nothing is due until it books you a job. Try the demo first."
+- **"How much is it?"** — "$197 a month for founding shops, with no minute limit and no per-minute charges. Nothing is due until it books you a job. Try the demo first."
 - **"I don't miss calls."** — "Then you're ahead of most. Save the number and call it tonight at 10, so you can hear what your customers would get after hours."
 - **"I'm too busy."** — "That's exactly who it's for. Save (318) 515-8267 and call it tonight."
 - **"I hate AI robots."** — "So do I, when they're dumb. Call it and talk sloppy. If you're not impressed, I'm gone."

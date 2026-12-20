@@ -31,8 +31,7 @@ Within 1 hour of the yes, send this exact text/email (fill brackets):
 >
 > Terms recap, in writing as promised: the first 10 shops pay $197/month, locked in as
 > long as they stay; standard price after the founding 10 is $297/month. No setup fee.
-> 400 call minutes are included each month; extra minutes are $0.35 each, and we'll tell
-> you before any overage is billed. Nothing is charged until your first real job is booked.
+> No minute limit and no per-minute charges. Nothing is charged until your first real job is booked.
 > If no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.
 
 Record in the CRM column of the outreach CSV: CLOSE DATE, TERMS TYPE, and the

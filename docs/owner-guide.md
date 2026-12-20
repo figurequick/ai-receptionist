@@ -85,8 +85,7 @@ It catches them. You close them.
 ## Your price and guarantee
 
 The first 10 shops pay $197/month, locked in as long as they stay. The standard price
-after the founding 10 is $297/month. There is no setup fee. 400 call minutes are included
-each month; extra minutes are $0.35 each, and we tell you before any overage is billed.
+after the founding 10 is $297/month. There is no setup fee. No minute limit and no per-minute charges.
 
 You pay nothing until it books your first real job. If no job is booked within 30 days of
 going live, you owe nothing. No contract, cancel anytime.
