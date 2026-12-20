@@ -210,6 +210,6 @@ f.addEventListener('submit',function(e){e.preventDefault();if(sending)return;
     track('generate_lead',leadProps);
     try{sessionStorage.setItem('tt_lead',JSON.stringify({first:f.elements.name.value.split(' ')[0]}))}catch(x){}
     setTimeout(function(){location.href='/thanks.html'},250);
-  }).catch(function(){sending=false;sub.disabled=false;sub.textContent='Have Jacob call me back';if(formError)formError.classList.add('show')});
+  }).catch(function(){sending=false;sub.disabled=false;sub.textContent='Get set up';if(formError)formError.classList.add('show')});
 });
 })();
