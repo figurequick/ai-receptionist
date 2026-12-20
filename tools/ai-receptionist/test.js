@@ -2789,6 +2789,81 @@ async function main() {
       state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
   });
 
+  await test('T-VOICE-DEMO-CHECK', 'demo check calls skip conversation saves when Retell registration succeeds', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom,
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: checkFrom,
+        callSid: 'CA_VOICE_DEMO_CHECK',
+        fetchImpl: async () => ({ ok: true, json: async () => ({ call_id: 'call_demo_check' }) })
+      });
+      return result.statusCode === 200 && result.body.includes('<Sip>sip:call_demo_check@sip.retellai.com;transport=tcp</Sip>') &&
+        state.saves === 0 && state.convos.size === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-VOICE-DEMO-CHECK-REGISTRATION-FAILURE', 'failed demo check registration hangs up without alerts or a conversation', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom,
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: checkFrom,
+        callSid: 'CA_VOICE_DEMO_CHECK_FAILED',
+        fetchImpl: async () => { throw new Error('Retell registration unavailable'); }
+      });
+      return result.statusCode === 200 && result.body.includes('<Hangup/>') &&
+        state.saves === 0 && state.convos.size === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-VOICE-DEMO-CHECK-NORMAL-CALLER', 'non-check callers keep the missed-call conversation and alert fallback', async () => {
+    const demoNumber = '+13185558267';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: '+13183746366',
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: '+13185550123',
+        callSid: 'CA_VOICE_DEMO_NORMAL',
+        mailEnabled: true,
+        fetchImpl: async () => ({ ok: true, json: async () => ({}) })
+      });
+      return result.statusCode === 200 && result.body === expectedFallback &&
+        state.saves === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+    } finally {
+      restoreEnv();
+    }
+  });
+
   await test('T-RETELL-CLOSED-TEXT-OK', 'AI registration tells Retell not to ask consent for a closed conversation', async () => {
     let requestBody;
     const client = Object.assign(clientBase(), { ai_receptionist: true });
