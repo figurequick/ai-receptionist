@@ -34,12 +34,12 @@ if(a&&b){a.textContent='Every call answered.';b.textContent='Even when you can\'
 // Message match: ads carry ?mm=<angle>; the hero mirrors the exact promise clicked. Overrides the A/B headline.
 (function(){
 var MM={
-math:{a:'Customers hire whoever answers first.',b:'Now that\'s always you.',lead:'When a customer calls and nobody picks up, they call the next name on Google. Your AI receptionist answers every call you can\'t take, gets the job details and books it into your schedule, so you\'re always first to respond.'},
-guarantee:{a:'Books you a job in 30 days or you pay nothing.',b:'That\'s the guarantee.',lead:'When you can\'t pick up, your AI receptionist answers in your company\'s name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. You pay nothing until it books your first real job. If it doesn\'t book you a job within 30 days of going live, you owe nothing.'},
-demo:{a:'Hear it answer a real call.',b:'Then picture it answering yours.',lead:'Below is a real call to our live demo line. The AI receptionist answers, gets the job, the address and the urgency, and puts the lead on the board in about a minute.'},
-night:{a:'The customer who calls at 9 PM hires whoever answers.',b:'Now something always does.',lead:'Evenings, weekends, mid-job: that\'s when customers call, and when nobody can pick up. Your AI receptionist answers in your company\'s name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. You wake up to booked jobs, not voicemails.'},
-compare:{a:'Per-tech software organizes jobs you already have.',b:'This captures the ones you\'re losing.',lead:'Field-service tools charge per user, and the phone still rings while you\'re on a job. This is the layer in front of them: every call you can\'t take, answered, qualified and booked into Jobber, Housecall Pro or your Google or Outlook calendar. One monthly rate, no contract, and you pay nothing until it books your first real job.'},
-answering:{a:'Your answering service takes messages.',b:'This qualifies the job, for less.',lead:'An answering service charges by the minute to take a message. Your AI receptionist answers in your company\'s name, gets the job, the address and the urgency, and books the job.'}
+math:{a:'Customers hire whoever answers first.',b:'Now that\'s always you.',lead:'Answers every call you can\'t take and books the job. You get a text with every lead.'},
+guarantee:{a:'Books you a job in 30 days or you pay nothing.',b:'That\'s the guarantee.',lead:'Answers in your company\'s name and books the job. You pay nothing until it books your first one.'},
+demo:{a:'Hear it answer a real call.',b:'Then picture it answering yours.',lead:'Call our demo line and hear exactly what your customers will hear.'},
+night:{a:'The customer who calls at 9 PM hires whoever answers.',b:'Now something always does.',lead:'Evenings, weekends, mid-job: it answers in your company\'s name and books the job.'},
+compare:{a:'Per-tech software organizes jobs you already have.',b:'This captures the ones you\'re losing.',lead:'Answers every call you can\'t take and books it into Jobber, Housecall Pro or your calendar.'},
+answering:{a:'Your answering service takes messages.',b:'This qualifies the job, for less.',lead:'Answers in your company\'s name, gets the job details and books the job.'}
 };
 try{
 var mm=(location.search.match(/[?&]mm=([a-z]+)/)||[])[1];
@@ -64,14 +64,13 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
 <main id="main">
 <section class="hero"><div class="wrap">
   <div>
-    <span class="eyebrow" id="eyebrow">Built for plumbing &amp; HVAC companies</span>
+    <span class="eyebrow" id="eyebrow">For plumbing &amp; HVAC</span>
     <h1 id="h1"><span id="h1a">Every missed call is a job for your competitor.</span> <em id="h1b">Never miss another one.</em></h1>
-    <p class="lead">When you can't pick up, your AI receptionist answers in your company's name, gets the job details and books it into Jobber, Housecall Pro or your calendar. You get a text with every lead.</p>
-    <div class="ctas"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a><a class="btn btn-g" href="#start" data-cta="hero">Get set up: Jacob calls you back the same day</a><button type="button" class="playlink" id="watch-work" data-cta="hero-demo"><span class="playdot" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 10 12" fill="#fff" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg></span>Watch it work<span class="wl-sub">30 sec, right here</span></button></div>
+    <p class="lead">Answers in your company's name and books the job. You get a text with every lead.</p>
+    <div class="ctas"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a><a class="btn btn-w" href="#start" data-cta="hero">Get set up</a><p class="cta-note">Jacob calls you back the same day.</p></div>
     <ul class="assure">
-      <li>{{ tick|safe }}{{ site.guarantee_short }}</li>
-      <li>{{ tick|safe }}$197/mo, locked in as long as you stay. Goes to $297/mo after the first 10 shops.</li>
-      <li>{{ tick|safe }}No contract. Cancel anytime.</li>
+      <li>{{ tick|safe }}$0 until it books your first job</li>
+      <li>{{ tick|safe }}Then $197/mo, locked in as long as you stay. No contract.</li>
     </ul>
     <div class="hero-founder">
       {% if site.founder_photo %}<img src="{{ site.founder_photo }}" alt="Jacob Levy" width="48" height="48">{% endif %}
@@ -88,14 +87,6 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
     </div>
     <div class="demo-under">
       <p class="demo-caption">Condensed from a real call to our demo line. Caller details changed.</p>
-      <div class="founder-contact">
-        <h3>Want this answering your calls? Talk to Jacob, the founder.</h3>
-        <div class="founder-actions">
-          <a class="btn btn-p btn-sm" href="tel:{{ site.sales_tel }}" data-cta="call-founder">Call Jacob: {{ site.sales_phone }}</a>
-
-        </div>
-        <a class="founder-plan" href="#start" data-cta="demo-under">Get set up: Jacob calls you back the same day</a>
-      </div>
     </div>
   </div>
 </div></section>

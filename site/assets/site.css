@@ -267,6 +267,12 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 @keyframes pdflash{0%{box-shadow:0 0 0 0 rgba(232,120,32,.55)}100%{box-shadow:0 0 0 22px rgba(232,120,32,0)}}
 .pd-flash{animation:pdflash .9s ease-out 2;border-radius:26px}
 
+[data-page="home"] .hero .ctas .btn{width:auto;max-width:340px;justify-content:center;text-align:center}
+@media(max-width:760px){[data-page="home"] .hero .ctas .btn{width:100%}}
+[data-page="home"] .hero .btn-w{background:#fff;color:var(--ink);border:1px solid #fff}
+[data-page="home"] .hero .btn-w:hover{background:#eef2f6;border-color:#eef2f6;color:var(--ink)}
+.cta-note{flex-basis:100%;margin:-2px 0 0;color:#c9d5e1;font-size:14px;max-width:340px;text-align:center}
+
 .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:26px}
 @media(max-width:760px){.cmp-grid{grid-template-columns:1fr}}
 .cmp-card{border-radius:14px;padding:24px 26px;border:1px solid #e3e8ee}
