@@ -120,8 +120,13 @@ async function verify(today, placedAt) {
   const webhookRecord = await getJson(`demo-line-check-call/${today}`, null);
   if (!webhookRecord) {
     reasons.push('The Retell webhook record for the demo check call is missing.');
-  } else if (webhookRecord.greeting_ok !== true) {
-    reasons.push('The demo call transcript did not include "virtual assistant".');
+  } else {
+    if (!(Date.parse(webhookRecord.at) >= placedAt)) {
+      reasons.push('The Retell webhook record predates the demo check call or has an invalid timestamp.');
+    }
+    if (webhookRecord.greeting_ok !== true) {
+      reasons.push('The demo call transcript did not include "virtual assistant".');
+    }
   }
 
   return reasons;

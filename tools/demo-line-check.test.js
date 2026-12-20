@@ -87,8 +87,12 @@ function validCalls({
   };
 }
 
-function setWebhookRecord(record = { call_id: 'CA_RETELL', greeting_ok: true }) {
-  blobs.set(WEBHOOK_KEY, record);
+function setWebhookRecord(record = {}) {
+  blobs.set(WEBHOOK_KEY, Object.assign({
+    call_id: 'CA_RETELL',
+    at: new Date(NOW - 5 * 60 * 1000).toISOString(),
+    greeting_ok: true
+  }, record));
 }
 
 function loadHandler() {
@@ -184,6 +188,16 @@ async function runTests() {
     assert.match(emails[0].text, /No inbound call/);
     assert.equal(requests.some(request => request.url.searchParams.has('ParentCallSid')), false);
     console.log('✓ successful SIP call from before this check is ignored');
+
+    reset();
+    setPlacedState();
+    setWebhookRecord({ at: new Date(NOW - 7 * 60 * 1000).toISOString() });
+    validCalls();
+    await run(NOW);
+    assert.equal(blobs.get(STATE_KEY).done, true);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0].text, /webhook record predates/);
+    console.log('✓ same-day webhook record from before placement does not satisfy the check');
 
     reset();
     setPlacedState();
