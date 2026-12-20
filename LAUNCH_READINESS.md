@@ -289,3 +289,13 @@ Not run, because the review stopped: final 46-test rerun, deploy, smoke tests. T
 - **Isolated contractor rehearsal (production, `tt-rehearsal-plumbing`, +13186071489, founding terms):** provisioned via `client-admin` (own subaccount, voice-only flags, fallback URL, $5 daily usage trigger) PASS; board 200 PASS; terms link: stale version 409 with nothing stored, valid acceptance stored name/time/version/IP, phone index intact, "Terms accepted" email delivered PASS; call `CA8c43b6f132258086d26367d83e4cc8c2` / Retell `call_4133b9300ebcdd9549ba872b6a8`: greeting in shop name, virtual-assistant + recording disclosures, address read back, board lead qualified, owner alert email delivered, 0 SMS in subaccount PASS; "Booked it": `payment_triggered_at` set, "PAYMENT TRIGGER: Rehearsal Plumbing" + owner "Your first booked job" emails delivered once each PASS; repeat call `CA97e56d5a8fb1ffab95efdc2bd60fb8db` reopened the lead with the booking in `outcome_history`, second "Booked it" sent no second payment email and left `payment_triggered_at` unchanged PASS; backup + verify PASS. Email delivery verified in Resend.
 - **Not tested:** carrier call forwarding (needs a real carrier phone).
 - **Rollback:** restore deploy `6b2435733e51fb025f9e6d56`.
+
+## Production baseline update — 2026-12-20
+
+- **Merged:** PR #27 `ff2b23f`, #28 `db98b93`, and #29 `45c5590`. `master` and deployed source are `45c5590` (new locked baseline).
+- **Post-merge checks:** AI receptionist 176 passed/0 failed; demo-line-check passed; submission-created passed; terms acceptance 13 passed/0 failed; `check-js.sh` passed. Build: 3 pages; generated changes were only `?v=` cache-busters.
+- **Deployment:** `6b28206d9fa3224ad3c1f0db`, published and `locked=true`.
+- **Smoke:** `/`, `/plumbing.html`, and `/hvac.html` returned 200 and each contained `btn-setup` 5 times; monitor returned 200.
+- **Live evidence:** `verifyAgentPin(null)` returned `[]`. Website-lead founder SMS `SM855387e3e27e68642c9f32a86b42441a`, delivered 2026-12-20 18:42:59 UTC, from `+13185158267` to `+13373290173`.
+- **SMS failure isolation:** `tools/submission-created.test.js` covers the mocked SMS-failure path; it was not live-tested.
+- This is deployment evidence only, not a launch-ready declaration; existing gate statuses and blockers remain.
