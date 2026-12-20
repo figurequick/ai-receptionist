@@ -8,6 +8,7 @@ const modulePath = relative => require.resolve(path.join(root, relative));
 const paths = {
   store: modulePath('netlify/lib/store.js'),
   mail: modulePath('netlify/lib/mail.js'),
+  alerts: modulePath('netlify/lib/alerts.js'),
   provision: modulePath('netlify/lib/provision.js'),
   links: modulePath('netlify/lib/links.js'),
   termsAccept: modulePath('netlify/functions/terms-accept.js'),
@@ -101,10 +102,11 @@ function withEnv(values) {
   };
 }
 
-function termsHandler(store, send = async () => ({ ok: true })) {
+function termsHandler(store, send = async () => ({ ok: true }), sendFounderText = async () => ({ skipped: true })) {
   const loaded = loadHandler(paths.termsAccept, {
     [paths.store]: store.module,
-    [paths.mail]: { send }
+    [paths.mail]: { send },
+    [paths.alerts]: { sendFounderText }
   });
   return loaded;
 }
@@ -246,9 +248,13 @@ test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
     }
   });
   const sent = [];
+  const texts = [];
   const restoreEnv = withEnv({ OWNER_SMS_EMAIL: 'jacob@example.com' });
   const loaded = termsHandler(store, async message => {
     sent.push(message);
+    return { ok: true };
+  }, async body => {
+    texts.push(body);
     return { ok: true };
   });
   const userAgent = 'Browser/'.padEnd(340, 'x');
@@ -280,6 +286,7 @@ test('T-TERMS-POST-SAVES-AND-EMAILS', async () => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0].to, 'jacob@example.com');
     assert.equal(sent[0].subject, 'Terms accepted: Shop Plumbing by <script>Owner</script>');
+    assert.deepEqual(texts, ['Signed up: Shop Plumbing accepted the terms (<script>Owner</script>).']);
     assert.equal(store.saves, 0);
     assert.deepEqual(store.writes, ['clients/shop']);
   } finally {
