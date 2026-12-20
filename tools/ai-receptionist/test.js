@@ -3363,6 +3363,45 @@ async function main() {
     }
   });
 
+  await test('T-WEBHOOK-DEMO-CHECK-RETRY', 'failed demo record persistence clears dedup for Retell retry', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom
+    });
+    const savedPutJson = store.putJson;
+    let failRecordSave = true;
+    store.putJson = async (key, value) => {
+      if (key.startsWith('demo-line-check-call/') && failRecordSave) {
+        failRecordSave = false;
+        throw new Error('store unavailable');
+      }
+      return savedPutJson(key, value);
+    };
+    try {
+      resetState({ twilio_number: demoNumber });
+      const payload = callPayload({
+        callId: 'retell-demo-line-check-retry',
+        callSid: 'CA_DEMO_LINE_CHECK_RETRY',
+        caller: checkFrom
+      });
+      payload.call.transcript = 'The virtual assistant answered the test call.';
+      const first = await runWebhook(payload);
+      const clearedAfterFailure = !state.seen.has('retell-seen/retell-demo-line-check-retry');
+      const retry = await runWebhook(payload);
+      const record = state.kv.get(`demo-line-check-call/${new Date().toISOString().slice(0, 10)}`);
+      return first.statusCode === 500 && first.body === 'demo check save failed' &&
+        clearedAfterFailure && retry.statusCode === 200 && retry.body === 'demo check' &&
+        record && record.call_id === 'retell-demo-line-check-retry' &&
+        state.saves === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      store.putJson = savedPutJson;
+      restoreEnv();
+    }
+  });
+
   await test('T-WEBHOOK-DEMO-CHECK-NORMAL', 'ordinary callers still use normal lead and alert processing with demo check enabled', async () => {
     const demoNumber = '+13185558267';
     const restoreEnv = overrideEnv({

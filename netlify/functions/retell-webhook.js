@@ -59,11 +59,16 @@ exports.handler = async (event) => {
 
   if (isDemoCheckCall(caller, toNumber)) {
     const at = new Date().toISOString();
-    await putJson(`demo-line-check-call/${at.slice(0, 10)}`, {
-      call_id: callId,
-      at,
-      greeting_ok: /virtual assistant/i.test(call.transcript || '')
-    });
+    try {
+      await putJson(`demo-line-check-call/${at.slice(0, 10)}`, {
+        call_id: callId,
+        at,
+        greeting_ok: /virtual assistant/i.test(call.transcript || '')
+      });
+    } catch (error) {
+      try { await deleteKey(seenKey); } catch (deleteError) {}
+      return response(500, 'demo check save failed');
+    }
     return response(200, 'demo check');
   }
 
