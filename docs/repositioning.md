@@ -18,7 +18,7 @@
 | Founding monthly | $197/month for the first 10 shops, locked in as long as they stay |
 | Standard monthly | $297/month after the founding 10 |
 | Setup | $0 |
-| Included calls | 400 call minutes per month; extra minutes are $0.35 each, with notice before any overage is billed |
+| Included calls | No minute limit and no per-minute charges |
 | Guarantee | Nothing is charged until the first real job is booked; no job within 30 days of going live means nothing is owed |
 | Contract | No contract, cancel anytime |
 

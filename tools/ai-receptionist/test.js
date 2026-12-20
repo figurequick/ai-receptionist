@@ -19,7 +19,8 @@ const envKeys = [
   'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
   'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_SMS_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
   'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
-  'RETELL_AGENT_VERSION', 'JOBBER_CLIENT_ID', 'JOBBER_CLIENT_SECRET'
+  'RETELL_AGENT_VERSION', 'JOBBER_CLIENT_ID', 'JOBBER_CLIENT_SECRET',
+  'TT_DEMO_NUMBER', 'DEMO_CHECK_FROM_NUMBER'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
@@ -2788,6 +2789,81 @@ async function main() {
       state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
   });
 
+  await test('T-VOICE-DEMO-CHECK', 'demo check calls skip conversation saves when Retell registration succeeds', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom,
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: checkFrom,
+        callSid: 'CA_VOICE_DEMO_CHECK',
+        fetchImpl: async () => ({ ok: true, json: async () => ({ call_id: 'call_demo_check' }) })
+      });
+      return result.statusCode === 200 && result.body.includes('<Sip>sip:call_demo_check@sip.retellai.com;transport=tcp</Sip>') &&
+        state.saves === 0 && state.convos.size === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-VOICE-DEMO-CHECK-REGISTRATION-FAILURE', 'failed demo check registration hangs up without alerts or a conversation', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom,
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: checkFrom,
+        callSid: 'CA_VOICE_DEMO_CHECK_FAILED',
+        fetchImpl: async () => { throw new Error('Retell registration unavailable'); }
+      });
+      return result.statusCode === 200 && result.body.includes('<Hangup/>') &&
+        state.saves === 0 && state.convos.size === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-VOICE-DEMO-CHECK-NORMAL-CALLER', 'non-check callers keep the missed-call conversation and alert fallback', async () => {
+    const demoNumber = '+13185558267';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: '+13183746366',
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: '+13185550123',
+        callSid: 'CA_VOICE_DEMO_NORMAL',
+        mailEnabled: true,
+        fetchImpl: async () => ({ ok: true, json: async () => ({}) })
+      });
+      return result.statusCode === 200 && result.body === expectedFallback &&
+        state.saves === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+    } finally {
+      restoreEnv();
+    }
+  });
+
   await test('T-RETELL-CLOSED-TEXT-OK', 'AI registration tells Retell not to ask consent for a closed conversation', async () => {
     let requestBody;
     const client = Object.assign(clientBase(), { ai_receptionist: true });
@@ -3253,6 +3329,101 @@ async function main() {
     const result = await runWebhook({ event: 'call_started', call: { call_id: 'not-analyzed' } });
     return result.statusCode === 200 && result.body === 'ignored' &&
       state.lookups.length === 0 && state.claims.length === 0 && state.saves === 0;
+  });
+
+  await test('T-WEBHOOK-DEMO-CHECK', 'demo-line test callback records greeting without lead-processing side effects', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom
+    });
+    try {
+      resetState({ twilio_number: demoNumber });
+      const payload = callPayload({
+        callId: 'retell-demo-line-check',
+        callSid: 'CA_DEMO_LINE_CHECK',
+        caller: checkFrom
+      });
+      payload.call.transcript = 'The virtual assistant answered the test call.';
+      const result = await runWebhook(payload);
+      const date = new Date().toISOString().slice(0, 10);
+      const record = state.kv.get(`demo-line-check-call/${date}`);
+      return result.statusCode === 200 && result.body === 'demo check' &&
+        record && record.call_id === 'retell-demo-line-check' &&
+        record.greeting_ok === true && Number.isFinite(Date.parse(record.at)) &&
+        state.claims.length === 1 &&
+        state.claims[0].key === 'retell-seen/retell-demo-line-check' &&
+        state.lookups.length === 1 && state.lookups[0] === demoNumber &&
+        state.saves === 0 && state.convos.size === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+        state.workerCalls.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-WEBHOOK-DEMO-CHECK-RETRY', 'failed demo record persistence clears dedup for Retell retry', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom
+    });
+    const savedPutJson = store.putJson;
+    let failRecordSave = true;
+    store.putJson = async (key, value) => {
+      if (key.startsWith('demo-line-check-call/') && failRecordSave) {
+        failRecordSave = false;
+        throw new Error('store unavailable');
+      }
+      return savedPutJson(key, value);
+    };
+    try {
+      resetState({ twilio_number: demoNumber });
+      const payload = callPayload({
+        callId: 'retell-demo-line-check-retry',
+        callSid: 'CA_DEMO_LINE_CHECK_RETRY',
+        caller: checkFrom
+      });
+      payload.call.transcript = 'The virtual assistant answered the test call.';
+      const first = await runWebhook(payload);
+      const clearedAfterFailure = !state.seen.has('retell-seen/retell-demo-line-check-retry');
+      const retry = await runWebhook(payload);
+      const record = state.kv.get(`demo-line-check-call/${new Date().toISOString().slice(0, 10)}`);
+      return first.statusCode === 500 && first.body === 'demo check save failed' &&
+        clearedAfterFailure && retry.statusCode === 200 && retry.body === 'demo check' &&
+        record && record.call_id === 'retell-demo-line-check-retry' &&
+        state.saves === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      store.putJson = savedPutJson;
+      restoreEnv();
+    }
+  });
+
+  await test('T-WEBHOOK-DEMO-CHECK-NORMAL', 'ordinary callers still use normal lead and alert processing with demo check enabled', async () => {
+    const demoNumber = '+13185558267';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: '+13183746366'
+    });
+    try {
+      resetState({ twilio_number: demoNumber });
+      state.mailEnabled = true;
+      const result = await runWebhook(callPayload({
+        callId: 'retell-demo-line-normal-caller',
+        callSid: 'CA_DEMO_LINE_NORMAL',
+        caller: '+13185550123'
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.saves === 1 && state.convos.size === 1 &&
+        state.leads.length === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1 &&
+        !state.kv.has(`demo-line-check-call/${new Date().toISOString().slice(0, 10)}`);
+    } finally {
+      restoreEnv();
+    }
   });
 
   await test('T-WEBHOOK-PERSIST-CONSENT', 'analyzed call saves extracted lead, consent, alerts, board link, and worker call', async () => {

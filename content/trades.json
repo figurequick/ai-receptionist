@@ -5,12 +5,12 @@
     "form_trade": "",
     "title": "AI Receptionist for Plumbing & HVAC Companies | Trade Toolsmith",
     "desc": "When you can't pick up, our AI receptionist answers in your company's name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. Built for plumbing and HVAC companies.",
-    "eyebrow": "Built for plumbing & HVAC companies",
+    "eyebrow": "For plumbing & HVAC",
     "h1a": "Every missed call is a job for your competitor.",
     "h1a_em": "Never miss another one.",
     "h1b": "Every call answered.",
     "h1b_em": "Even when you can't pick up.",
-    "lead": "When you can't pick up, your AI receptionist answers in your company's name, gets the caller's name, job, address and urgency, and books the job into Jobber, Housecall Pro or your Google or Outlook calendar. You get a text with every lead the moment the call ends."
+    "lead": "Answers in your company's name and books the job. You get a text with every lead."
   },
   "trades": [
     {
@@ -26,7 +26,7 @@
       "h1a_em": "Never miss another one.",
       "h1b": "No heat, no AC, no voicemail.",
       "h1b_em": "Every call answered, day or night.",
-      "lead": "When a system dies at 9 PM and you can't pick up, your AI receptionist answers in your company's name. It gets the caller's name, the problem, the address and how urgent it is, flags emergencies, books the job into Jobber, Housecall Pro or your Google or Outlook calendar, and texts you the details the moment the call ends.",
+      "lead": "When you can't pick up, your AI receptionist answers in your company's name, gets the job details and books it into Jobber, Housecall Pro or your calendar. You get a text with every lead.",
       "placeholder": "Example: People call asking what a new AC costs. We play phone tag for days and half of them book someone else.",
       "demo": {
         "title": "Estimate your new system",
@@ -143,7 +143,7 @@
       "h1a_em": "Never miss another one.",
       "h1b": "You're under a sink. The phone rings.",
       "h1b_em": "Your receptionist answers.",
-      "lead": "When you're on a job and can't pick up, your AI receptionist answers in your company's name. It gets the caller's name, the problem, the address and how urgent it is, flags emergencies, books the job into Jobber, Housecall Pro or your Google or Outlook calendar, and texts you the details the moment the call ends.",
+      "lead": "When you can't pick up, your AI receptionist answers in your company's name, gets the job details and books it into Jobber, Housecall Pro or your calendar. You get a text with every lead.",
       "placeholder": "Example: We miss calls while we're on jobs and by the time we call back they've hired someone else.",
       "demo": {
         "title": "Water heater replacement estimate",

@@ -9,7 +9,7 @@ const headers = {
   'Content-Type': 'text/html; charset=utf-8'
 };
 
-const pricingSummary = "The first 10 shops pay $197/month, locked in as long as you stay. No setup fee. 400 call minutes included each month; extra minutes are $0.35 each, and we'll tell you before any overage is billed. Nothing is charged until your first real job is booked. If no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.";
+const pricingSummary = "The first 10 shops pay $197/month, locked in as long as you stay. No setup fee. No minute limit and no per-minute charges. Nothing is charged until your first real job is booked. If no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.";
 
 function escapeHtml(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({

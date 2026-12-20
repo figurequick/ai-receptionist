@@ -130,7 +130,7 @@ p{margin-bottom:12px;font-size:15.5px;color:#2c3d4f}
   <h2>Terms</h2>
   <div class="terms">
     <p style="margin-bottom:8px">${esc(c.close)}</p>
-    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> The first 10 shops pay $197/month, locked in as long as they stay; standard price after the first 10 is $297/month. No setup fee. 400 call minutes a month are included; extra minutes are $0.35 each, and we tell you before any overage is billed. You pay nothing until it books your first real job; if no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.</p>
+    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> The first 10 shops pay $197/month, locked in as long as they stay; standard price after the first 10 is $297/month. No setup fee. No minute limit and no per-minute charges. You pay nothing until it books your first real job; if no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.</p>
   </div>
 </div>
 <div class="foot">Trade Toolsmith · Monroe, Louisiana · tradetoolsmith.com · (318) 374-6366<br>Questions? Just reply to the email this came in — a person reads everything.</div>

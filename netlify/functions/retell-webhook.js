@@ -1,11 +1,12 @@
 const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo, saveLead, putJson, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
 const { bookLead } = require('../lib/jobber');
+const { isDemoCheckCall } = require('../lib/demo-check');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -55,6 +56,21 @@ exports.handler = async (event) => {
   try { isNew = await putJsonIfNew(seenKey, { at: now }); }
   catch (error) { return response(500, 'dedup unavailable'); }
   if (!isNew) return response(200, 'duplicate');
+
+  if (isDemoCheckCall(caller, toNumber)) {
+    const at = new Date().toISOString();
+    try {
+      await putJson(`demo-line-check-call/${at.slice(0, 10)}`, {
+        call_id: callId,
+        at,
+        greeting_ok: /virtual assistant/i.test(call.transcript || '')
+      });
+    } catch (error) {
+      try { await deleteKey(seenKey); } catch (deleteError) {}
+      return response(500, 'demo check save failed');
+    }
+    return response(200, 'demo check');
+  }
 
   const analysis = call.call_analysis || {};
   const fields = analysis.custom_analysis_data || {};

@@ -5,7 +5,7 @@ Hosted Stripe pages only (Payment Links, Customer Portal, hosted invoices). No c
 ## Approved founding offer
 
 - First 10 shops: $197/month, locked in as long as they stay; standard price after the founding 10 is $297/month.
-- No setup fee. 400 call minutes are included monthly; extra minutes are $0.35 each, with notice before any overage is billed.
+- No setup fee. No minute limit and no per-minute charges.
 - Price: `price_1UngyXD5K7qkLdipP66oxgHy`
 - Payment Link: https://buy.stripe.com/00w28q4fI8KqctwfkWg3604
 - Jacob created these Stripe objects. Do not change Stripe; legacy prices and links remain untouched until deployment and separate approval.

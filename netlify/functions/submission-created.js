@@ -2,26 +2,16 @@ const { send } = require('../lib/mail');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
-  if (!payload || !['tool-request', 'tool-request-v2'].includes(payload.form_name)) return { statusCode: 200, body: 'ignored' };
+  if (!payload || payload.form_name !== 'tool-request') return { statusCode: 200, body: 'ignored' };
 
   const d = payload.data || {};
   const clean = (value, max) => String(value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
   const name = clean(d.name, 80);
   const phone = clean(d.phone, 30);
   const trade = clean(d.trade, 40);
-  const business = clean(d.business_name, 120);
-  const leadType = clean(d.lead_type, 20);
   const from = clean(d.utm_content, 80) || clean(d.page, 80);
-  const money = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? `$${Math.round(n).toLocaleString('en-US')}` : ''; };
-  const calc = [money(d.calc_job_value) && `job ${money(d.calc_job_value)}`,
-    clean(d.calc_missed_calls, 10) && `${clean(d.calc_missed_calls, 10)} missed/wk`,
-    clean(d.calc_close_rate, 10) && `${clean(d.calc_close_rate, 10)}% close`,
-    money(d.calc_monthly_loss) && `est. missed ${money(d.calc_monthly_loss)}/mo (${money(Number(d.calc_monthly_loss) * 12)}/yr)`]
-    .filter(Boolean).join(', ');
   const subject = `CALL BACK NOW: ${name} ${phone}`;
-  const text = [`Call back same day. ${name}${business ? ` (${business})` : ''}${trade ? `, ${trade}` : ''}, ${phone}.`,
-    leadType ? `Type: ${leadType}.` : '', calc ? `Calculator: ${calc}.` : '', `From: ${from}`]
-    .filter(Boolean).join(' ').slice(0, 499);
+  const text = `Call back same day. ${name}${trade ? `, ${trade}` : ''}, ${phone}. From: ${from}`.slice(0, 299);
   const recipients = new Map();
 
   [process.env.OWNER_EMAIL, process.env.OWNER_SMS_EMAIL].forEach((value) => {

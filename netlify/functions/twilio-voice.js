@@ -5,6 +5,7 @@ const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
+const { isDemoCheckCall } = require('../lib/demo-check');
 
 exports.handler = async (event) => {
   if (!await verifyTwilioRequest(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
@@ -13,6 +14,7 @@ exports.handler = async (event) => {
   const callerTextable = isTextableNumber(caller);
   const toNumber = params.get('To') || params.get('Called') || '';
   const callSid = params.get('CallSid') || '';
+  const demoCheck = isDemoCheckCall(caller, toNumber);
 
   // Dedup retried voice webhooks — a retry must not re-send the opening text or owner alerts.
   if (callSid) {
@@ -43,14 +45,16 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
   }
 
-  const now = new Date().toISOString();
-  let convo = await getConvo(client.id, caller);
-  if (!convo) {
-    convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
-  }
+  if (!demoCheck) {
+    const now = new Date().toISOString();
+    let convo = await getConvo(client.id, caller);
+    if (!convo) {
+      convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
+    }
 
-  convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid, voice_only: true });
-  await saveConvo(client.id, caller, convo);
+    convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid, voice_only: true });
+    await saveConvo(client.id, caller, convo);
+  }
 
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
@@ -66,6 +70,10 @@ exports.handler = async (event) => {
       );
       return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
     }
+  }
+
+  if (demoCheck) {
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Hangup/>') };
   }
 
   await sendMissedCallAlert(client, toNumber, caller);

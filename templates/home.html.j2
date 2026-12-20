@@ -34,12 +34,12 @@ if(a&&b){a.textContent='Every call answered.';b.textContent='Even when you can\'
 // Message match: ads carry ?mm=<angle>; the hero mirrors the exact promise clicked. Overrides the A/B headline.
 (function(){
 var MM={
-math:{a:'Customers hire whoever answers first.',b:'Now that\'s always you.',lead:'When a customer calls and nobody picks up, they call the next name on Google. Your AI receptionist answers every call you can\'t take, gets the job details and books it into your schedule, so you\'re always first to respond.'},
-guarantee:{a:'Books you a job in 30 days or you pay nothing.',b:'That\'s the guarantee.',lead:'When you can\'t pick up, your AI receptionist answers in your company\'s name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. You pay nothing until it books your first real job. If it doesn\'t book you a job within 30 days of going live, you owe nothing.'},
-demo:{a:'Hear it answer a real call.',b:'Then picture it answering yours.',lead:'Below is a real call to our live demo line. The AI receptionist answers, gets the job, the address and the urgency, and puts the lead on the board in about a minute.'},
-night:{a:'The customer who calls at 9 PM hires whoever answers.',b:'Now something always does.',lead:'Evenings, weekends, mid-job: that\'s when customers call, and when nobody can pick up. Your AI receptionist answers in your company\'s name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. You wake up to booked jobs, not voicemails.'},
-compare:{a:'Per-tech software organizes jobs you already have.',b:'This captures the ones you\'re losing.',lead:'Field-service tools charge per user, and the phone still rings while you\'re on a job. This is the layer in front of them: every call you can\'t take, answered, qualified and booked into Jobber, Housecall Pro or your Google or Outlook calendar. One monthly rate, no contract, and you pay nothing until it books your first real job.'},
-answering:{a:'Your answering service takes messages.',b:'This qualifies the job, for less.',lead:'An answering service charges by the minute to take a message. Your AI receptionist answers in your company\'s name, gets the job, the address and the urgency, and books the job.'}
+math:{a:'Customers hire whoever answers first.',b:'Now that\'s always you.',lead:'Answers every call you can\'t take and books the job. You get a text with every lead.'},
+guarantee:{a:'Books you a job in 30 days or you pay nothing.',b:'That\'s the guarantee.',lead:'Answers in your company\'s name and books the job. You pay nothing until it books your first one.'},
+demo:{a:'Hear it answer a real call.',b:'Then picture it answering yours.',lead:'Call our demo line and hear exactly what your customers will hear.'},
+night:{a:'The customer who calls at 9 PM hires whoever answers.',b:'Now something always does.',lead:'Evenings, weekends, mid-job: it answers in your company\'s name and books the job.'},
+compare:{a:'Per-tech software organizes jobs you already have.',b:'This captures the ones you\'re losing.',lead:'Answers every call you can\'t take and books it into Jobber, Housecall Pro or your calendar.'},
+answering:{a:'Your answering service takes messages.',b:'This qualifies the job, for less.',lead:'Answers in your company\'s name, gets the job details and books the job.'}
 };
 try{
 var mm=(location.search.match(/[?&]mm=([a-z]+)/)||[])[1];
@@ -64,14 +64,13 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
 <main id="main">
 <section class="hero"><div class="wrap">
   <div>
-    <span class="eyebrow" id="eyebrow">Built for plumbing &amp; HVAC companies</span>
+    <span class="eyebrow" id="eyebrow">For plumbing &amp; HVAC</span>
     <h1 id="h1"><span id="h1a">Every missed call is a job for your competitor.</span> <em id="h1b">Never miss another one.</em></h1>
-    <p class="lead">When you can't pick up, your AI receptionist answers in your company's name, gets the caller's name, job, address and urgency, and books the job into Jobber, Housecall Pro or your Google or Outlook calendar. You get a text with every lead the moment the call ends.</p>
-    <div class="ctas"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a><a class="btn btn-g" href="#start" data-cta="hero">Talk to Jacob</a><button type="button" class="playlink" id="watch-work" data-cta="hero-demo"><span class="playdot" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 10 12" fill="#fff" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg></span>Watch it work<span class="wl-sub">30 sec, right here</span></button></div>
+    <p class="lead">Answers in your company's name and books the job. You get a text with every lead.</p>
+    <div class="ctas"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a><a class="btn btn-w" href="#start" data-cta="hero">Get set up</a><p class="cta-note">Jacob calls you back the same day.</p></div>
     <ul class="assure">
-      <li>{{ tick|safe }}{{ site.guarantee_short }}</li>
-      <li>{{ tick|safe }}$197/mo founding rate · {{ site.founding_spots_left }} of 10 spots left</li>
-      <li>{{ tick|safe }}No contract. Cancel anytime.</li>
+      <li>{{ tick|safe }}$0 until it books your first job</li>
+      <li>{{ tick|safe }}Then $197/mo, locked in as long as you stay. No contract.</li>
     </ul>
     <div class="hero-founder">
       {% if site.founder_photo %}<img src="{{ site.founder_photo }}" alt="Jacob Levy" width="48" height="48">{% endif %}
@@ -88,30 +87,17 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
     </div>
     <div class="demo-under">
       <p class="demo-caption">Condensed from a real call to our demo line. Caller details changed.</p>
-      <div class="founder-contact">
-        <h3>Want this answering your calls? Talk to Jacob, the founder.</h3>
-        <div class="founder-actions">
-          <a class="btn btn-p btn-sm" href="tel:{{ site.sales_tel }}" data-cta="call-founder">Call Jacob: {{ site.sales_phone }}</a>
-          <a class="btn btn-g btn-sm" href="{{ site.booking_url }}" target="_blank" rel="noopener" data-cta="book-call">Book a call</a>
-        </div>
-        <a class="founder-plan" href="#start" data-cta="demo-under">Or have Jacob call me</a>
-      </div>
     </div>
   </div>
 </div></section>
 
 <section id="how" aria-labelledby="how-h"><div class="wrap">
   <p class="kicker">How it works</p>
-  <h2 id="how-h">Set up on one short call. Nothing new to learn.</h2>
+  <h2 id="how-h">Answering your calls within one business day of your setup call.</h2>
   <div class="steps">
     <div class="step"><h3>Keep your number</h3><p>We turn on conditional forwarding on your business line, a carrier setting that takes about five minutes. Your phone rings exactly like today. Only the calls you don't answer go to your receptionist.</p></div>
     <div class="step"><h3>Every call gets answered</h3><p>Your AI receptionist picks up in your company's name, 24/7. It gets the caller's name, the job, the address, how urgent it is and the best time to call back.</p></div>
     <div class="step"><h3>The job is booked</h3><p>The moment the call ends, the job is booked into Jobber, Housecall Pro or your Google or Outlook calendar when connected; otherwise, the lead lands on your board, with details in a text on your phone. You show up and do the work.</p></div>
-  </div>
-  <div class="grid3" style="margin-top:36px">
-    <div class="card"><div class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9520c" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div><h3>Qualifies like a dispatcher</h3><p>Name, job, service address, urgency and the best time to call back. It reads the address back to confirm it.</p></div>
-    <div class="card"><div class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9520c" stroke-width="2.2"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Emergencies flagged</h3><p>Every lead is marked emergency, urgent or routine, so you always know who to call first.</p></div>
-    <div class="card"><div class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9520c" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div><h3>Honest with every caller</h3><p>It tells callers they've reached your virtual assistant and that the call is recorded. No pretending, no surprises.</p></div>
   </div>
   <p class="cmp-note">Already using Jobber, Housecall Pro or your Google or Outlook calendar? Keep it. Your receptionist books jobs straight into it. On ServiceTitan or another system, every lead lands on your board and in a text to you, ready to book.</p>
 </div></section>
@@ -122,9 +108,10 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
   <p class="intro">The first 10 shops get the $197/month founding rate, locked in as long as they stay. Standard price after the founding 10 is $297/month.</p>
   <div class="price">
     <div class="plan"><span class="badge">Founding member</span>
-      <p class="spots-left">{{ site.founding_spots_left }} of 10 founding spots left</p>
+      <p class="spots-left">Founding rate · goes to $297/mo after the first 10 shops</p>
+      <div class="zero-first">$0 until it books your first job</div>
       <div class="amt">$197<span> /month</span></div>
-      <div class="setup-line">No setup fee — <b>pay nothing until it books your first job</b>.</div>
+      <div class="setup-line">No setup fee. No contract.</div>
       <p class="fine">Founding rate is locked in as long as you stay.</p>
       <ul>
         <li>{{ otick|safe }}AI receptionist that answers in your company's name, 24/7</li>
@@ -134,7 +121,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
         <li>{{ otick|safe }}Emergencies flagged so you call back first</li>
         <li>{{ otick|safe }}Setup and testing done for you</li>
       </ul>
-      <a class="btn btn-p" href="#start" data-cta="pricing">Claim a founding spot</a>
+      <a class="btn btn-p" href="#start" data-cta="pricing">Get set up: Jacob calls you back the same day</a>
       <p class="fine" style="margin-top:4px"><b>Books you a job in 30 days or you pay nothing.</b> No contract, cancel anytime.</p>
       <p class="fine">Compare: one missed AC install is worth more than a year of this system.</p>
     </div>
@@ -170,7 +157,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
       <small>Walking past you every month</small>
       <strong id="roi-lost">$1,732</strong>
       <p id="roi-note">That is about 9x the cost of the system — every month.</p>
-      <a class="btn btn-p" href="#start" data-cta="roi">Stop losing them</a>
+      <a class="btn btn-p" href="#start" data-cta="roi">Get set up: Jacob calls you back the same day</a>
     </div>
   </div>
 </div></section>
@@ -193,14 +180,14 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
 <section class="alt" aria-labelledby="livetest-h"><div class="wrap">
   <p class="kicker">Proof, not promises</p>
   <h2 id="livetest-h">Don't take our word for it. Call it yourself.</h2>
-  <p class="intro">Screenshots prove nothing. Call the live system and hear exactly what your customers will hear.</p>
+  <p class="intro">Call the live system and hear exactly what your customers will hear. Here's the text you get after the call.</p>
   <div class="proof-live">
     <div class="proof-card">
       <span class="pc-tag">Test the product</span>
       <h3>Call the demo line and describe a job.</h3>
       <p>Talk to it like a customer would: a leak, a dead AC, an emergency. It answers as a plumbing and HVAC company, asks the right questions and logs your call as a lead, live.</p>
       <a class="pc-num" href="tel:+13185158267" data-cta="demo-line"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9520c" stroke-width="2.2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.5 2.9.7a2 2 0 0 1 1.6 2z"/></svg>(318) 515-8267</a>
-      <div class="pc-cta">Free, 2 minutes, no signup</div>
+      <div class="pc-cta">Free, 2 minutes, no signup. After your call, Jacob calls you back the same day to set it up for your shop.</div>
     </div>
     <div class="proof-card">
       <span class="pc-tag">Talk to the founder</span>
@@ -208,6 +195,12 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
       <p>Call the founder to talk about your calls, calendar booking or setup.</p>
       <a class="pc-num" href="tel:{{ site.sales_tel }}" data-cta="call-founder"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9520c" stroke-width="2.2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>{{ site.sales_phone }}</a>
       <div class="pc-cta">A real person, not a ticket queue</div>
+    </div>
+    <div class="proof-card">
+      <span class="pc-tag">What you get</span>
+      <h3>A text with every lead.</h3>
+      <div class="lead-alert-bubble" role="note" aria-label="Example lead alert text">New lead: Mike Thomas - Kitchen sink is leaking under the cabinet - 412 Pecan Street, Monroe. Routine. Call (318) •••-6366. Best time: Tomorrow morning after eight.</div>
+      <p class="lead-alert-caption">A real alert from a test call to our demo line.</p>
     </div>
   </div>
 </div></section>
@@ -222,8 +215,8 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
     <details><summary>Do I need a website?</summary><p>No. It runs on the phone number you already have. Your lead board opens in any web browser, on any phone.</p></details>
     <details><summary>Does it text my customers?</summary><p>No. Your receptionist works by voice only. Customers talk to it on the phone, and the lead comes to you.</p></details>
     <details><summary>Does it book jobs into my software?</summary><p>Yes. It books jobs straight into Jobber, Housecall Pro or your Google or Outlook calendar. If you use ServiceTitan, another system or no scheduling software, each lead lands on your live lead board and in a text to you.</p></details>
-    <details><summary>Do you charge per minute or per message?</summary><p>400 call minutes are included each month. Extra minutes are $0.35 each, and we'll tell you before any overage is billed.</p></details>
-    <details><summary>How is this different from an answering service?</summary><p>An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate with 400 minutes included.</p></details>
+    <details><summary>Do you charge per minute or per message?</summary><p>No. It's one flat monthly rate with no minute limit and no per-minute or per-message charges.</p></details>
+    <details><summary>How is this different from an answering service?</summary><p>An answering service charges by the minute for an operator to take a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate with no minute limit.</p></details>
     <details><summary>What does it cost after the founding spots are gone?</summary><p>The standard price after the first 10 founding shops is $297/month. The first 10 shops pay $197/month, locked in as long as they stay. There is no setup fee.</p></details>
     <details><summary>What if it doesn't book me anything?</summary><p>You pay nothing until it books your first real job. If it doesn't book you a job within 30 days of going live, you owe nothing. No contract, cancel anytime.</p></details>
     <details><summary>What happens after I leave my number?</summary><p>Jacob calls you back the same day from (844) 335-1865. If it's a fit, setup is one short call, and nothing is charged until it books your first job.</p></details>
@@ -237,7 +230,6 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
     <p class="intro">I'm Jacob, based in Monroe, Louisiana. I set up every system myself. Ask anything or get set up. No sales team, no pressure.</p>
     <div class="start-actions">
       <a class="btn btn-p" href="tel:{{ site.sales_tel }}" data-cta="call-founder">Call Jacob: {{ site.sales_phone }}</a>
-      <a class="btn btn-g" href="{{ site.booking_url }}" target="_blank" rel="noopener" data-cta="book-call">Book a call</a>
     </div>
   </div>
 
@@ -247,7 +239,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
     {% for h in hidden %}<input type="hidden" name="{{ h }}">{% endfor %}
 
     <fieldset data-step="1">
-      <legend>Rather Jacob call you?</legend>
+      <legend>Get set up: Jacob calls you back the same day</legend>
       <p class="help">Leave your number. Jacob returns calls the same day.</p>
       <div class="f"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" required maxlength="100" aria-describedby="name-e"><p class="err" id="name-e">Please enter your name.</p></div>
       <div class="f"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required maxlength="30" inputmode="tel" aria-describedby="phone-e"><p class="err" id="phone-e">Please enter a 10-digit mobile number.</p></div>
@@ -256,7 +248,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
 
     <div class="formerr" id="formerr" role="alert">Something went wrong sending your request. Please try again in a moment.</div>
     <div class="nav">
-      <button type="submit" class="btn btn-p" id="submit">Have Jacob call me back</button>
+      <button type="submit" class="btn btn-p" id="submit">Get set up</button>
     </div>
     <p class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Encrypted in transit. We never sell your information.</p>
     <p class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Protected by the 30-day book-a-job-or-pay-nothing guarantee. No contract, cancel anytime.</p>
@@ -279,7 +271,7 @@ if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
 </script>
 </main>
 
-<div class="mobilecta" id="mcta"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo: (318) 515-8267</a></div>
+<div class="mobilecta" id="mcta"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo</a><a class="btn btn-g" href="#start" data-cta="sticky-setup">Get set up</a></div>
 <footer class="ft"><div class="wrap trades-ft"><b style="color:#fff">Built for plumbing &amp; HVAC</b><nav aria-label="Trades"><a href="/plumbing.html">Plumbing</a><a href="/hvac.html">HVAC</a></nav></div><div class="wrap">
     <div><b style="color:#fff">Trade Toolsmith</b><br>AI receptionist for plumbing and HVAC companies.</div>
   <nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="#start">Contact</a></nav>

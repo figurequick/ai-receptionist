@@ -41,3 +41,6 @@
 
 [functions."data-backup"]
   schedule = "0 13 * * 0"
+
+[functions."demo-line-check"]
+  schedule = "*/10 13 * * *"
