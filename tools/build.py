@@ -14,7 +14,7 @@ existing_versions = [
     for page in (R/'site').glob('*.html')
     for version in re.findall(r"/assets/(?:site\.css|app\.js)\?v=(\d+)", page.read_text())
 ]
-ver = str(max(int(time.time()), max(existing_versions, default=0)))
+ver = str(max(int(time.time()), max(existing_versions, default=0) + 1))
 TRADE_OPTIONS = ['Plumbing','HVAC','Plumbing & HVAC both','Other']
 HIDDEN = ['mm','lead_event_id','fbp','fbc','ua','utm_source','utm_medium','utm_campaign','utm_content','utm_term','click_id','source_referrer','landing_page','page','headline_variant','price_variant','submitted_at','lead_score']
 
