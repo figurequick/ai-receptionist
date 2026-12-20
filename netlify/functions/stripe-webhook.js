@@ -2,6 +2,7 @@
 const Stripe = require('stripe');
 const { getStore, connectLambda } = require('@netlify/blobs');
 const { send } = require('../lib/mail');
+const { sendFounderText } = require('../lib/alerts');
 
 const usd = (c) => `$${((c || 0) / 100).toFixed(2)}`;
 
@@ -67,9 +68,16 @@ exports.handler = async (event) => {
 
   try {
     const msg = await describe(stripe, evt);
-    if (msg && process.env.OWNER_EMAIL) {
-      const r = await send({ to: process.env.OWNER_EMAIL, subject: `[Stripe] ${msg.subject}`, text: msg.text });
-      if (r && r.ok === false) return { statusCode: 500, body: 'email failed' };
+    if (msg) {
+      try {
+        await sendFounderText(`[Stripe] ${msg.subject}`);
+      } catch (error) {
+        console.error('stripe founder text failed', error);
+      }
+      if (process.env.OWNER_EMAIL) {
+        const r = await send({ to: process.env.OWNER_EMAIL, subject: `[Stripe] ${msg.subject}`, text: msg.text });
+        if (r && r.ok === false) return { statusCode: 500, body: 'email failed' };
+      }
     }
   } catch (e) {
     console.error('stripe webhook failed', evt.type, e.message);

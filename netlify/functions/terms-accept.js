@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { getJson, putJson } = require('../lib/store');
 const { send } = require('../lib/mail');
+const { sendFounderText } = require('../lib/alerts');
 const { TERMS_VERSION } = require('../lib/terms');
 
 const headers = {
@@ -167,6 +168,11 @@ exports.handler = async event => {
     } catch (error) {
       console.error('terms acceptance email failed', error);
     }
+  }
+  try {
+    await sendFounderText(`Signed up: ${client.business_name} accepted the terms (${fullName}).`);
+  } catch (error) {
+    console.error('terms acceptance text failed', error);
   }
   return response(200, renderPage(client, params.get('t')));
 };

@@ -1,4 +1,5 @@
 const { send } = require('../lib/mail');
+const { sendFounderText } = require('../lib/alerts');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
@@ -25,6 +26,12 @@ exports.handler = async (event) => {
     } catch (error) {
       console.error('owner callback alert failed', error);
     }
+  }
+
+  try {
+    await sendFounderText(text);
+  } catch (error) {
+    console.error('owner callback text failed', error);
   }
 
   // Meta Conversions API: server-side Lead event, deduped with the browser pixel via shared event_id.
