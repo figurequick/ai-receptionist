@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const store = require('../netlify/lib/store');
 const mail = require('../netlify/lib/mail');
+const agentConfig = require('../retell/agent_config.json');
+const llmConfig = require('../retell/llm_config.json');
 
 const functionPath = require.resolve('../netlify/functions/demo-line-check');
 const originalEnv = Object.fromEntries([
@@ -9,7 +11,10 @@ const originalEnv = Object.fromEntries([
   'SITE_URL',
   'OWNER_ALERT_EMAIL',
   'TWILIO_ACCOUNT_SID',
-  'TWILIO_AUTH_TOKEN'
+  'TWILIO_AUTH_TOKEN',
+  'RETELL_API_KEY',
+  'RETELL_AGENT_ID',
+  'RETELL_AGENT_VERSION'
 ].map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
 const originalGetJson = store.getJson;
@@ -17,6 +22,7 @@ const originalPutJson = store.putJson;
 const originalSend = mail.send;
 const CHECK_FROM = '+13183746366';
 const DEMO = '+13185558267';
+const RETELL_AGENT_ID = 'agent-demo-line-check-test';
 const TODAY = '2026-12-20';
 const NOW = Date.parse(`${TODAY}T13:10:00.000Z`);
 const STATE_KEY = `demo-line-check/${TODAY}`;
@@ -73,6 +79,24 @@ function validCalls({
     const parsed = new URL(String(url));
     requests.push({ url: parsed, options });
 
+    if (parsed.hostname === 'api.retellai.com') {
+      if (parsed.pathname === `/get-agent/${RETELL_AGENT_ID}`) {
+        const agent = structuredClone(agentConfig);
+        agent.is_published = true;
+        agent.response_engine.version = '7';
+        return response(agent);
+      }
+      if (parsed.pathname === `/get-retell-llm/${agentConfig.response_engine.llm_id}`) {
+        const llm = structuredClone(llmConfig);
+        llm.is_published = true;
+        return response(llm);
+      }
+      if (parsed.pathname.startsWith('/v2/get-call/')) {
+        return response({ agent_version: 0 });
+      }
+      throw new Error(`Unexpected Retell request: ${parsed}`);
+    }
+
     if (options.method === 'POST') {
       return response({ sid: 'CA_TEST_CALL' }, postStatus);
     }
@@ -110,6 +134,9 @@ async function runTests() {
     process.env.OWNER_ALERT_EMAIL = 'owner@example.com';
     process.env.TWILIO_ACCOUNT_SID = 'AC_TEST';
     process.env.TWILIO_AUTH_TOKEN = 'twilio-test-token';
+    process.env.RETELL_API_KEY = 'retell-test-key';
+    process.env.RETELL_AGENT_ID = RETELL_AGENT_ID;
+    process.env.RETELL_AGENT_VERSION = '0';
     store.getJson = async (key, fallback) => blobs.has(key) ? blobs.get(key) : fallback;
     store.putJson = async (key, value) => { blobs.set(key, structuredClone(value)); };
     mail.send = async message => {

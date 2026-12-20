@@ -42,6 +42,12 @@ If a feature is not necessary for initial launch, do not expand it.
 Never claim unexecuted tests passed. Use authorized test numbers and staging environments.
 No unapproved production changes.
 
+## AI receptionist (Retell) lock
+
+- Every call is pinned to the published Retell agent version in Netlify env `RETELL_AGENT_VERSION`. Published versions cannot be edited. Never edit the live agent in the Retell dashboard.
+- To change the AI: create a draft (`create-agent-version`), edit only the draft, run `node tools/ai-receptionist/conversation-sim.js --version N --runs 3` (must pass 100%), place a full live scripted call, then `publish-agent-version`, update `retell/llm_config.json` and `retell/agent_config.json` to match exactly, set `RETELL_AGENT_VERSION=N`, and deploy. Jacob must authorize the publish.
+- The daily demo-line check emails "Demo line check FAILED" if the pinned version is unpublished or missing, or if its prompt, model, tools, voice or keywords differ from the repo, or if the check call ran on another version.
+
 **Every change must solve a documented problem and include a verification test.**
 
 *The objective is a stable, working product — not a larger product.*

@@ -2747,6 +2747,92 @@ async function main() {
       !Object.prototype.hasOwnProperty.call(captured[2], 'agent_version');
   });
 
+  const runAgentPinCheck = async ({
+    version = '0',
+    livePrompt = retellConfig.general_prompt,
+    liveModel = retellConfig.model_config.primary.model,
+    liveTools,
+    callVersion = 0,
+    webhookRecord = { call_id: 'call-pin-test' }
+  } = {}) => {
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-pin-test-key',
+      RETELL_AGENT_ID: 'agent-test-id',
+      RETELL_AGENT_VERSION: version
+    });
+    const oldFetch = global.fetch;
+    const requests = [];
+    const liveAgent = clone(agentConfig);
+    liveAgent.is_published = true;
+    liveAgent.response_engine.version = '7';
+    const liveLlm = clone(retellConfig);
+    liveLlm.is_published = true;
+    liveLlm.general_prompt = livePrompt;
+    liveLlm.model_config.primary.model = liveModel;
+    if (liveTools) liveLlm.general_tools = clone(liveTools);
+    global.fetch = async (url, options = {}) => {
+      const parsed = new URL(String(url));
+      requests.push({ url: parsed, options });
+      if (parsed.pathname === '/get-agent/agent-test-id') {
+        return { ok: true, status: 200, json: async () => clone(liveAgent) };
+      }
+      if (parsed.pathname === `/get-retell-llm/${agentConfig.response_engine.llm_id}`) {
+        return { ok: true, status: 200, json: async () => clone(liveLlm) };
+      }
+      if (parsed.pathname === '/v2/get-call/call-pin-test') {
+        return { ok: true, status: 200, json: async () => ({ agent_version: callVersion }) };
+      }
+      throw new Error(`Unexpected Retell URL: ${parsed}`);
+    };
+    try {
+      const checker = fresh('../../netlify/functions/demo-line-check.js');
+      return { reasons: await checker.verifyAgentPin(webhookRecord), requests };
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  };
+
+  await test('T-DEMO-AGENT-PIN-MATCH', 'the pinned live Retell agent matches repository configuration', async () => {
+    const liveTools = clone(retellConfig.general_tools);
+    liveTools[0].server_added_id = 'server-tool-id';
+    const { reasons, requests } = await runAgentPinCheck({ liveTools });
+    return reasons.length === 0 &&
+      requests.length === 3 &&
+      requests.every(request => request.options.headers.Authorization === 'Bearer retell-pin-test-key') &&
+      requests[0].url.searchParams.get('version') === '0' &&
+      requests[1].url.searchParams.get('version') === '7' &&
+      requests[2].url.pathname === '/v2/get-call/call-pin-test';
+  });
+
+  await test('T-DEMO-AGENT-PIN-TOOL-SETTINGS', 'transfer tool settings must match repo values', async () => {
+    const liveTools = clone(retellConfig.general_tools);
+    liveTools.find(tool => tool.name === 'transfer_to_owner').url = 'https://example.com/different-transfer';
+    const { reasons } = await runAgentPinCheck({ liveTools });
+    return reasons.includes('Live AI tool "transfer_to_owner" settings differ from retell/llm_config.json.');
+  });
+
+  await test('T-DEMO-AGENT-PIN-PROMPT', 'prompt drift adds a reason mentioning the prompt', async () => {
+    const { reasons } = await runAgentPinCheck({ livePrompt: retellConfig.general_prompt + ' changed' });
+    return reasons.some(reason => /prompt/i.test(reason));
+  });
+
+  await test('T-DEMO-AGENT-PIN-MODEL', 'model drift adds a reason', async () => {
+    const { reasons } = await runAgentPinCheck({ liveModel: 'different-model' });
+    return reasons.some(reason => /model/i.test(reason));
+  });
+
+  await test('T-DEMO-AGENT-PIN-UNSET', 'an unset version reports unlocked latest and skips API calls', async () => {
+    const { reasons, requests } = await runAgentPinCheck({ version: null });
+    return reasons.includes('RETELL_AGENT_VERSION is not set, so calls use the unlocked latest agent version.') &&
+      requests.length === 0;
+  });
+
+  await test('T-DEMO-AGENT-PIN-CALL-VERSION', 'the daily check call must use the pinned agent version', async () => {
+    const { reasons } = await runAgentPinCheck({ callVersion: 1 });
+    return reasons.some(reason => /Demo check call ran on Retell agent version 1, expected 0/.test(reason));
+  });
+
   await test('T-RETELL-SMS-DISABLED-TEXT-OK', 'voice-only contractor registration tells Retell not to ask for text consent', async () => {
     let requestBody;
     const client = Object.assign(clientBase(), { ai_receptionist: true, sms_disabled: true });
