@@ -48,7 +48,7 @@ async function finish(key, state, timestamp, reasons) {
   return result({ done: true, failed: reasons.length > 0, reasons });
 }
 
-async function verify(today) {
+async function verify(today, placedAt) {
   const reasons = [];
 
   try {
@@ -73,11 +73,14 @@ async function verify(today) {
     const query = new URLSearchParams({
       To: DEMO,
       From: CHECK_FROM,
-      'StartTime>=': today
+      'StartTime>': today
     });
     const data = await twilioRequest(`Calls.json?${query}`);
     inboundCalls = (data.calls || []).filter(call =>
-      call.direction === 'inbound' && call.from === CHECK_FROM && call.to === DEMO
+      call.direction === 'inbound' &&
+      call.from === CHECK_FROM &&
+      call.to === DEMO &&
+      Date.parse(call.start_time) >= placedAt - 60000
     );
     if (!inboundCalls.length) {
       reasons.push(`No inbound call from ${CHECK_FROM} to ${DEMO} was found for ${today}.`);
@@ -166,7 +169,7 @@ async function run(now = Date.now()) {
   if (!state.call_sid || !Number.isFinite(placedAt)) {
     reasons.push('The stored demo call state is missing its call SID or placement time.');
   }
-  reasons.push(...await verify(today));
+  reasons.push(...await verify(today, placedAt));
   return finish(key, state, timestamp, reasons);
 }
 

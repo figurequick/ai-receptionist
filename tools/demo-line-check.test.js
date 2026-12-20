@@ -56,7 +56,8 @@ function validCalls({
     from: CHECK_FROM,
     to: DEMO,
     direction: 'inbound',
-    status: 'completed'
+    status: 'completed',
+    start_time: new Date(NOW - 5 * 60 * 1000).toISOString()
   }],
   childCalls = [{
     sid: 'CA_SIP',
@@ -145,7 +146,12 @@ async function runTests() {
     assert.equal(result.statusCode, 200);
     assert.equal(blobs.get(STATE_KEY).done, true);
     assert.equal(emails.length, 0);
-    assert.ok(requests.some(request => request.url.searchParams.get('StartTime>=') === TODAY));
+    const callsRequest = requests.find(request =>
+      request.url.pathname.endsWith('/Calls.json') && !request.url.searchParams.has('ParentCallSid')
+    );
+    assert.ok(callsRequest.url.search.includes('StartTime%3E='));
+    assert.equal(callsRequest.url.search.includes('%3E%3D'), false);
+    assert.equal(callsRequest.url.searchParams.get('StartTime>'), TODAY);
     assert.ok(requests.some(request => request.url.searchParams.get('ParentCallSid') === 'CA_INBOUND'));
     console.log('✓ successful checks mark done without email');
 
@@ -158,6 +164,26 @@ async function runTests() {
     assert.equal(emails.length, 1);
     assert.match(emails[0].text, /No inbound call/);
     console.log('✓ missing inbound call produces a failure email');
+
+    reset();
+    setPlacedState();
+    setWebhookRecord();
+    validCalls({
+      inboundCalls: [{
+        sid: 'CA_OLD_INBOUND',
+        from: CHECK_FROM,
+        to: DEMO,
+        direction: 'inbound',
+        status: 'completed',
+        start_time: new Date(NOW - 8 * 60 * 1000).toISOString()
+      }]
+    });
+    await run(NOW);
+    assert.equal(blobs.get(STATE_KEY).done, true);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0].text, /No inbound call/);
+    assert.equal(requests.some(request => request.url.searchParams.has('ParentCallSid')), false);
+    console.log('✓ successful SIP call from before this check is ignored');
 
     reset();
     setPlacedState();
