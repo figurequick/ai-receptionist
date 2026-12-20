@@ -1,6 +1,9 @@
+const { isDeepStrictEqual } = require('node:util');
 const { getJson, putJson } = require('../lib/store');
 const { send } = require('../lib/mail');
 const { CHECK_FROM } = require('../lib/demo-check');
+const llmConfig = require('../../retell/llm_config.json');
+const agentConfig = require('../../retell/agent_config.json');
 
 const DEMO = process.env.TT_DEMO_NUMBER;
 const EXPECTED_VOICE_URL = (process.env.SITE_URL || 'https://tradetoolsmith.com') + '/.netlify/functions/twilio-voice';
@@ -55,6 +58,121 @@ async function finish(key, state, timestamp, reasons) {
   });
   await putJson(key, completed);
   return result({ done: true, failed: reasons.length > 0, reasons });
+}
+
+async function verifyAgentPin(webhookRecord) {
+  const reasons = [];
+  const version = process.env.RETELL_AGENT_VERSION;
+  if (!/^\d+$/.test(version || '')) {
+    reasons.push('RETELL_AGENT_VERSION is not set, so calls use the unlocked latest agent version.');
+    return reasons;
+  }
+
+  const apiKey = process.env.RETELL_API_KEY;
+  const agentId = process.env.RETELL_AGENT_ID;
+  if (!apiKey || !agentId) {
+    reasons.push('RETELL_API_KEY or RETELL_AGENT_ID is not configured, so the live agent pin could not be verified.');
+    return reasons;
+  }
+
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  const getRetellJson = async path => {
+    const response = await fetch(`https://api.retellai.com${path}`, { headers });
+    return { response, data: response.ok ? await response.json() : null };
+  };
+  const addFetchFailure = error => {
+    reasons.push(`Could not verify the Retell agent pin: ${error && error.message ? error.message : String(error)}`);
+  };
+
+  let agent = null;
+  try {
+    const { response, data } = await getRetellJson(
+      `/get-agent/${encodeURIComponent(agentId)}?version=${encodeURIComponent(version)}`
+    );
+    if (!response.ok || !data) {
+      reasons.push(`Retell agent version ${version} could not be fetched (HTTP ${response.status}).`);
+    } else {
+      agent = data;
+    }
+  } catch (error) {
+    addFetchFailure(error);
+  }
+
+  if (agent) {
+    if (agent.is_published !== true) {
+      reasons.push(`Retell agent version ${version} is not published.`);
+    }
+    if (agent.voice_id !== agentConfig.voice_id) {
+      reasons.push('Retell agent voice differs from retell/agent_config.json.');
+    }
+
+    const responseEngine = agent.response_engine || {};
+    const llmId = responseEngine.llm_id;
+    if (llmId !== agentConfig.response_engine.llm_id) {
+      reasons.push('Retell agent LLM ID differs from retell/agent_config.json.');
+    }
+
+    const liveKeywords = agent.boosted_keywords == null ? [] : agent.boosted_keywords;
+    const repoKeywords = agentConfig.boosted_keywords == null ? [] : agentConfig.boosted_keywords;
+    if (!isDeepStrictEqual(liveKeywords, repoKeywords)) {
+      reasons.push('Retell agent keywords differ from retell/agent_config.json.');
+    }
+
+    if (llmId) {
+      let llm = null;
+      const llmVersion = responseEngine.version;
+      try {
+        const { response, data } = await getRetellJson(
+          `/get-retell-llm/${encodeURIComponent(llmId)}?version=${encodeURIComponent(llmVersion)}`
+        );
+        if (!response.ok || !data) {
+          reasons.push(`Retell LLM version ${llmVersion} could not be fetched (HTTP ${response.status}).`);
+        } else {
+          llm = data;
+        }
+      } catch (error) {
+        addFetchFailure(error);
+      }
+
+      if (llm) {
+        if (llm.is_published !== true) {
+          reasons.push(`Retell LLM version ${llmVersion} is not published.`);
+        }
+        if (llm.general_prompt !== llmConfig.general_prompt) {
+          reasons.push('Live AI prompt differs from retell/llm_config.json.');
+        }
+        if (llm.begin_message !== llmConfig.begin_message) {
+          reasons.push('Live AI begin message differs from retell/llm_config.json.');
+        }
+        const liveModel = llm.model_config && llm.model_config.primary && llm.model_config.primary.model;
+        const repoModel = llmConfig.model_config.primary.model;
+        if (liveModel !== repoModel) {
+          reasons.push('Live AI model differs from retell/llm_config.json.');
+        }
+        const toolNames = tools => (Array.isArray(tools) ? tools : []).map(tool => tool && tool.name).sort();
+        if (!isDeepStrictEqual(toolNames(llm.general_tools), toolNames(llmConfig.general_tools))) {
+          reasons.push('Live AI tools differ from retell/llm_config.json.');
+        }
+      }
+    }
+  }
+
+  if (webhookRecord && webhookRecord.call_id) {
+    try {
+      const { response, data } = await getRetellJson(
+        `/v2/get-call/${encodeURIComponent(webhookRecord.call_id)}`
+      );
+      if (!response.ok || !data) {
+        reasons.push(`Retell demo check call ${webhookRecord.call_id} could not be fetched (HTTP ${response.status}).`);
+      } else if (data.agent_version !== Number(version)) {
+        reasons.push(`Demo check call ran on Retell agent version ${data.agent_version}, expected ${version}.`);
+      }
+    } catch (error) {
+      addFetchFailure(error);
+    }
+  }
+
+  return reasons;
 }
 
 async function verify(today, placedAt) {
@@ -138,6 +256,7 @@ async function verify(today, placedAt) {
     }
   }
 
+  reasons.push(...await verifyAgentPin(webhookRecord));
   return reasons;
 }
 
@@ -190,3 +309,4 @@ async function run(now = Date.now()) {
 
 exports.handler = async () => run();
 exports.run = run;
+exports.verifyAgentPin = verifyAgentPin;
