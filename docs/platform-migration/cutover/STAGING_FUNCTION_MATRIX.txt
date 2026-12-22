@@ -1,0 +1,50 @@
+deploy=6b2b0431371b7eff01b2a246
+functions=38
+schedules=9
+function=activate-customer runtime=nodejs22.x
+function=alert-escalation runtime=nodejs22.x
+function=board-link runtime=nodejs22.x
+function=board runtime=nodejs22.x
+function=call-reconcile runtime=nodejs22.x
+function=click-to-call-connect runtime=nodejs22.x
+function=click-to-call runtime=nodejs22.x
+function=client-admin runtime=nodejs22.x
+function=data-backup runtime=nodejs22.x
+function=followup-partials runtime=nodejs22.x
+function=followup-sequence runtime=nodejs22.x
+function=health runtime=nodejs22.x
+function=lead-outcome runtime=nodejs22.x
+function=monitor runtime=nodejs22.x
+function=ops-watchdog runtime=nodejs22.x
+function=outreach-sms runtime=nodejs22.x
+function=outreach-voice runtime=nodejs22.x
+function=owner-ack runtime=nodejs22.x
+function=owner-nudge runtime=nodejs22.x
+function=pipeline runtime=nodejs22.x
+function=plan-draft-background runtime=nodejs22.x
+function=plan-send runtime=nodejs22.x
+function=plan-view runtime=nodejs22.x
+function=public-stats runtime=nodejs22.x
+function=retell-transfer runtime=nodejs22.x
+function=retell-webhook runtime=nodejs22.x
+function=review-requests runtime=nodejs22.x
+function=sms-recovery runtime=nodejs22.x
+function=sms-status runtime=nodejs22.x
+function=stripe-webhook runtime=nodejs22.x
+function=submission-created runtime=nodejs22.x
+function=twilio-sms runtime=nodejs22.x
+function=twilio-voice-action runtime=nodejs22.x
+function=twilio-voice runtime=nodejs22.x
+function=usage-alert runtime=nodejs22.x
+function=voice-ai-bridge runtime=nodejs22.x
+function=voice-texter-background runtime=nodejs22.x
+function=weekly-report runtime=nodejs22.x
+schedule=call-reconcile cron="0 14 * * *"
+schedule=data-backup cron="0 13 * * 0"
+schedule=followup-partials cron="@hourly"
+schedule=followup-sequence cron="*/30 * * * *"
+schedule=ops-watchdog cron="@hourly"
+schedule=owner-nudge cron="*/15 * * * *"
+schedule=review-requests cron="@hourly"
+schedule=sms-recovery cron="*/5 * * * *"
+schedule=weekly-report cron="0 13 * * 1"
