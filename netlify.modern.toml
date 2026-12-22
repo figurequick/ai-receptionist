@@ -2,6 +2,10 @@
   publish = "site"
   functions = "netlify/functions-modern"
 
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["node_modules/@netlify/**", "node_modules/stripe/**"]
+
 [[redirects]]
   from = "/b/*"
   to = "/.netlify/functions/board-link?slug=:splat"
