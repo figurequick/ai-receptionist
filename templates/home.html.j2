@@ -33,6 +33,9 @@
   details[open] .plus{transform:rotate(45deg)}
   @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.pulse{animation:none!important}}
   a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ff8a45;outline-offset:3px}
+  #chat.reenacting>*{opacity:0;transform:translateY(6px);transition:opacity .24s ease,transform .24s ease}
+  #chat.reenacting>*.show{opacity:1;transform:translateY(0)}
+  @media (prefers-reduced-motion: reduce){#chat.reenacting>*{opacity:1;transform:none;transition:none}}
 </style>
 </head>
 <body class="font-sans text-navy bg-white antialiased">
@@ -427,6 +430,29 @@
       if(detail.open&&window.ttTrack)ttTrack('faq_open',{question:index+1});
     });
   });
+
+  (function(){
+    var chat=document.getElementById('chat');
+    if(!chat||!('IntersectionObserver' in window)||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    var messages=Array.prototype.slice.call(chat.children);
+    chat.classList.add('reenacting');
+    var started=false;
+    var play=function(){
+      if(started)return;
+      started=true;
+      if(window.ttTrack)ttTrack('reenactment_start');
+      messages.forEach(function(message,index){
+        setTimeout(function(){
+          message.classList.add('show');
+          message.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+          if(index===messages.length-1&&window.ttTrack)ttTrack('reenactment_finish');
+        },300+index*850);
+      });
+    };
+    new IntersectionObserver(function(entries,observer){
+      if(entries.some(function(entry){return entry.isIntersecting;})){observer.disconnect();play();}
+    },{threshold:.25}).observe(chat);
+  })();
 
   document.querySelectorAll('form[data-netlify="true"]').forEach(function(form){
     var phone=form.querySelector('input[name="phone"]');

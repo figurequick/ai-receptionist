@@ -61,6 +61,10 @@ async function verifyPage(browser, base) {
     window.dataLayer = [];
   });
   const page = await context.newPage();
+  let observedEvents;
+  await page.exposeFunction('captureCertificationEvents', events => {
+    observedEvents = events;
+  });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
@@ -114,6 +118,15 @@ async function verifyPage(browser, base) {
   assert.equal(assets.grid, 'grid');
   pass('Tailwind, Inter, icons, images, and approved hero layout load');
 
+  await page.locator('#chat').scrollIntoViewIfNeeded();
+  const reenactmentStart = await page.locator('#chat > .show').count();
+  await page.waitForTimeout(1700);
+  const reenactmentMid = await page.locator('#chat > .show').count();
+  await page.waitForTimeout(5500);
+  const reenactmentEnd = await page.locator('#chat > .show').count();
+  assert.ok(reenactmentStart < 3, 'reenactment started with too many visible messages');
+  assert.ok(reenactmentMid > reenactmentStart && reenactmentMid < reenactmentEnd, 'reenactment did not progress');
+  assert.equal(reenactmentEnd, 7);
   assertMessages(await page.locator('#chat > div').allTextContents());
   assert.equal(await page.locator('#chat > div').count(), 7);
   assert.equal(await page.locator('#hero-demo a', { hasText: 'Try it live' }).getAttribute('href'), 'tel:3185158267');
@@ -184,14 +197,17 @@ async function verifyPage(browser, base) {
     assert.equal(await form.evaluate(element => element.checkValidity()), true);
 
     let submitted;
-    let observedEvents;
     await page.route(`${base}/`, async route => {
       if (route.request().method() !== 'POST') return route.continue();
       submitted = new URLSearchParams(route.request().postData() || '');
-      observedEvents = await page.evaluate(() => window.dataLayer.map(event => event.event));
       await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Captured</title>' });
-      await page.waitForTimeout(0);
-      observedEvents = await page.evaluate(() => window.dataLayer.map(event => event.event));
+    });
+    await page.evaluate(() => {
+      const original = window.ttTrack;
+      window.ttTrack = function(event, payload) {
+        if (original) original(event, payload);
+        window.captureCertificationEvents(window.dataLayer.map(item => item.event));
+      };
     });
     await Promise.all([
       page.waitForURL('**/thanks.html?callback=1'),
