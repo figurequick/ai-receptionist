@@ -1,0 +1,5 @@
+
+> test:functions-modern
+> node tests/modern-functions-compatibility.test.mjs
+
+Modern function compatibility: 38/38 wrappers, all imports valid, health response preserved.
