@@ -1,0 +1,35 @@
+[build]
+  publish = "site"
+  functions = "netlify/functions-modern"
+
+[[redirects]]
+  from = "/b/*"
+  to = "/.netlify/functions/board-link?slug=:splat"
+  status = 200
+
+[functions."followup-sequence"]
+  schedule = "*/30 * * * *"
+
+[functions."owner-nudge"]
+  schedule = "*/15 * * * *"
+
+[functions."weekly-report"]
+  schedule = "0 13 * * 1"
+
+[functions."followup-partials"]
+  schedule = "@hourly"
+
+[functions."review-requests"]
+  schedule = "@hourly"
+
+[functions."call-reconcile"]
+  schedule = "0 14 * * *"
+
+[functions."sms-recovery"]
+  schedule = "*/5 * * * *"
+
+[functions."ops-watchdog"]
+  schedule = "@hourly"
+
+[functions."data-backup"]
+  schedule = "0 13 * * 0"

@@ -1,0 +1,677 @@
+{
+  "generatedAt": "2026-12-22T22:37:35.553Z",
+  "functionCount": 38,
+  "functions": [
+    {
+      "file": "activate-customer.js",
+      "name": "activate-customer",
+      "size": 2242,
+      "env": [
+        "ADMIN_SECRET"
+      ],
+      "imports": [
+        "../lib/activation-tracking",
+        "../lib/store"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "alert-escalation.js",
+      "name": "alert-escalation",
+      "size": 3861,
+      "env": [
+        "NETLIFY_API_TOKEN",
+        "NETLIFY_SITE_ID",
+        "OWNER_ALERT_EMAIL",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN"
+      ],
+      "imports": [
+        "../lib/mail",
+        "../lib/store",
+        "@netlify/blobs"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "board-link.js",
+      "name": "board-link",
+      "size": 1315,
+      "env": [],
+      "imports": [
+        "../lib/links",
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "board.js",
+      "name": "board",
+      "size": 2171,
+      "env": [],
+      "imports": [
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "call-reconcile.js",
+      "name": "call-reconcile",
+      "size": 5751,
+      "env": [
+        "OWNER_ALERT_EMAIL",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN"
+      ],
+      "imports": [
+        "../lib/mail",
+        "../lib/store",
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "0 14 * * *",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "click-to-call-connect.js",
+      "name": "click-to-call-connect",
+      "size": 935,
+      "env": [
+        "PIPELINE_CALLER_ID"
+      ],
+      "imports": [
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "click-to-call.js",
+      "name": "click-to-call",
+      "size": 2271,
+      "env": [
+        "ADMIN_SECRET",
+        "PIPELINE_CALLER_ID",
+        "PIPELINE_OWNER_CELL",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN"
+      ],
+      "imports": [],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "client-admin.js",
+      "name": "client-admin",
+      "size": 5149,
+      "env": [
+        "ADMIN_SECRET",
+        "URL"
+      ],
+      "imports": [
+        "../lib/store",
+        "crypto"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "data-backup.js",
+      "name": "data-backup",
+      "size": 2189,
+      "env": [
+        "NETLIFY_API_TOKEN",
+        "NETLIFY_SITE_ID"
+      ],
+      "imports": [
+        "@netlify/blobs"
+      ],
+      "methods": [],
+      "scheduled": "0 13 * * 0",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "followup-partials.js",
+      "name": "followup-partials",
+      "size": 2078,
+      "env": [
+        "NETLIFY_API_TOKEN",
+        "NETLIFY_SITE_ID",
+        "SITE_ID",
+        "SITE_URL",
+        "URL"
+      ],
+      "imports": [
+        "../lib/mail.js"
+      ],
+      "methods": [],
+      "scheduled": "@hourly",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "followup-sequence.js",
+      "name": "followup-sequence",
+      "size": 6197,
+      "env": [],
+      "imports": [
+        "../lib/store.js",
+        "../lib/twilio.js"
+      ],
+      "methods": [],
+      "scheduled": "*/30 * * * *",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "health.js",
+      "name": "health",
+      "size": 463,
+      "env": [],
+      "imports": [
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "lead-outcome.js",
+      "name": "lead-outcome",
+      "size": 3507,
+      "env": [],
+      "imports": [
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "monitor.js",
+      "name": "monitor",
+      "size": 4640,
+      "env": [],
+      "imports": [
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "ops-watchdog.js",
+      "name": "ops-watchdog",
+      "size": 4776,
+      "env": [
+        "OWNER_ALERT_EMAIL"
+      ],
+      "imports": [
+        "../lib/mail",
+        "../lib/metrics",
+        "../lib/store"
+      ],
+      "methods": [
+        "PUT"
+      ],
+      "scheduled": "@hourly",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "outreach-sms.js",
+      "name": "outreach-sms",
+      "size": 2057,
+      "env": [
+        "OUTREACH_NUMBER",
+        "OWNER_EMAIL"
+      ],
+      "imports": [
+        "../lib/mail",
+        "../lib/store",
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "outreach-voice.js",
+      "name": "outreach-voice",
+      "size": 1911,
+      "env": [
+        "OUTREACH_NUMBER",
+        "OWNER_PHONE"
+      ],
+      "imports": [
+        "../lib/store",
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "owner-ack.js",
+      "name": "owner-ack",
+      "size": 1782,
+      "env": [],
+      "imports": [
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "owner-nudge.js",
+      "name": "owner-nudge",
+      "size": 3914,
+      "env": [],
+      "imports": [
+        "../lib/links.js",
+        "../lib/mail.js",
+        "../lib/store.js",
+        "../lib/twilio.js"
+      ],
+      "methods": [],
+      "scheduled": "*/15 * * * *",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "pipeline.js",
+      "name": "pipeline",
+      "size": 3837,
+      "env": [
+        "ADMIN_SECRET"
+      ],
+      "imports": [
+        "../lib/store"
+      ],
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "plan-draft-background.js",
+      "name": "plan-draft-background",
+      "size": 4347,
+      "env": [
+        "INTERNAL_WEBHOOK_SECRET",
+        "OWNER_SMS_EMAIL"
+      ],
+      "imports": [
+        "../lib/enrich",
+        "../lib/mail",
+        "../lib/plangen",
+        "../lib/store",
+        "crypto"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": true,
+      "exportsHandler": true
+    },
+    {
+      "file": "plan-send.js",
+      "name": "plan-send",
+      "size": 2166,
+      "env": [],
+      "imports": [
+        "../lib/mail",
+        "../lib/store"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "plan-view.js",
+      "name": "plan-view",
+      "size": 444,
+      "env": [],
+      "imports": [
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "public-stats.js",
+      "name": "public-stats",
+      "size": 2689,
+      "env": [],
+      "imports": [
+        "../lib/store.js"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "retell-transfer.js",
+      "name": "retell-transfer",
+      "size": 3000,
+      "env": [
+        "RETELL_API_KEY",
+        "RETELL_WEBHOOK_KEY",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN"
+      ],
+      "imports": [
+        "../lib/retell",
+        "../lib/store",
+        "../lib/twilio",
+        "../lib/worker-url"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "retell-webhook.js",
+      "name": "retell-webhook",
+      "size": 6181,
+      "env": [
+        "INTERNAL_WEBHOOK_SECRET",
+        "RETELL_API_KEY",
+        "RETELL_WEBHOOK_KEY"
+      ],
+      "imports": [
+        "../lib/alerts",
+        "../lib/links",
+        "../lib/mail",
+        "../lib/retell",
+        "../lib/store",
+        "../lib/twilio",
+        "../lib/worker-url"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "review-requests.js",
+      "name": "review-requests",
+      "size": 2503,
+      "env": [],
+      "imports": [
+        "../lib/store.js",
+        "../lib/twilio.js"
+      ],
+      "methods": [],
+      "scheduled": "@hourly",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "sms-recovery.js",
+      "name": "sms-recovery",
+      "size": 5748,
+      "env": [
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN"
+      ],
+      "imports": [
+        "../lib/alerts",
+        "../lib/store",
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "*/5 * * * *",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "sms-status.js",
+      "name": "sms-status",
+      "size": 3233,
+      "env": [
+        "OWNER_ALERT_EMAIL"
+      ],
+      "imports": [
+        "../lib/mail",
+        "../lib/metrics",
+        "../lib/store",
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "stripe-webhook.js",
+      "name": "stripe-webhook",
+      "size": 4231,
+      "env": [
+        "OWNER_EMAIL",
+        "STRIPE_API_KEY",
+        "STRIPE_CONTEXT",
+        "STRIPE_WEBHOOK_SECRET"
+      ],
+      "imports": [
+        "../lib/mail",
+        "@netlify/blobs",
+        "stripe"
+      ],
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "submission-created.js",
+      "name": "submission-created",
+      "size": 6618,
+      "env": [
+        "BOOKING_URL",
+        "INTERNAL_WEBHOOK_SECRET",
+        "META_CAPI_TOKEN",
+        "META_PIXEL_ID",
+        "OWNER_SMS_EMAIL",
+        "SITE_URL",
+        "TT_MARKETING_NUMBER",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "URL"
+      ],
+      "imports": [
+        "../lib/mail",
+        "../lib/store",
+        "../lib/twilio",
+        "crypto"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "twilio-sms.js",
+      "name": "twilio-sms",
+      "size": 14230,
+      "env": [],
+      "imports": [
+        "../lib/alerts",
+        "../lib/brain",
+        "../lib/links",
+        "../lib/mail",
+        "../lib/metrics",
+        "../lib/store",
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "twilio-voice-action.js",
+      "name": "twilio-voice-action",
+      "size": 6078,
+      "env": [
+        "INTERNAL_WEBHOOK_SECRET"
+      ],
+      "imports": [
+        "../lib/alerts",
+        "../lib/mail",
+        "../lib/store",
+        "../lib/twilio",
+        "../lib/worker-url"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "twilio-voice.js",
+      "name": "twilio-voice",
+      "size": 3413,
+      "env": [
+        "RETELL_AGENT_ID",
+        "RETELL_API_KEY"
+      ],
+      "imports": [
+        "../lib/metrics",
+        "../lib/missed-call-alert",
+        "../lib/retell",
+        "../lib/store",
+        "../lib/twilio",
+        "../lib/voice-fallback"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "usage-alert.js",
+      "name": "usage-alert",
+      "size": 973,
+      "env": [
+        "OWNER_EMAIL"
+      ],
+      "imports": [
+        "../lib/mail"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "voice-ai-bridge.js",
+      "name": "voice-ai-bridge",
+      "size": 2886,
+      "env": [],
+      "imports": [
+        "../lib/missed-call-alert",
+        "../lib/store",
+        "../lib/twilio",
+        "../lib/voice-fallback"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "voice-texter-background.js",
+      "name": "voice-texter-background",
+      "size": 4418,
+      "env": [
+        "INTERNAL_WEBHOOK_SECRET"
+      ],
+      "imports": [
+        "../lib/metrics",
+        "../lib/store",
+        "../lib/twilio"
+      ],
+      "methods": [],
+      "scheduled": "",
+      "background": true,
+      "exportsHandler": true
+    },
+    {
+      "file": "weekly-report.js",
+      "name": "weekly-report",
+      "size": 4711,
+      "env": [
+        "SITE_URL"
+      ],
+      "imports": [
+        "../lib/links.js",
+        "../lib/mail.js",
+        "../lib/store.js"
+      ],
+      "methods": [],
+      "scheduled": "0 13 * * 1",
+      "background": false,
+      "exportsHandler": true
+    }
+  ]
+}

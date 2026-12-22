@@ -3,12 +3,15 @@
   "private": true,
   "scripts": {
     "build:home-css": "tailwindcss -c tailwind.home.config.js -i tools/home-tailwind.input.css -o site/assets/home-tailwind.css --minify",
+    "test:functions-modern": "node tests/modern-functions-compatibility.test.mjs",
     "test:redesign": "node tests/submission-created-certification.test.js && node tests/redesign-certification.test.js",
     "test:redesign:preview": "node tests/redesign-certification.test.js --require-redesign --url=$PREVIEW_URL",
     "test:redesign:live": "node tests/redesign-certification.test.js --require-redesign --url=https://tradetoolsmith.com"
   },
   "dependencies": {
+    "@netlify/aws-lambda-compat": "^3.0.1",
     "@netlify/blobs": "^10.0.0",
+    "@netlify/functions": "^7.1.1",
     "stripe": "^23.2.0"
   },
   "devDependencies": {
