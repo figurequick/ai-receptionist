@@ -269,12 +269,11 @@ async function verifyPage(browser, base) {
     impact: violation.impact,
     targets: violation.nodes.map(node => node.target.join(' '))
   }));
-  assert.ok(
-    accessibilityFindings.every(finding => finding.id === 'color-contrast'),
-    `unexpected accessibility violations: ${JSON.stringify(accessibilityFindings, null, 2)}`
+  assert.deepEqual(
+    accessibilityFindings,
+    [],
+    `accessibility violations: ${JSON.stringify(accessibilityFindings, null, 2)}`
   );
-  assert.equal(accessibilityFindings.length, 1, 'locked-design contrast finding changed unexpectedly');
-  assert.equal(accessibilityFindings[0].targets.length, 11, 'locked-design contrast target count changed unexpectedly');
   if (captureEvidence) {
     fs.mkdirSync(evidenceDir, { recursive: true });
     fs.writeFileSync(
@@ -282,7 +281,7 @@ async function verifyPage(browser, base) {
       JSON.stringify({ base, findings: accessibilityFindings, violations: axe.violations }, null, 2)
     );
   }
-  pass('automated accessibility audit completed: only 11 locked-design contrast findings remain');
+  pass('automated WCAG accessibility audit reports no violations');
 
   await page.keyboard.press('Tab');
   const focusVisible = await page.evaluate(() => {
