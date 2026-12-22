@@ -1,5 +1,5 @@
 {
-  "base": "http://127.0.0.1:4173",
+  "base": "https://redesign-approved-pages-20241222--tradetoolsmith-previews.netlify.app",
   "findings": [
     {
       "id": "color-contrast",
@@ -88,7 +88,7 @@
               },
               "relatedNodes": [
                 {
-                  "html": "<button id=\"hero-submit\" class=\"mt-2.5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2 pulse\">",
+                  "html": "<button id=\"hero-submit\" class=\"mt-2.5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2 pulse\">\n          Start my 30 days free <i class=\"fa-solid fa-arrow-right\" aria-hidden=\"true\"></i>\n        </button>",
                   "target": [
                     "#hero-submit"
                   ]
@@ -101,7 +101,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<button id=\"hero-submit\" class=\"mt-2.5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2 pulse\">",
+          "html": "<button id=\"hero-submit\" class=\"mt-2.5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2 pulse\">\n          Start my 30 days free <i class=\"fa-solid fa-arrow-right\" aria-hidden=\"true\"></i>\n        </button>",
           "target": [
             "#hero-submit"
           ],
@@ -122,7 +122,7 @@
               },
               "relatedNodes": [
                 {
-                  "html": "<a href=\"#start\" class=\"inline-flex items-center gap-2 bg-brand hover:bg-brandd transition text-white font-bold rounded-xl px-7 h-14 text-lg shadow-lg shadow-orange-500/25\">",
+                  "html": "<a href=\"#start\" class=\"inline-flex items-center gap-2 bg-brand hover:bg-brandd transition text-white font-bold rounded-xl px-7 h-14 text-lg shadow-lg shadow-orange-500/25\">Get set up free for 30 days <i class=\"fa-solid fa-arrow-right\"></i></a>",
                   "target": [
                     ".px-7"
                   ]
@@ -135,7 +135,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<a href=\"#start\" class=\"inline-flex items-center gap-2 bg-brand hover:bg-brandd transition text-white font-bold rounded-xl px-7 h-14 text-lg shadow-lg shadow-orange-500/25\">",
+          "html": "<a href=\"#start\" class=\"inline-flex items-center gap-2 bg-brand hover:bg-brandd transition text-white font-bold rounded-xl px-7 h-14 text-lg shadow-lg shadow-orange-500/25\">Get set up free for 30 days <i class=\"fa-solid fa-arrow-right\"></i></a>",
           "target": [
             ".px-7"
           ],
@@ -190,7 +190,7 @@
               },
               "relatedNodes": [
                 {
-                  "html": "<a href=\"#start\" class=\"mt-6 w-full max-w-xs h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition\">",
+                  "html": "<a href=\"#start\" class=\"mt-6 w-full max-w-xs h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition\">Recover this revenue <i class=\"fa-solid fa-arrow-right\"></i></a>",
                   "target": [
                     ".max-w-xs.mt-6.hover\\:bg-brandd"
                   ]
@@ -203,7 +203,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<a href=\"#start\" class=\"mt-6 w-full max-w-xs h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition\">",
+          "html": "<a href=\"#start\" class=\"mt-6 w-full max-w-xs h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition\">Recover this revenue <i class=\"fa-solid fa-arrow-right\"></i></a>",
           "target": [
             ".max-w-xs.mt-6.hover\\:bg-brandd"
           ],
@@ -292,7 +292,7 @@
               },
               "relatedNodes": [
                 {
-                  "html": "<span class=\"absolute -top-3.5 left-8 bg-brand text-white text-xs font-extrabold tracking-widest uppercase rounded-full px-3.5 py-1.5\">",
+                  "html": "<span class=\"absolute -top-3.5 left-8 bg-brand text-white text-xs font-extrabold tracking-widest uppercase rounded-full px-3.5 py-1.5\"><i class=\"fa-solid fa-fire mr-1\"></i>Founding member · 10 spots</span>",
                   "target": [
                     ".-top-3\\.5"
                   ]
@@ -305,7 +305,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<span class=\"absolute -top-3.5 left-8 bg-brand text-white text-xs font-extrabold tracking-widest uppercase rounded-full px-3.5 py-1.5\">",
+          "html": "<span class=\"absolute -top-3.5 left-8 bg-brand text-white text-xs font-extrabold tracking-widest uppercase rounded-full px-3.5 py-1.5\"><i class=\"fa-solid fa-fire mr-1\"></i>Founding member · 10 spots</span>",
           "target": [
             ".-top-3\\.5"
           ],
@@ -360,7 +360,7 @@
               },
               "relatedNodes": [
                 {
-                  "html": "<a href=\"#start\" class=\"mt-8 w-full h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition pulse\">",
+                  "html": "<a href=\"#start\" class=\"mt-8 w-full h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition pulse\">Claim my founding spot <i class=\"fa-solid fa-arrow-right\"></i></a>",
                   "target": [
                     ".mt-8.pulse.hover\\:bg-brandd"
                   ]
@@ -373,7 +373,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<a href=\"#start\" class=\"mt-8 w-full h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition pulse\">",
+          "html": "<a href=\"#start\" class=\"mt-8 w-full h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition pulse\">Claim my founding spot <i class=\"fa-solid fa-arrow-right\"></i></a>",
           "target": [
             ".mt-8.pulse.hover\\:bg-brandd"
           ],
@@ -394,7 +394,7 @@
               },
               "relatedNodes": [
                 {
-                  "html": "<button class=\"mt-5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2\">",
+                  "html": "<button class=\"mt-5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2\">Start 30 days free <i class=\"fa-solid fa-arrow-right\"></i></button>",
                   "target": [
                     "#final-form > button"
                   ]
@@ -407,7 +407,7 @@
           "all": [],
           "none": [],
           "impact": "serious",
-          "html": "<button class=\"mt-5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2\">",
+          "html": "<button class=\"mt-5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2\">Start 30 days free <i class=\"fa-solid fa-arrow-right\"></i></button>",
           "target": [
             "#final-form > button"
           ],

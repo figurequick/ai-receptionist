@@ -15,8 +15,6 @@ exports.handler = async (event) => {
       console.error('submission dedup unavailable', submissionId, error && error.message);
     }
   }
-  if (!enabled()) { console.log('email not configured; lead stored only'); return { statusCode: 200, body: 'stored' }; }
-
   const hot = d.intent === 'Start right away';
   const site = process.env.SITE_URL || process.env.URL || '';
   const booking = process.env.BOOKING_URL ? `\nWant to talk it through sooner? Pick a 30-minute call: ${process.env.BOOKING_URL}\n` : '';

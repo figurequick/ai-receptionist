@@ -56,6 +56,10 @@ function assertMessages(messages) {
 
 async function verifyPage(browser, base) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(() => {
+    localStorage.setItem('tt_consent', 'no');
+    window.dataLayer = [];
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -119,6 +123,17 @@ async function verifyPage(browser, base) {
     .map(link => link.getAttribute('href').slice(1))
     .filter(id => id && !document.getElementById(id)));
   assert.deepEqual(anchorFailures, []);
+  const trackedActions = await page.locator('[data-cta]').evaluateAll(elements =>
+    elements.map(element => element.getAttribute('data-cta')));
+  for (const required of [
+    'founding-urgency', 'nav-how', 'nav-calculator', 'nav-pricing', 'nav-faq',
+    'call-header', 'header-start', 'hero-form-submit', 'demo-chat', 'how-start',
+    'roi-start', 'demo-line', 'call-founder-card', 'pricing-start',
+    'call-jacob-final', 'demo-line-final', 'final-form-submit',
+    'footer-privacy', 'footer-terms', 'footer-contact', 'mobile-demo-call', 'mobile-start'
+  ]) assert.ok(trackedActions.includes(required), `missing analytics CTA: ${required}`);
+  await page.locator('[data-cta="nav-calculator"]').click();
+  assert.ok((await page.evaluate(() => window.dataLayer.some(event => event.event === 'cta_click' && event.cta === 'nav-calculator'))));
   const telHrefs = await page.locator('a[href^="tel:"]').evaluateAll(links => links.map(link => link.getAttribute('href')));
   assert.ok(telHrefs.includes('tel:3185158267'));
   assert.ok(telHrefs.includes('tel:8443351865'));
@@ -138,6 +153,7 @@ async function verifyPage(browser, base) {
   });
   assert.equal(await page.locator('#lost').textContent(), '$10,392');
   assert.equal(await page.locator('#multiple').textContent(), "That's about 53x the cost of the system, every month.");
+  assert.ok((await page.evaluate(() => window.dataLayer.some(event => event.event === 'roi_use'))));
   pass('ROI calculator updates outputs from all three controls');
 
   assert.equal(await page.locator('#faq details').count(), 7);
@@ -168,10 +184,14 @@ async function verifyPage(browser, base) {
     assert.equal(await form.evaluate(element => element.checkValidity()), true);
 
     let submitted;
+    let observedEvents;
     await page.route(`${base}/`, async route => {
       if (route.request().method() !== 'POST') return route.continue();
       submitted = new URLSearchParams(route.request().postData() || '');
+      observedEvents = await page.evaluate(() => window.dataLayer.map(event => event.event));
       await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Captured</title>' });
+      await page.waitForTimeout(0);
+      observedEvents = await page.evaluate(() => window.dataLayer.map(event => event.event));
     });
     await Promise.all([
       page.waitForURL('**/thanks.html?callback=1'),
@@ -184,6 +204,11 @@ async function verifyPage(browser, base) {
     assert.equal(submitted.get('trade'), 'Plumbing / HVAC');
     assert.equal(submitted.get('intent'), 'Start right away');
     assert.equal(submitted.get('company_url'), '');
+    const formEvents = observedEvents || [];
+    assert.ok(formEvents.includes('form_start'));
+    assert.ok(formEvents.includes('form_submit'));
+    assert.ok(formEvents.includes('generate_lead'));
+    assert.equal(submitted.get('lead_event_id').slice(0, 5), 'lead-');
     await page.unroute(`${base}/`);
   }
   pass('both forms enforce validation and generate the complete intercepted Netlify payload');
