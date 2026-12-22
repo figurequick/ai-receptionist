@@ -1,8 +1,19 @@
 {
   "name": "tradetoolsmith",
   "private": true,
+  "scripts": {
+    "test:redesign": "node tests/redesign-certification.test.js",
+    "test:redesign:preview": "node tests/redesign-certification.test.js --require-redesign --url=$PREVIEW_URL",
+    "test:redesign:live": "node tests/redesign-certification.test.js --require-redesign --url=https://tradetoolsmith.com"
+  },
   "dependencies": {
     "@netlify/blobs": "^10.0.0",
     "stripe": "^23.2.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
   }
 }

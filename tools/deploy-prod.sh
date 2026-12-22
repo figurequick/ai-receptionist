@@ -19,9 +19,13 @@ fi
 echo "== GATE 2: syntax check all functions =="
 for f in netlify/functions/*.js netlify/lib/*.js; do node -e "require('./$f')" 2>/dev/null || node --check "$f" || { echo "DEPLOY BLOCKED: $f broken"; exit 1; }; done
 
+echo "== GATE 3: approved homepage redesign certification =="
+npm run test:redesign || { echo "DEPLOY BLOCKED: homepage redesign certification failed"; exit 1; }
+
 echo "== deploying =="
 netlify deploy --prod --dir=site --functions=netlify/functions
 echo "== deployed. smoke check =="
 sleep 5
-curl -sf -o /dev/null -w "site: %{http_code}\n" https://tradetoolsmith.com/ || echo "WARNING: site smoke check failed"
-curl -sf -o /dev/null -w "monitor: %{http_code}\n" "https://tradetoolsmith.com/.netlify/functions/monitor" || echo "WARNING: monitor check failed"
+curl -sf -o /dev/null -w "site: %{http_code}\n" https://tradetoolsmith.com/ || { echo "DEPLOY FAILED: site smoke check failed"; exit 1; }
+curl -sf -o /dev/null -w "monitor: %{http_code}\n" "https://tradetoolsmith.com/.netlify/functions/monitor" || { echo "DEPLOY FAILED: monitor check failed"; exit 1; }
+npm run test:redesign:live || { echo "DEPLOY FAILED: production redesign certification failed"; exit 1; }
