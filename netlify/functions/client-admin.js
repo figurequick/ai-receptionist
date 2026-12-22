@@ -93,6 +93,7 @@ exports.handler = async (event) => {
   if (!c.board_token) c.board_token = crypto.randomBytes(16).toString('hex');
   c.active = c.active !== false;
   c.created_at = c.created_at || new Date().toISOString();
+  
   await saveClient(c);
   const base = process.env.URL || 'https://tradetoolsmith.com';
   return {
