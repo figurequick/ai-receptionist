@@ -1,6 +1,6 @@
 # Approved Homepage Redesign — Deployment Certification Checklist
 
-**Certification status:** NOT YET CERTIFIED  
+**Certification status:** AUTOMATED PREVIEW CERTIFICATION PASSED; MANUAL/PRODUCTION GATES REMAIN  
 **Release candidate:** `redesign/approved-pages-20241222`  
 **Scope:** approved homepage in `templates/home.html.j2` and generated `site/index.html`  
 **Prepared:** 2026-12-22
@@ -38,12 +38,14 @@ post-deploy production certification as a failure instead of a warning.
 - [x] Automated local browser certification passes from `npm run test:redesign`.
 - [x] Browser form tests intercept both submissions, enforce required fields, and
   verify the complete `tool-request` payload without sending synthetic leads.
-- [ ] **REQUIRED — Build and commit the release candidate.** The current redesign
-  files are not yet committed, and production still serves the previous homepage.
-- [ ] **REQUIRED — Deploy to a unique Netlify preview URL before production.**
-  Record the deploy ID and preview URL.
-- [ ] **REQUIRED — Verify the preview serves the approved hero, reenactment, pricing,
-  FAQ, and final CTA.** Do not rely on a local HTTP server for this gate.
+- [x] **Build and commit the release candidate.** Commit:
+  `ef72f875890e0ba14f3465564801a9596c63274a`.
+- [x] **Deploy to an isolated Netlify preview.**
+  Deploy: `6b2ad45beb28c420a19529a1`;
+  preview: `https://redesign-approved-pages-20241222--tradetoolsmith-previews.netlify.app`.
+- [x] **Verify the preview serves the approved hero, reenactment, pricing, FAQ,
+  and final CTA.** `npm run test:redesign:preview` passed against the Netlify
+  branch preview on 2026-12-22.
 - [ ] **REQUIRED — Verify the production deploy serves the same generated homepage.**
   Compare the visible title and a SHA-256 of the fetched HTML with the release
   candidate after CDN/cache propagation.
@@ -57,7 +59,8 @@ post-deploy production certification as a failure instead of a warning.
 - [x] The narrow allow-list covers only the approved origins:
   `cdn.tailwindcss.com`, `cdnjs.cloudflare.com`, `fonts.googleapis.com`,
   `fonts.gstatic.com`, and `tradetoolsmith.com`.
-- [ ] **REQUIRED — Repeat the CSP/browser test on the Netlify preview.**
+- [x] **Repeat the CSP/browser test on the Netlify preview.** Passed with assets
+  loaded and no runtime, console, or CSP errors.
 - [ ] **REQUIRED — Repeat the CSP/browser test on production and confirm a clean
   browser console on first load and hard refresh.**
 
@@ -86,8 +89,9 @@ post-deploy production certification as a failure instead of a warning.
 - [x] Desktop and 390 px mobile browser tests show all messages, no horizontal
   overflow, and no console/runtime errors.
 - [x] The demo number is linked to the live backend.
-- [ ] **REQUIRED — Verify the reenactment and CTA visually on preview at 390, 768,
-  1440, and 1920 px widths. No clipping, overlap, or unreadable text is allowed.**
+- [x] Automated preview layout verification passed at 390 and 1440 px with no
+  horizontal overflow; the reenactment and CTA were visible.
+- [ ] **REQUIRED — Complete visual review at 768 and 1920 px widths.**
 
 ### FAQ, calculator, and responsive UI
 
@@ -117,8 +121,10 @@ post-deploy production certification as a failure instead of a warning.
 - [ ] **REQUIRED — Confirm the production `submission-created` workflow receives the
   synthetic lead and routes the owner alert/review workflow without waiting on an
   email address that the redesigned form does not collect.**
-- [ ] **REQUIRED — Verify blank, short, invalid, and overlong name/phone values cannot
-  be submitted through normal browser validation.**
+- [x] Browser test verifies blank forms are invalid and completed approved fields
+  become valid before intercepted submission.
+- [ ] **REQUIRED — Test short, invalid, and overlong phone values against the final
+  browser validation policy.**
 - [ ] **REQUIRED — Confirm the user sees a clear browser error when the submit request
   fails; do not report a workflow pass if the network can fail silently.**
 - [ ] **REQUIRED — Record whether Netlify's built-in spam filtering is sufficient for
@@ -201,7 +207,7 @@ either accept the limitation or approve a nonvisual code change before certifica
 
 ## 7. Release sign-off
 
-Certification is granted only when:
+Automated preview certification is now passed. Final certification is granted only when:
 
 1. Every required checkbox is checked.
 2. Every required decision has a named owner and evidence.

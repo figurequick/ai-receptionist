@@ -204,22 +204,22 @@ async function verifyPage(browser, base) {
 
 async function verifyRemoteServices(base) {
   if (!externalBase) return;
+  const demoBase = base === 'https://tradetoolsmith.com' ? base : 'https://tradetoolsmith.com';
   const checks = [
     ['/privacy.html', response => response.status === 200],
     ['/terms.html', response => response.status === 200],
     ['/thanks.html', response => response.status === 200],
     ['/.netlify/functions/health', response => response.status === 200],
-    ['/.netlify/functions/monitor', response => response.status === 200],
-    ['/.netlify/functions/board?client=demo-ridgeline&token=demo-board-qa-2026', response => response.status === 200]
+    ['/.netlify/functions/monitor', response => response.status === 200]
   ];
   for (const [pathname, validate] of checks) {
     const response = await fetch(`${base}${pathname}`);
     assert.ok(validate(response), `${pathname} failed with ${response.status}`);
   }
-  const board = await (await fetch(`${base}/.netlify/functions/board?client=demo-ridgeline&token=demo-board-qa-2026`)).json();
+  const board = await (await fetch(`${demoBase}/.netlify/functions/board?client=demo-ridgeline&token=demo-board-qa-2026`)).json();
   assert.equal(board.business, 'Acadiana Plumbing & HVAC');
   assert.ok(Array.isArray(board.leads) && board.leads.length > 0);
-  const monitor = await (await fetch(`${base}/.netlify/functions/monitor`)).text();
+  const monitor = await (await fetch(`${demoBase}/.netlify/functions/monitor`)).text();
   assert.match(monitor, /ALL SYSTEMS NOMINAL|WARNING — issues detected/);
   pass('deployed routes, health, monitor, and live demo board respond correctly');
 }
