@@ -3,7 +3,11 @@
 <main id="main" class="legal" style="text-align:center;max-width:680px">
 <div style="width:64px;height:64px;border-radius:50%;background:#e8f5ef;display:grid;place-items:center;margin:20px auto 8px"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#13795b" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></div>
 <h1 id="h">Got it. Your request is in.</h1>
-<p style="font-size:18px">Your plan is already being drafted — around your trade, your numbers, and the situation you described. Jacob reviews every word personally before it reaches you, <b>usually the same day</b>. Watch for it.</p>
+<p id="request-copy" style="font-size:18px">Your plan is already being drafted — around your trade, your numbers, and the situation you described. Jacob reviews every word personally before it reaches you, <b>usually the same day</b>. Watch for it.</p>
+<div id="callback-next" hidden style="text-align:left;background:#fff4ec;border:1px solid #ffd2b5;border-radius:14px;padding:24px;margin:0 0 28px">
+<h2 style="margin-top:0;font-size:21px">Jacob will call you the same day</h2>
+<p style="margin:0">Keep your phone nearby. He will confirm your shop details, answer questions, and set up the 30-day trial if it is a fit. No card or contract is required.</p>
+</div>
 <p id="fast" hidden style="background:#fff4ec;border:1px solid #ffd2b5;border-radius:12px;padding:16px">You said you want to start right away. We'll put your plan at the front of the line.</p>
 {% if site.reserve_url %}<div id="reserve" style="text-align:left;background:#fff;border:2px solid #f26a1b;border-radius:14px;padding:24px;margin:0 0 28px">
 <h2 style="margin-top:0;font-size:21px">Already convinced? Start your system now</h2>
@@ -27,5 +31,5 @@
 </main>
 <footer class="ft"><div class="wrap"><div><b style="color:#fff">Trade Toolsmith</b><br>Lead response systems for trade and home-service businesses.</div><nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav><div>© <span id="yr">2026</span> Trade Toolsmith</div></div></footer>
 <script src="/assets/app.js?v={{ ver }}" defer></script>
-<script>try{var l=JSON.parse(sessionStorage.getItem('tt_lead')||'null');if(l){if(l.first)document.getElementById('h').textContent='Thanks, '+l.first.slice(0,40)+'. Your request is in.';if(l.intent==='Start right away')document.getElementById('fast').hidden=false;}if(/[?&]reserved=1/.test(location.search)&&document.getElementById('reserved')){document.getElementById('reserved').hidden=false;document.getElementById('reserve').hidden=true;document.getElementById('h').textContent='You\'re reserved. Thank you.';document.addEventListener('DOMContentLoaded',function(){if(window.ttTrack)ttTrack('reservation_paid',{value:49,currency:'USD'})});}}catch(e){}</script>
+<script>try{var l=JSON.parse(sessionStorage.getItem('tt_lead')||'null');if(l){if(l.first)document.getElementById('h').textContent='Thanks, '+l.first.slice(0,40)+'. Your request is in.';if(l.intent==='Start right away')document.getElementById('fast').hidden=false;}if(/[?&]callback=1/.test(location.search)){document.getElementById('h').textContent='Got it. Jacob will call you the same day.';document.getElementById('request-copy').hidden=true;document.getElementById('callback-next').hidden=false;document.getElementById('fast').hidden=true;document.querySelectorAll('#reserve,#reserved,.book').forEach(function(el){el.hidden=true});}if(/[?&]reserved=1/.test(location.search)&&document.getElementById('reserved')){document.getElementById('reserved').hidden=false;document.getElementById('reserve').hidden=true;document.getElementById('h').textContent='You\'re reserved. Thank you.';document.addEventListener('DOMContentLoaded',function(){if(window.ttTrack)ttTrack('reservation_paid',{value:49,currency:'USD'})});}}catch(e){}</script>
 </body></html>

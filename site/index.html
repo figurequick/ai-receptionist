@@ -2,22 +2,27 @@
 <html lang="en">
 <head>
 <meta name="uxpilot:frame" content="width=1440, height=6886, device=desktop">
-    <script>
-        window.FontAwesomeConfig = {
-          autoReplaceSvg: 'nest'
-        };
-      </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Trade Toolsmith – Never Miss Another Plumbing or HVAC Call</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<script>
-tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui','sans-serif'] }, colors: { navy: '#0B1B2B', navy2:'#13283D', brand:'#E2600F', brandd:'#C24E0C', ember:'#FF8A45' } } } }
-</script>
+<meta name="description" content="Trade Toolsmith's AI receptionist answers every plumbing and HVAC call, books the job, and texts the lead 24/7. Try it free for 30 days.">
+<link rel="canonical" href="https://tradetoolsmith.com/">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Trade Toolsmith">
+<meta property="og:title" content="Trade Toolsmith – Never Miss Another Plumbing or HVAC Call">
+<meta property="og:description" content="An AI receptionist answers every call, books the job, and texts you the lead, 24/7.">
+<meta property="og:url" content="https://tradetoolsmith.com/">
+<meta property="og:image" content="https://tradetoolsmith.com/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://tradetoolsmith.com/#org","name":"Trade Toolsmith LLC","url":"https://tradetoolsmith.com/","logo":"https://tradetoolsmith.com/assets/icon-512.png","telephone":"+18443351865","founder":{"@type":"Person","name":"Jacob Levy"}},{"@type":"Service","name":"AI receptionist for plumbing and HVAC companies","url":"https://tradetoolsmith.com/","provider":{"@id":"https://tradetoolsmith.com/#org"},"areaServed":"US","offers":{"@type":"Offer","price":"197","priceCurrency":"USD","description":"Founding rate: $197 per month for the first 10 shops, with the first 30 days free and no setup fee."}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Do I have to change my business phone number?","acceptedAnswer":{"@type":"Answer","text":"No. Your number stays as it is. We turn on conditional forwarding so only calls you do not answer go to your receptionist."}},{"@type":"Question","name":"Does it book jobs into my software?","acceptedAnswer":{"@type":"Answer","text":"Yes: Jobber, Housecall Pro, Google or Outlook calendar. Other systems can receive leads on a live lead board and by text."}}]}]}</script>
+<link rel="preload" href="/assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/home-tailwind.css">
+<link rel="preload" href="/assets/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/fontawesome/css/all.min.css">
 <style>
+  @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url('/assets/inter-latin.woff2') format('woff2')}
   html{scroll-behavior:smooth}
   @keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(226,96,15,.55)}100%{box-shadow:0 0 0 16px rgba(226,96,15,0)}}
   .pulse{animation:pulseRing 1.8s infinite}
@@ -25,6 +30,8 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
   .dot span{animation:dot 1.2s infinite}.dot span:nth-child(2){animation-delay:.2s}.dot span:nth-child(3){animation-delay:.4s}
   details summary::-webkit-details-marker{display:none}
   details[open] .plus{transform:rotate(45deg)}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.pulse{animation:none!important}}
+  a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ff8a45;outline-offset:3px}
 </style>
 </head>
 <body class="font-sans text-navy bg-white antialiased">
@@ -70,7 +77,8 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
       </p>
 
       <!-- Inline lead form -->
-      <form id="hero-form" name="tool-request" method="POST" action="/thanks.html" data-netlify="true" class="mt-8 bg-white text-navy rounded-2xl p-3 sm:p-3.5 shadow-2xl shadow-black/40 max-w-xl">
+      <form id="hero-form" name="tool-request" method="POST" action="/thanks.html?callback=1" data-netlify="true" netlify-honeypot="company_url" class="mt-8 bg-white text-navy rounded-2xl p-3 sm:p-3.5 shadow-2xl shadow-black/40 max-w-xl">
+        <p hidden aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
         <input type="hidden" name="form-name" value="tool-request">
         <input type="hidden" name="trade" value="Plumbing / HVAC">
         <input type="hidden" name="problem" value="Callback requested from the homepage for a 30-day AI receptionist trial.">
@@ -79,16 +87,17 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
         <div class="grid sm:grid-cols-2 gap-2.5">
           <label class="relative block">
             <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="text" name="name" autocomplete="name" required maxlength="100" placeholder="Your name" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
+            <input type="text" name="name" autocomplete="name" required minlength="2" maxlength="100" aria-label="Your name" placeholder="Your name" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
           </label>
           <label class="relative block">
             <i class="fa-solid fa-mobile-screen absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="tel" name="phone" autocomplete="tel" inputmode="tel" required maxlength="30" placeholder="Mobile number" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
+            <input type="tel" name="phone" autocomplete="tel" inputmode="tel" required maxlength="30" aria-label="Mobile number" placeholder="Mobile number" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
           </label>
         </div>
         <button id="hero-submit" class="mt-2.5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2 pulse">
-          Start my 30 days free <i class="fa-solid fa-arrow-right"></i>
+          Start my 30 days free <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </button>
+        <p class="form-error mt-2.5 hidden text-center text-sm font-semibold text-red-700" role="alert">We couldn't send your request. Please try again or call Jacob at (844) 335-1865.</p>
         <p class="mt-2.5 text-center text-[13px] text-slate-500"><i class="fa-solid fa-lock mr-1"></i>Jacob calls you back the same day. No card. No contract.</p>
       </form>
 
@@ -100,7 +109,7 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
       </ul>
 
       <div class="mt-8 flex items-center gap-3.5 pt-6 border-t border-white/10 max-w-xl">
-        <img src="https://tradetoolsmith.com/assets/founder.jpg" alt="Jacob Levy" class="w-12 h-12 rounded-full object-cover ring-2 ring-ember/60">
+        <img src="https://tradetoolsmith.com/assets/founder.jpg" width="48" height="48" alt="Jacob Levy" class="w-12 h-12 rounded-full object-cover ring-2 ring-ember/60">
         <div class="text-sm text-slate-300"><b class="text-white block">Jacob Levy, founder · Monroe, Louisiana</b>Sets up every system himself. You deal with him directly.</div>
       </div>
     </div>
@@ -318,7 +327,7 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
       <h2 class="mt-2.5 text-4xl md:text-5xl font-black tracking-tight leading-[1.05]">Your next missed call is already ringing.</h2>
       <p class="mt-5 text-lg text-slate-300 max-w-md">Leave your number. Jacob calls you back the same day and sets it up for your shop. No sales team, no pressure.</p>
       <div class="mt-7 flex items-center gap-4">
-        <img src="https://tradetoolsmith.com/assets/founder.jpg" alt="Jacob Levy" class="w-16 h-16 rounded-full object-cover ring-2 ring-ember/60">
+        <img src="https://tradetoolsmith.com/assets/founder.jpg" width="64" height="64" alt="Jacob Levy" class="w-16 h-16 rounded-full object-cover ring-2 ring-ember/60">
         <div><b class="block">Jacob Levy</b><span class="text-slate-400 text-sm">Founder · Monroe, Louisiana</span></div>
       </div>
       <div class="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
@@ -326,7 +335,8 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
         <a href="tel:3185158267" class="flex items-center gap-2 border border-white/25 rounded-xl px-4 h-12 hover:bg-white/10"><i class="fa-solid fa-headset"></i>Try the demo line</a>
       </div>
     </div>
-    <form id="final-form" name="tool-request" method="POST" action="/thanks.html" data-netlify="true" class="bg-white text-navy rounded-3xl p-7 md:p-9 shadow-2xl">
+    <form id="final-form" name="tool-request" method="POST" action="/thanks.html?callback=1" data-netlify="true" netlify-honeypot="company_url" class="bg-white text-navy rounded-3xl p-7 md:p-9 shadow-2xl">
+      <p hidden aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
       <input type="hidden" name="form-name" value="tool-request">
       <input type="hidden" name="trade" value="Plumbing / HVAC">
       <input type="hidden" name="problem" value="Callback requested from the homepage for a 30-day AI receptionist trial.">
@@ -335,12 +345,13 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
       <h3 class="text-2xl font-black tracking-tight">Get set up: Jacob calls you back the same day</h3>
       <p class="mt-1.5 text-slate-500 text-[15px]">Takes 10 seconds. $0 for 30 days.</p>
       <label class="block mt-6 text-[15px] font-bold">Your name
-        <input type="text" name="name" autocomplete="name" required maxlength="100" class="mt-1.5 w-full h-14 px-4 rounded-xl border border-slate-300 font-medium focus:outline-none focus:ring-2 focus:ring-brand" placeholder="Mike Daigle">
+        <input type="text" name="name" autocomplete="name" required minlength="2" maxlength="100" class="mt-1.5 w-full h-14 px-4 rounded-xl border border-slate-300 font-medium focus:outline-none focus:ring-2 focus:ring-brand" placeholder="Mike Daigle">
       </label>
       <label class="block mt-4 text-[15px] font-bold">Mobile number
         <input type="tel" name="phone" autocomplete="tel" inputmode="tel" required maxlength="30" class="mt-1.5 w-full h-14 px-4 rounded-xl border border-slate-300 font-medium focus:outline-none focus:ring-2 focus:ring-brand" placeholder="(318) 555-0123">
       </label>
       <button class="mt-5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2">Start 30 days free <i class="fa-solid fa-arrow-right"></i></button>
+      <p class="form-error mt-3 hidden text-center text-sm font-semibold text-red-700" role="alert">We couldn't send your request. Please try again or call Jacob at (844) 335-1865.</p>
       <p class="mt-3 text-[12.5px] text-slate-500">By tapping above, you agree Jacob may call you about your request. <a href="/privacy.html" class="underline">Privacy policy</a> / <a href="/terms.html" class="underline">terms</a>.</p>
       <div class="mt-5 pt-5 border-t border-slate-200 space-y-2 text-[13px] text-slate-500">
         <p><i class="fa-solid fa-lock mr-2 text-slate-400"></i>Encrypted in transit. We never sell your information.</p>
@@ -361,7 +372,7 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
 
 <!-- Sticky mobile CTA -->
 <div id="mobile-cta" class="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-slate-200 p-3 flex gap-2.5 shadow-[0_-8px_30px_rgba(0,0,0,.12)]">
-  <a href="tel:3185158267" class="w-14 h-12 rounded-xl border border-slate-300 grid place-items-center text-navy"><i class="fa-solid fa-phone"></i></a>
+  <a href="tel:3185158267" aria-label="Call the live demo line" class="w-14 h-12 rounded-xl border border-slate-300 grid place-items-center text-navy"><i class="fa-solid fa-phone" aria-hidden="true"></i></a>
   <a href="#start" class="flex-1 h-12 rounded-xl bg-brand text-white font-extrabold flex items-center justify-center gap-2">Start 30 days free <i class="fa-solid fa-arrow-right"></i></a>
 </div>
 
@@ -378,6 +389,35 @@ tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui',
     document.getElementById('multiple').textContent="That's about "+x+"x the cost of the system, every month.";
   }
   [job,calls,close].forEach(e=>e.addEventListener('input',calc));calc();
+
+  document.querySelectorAll('form[data-netlify="true"]').forEach(function(form){
+    var phone=form.querySelector('input[name="phone"]');
+    var button=form.querySelector('button[type="submit"], button:not([type])');
+    var error=form.querySelector('.form-error');
+    var original=button?button.innerHTML:'';
+    var sending=false;
+    var validatePhone=function(){
+      if(!phone)return;
+      var digits=phone.value.replace(/\D/g,'');
+      phone.setCustomValidity(digits.length>=10?'':'Enter a valid 10-digit mobile number.');
+    };
+    if(phone){phone.addEventListener('input',validatePhone);}
+    form.addEventListener('submit',function(event){
+      event.preventDefault();
+      validatePhone();
+      if(sending||!form.reportValidity())return;
+      sending=true;
+      if(error)error.classList.add('hidden');
+      if(button){button.disabled=true;button.textContent='Sending…';}
+      fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form)).toString()})
+        .then(function(response){if(!response.ok)throw new Error('Submission failed');window.location.assign(form.action);})
+        .catch(function(){
+          sending=false;
+          if(error)error.classList.remove('hidden');
+          if(button){button.disabled=false;button.innerHTML=original;}
+        });
+    });
+  });
 </script>
 </body>
 </html>

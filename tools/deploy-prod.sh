@@ -19,7 +19,10 @@ fi
 echo "== GATE 2: syntax check all functions =="
 for f in netlify/functions/*.js netlify/lib/*.js; do node -e "require('./$f')" 2>/dev/null || node --check "$f" || { echo "DEPLOY BLOCKED: $f broken"; exit 1; }; done
 
-echo "== GATE 3: approved homepage redesign certification =="
+echo "== GATE 3: rebuild approved homepage assets =="
+npm run build:home-css || { echo "DEPLOY BLOCKED: homepage CSS build failed"; exit 1; }
+
+echo "== GATE 4: approved homepage redesign certification =="
 npm run test:redesign || { echo "DEPLOY BLOCKED: homepage redesign certification failed"; exit 1; }
 
 echo "== deploying =="

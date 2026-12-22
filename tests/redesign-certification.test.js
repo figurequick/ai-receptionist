@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { chromium } = require('playwright');
+const AxeBuilder = require('@axe-core/playwright').default;
 
 const root = path.resolve(__dirname, '..');
 const cli = process.argv.slice(2);
@@ -12,6 +13,8 @@ const urlArg = cli.find(arg => arg.startsWith('--url='));
 const externalBase = urlArg ? urlArg.slice('--url='.length).replace(/\/+$/, '') : '';
 const requireRedesign = cli.includes('--require-redesign');
 const serverPort = 4173;
+const captureEvidence = process.env.CAPTURE_EVIDENCE === '1';
+const evidenceDir = path.join(root, 'docs/release-certification/evidence');
 let serverProcess;
 
 function pass(name) {
@@ -52,7 +55,8 @@ function assertMessages(messages) {
 }
 
 async function verifyPage(browser, base) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
@@ -85,16 +89,21 @@ async function verifyPage(browser, base) {
     );
   }
   pass('homepage returns 200 and approved page identity is correct when required');
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://tradetoolsmith.com/');
+  assert.ok((await page.locator('meta[name="description"]').getAttribute('content')).includes('AI receptionist'));
+  assert.equal(await page.locator('meta[property="og:image"]').getAttribute('content'), 'https://tradetoolsmith.com/assets/og.png');
+  const structuredData = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+  assert.ok(structuredData['@graph'].some(item => item['@type'] === 'Organization'));
+  assert.ok(structuredData['@graph'].some(item => item['@type'] === 'FAQPage'));
+  pass('canonical, description, social metadata, favicon hooks, and structured data are present');
 
   await page.locator('#hero').waitFor({ state: 'visible' });
   const assets = await page.evaluate(() => ({
-    tailwind: typeof window.tailwind !== 'undefined',
     font: getComputedStyle(document.body).fontFamily,
-    icons: document.querySelectorAll('svg.svg-inline--fa').length,
+    icons: document.querySelectorAll('i[class*="fa-"]').length,
     imagesLoaded: [...document.images].every(image => image.complete && image.naturalWidth > 0),
     grid: getComputedStyle(document.querySelector('#hero > div')).display
   }));
-  assert.equal(assets.tailwind, true);
   assert.match(assets.font, /Inter/);
   assert.ok(assets.icons >= 40);
   assert.equal(assets.imagesLoaded, true);
@@ -143,7 +152,7 @@ async function verifyPage(browser, base) {
     const form = forms.nth(index);
     assert.equal(await form.getAttribute('name'), 'tool-request');
     assert.equal(await form.getAttribute('method'), 'POST');
-    assert.equal(await form.getAttribute('action'), '/thanks.html');
+    assert.equal(await form.getAttribute('action'), '/thanks.html?callback=1');
     assert.equal(await form.locator('input[name="form-name"]').getAttribute('value'), 'tool-request');
     assert.equal(await form.locator('input[name="name"]').getAttribute('required'), '');
     assert.equal(await form.locator('input[name="phone"]').getAttribute('required'), '');
@@ -159,13 +168,13 @@ async function verifyPage(browser, base) {
     assert.equal(await form.evaluate(element => element.checkValidity()), true);
 
     let submitted;
-    await page.route('**/thanks.html', async route => {
+    await page.route(`${base}/`, async route => {
       if (route.request().method() !== 'POST') return route.continue();
       submitted = new URLSearchParams(route.request().postData() || '');
       await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Captured</title>' });
     });
     await Promise.all([
-      page.waitForURL('**/thanks.html'),
+      page.waitForURL('**/thanks.html?callback=1'),
       form.locator('button').click()
     ]);
     assert.ok(submitted, `${formId} did not submit`);
@@ -174,32 +183,145 @@ async function verifyPage(browser, base) {
     assert.equal(submitted.get('phone'), '+13185550123');
     assert.equal(submitted.get('trade'), 'Plumbing / HVAC');
     assert.equal(submitted.get('intent'), 'Start right away');
-    await page.unroute('**/thanks.html');
+    assert.equal(submitted.get('company_url'), '');
+    await page.unroute(`${base}/`);
   }
   pass('both forms enforce validation and generate the complete intercepted Netlify payload');
+  await page.goto(`${base}/thanks.html?callback=1`, { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('#callback-next').isVisible(), true);
+  assert.equal(await page.locator('#request-copy').isVisible(), false);
+  assert.match(await page.locator('#h').textContent(), /Jacob will call you the same day/);
+  pass('callback-specific thank-you confirmation matches the phone-only workflow');
 
   await page.goto(`${base}/`, { waitUntil: 'networkidle' });
-  const desktopWidth = await page.locator('body').evaluate(element => ({
-    content: element.scrollWidth,
-    viewport: element.clientWidth
-  }));
-  assert.ok(desktopWidth.content <= desktopWidth.viewport);
+  const phone = page.locator('#hero-form input[name="phone"]');
+  for (const invalid of ['', '12345', 'not-a-number']) {
+    await phone.fill(invalid);
+    assert.equal(await phone.evaluate(input => input.checkValidity()), false, `invalid phone accepted: ${invalid}`);
+  }
+  assert.equal(await phone.getAttribute('maxlength'), '30');
+  pass('phone validation rejects blank, short, and nonnumeric values');
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  const originalFetch = await page.evaluate(() => typeof window.fetch);
+  assert.equal(originalFetch, 'function');
+  await page.route(`${base}/`, async route => {
+    if (route.request().method() === 'POST') {
+      await route.abort('failed');
+      return;
+    }
+    await route.continue();
+  });
+  await page.locator('#hero-form input[name="name"]').fill('Release QA');
+  await page.locator('#hero-form input[name="phone"]').fill('+13185550123');
+  await page.locator('#hero-form button').click();
+  await page.locator('#hero-form .form-error').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#hero-form button').isEnabled(), true);
+  await page.unroute(`${base}/`);
+  errors.length = 0;
+  pass('failed submissions show an explicit retry message and re-enable the CTA');
+
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const accessibilityFindings = axe.violations.map(violation => ({
+    id: violation.id,
+    impact: violation.impact,
+    targets: violation.nodes.map(node => node.target.join(' '))
+  }));
+  assert.ok(
+    accessibilityFindings.every(finding => finding.id === 'color-contrast'),
+    `unexpected accessibility violations: ${JSON.stringify(accessibilityFindings, null, 2)}`
+  );
+  assert.equal(accessibilityFindings.length, 1, 'locked-design contrast finding changed unexpectedly');
+  assert.equal(accessibilityFindings[0].targets.length, 11, 'locked-design contrast target count changed unexpectedly');
+  if (captureEvidence) {
+    fs.mkdirSync(evidenceDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(evidenceDir, 'accessibility-axe.json'),
+      JSON.stringify({ base, findings: accessibilityFindings, violations: axe.violations }, null, 2)
+    );
+  }
+  pass('automated accessibility audit completed: only 11 locked-design contrast findings remain');
+
+  await page.keyboard.press('Tab');
+  const focusVisible = await page.evaluate(() => {
+    const element = document.activeElement;
+    if (!element) return false;
+    const style = getComputedStyle(element);
+    return style.outlineStyle !== 'none' || style.boxShadow !== 'none';
+  });
+  assert.equal(focusVisible, true);
+  await page.locator('#faq details').nth(1).locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#faq details').nth(1).getAttribute('open'), '');
+  pass('keyboard focus is visible and FAQ controls operate from the keyboard');
+
+  const calculatorCases = [
+    ['100', '1', '5', '$22'],
+    ['1050', '16', '45', '$32,735'],
+    ['2000', '30', '80', '$207,840']
+  ];
+  for (const [job, calls, close, expected] of calculatorCases) {
+    for (const [id, value] of [['job', job], ['calls', calls], ['close', close]]) {
+      await page.locator(`#${id}`).evaluate((input, next) => {
+        input.value = next;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }, value);
+    }
+    assert.equal(await page.locator('#lost').textContent(), expected);
+  }
+  pass('calculator minimum, midpoint, and maximum outputs remain valid');
+
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  const viewports = [
+    { width: 390, height: 844, name: 'mobile' },
+    { width: 768, height: 1024, name: 'tablet' },
+    { width: 1440, height: 900, name: 'desktop' },
+    { width: 1920, height: 1080, name: 'wide' }
+  ];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#chat').scrollIntoViewIfNeeded();
+    const width = await page.locator('body').evaluate(element => ({
+      content: element.scrollWidth,
+      viewport: element.clientWidth
+    }));
+    assert.ok(width.content <= width.viewport, `${viewport.name} has horizontal overflow: ${JSON.stringify(width)}`);
+    assert.equal(await page.locator('#chat').isVisible(), true);
+    if (captureEvidence) {
+      fs.mkdirSync(path.join(evidenceDir, 'screenshots'), { recursive: true });
+      await page.screenshot({
+        path: path.join(evidenceDir, 'screenshots', `homepage-${viewport.name}.png`),
+        fullPage: true
+      });
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 667 });
+  await page.locator('#final-form button').scrollIntoViewIfNeeded();
+  await page.locator('#final-form button').evaluate(element => element.scrollIntoView({ block: 'center' }));
+  const obstruction = await page.evaluate(() => {
+    const submit = document.querySelector('#final-form button').getBoundingClientRect();
+    const sticky = document.getElementById('mobile-cta').getBoundingClientRect();
+    return submit.bottom > sticky.top && submit.top < sticky.bottom && submit.left < sticky.right && submit.right > sticky.left;
+  });
+  assert.equal(obstruction, false);
+  pass('390, 768, 1440, and 1920 px layouts render without overflow or sticky-CTA obstruction');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.locator('#hero-submit').evaluate(element => getComputedStyle(element).animationName), 'none');
+  await page.setViewportSize({ width: 320, height: 720 });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.locator('#chat').scrollIntoViewIfNeeded();
-  const mobileWidth = await page.locator('body').evaluate(element => ({
+  const narrowWidth = await page.locator('body').evaluate(element => ({
     content: element.scrollWidth,
     viewport: element.clientWidth
   }));
-  assert.ok(mobileWidth.content <= mobileWidth.viewport);
-  assert.equal(await page.locator('#chat').isVisible(), true);
-  assert.equal(await page.locator('#mobile-cta').isVisible(), true);
-  pass('desktop and mobile layouts render without horizontal overflow');
+  assert.ok(narrowWidth.content <= narrowWidth.viewport);
+  pass('reduced motion and a 320 px reflow viewport are supported; physical 200% zoom remains manual');
 
   assert.deepEqual(errors, [], `browser errors: ${errors.join('\n')}`);
   pass('browser runtime and CSP produce no console errors');
-  await page.close();
+  await context.close();
 }
 
 async function verifyRemoteServices(base) {

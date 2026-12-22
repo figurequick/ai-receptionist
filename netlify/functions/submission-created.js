@@ -1,21 +1,33 @@
 // Netlify runs this on every verified (non-spam) form submission.
 const { enabled, send, first } = require('../lib/mail');
+const { putJsonIfNew } = require('../lib/store');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
   if (!payload || payload.form_name !== 'tool-request') return { statusCode: 200, body: 'ignored' };
   const d = payload.data || {};
+  const submissionId = String(payload.id || payload.submission_id || '').trim().slice(0, 200);
+  if (submissionId) {
+    try {
+      const isNew = await putJsonIfNew('form-submission-seen/' + submissionId, { at: new Date().toISOString() });
+      if (!isNew) return { statusCode: 200, body: 'duplicate' };
+    } catch (error) {
+      console.error('submission dedup unavailable', submissionId, error && error.message);
+    }
+  }
   if (!enabled()) { console.log('email not configured; lead stored only'); return { statusCode: 200, body: 'stored' }; }
 
   const hot = d.intent === 'Start right away';
   const site = process.env.SITE_URL || process.env.URL || '';
   const booking = process.env.BOOKING_URL ? `\nWant to talk it through sooner? Pick a 30-minute call: ${process.env.BOOKING_URL}\n` : '';
 
-  await send({
-    to: d.email,
-    subject: 'Got it: your free plan is in progress',
-    text: `Hi ${first(d.name)},\n\nThanks for telling us what happens with your leads today. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nYour plan is already being drafted around what you told us — your trade, your numbers, your own words — and a real person reviews every line before it reaches you. Usually that's the same day. We may reply first with a quick question.\n${booking}\nOne thing worth trying right now: call your own business line from a friend's phone and don't answer. Whatever happens to that caller is what's costing you jobs — that's what we fix.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
-  });
+  if (d.email) {
+    await send({
+      to: d.email,
+      subject: 'Got it: your free plan is in progress',
+      text: `Hi ${first(d.name)},\n\nThanks for telling us what happens with your leads today. Here's what you sent:\n\n"${String(d.problem || '').slice(0, 600)}"\n\nYour plan is already being drafted around what you told us — your trade, your numbers, your own words — and a real person reviews every line before it reaches you. Usually that's the same day. We may reply first with a quick question.\n${booking}\nOne thing worth trying right now: call your own business line from a friend's phone and don't answer. Whatever happens to that caller is what's costing you jobs — that's what we fix.\n\nTrade Toolsmith\n${site}\n\nYou're receiving this because you requested a plan on our website. Reply "stop" and we won't email you again.`
+    });
+  }
 
   // Instant text-back to leads who gave a phone: the product demonstrating itself.
   if (d.phone && d.sms_consent === 'yes' && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TT_MARKETING_NUMBER) {
@@ -51,17 +63,19 @@ exports.handler = async (event) => {
   if (process.env.OWNER_SMS_EMAIL) await send({ to: process.env.OWNER_SMS_EMAIL, subject: hot ? 'HOT lead' : 'New lead', text: summary.slice(0, 300) });
 
   // Kick off AI plan drafting in the background — the lead never waits on it.
-  try {
-    const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
-    await fetch('https://tradetoolsmith.com/.netlify/functions/plan-draft-background', {
-      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        secret, name: d.name || '', business: d.business || '', trade: d.trade || '',
-        email: d.email || '', phone: d.phone || '', current_method: d.current_method || '',
-        hours_per_week: d.hours_per_week || '', problem: d.problem || '', intent: d.intent || ''
-      }).toString()
-    });
-  } catch (e) { console.error('plan worker invoke failed', e); }
+  if (d.email) {
+    try {
+      const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
+      await fetch('https://tradetoolsmith.com/.netlify/functions/plan-draft-background', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          secret, name: d.name || '', business: d.business || '', trade: d.trade || '',
+          email: d.email, phone: d.phone || '', current_method: d.current_method || '',
+          hours_per_week: d.hours_per_week || '', problem: d.problem || '', intent: d.intent || ''
+        }).toString()
+      });
+    } catch (e) { console.error('plan worker invoke failed', e); }
+  }
 
   // Meta Conversions API: server-side Lead event, deduped with the browser pixel via shared event_id.
   if (process.env.META_CAPI_TOKEN && process.env.META_PIXEL_ID) {
