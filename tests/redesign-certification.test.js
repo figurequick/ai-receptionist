@@ -361,6 +361,19 @@ async function verifyPage(browser, base) {
 
   assert.deepEqual(errors, [], `browser errors: ${errors.join('\n')}`);
   pass('browser runtime and CSP produce no console errors');
+  for (const cta of ['header-start', 'pricing-start', 'roi-start', 'mobile-start']) {
+    await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+    await page.locator(`[data-cta="${cta}"]`).scrollIntoViewIfNeeded();
+    await page.locator(`[data-cta="${cta}"]`).click();
+    await page.waitForTimeout(1800);
+    const landing = await page.locator('#final-form').evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return { hash: location.hash, top: rect.top, visible: rect.top >= 0 && rect.top < innerHeight };
+    });
+    assert.equal(landing.hash, '#final-form');
+    assert.equal(landing.visible, true, `${cta} did not land on the final form: ${JSON.stringify(landing)}`);
+  }
+  pass('all mobile start CTAs land directly on the final form without scroll hijacking');
   await context.close();
 }
 
