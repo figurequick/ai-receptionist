@@ -1,11 +1,12 @@
 // Stripe webhook: verifies the signature, dedupes events, and emails the owner.
 const Stripe = require('stripe');
-const { getStore, connectLambda } = require('@netlify/blobs');
+const { getStore } = require('@netlify/blobs');
 const { send } = require('../lib/mail');
 const { sendFounderText } = require('../lib/alerts');
 const selfServe = require('../lib/http');
 const billing = require('../lib/billing');
 const provisioning = require('../lib/provisioning');
+const { putJsonIfNew, deleteKey } = require('../lib/store');
 
 const usd = (c) => `$${((c || 0) / 100).toFixed(2)}`;
 
@@ -69,9 +70,15 @@ exports.handler = async (event) => {
     return { statusCode: 400, body: 'bad signature' };
   }
 
-  connectLambda(event);
-  const store = getStore('stripe-events');
-  if (await store.get(evt.id)) return { statusCode: 200, body: 'duplicate' };
+  // Keep recognizing events written by the pre-self-service handler while new events use an
+  // atomic claim. A get-then-set marker is unsafe when Stripe retries concurrently.
+  const oldStore = getStore('stripe-events');
+  if (await oldStore.get(evt.id)) return { statusCode: 200, body: 'duplicate' };
+  const claimKey = `stripe-event-seen/${evt.id}`;
+  if (!await putJsonIfNew(claimKey, {
+    status: 'processing',
+    started_at: new Date().toISOString()
+  })) return { statusCode: 200, body: 'duplicate' };
 
   try {
     if (selfServe.enabled()) {
@@ -91,9 +98,9 @@ exports.handler = async (event) => {
       }
     }
   } catch (e) {
+    await deleteKey(claimKey);
     console.error('stripe webhook failed', evt.type, e.message);
     return { statusCode: 500, body: 'error' };
   }
-  await store.set(evt.id, evt.type);
   return { statusCode: 200, body: 'ok' };
 };

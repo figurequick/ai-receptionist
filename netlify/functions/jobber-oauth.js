@@ -182,6 +182,23 @@ async function callback(params, event) {
   client.jobber_connected_at = connectedAt;
   client.jobber_account_name = account.name;
   await putJson('clients/' + client.id, client);
+  try {
+    const tenants = require('../lib/tenants');
+    if (await getJson('tenants/' + client.id, null)) {
+      await tenants.update(client.id, tenant => {
+        tenant.booking = {
+          provider: 'jobber',
+          jobber_connected_at: connectedAt,
+          account_name: account.name,
+          // Existing Jobber integration creates a Request, not a confirmed appointment.
+          fallback: true,
+          validated_at: connectedAt
+        };
+        return tenant;
+      });
+      await require('../lib/provisioning').syncClient(client.id);
+    }
+  } catch (error) { console.error('Jobber tenant connection record failed', client.id, error.message); }
 
   if (process.env.OWNER_EMAIL) {
     try {
@@ -198,7 +215,7 @@ async function callback(params, event) {
 
   return callbackResponse(200, renderPage(
     'Jobber connected',
-    'Jobber is connected. New calls will appear in Jobber as requests.'
+    'Jobber is connected. New calls will appear in Jobber as requests; appointment times will remain unconfirmed on the Trade Toolsmith Lead Board.'
   ));
 }
 

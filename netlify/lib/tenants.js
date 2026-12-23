@@ -12,7 +12,7 @@ async function get(id) {
 async function update(id, mutate) {
   return updateJson(key(id), async current => {
     if (!current) throw new Error('unknown tenant ' + id);
-    return mutate(current);
+    return mutate(structuredClone(current));
   });
 }
 

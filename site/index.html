@@ -1,298 +1,524 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Receptionist for Plumbing &amp; HVAC Companies | Trade Toolsmith</title>
-<meta name="description" content="When you can't pick up, our AI receptionist answers in your company's name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. Built for plumbing and HVAC companies.">
+<meta name="uxpilot:frame" content="width=1440, height=6886, device=desktop">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trade Toolsmith – Never Miss Another Plumbing or HVAC Call</title>
+<meta name="description" content="Trade Toolsmith's AI receptionist answers every plumbing and HVAC call, books the job, and texts the lead 24/7. Try it free for 30 days.">
 <link rel="canonical" href="https://tradetoolsmith.com/">
-<meta name="theme-color" content="#0b1b2b">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Trade Toolsmith">
-<meta property="og:title" content="Every missed call is a job for your competitor.">
-<meta property="og:description" content="When you can't pick up, our AI receptionist answers in your company's name, qualifies the job and books it into Jobber, Housecall Pro or your Google or Outlook calendar. Built for plumbing and HVAC companies.">
-<meta property="og:url" content="https://tradetoolsmith.com/"><meta property="og:image" content="https://tradetoolsmith.com/assets/og.png">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Trade Toolsmith">
+<meta property="og:title" content="Trade Toolsmith – Never Miss Another Plumbing or HVAC Call">
+<meta property="og:description" content="An AI receptionist answers every call, books the job, and texts you the lead, 24/7.">
+<meta property="og:url" content="https://tradetoolsmith.com/">
+<meta property="og:image" content="https://tradetoolsmith.com/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/site.css?v=1797812489">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://tradetoolsmith.com/#org", "name": "Trade Toolsmith", "url": "https://tradetoolsmith.com/", "logo": "https://tradetoolsmith.com/assets/icon-512.png", "telephone": "+18443351865", "founder": {"@type": "Person", "name": "Jacob N. Levy"}}, {"@type": "Service", "name": "AI receptionist for plumbing and HVAC companies", "description": "AI receptionist for plumbing and HVAC companies: answers unanswered calls in the company's name, qualifies the job, books it into Jobber, Housecall Pro or your Google or Outlook calendar, and texts the owner every lead.", "url": "https://tradetoolsmith.com/", "provider": {"@id": "https://tradetoolsmith.com/#org"}, "areaServed": "US", "offers": {"@type": "Offer", "price": "197", "priceCurrency": "USD", "description": "Founding rate per month, no setup fee for first 10 founding members; standard $297/month with $499 setup fee"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do I have to change my business phone number?", "acceptedAnswer": {"@type": "Answer", "text": "No. Your number stays exactly as it is. We turn on conditional forwarding, a carrier setting that takes about five minutes, so only the calls you don't answer go to your receptionist. When you pick up, nothing changes."}}, {"@type": "Question", "name": "Will callers know it's not a person?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It tells every caller they've reached your company's virtual assistant and that the call is recorded. It's friendly, quick and gets straight to the job, which is what callers want when something is broken."}}, {"@type": "Question", "name": "What happens with a real emergency?", "acceptedAnswer": {"@type": "Answer", "text": "It recognizes emergencies like an active leak, no heat or no cooling, and flags the lead as an emergency so you know to call back first."}}, {"@type": "Question", "name": "Do I need a website?", "acceptedAnswer": {"@type": "Answer", "text": "No. It runs on the phone number you already have. Your lead board opens in any web browser, on any phone."}}, {"@type": "Question", "name": "Does it text my customers?", "acceptedAnswer": {"@type": "Answer", "text": "No. Your receptionist works by voice only. Customers talk to it on the phone, and the lead comes to you."}}, {"@type": "Question", "name": "Does it book jobs into my software?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It books jobs straight into Jobber, Housecall Pro or your Google or Outlook calendar. If you use ServiceTitan, another system or no scheduling software, each lead lands on your live lead board and in a text to you."}}, {"@type": "Question", "name": "How is pricing charged?", "acceptedAnswer": {"@type": "Answer", "text": "One flat monthly rate."}}, {"@type": "Question", "name": "How is this different from an answering service?", "acceptedAnswer": {"@type": "Answer", "text": "An answering service takes a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate."}}, {"@type": "Question", "name": "What does it cost after the founding spots are gone?", "acceptedAnswer": {"@type": "Answer", "text": "The standard price after the first 10 founding members is $297/month with a $499 setup fee. The first 10 founding members pay $197/month, locked in as long as they stay, with no setup fee."}}, {"@type": "Question", "name": "What if it doesn't book me anything?", "acceptedAnswer": {"@type": "Answer", "text": "$0 for 30 days. Then $197 a month for first 10 founding members. No contract, cancel anytime."}}, {"@type": "Question", "name": "What happens after I leave my number?", "acceptedAnswer": {"@type": "Answer", "text": "Jacob calls you back the same day from (844) 335-1865."}}]}]}</script>
-<script>
-// Headline A/B: variant a = loss frame, b = outcome frame. Sticky per visitor, tracked in analytics + lead forms.
-(function(){try{
-var hv=localStorage.getItem('tt_hv');
-if(!hv){hv=Math.random()<0.5?'a':'b';localStorage.setItem('tt_hv',hv)}
-window.TT_HV=hv;
-if(hv==='b'){document.addEventListener('DOMContentLoaded',function(){
-var a=document.getElementById('h1a'),b=document.getElementById('h1b');
-if(a&&b){a.textContent='Every call answered.';b.textContent='Even when you can\'t pick up.'}
-})}
-}catch(e){window.TT_HV='a'}})();
-</script>
-<script>
-// Message match: ads carry ?mm=<angle>; the hero mirrors the exact promise clicked. Overrides the A/B headline.
-(function(){
-var MM={
-math:{a:'Customers hire whoever answers first.',b:'Now that\'s always you.',lead:'Answers every call you can\'t take and books the job. You get a text with every lead.'},
-guarantee:{a:'$0 for 30 days. Then $197 a month for first 10 founding members.',b:'That\'s the guarantee.',lead:'Answers in your company\'s name and books the job. $0 for 30 days. Then $197 a month for first 10 founding members.'},
-demo:{a:'Hear it answer a real call.',b:'Then picture it answering yours.',lead:'Call our demo line and hear exactly what your customers will hear.'},
-night:{a:'The customer who calls at 9 PM hires whoever answers.',b:'Now something always does.',lead:'Evenings, weekends, mid-job: it answers in your company\'s name and books the job.'},
-compare:{a:'Per-tech software organizes jobs you already have.',b:'This captures the ones you\'re losing.',lead:'Answers every call you can\'t take and books it into Jobber, Housecall Pro or your calendar.'},
-answering:{a:'Your answering service takes messages.',b:'This qualifies the job, for less.',lead:'Answers in your company\'s name, gets the job details and books the job.'}
-};
-try{
-var mm=(location.search.match(/[?&]mm=([a-z]+)/)||[])[1];
-if(mm&&MM[mm]){window.TT_MM=mm;
-try{var attr=JSON.parse(sessionStorage.getItem('tt_attr')||'{}');attr.mm=mm;sessionStorage.setItem('tt_attr',JSON.stringify(attr))}catch(e){}
-document.addEventListener('DOMContentLoaded',function(){
-var v=MM[mm],a=document.getElementById('h1a'),b=document.getElementById('h1b'),l=document.querySelector('.hero .lead');
-if(a)a.textContent=v.a;if(b)b.textContent=v.b;if(l)l.textContent=v.lead;
-});}
-}catch(e){}
-})();
-</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://tradetoolsmith.com/#org","name":"Trade Toolsmith LLC","url":"https://tradetoolsmith.com/","logo":"https://tradetoolsmith.com/assets/icon-512.png","telephone":"+18443351865","founder":{"@type":"Person","name":"Jacob Levy"}},{"@type":"Service","name":"AI receptionist for plumbing and HVAC companies","url":"https://tradetoolsmith.com/","provider":{"@id":"https://tradetoolsmith.com/#org"},"areaServed":"US","offers":{"@type":"Offer","price":"197","priceCurrency":"USD","description":"Founding rate: $197 per month for the first 10 shops, with the first 30 days free and no setup fee."}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Do I have to change my business phone number?","acceptedAnswer":{"@type":"Answer","text":"No. Your number stays as it is. You turn on conditional forwarding after the test call."}},{"@type":"Question","name":"Does it book jobs into my software?","acceptedAnswer":{"@type":"Answer","text":"It books only when the connected provider confirms an appointment. If a provider is unavailable, the complete lead and requested time are saved to the live Lead Board."}}]}]}</script>
+<link rel="preload" href="/assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/home-tailwind.css">
+<link rel="preload" href="/assets/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/fontawesome/css/all.min.css">
+<script src="/assets/app.js" defer></script>
 <style>
-/* Approved button set 2026-12-21, viewport-scoped per approval ledger */
-.tt-mob{display:none!important}
-a.tt-desk{display:inline-flex}
-.tt-book{color:#ffb68a;text-decoration:underline;text-underline-offset:4px;font-weight:700;align-self:center}
-.start-actions{align-items:center}
-.nav .tt-submit{width:100%;margin-left:0;justify-content:center;border-color:transparent}
-@media(max-width:760px){
-.tt-desk{display:none!important}
-.tt-mob{display:inline!important}
-a.tt-mob{display:inline-flex!important}
-.tt-book{text-align:center;padding:10px}
-.tt-book-mob{display:block!important}
-.start-actions.tt-final{flex-direction:column;align-items:stretch}
-.start-actions.tt-final .btn{width:100%}
-.tt-hvac-submit{background:#c24e0c!important;color:#fff!important;width:100%;margin-left:0;justify-content:center;border-color:transparent!important}
-}
+  @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url('/assets/inter-latin.woff2') format('woff2')}
+  html{scroll-behavior:smooth}
+  @keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(226,96,15,.55)}100%{box-shadow:0 0 0 16px rgba(226,96,15,0)}}
+  .pulse{animation:pulseRing 1.8s infinite}
+  @keyframes dot{0%,80%,100%{opacity:.3}40%{opacity:1}}
+  .dot span{animation:dot 1.2s infinite}.dot span:nth-child(2){animation-delay:.2s}.dot span:nth-child(3){animation-delay:.4s}
+  details summary::-webkit-details-marker{display:none}
+  details[open] .plus{transform:rotate(45deg)}
+  #final-form{scroll-margin-top:92px}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.pulse{animation:none!important}}
+  a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ff8a45;outline-offset:3px}
+  .bg-brand,.bg-brandd{background-color:#C24E0C!important}
+  #roi .text-slate-500{color:#475569!important}
+  #pricing-card .line-through.text-slate-500{color:#94A3B8!important}
+  @media(max-width:639px){a[data-cta="header-start"]{font-size:13px;padding-left:12px;padding-right:12px}}
+  a[data-cta="roi-start"]{gap:6px;padding-left:14px;padding-right:14px}
+  a[data-cta="roi-start"] i{font-size:14px}
+  #chat.reenacting>*{opacity:0;transform:translateY(6px);transition:opacity .24s ease,transform .24s ease}
+  #chat.reenacting>*.show{opacity:1;transform:translateY(0)}
+  @media (prefers-reduced-motion: reduce){#chat.reenacting>*{opacity:1;transform:none;transition:none}}
 </style>
 </head>
-<body data-page="home">
-<a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="Trade Toolsmith home"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></span><span>Trade<span class="lo">Toolsmith</span></span></a>
-  <nav class="main" aria-label="Main"><a href="#how">How it works</a><a href="#roi">What it saves</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="tel:+18443351865" data-cta="call-founder">(844) 335-1865</a></nav>
-  <a class="btn btn-p btn-sm tt-desk" href="#start" data-cta="header">Start 30 days free</a><a class="btn btn-p btn-sm tt-mob" href="tel:+13185158267" data-cta="demo-line">Call the demo</a>
-</div></header>
+<body class="font-sans text-navy bg-white antialiased">
 
-<main id="main">
-<section class="hero"><div class="wrap">
-  <div>
-    <span class="eyebrow" id="eyebrow">For plumbing &amp; HVAC</span>
-    <h1 id="h1"><span id="h1a">Every missed call is a job for your competitor.</span> <em id="h1b">Never miss another one.</em></h1>
-    <p class="lead">Answers in your company's name and books the job. You get a text with every lead.</p>
-    <div class="ctas"><a class="btn btn-p btn-setup" href="#start" data-cta="hero"><span class="tt-desk">Start 30 days free</span><span class="tt-mob">Get set up</span></a><a class="btn btn-g" href="tel:+13185158267" data-cta="demo-line"><span class="tt-desk">Call the demo</span><span class="tt-mob">Call the demo: (318) 515-8267</span></a><p class="cta-note">Jacob calls you back the same day — or <a href="https://tradetoolsmithllc.zohobookings.com/5024318000000043009" style="color:inherit;text-decoration:underline"><span class="tt-desk">Book a call with Jacob</span><span class="tt-mob">book a call</span></a>.</p></div>
-    <ul class="assure">
-      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5fd0a5" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>$0 for 30 days. Then $197 a month for first 10 founding members.</li>
-      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5fd0a5" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Founding rate locked in as long as you stay. No setup fee.</li>
-      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5fd0a5" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>No contract. Cancel anytime</li>
-    </ul>
-    <div class="hero-founder">
-      <img src="/assets/founder.jpg" alt="Jacob Levy" width="48" height="48">
-      <div><b>Jacob Levy, founder · Monroe, Louisiana</b><span>Sets up every system himself. You deal with him directly.</span></div>
+<!-- Urgency bar -->
+<div id="urgency-bar" class="bg-brandd text-white text-center text-[13px] sm:text-sm font-semibold px-4 py-2.5">
+  <i class="fa-solid fa-bolt mr-1.5"></i> Founding offer: only the first 10 shops lock in <span class="underline">$197/mo for life</span> &middot; No setup fee &middot; <a href="/signup.html" class="underline font-bold" data-cta="founding-urgency">Claim a spot →</a>
+</div>
+
+<!-- Header -->
+<header id="header" class="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-slate-200">
+  <div class="mx-auto max-w-[1200px] px-5 h-[68px] flex items-center justify-between">
+    <a href="#" class="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+      <span class="w-9 h-9 rounded-[10px] bg-navy grid place-items-center text-ember"><i class="fa-solid fa-phone-volume text-[15px]"></i></span>
+      <span>Trade<span class="text-brandd">Toolsmith</span></span>
+    </a>
+    <nav class="hidden lg:flex items-center gap-7 text-[15px] font-medium text-navy2">
+      <a href="#how" class="hover:text-brandd" data-cta="nav-how">How it works</a>
+      <a href="#roi" class="hover:text-brandd" data-cta="nav-calculator">Calculator</a>
+      <a href="#pricing" class="hover:text-brandd" data-cta="nav-pricing">Pricing</a>
+      <a href="#faq" class="hover:text-brandd" data-cta="nav-faq">FAQ</a>
+    </nav>
+    <div class="flex items-center gap-4">
+      <a href="tel:8443351865" class="hidden md:flex items-center gap-2 font-bold text-[15px]" data-cta="call-header"><i class="fa-solid fa-phone text-brandd"></i>(844) 335-1865</a>
+      <a href="/signup.html" class="bg-brand hover:bg-brandd transition text-white font-bold text-[15px] rounded-[10px] px-4 sm:px-5 h-11 flex items-center shadow-lg shadow-orange-500/25" data-cta="header-start">Start 30 days free</a>
     </div>
   </div>
-  <div>
-    <div class="phone" id="phonedemo" role="group" aria-label="Demo: how the AI receptionist answers a call">
-      <div class="phone-top"><span>Acadiana Plumbing &amp; HVAC</span><small>Live demo call</small></div>
-      <div class="phone-thread" id="thread">
-        <div class="missed" id="pd-missed"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.5 2.9.7a2 2 0 0 1 1.6 2z"/><path d="M2 2l6 6" stroke-linecap="round"/></svg>Unanswered call · 2:47 PM</div>
-      </div>
-      <div class="phone-foot"><span id="pd-status">Watch a real call</span><button type="button" class="tag" id="pd-replay" data-cta="demo-replay">Replay</button></div>
-    </div>
-    <div class="demo-under">
-      <p class="demo-caption">Condensed from a real call to our demo line. Caller details changed.</p>
-    </div>
-  </div>
-</div></section>
+</header>
 
-<section id="how" aria-labelledby="how-h"><div class="wrap">
-  <p class="kicker">How it works</p>
-  <h2 id="how-h">Answering your calls within one business day of your setup call.</h2>
-  <div class="steps">
-    <div class="step"><h3>Keep your number</h3><p>We turn on conditional forwarding on your business line, a carrier setting that takes about five minutes. Your phone rings exactly like today. Only the calls you don't answer go to your receptionist.</p></div>
-    <div class="step"><h3>Every call gets answered</h3><p>Your AI receptionist picks up in your company's name, 24/7. It gets the caller's name, the job, the address, how urgent it is and the best time to call back.</p></div>
-    <div class="step"><h3>The job is booked</h3><p>The moment the call ends, the job is booked into Jobber, Housecall Pro or your Google or Outlook calendar when connected; otherwise, the lead lands on your board, with details in a text on your phone. You show up and do the work.</p></div>
-  </div>
-  <p class="cmp-note">Already using Jobber, Housecall Pro or your Google or Outlook calendar? Keep it. Your receptionist books jobs straight into it. On ServiceTitan or another system, every lead lands on your board and in a text to you, ready to book.</p>
-</div></section>
+<main>
+<!-- HERO -->
+<section id="hero" class="relative overflow-hidden bg-navy text-white bg-[radial-gradient(1000px_500px_at_85%_-10%,#1F4468,transparent_60%),linear-gradient(#0B1B2B,#0F2438)]">
+  <div class="mx-auto max-w-[1200px] px-5 pt-14 pb-20 lg:pt-20 lg:pb-24 grid lg:grid-cols-[1.1fr_.9fr] gap-14 items-center">
+    <div id="hero-copy">
+      <span class="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-400/30 text-orange-200 text-[12px] font-bold tracking-widest uppercase rounded-full px-3.5 py-1.5">
+        <span class="w-2 h-2 rounded-full bg-ember pulse"></span> For plumbing &amp; HVAC owners
+      </span>
+      <h1 class="mt-5 text-[40px] sm:text-[52px] xl:text-[60px] font-black leading-[1.04] tracking-tight">
+        Stop losing $1,700+ a month to <span class="text-ember">missed calls.</span>
+      </h1>
+      <p class="mt-5 text-lg sm:text-xl text-slate-300 leading-relaxed max-w-xl">
+        Your AI receptionist answers every call in your company's name, 24/7, captures the lead, and books confirmed appointments into your connected calendar.
+      </p>
 
-<section id="pricing" class="alt" aria-labelledby="price-h"><div class="wrap">
-  <p class="kicker">Pricing</p>
-  <h2 id="price-h">Pays for itself with one recovered job.</h2>
-  <p class="intro">The first 10 founding members get the $197/month founding rate, locked in as long as they stay. Standard price after the founding 10 is $297/month with a $499 setup fee.</p>
-  <div class="price">
-    <div class="plan"><span class="badge">Founding member</span>
-      <p class="spots-left">Founding rate · goes to $297/mo + $499 setup fee after the first 10 founding members</p>
-      <div class="zero-first">$0 for 30 days, then $197/mo for first 10 founding members</div>
-      <div class="amt">$197<span> /month</span></div>
-      <div class="setup-line">No setup fee for founding shops. No contract.</div>
-      <p class="fine">Founding rate is locked in as long as you stay.</p>
-      <ul>
-        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a45" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>AI receptionist that answers in your company's name, 24/7</li>
-        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a45" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Every caller qualified: job, address, urgency, callback time</li>
-        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a45" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Books into Jobber, Housecall Pro or your Google or Outlook calendar when connected; otherwise, adds the lead to your live lead board</li>
-        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a45" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>A text to you for every lead</li>
-        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a45" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Emergencies flagged so you call back first</li>
-        <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a45" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Setup and testing done for you</li>
+      <!-- Inline lead form -->
+      <form id="hero-form" method="GET" action="/signup.html" class="mt-8 bg-white text-navy rounded-2xl p-3 sm:p-3.5 shadow-2xl shadow-black/40 max-w-xl">
+        <p hidden aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
+        <input type="hidden" name="form-name" value="tool-request">
+        <input type="hidden" name="trade" value="Plumbing / HVAC">
+        <input type="hidden" name="problem" value="Callback requested from the homepage for a 30-day AI receptionist trial.">
+        <input type="hidden" name="intent" value="Start right away">
+        <input type="hidden" name="page" value="home">
+        <input type="hidden" name="lead_event_id">
+        <input type="hidden" name="fbp">
+        <input type="hidden" name="fbc">
+        <input type="hidden" name="ua">
+        <input type="hidden" name="utm_source">
+        <input type="hidden" name="utm_medium">
+        <input type="hidden" name="utm_campaign">
+        <input type="hidden" name="utm_content">
+        <input type="hidden" name="utm_term">
+        <input type="hidden" name="click_id">
+        <input type="hidden" name="source_referrer">
+        <input type="hidden" name="landing_page">
+        <input type="hidden" name="submitted_at">
+        <div class="grid sm:grid-cols-2 gap-2.5">
+          <label class="relative block">
+            <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" name="business" autocomplete="organization" required minlength="2" maxlength="100" aria-label="Business name" placeholder="Business name" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
+          </label>
+          <label class="relative block">
+            <i class="fa-solid fa-mobile-screen absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="email" name="email" autocomplete="email" required maxlength="254" aria-label="Work email" placeholder="Work email" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
+          </label>
+        </div>
+        <button id="hero-submit" class="mt-2.5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2 pulse" data-cta="hero-form-submit">
+          Start my 30 days free <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </button>
+        <p class="form-error mt-2.5 hidden text-center text-sm font-semibold text-red-700" role="alert">We couldn't send your request. Please try again or call Jacob at (844) 335-1865.</p>
+        <p class="mt-2.5 text-center text-[13px] text-slate-500"><i class="fa-solid fa-lock mr-1"></i>Create your account online. No charge during the 30-day trial.</p>
+      </form>
+
+      <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[14.5px] text-slate-300">
+        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i>$0 for 30 days</li>
+        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i>No setup fee</li>
+        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i>Cancel anytime</li>
+        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i>Keep your number</li>
       </ul>
-      <a class="btn btn-w btn-setup" href="#start" data-cta="pricing"><span class="tt-desk">Start 30 days free</span><span class="tt-mob">Get set up</span></a><p class="cta-note">Jacob calls you back the same day.</p>
-      <p class="fine" style="margin-top:4px"><b>$0 for 30 days. Then $197 a month for first 10 founding members.</b> No contract, cancel anytime.</p>
-      <p class="fine">Compare: one missed AC install is worth more than a year of this system.</p>
+
+      <div class="mt-8 flex items-center gap-3.5 pt-6 border-t border-white/10 max-w-xl">
+        <img src="https://tradetoolsmith.com/assets/founder.jpg" width="48" height="48" alt="Jacob Levy" class="w-12 h-12 rounded-full object-cover ring-2 ring-ember/60">
+        <div class="text-sm text-slate-300"><b class="text-white block">Jacob Levy, founder · Monroe, Louisiana</b>Sets up every system himself. You deal with him directly.</div>
+      </div>
     </div>
-    <div class="guar">
-      <div class="guar-guarantee">
-        <svg class="shield" viewBox="0 0 110 110" fill="none" aria-hidden="true">
-          <path d="M55 8l36 13v28c0 24-15.3 42.4-36 53-20.7-10.6-36-29-36-53V21l36-13z" fill="rgba(232,120,32,.12)" stroke="#e87820" stroke-width="2.5"/>
-          <path d="M38 55l12 12 24-26" stroke="#e87820" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div>
-          <h3>The 30-day guarantee, in writing.</h3>
-          <p>$0 for 30 days. Then $197 a month for first 10 founding members. No contract, cancel anytime.</p>
-          <div class="terms">Applies to every new customer, automatically. Full terms are in our <a href='/terms'>Terms of Service</a>.</div>
+
+    <!-- Live call demo -->
+    <div id="hero-demo" class="relative mx-auto w-full max-w-[380px]">
+      <div class="absolute -top-4 -right-2 z-10 bg-white text-navy rounded-xl shadow-xl px-3.5 py-2 text-[13px] font-bold flex items-center gap-2"><i class="fa-solid fa-message-sms text-brandd"></i> Lead texted to you</div>
+      <div class="bg-slate-50 text-navy rounded-[34px] shadow-[0_30px_80px_rgba(0,0,0,.45)] overflow-hidden border border-slate-200">
+        <div class="bg-white border-b border-slate-200 py-4 text-center">
+          <div class="font-extrabold text-[15px]">Acadiana Plumbing &amp; HVAC</div>
+          <div class="text-[11.5px] text-slate-500 flex items-center justify-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live demo call</div>
+        </div>
+        <div id="chat" class="p-4 flex flex-col gap-2.5 text-[14px] leading-snug min-h-[400px]">
+          <div class="self-center bg-orange-50 text-brandd text-xs font-bold rounded-full px-3 py-1.5"><i class="fa-solid fa-phone-slash mr-1"></i>Unanswered call · 2:47 PM</div>
+          <div class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Thanks for calling Acadiana Plumbing &amp; HVAC. How can we help you today?</div>
+          <div class="self-start bg-slate-200 rounded-[18px] rounded-bl-md px-3.5 py-2.5">My AC went out. It's blowing hot air.</div>
+          <div class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Got it. What's your name and the address?</div>
+          <div class="self-start bg-slate-200 rounded-[18px] rounded-bl-md px-3.5 py-2.5">Mike Daigle, 412 Oak Street. Today please.</div>
+          <div class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Flagged as urgent. The team will call you back right away.</div>
+          <div class="self-center mt-1 w-full bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-3 text-[13px]"><b><i class="fa-solid fa-circle-check mr-1"></i>Job booked.</b> Emergency · Mike Daigle · 412 Oak St</div>
+        </div>
+        <div class="bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-500">
+          <span>Condensed from a real demo call</span>
+          <a href="tel:3185158267" class="font-bold text-brandd" data-cta="demo-chat"><i class="fa-solid fa-phone mr-1"></i>Try it live</a>
         </div>
       </div>
-      <div class="row"><span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#13795b" stroke-width="2.6"><path d="M5 12l5 5L20 7"/></svg></span><div><b>If it's not a fit, we say so.</b><p>If your call volume or trade doesn't justify it, Jacob will tell you honestly before you spend a dollar.</p></div></div>
-      <div class="row"><span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#13795b" stroke-width="2.6"><path d="M5 12l5 5L20 7"/></svg></span><div><b>No contract. Your data stays yours.</b><p>Cancel anytime. We never sell your data or share it with lead marketplaces.</p></div></div>
     </div>
   </div>
-</div></section>
+</section>
 
-<section id="roi" class="alt" aria-labelledby="roi-h"><div class="wrap">
-  <p class="kicker">What it costs you now</p>
-  <h2 id="roi-h">Do the math on your own missed leads.</h2>
-  <p class="intro">Every unanswered call is a customer deciding whether to try the next company. Put in your own numbers.</p>
-  <div class="roi-box">
-    <div class="roi-in">
-      <div class="f"><label for="roi-val">Average job value</label><div class="roi-field"><span>$</span><input id="roi-val" type="number" inputmode="numeric" value="400" min="50" max="100000" step="50"></div></div>
-      <div class="f"><label for="roi-miss">Calls you miss or answer late, per week</label><div class="roi-field"><input id="roi-miss" type="number" inputmode="numeric" value="4" min="1" max="100" step="1"><span class="suffix">/week</span></div></div>
-      <div class="f"><label for="roi-close">Jobs you'd close if you answered <span class="opt">(conservative)</span></label><div class="roi-field"><input id="roi-close" type="number" inputmode="numeric" value="25" min="5" max="80" step="5"><span class="suffix">%</span></div></div>
+<!-- Proof strip -->
+<section id="proof-strip" class="bg-white border-b border-slate-200">
+  <div class="mx-auto max-w-[1200px] px-5 py-8 grid grid-cols-2 lg:grid-cols-4 gap-6">
+    <div class="flex items-center gap-3"><span class="w-11 h-11 rounded-xl bg-orange-50 text-brandd grid place-items-center text-lg"><i class="fa-solid fa-clock"></i></span><div><b class="block text-lg leading-tight">24/7</b><span class="text-sm text-slate-500">Every call answered</span></div></div>
+    <div class="flex items-center gap-3"><span class="w-11 h-11 rounded-xl bg-orange-50 text-brandd grid place-items-center text-lg"><i class="fa-solid fa-gauge-high"></i></span><div><b class="block text-lg leading-tight">1 business day</b><span class="text-sm text-slate-500">To go live</span></div></div>
+    <div class="flex items-center gap-3"><span class="w-11 h-11 rounded-xl bg-orange-50 text-brandd grid place-items-center text-lg"><i class="fa-solid fa-calendar-check"></i></span><div><b class="block text-lg leading-tight">Confirmed booking</b><span class="text-sm text-slate-500">Connected calendar or Lead Board fallback</span></div></div>
+    <div class="flex items-center gap-3"><span class="w-11 h-11 rounded-xl bg-orange-50 text-brandd grid place-items-center text-lg"><i class="fa-solid fa-shield-halved"></i></span><div><b class="block text-lg leading-tight">No contract</b><span class="text-sm text-slate-500">Cancel anytime</span></div></div>
+  </div>
+</section>
+
+<!-- Pain -->
+<section id="pain" class="bg-slate-50 py-20 lg:py-24">
+  <div class="mx-auto max-w-[1200px] px-5">
+    <div class="max-w-2xl">
+      <p class="text-[13px] font-extrabold tracking-[.14em] uppercase text-brandd">The hidden leak</p>
+      <h2 class="mt-2.5 text-3xl md:text-[42px] font-black tracking-tight leading-[1.1]">Every missed call is a customer calling your competitor next.</h2>
+      <p class="mt-4 text-lg text-slate-600">When the AC is dead or a pipe is leaking, nobody leaves a voicemail. They dial the next name on Google.</p>
     </div>
-    <div class="roi-out">
-      <small>Walking past you every month</small>
-      <strong id="roi-lost">$1,732</strong>
-      <p id="roi-note">That is about 9x the cost of the system — every month.</p>
-      <a class="btn btn-w btn-setup" href="#start" data-cta="roi">Get set up</a><p class="cta-note">Jacob calls you back the same day.</p>
+    <div class="mt-12 grid md:grid-cols-3 gap-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-7"><i class="fa-solid fa-truck-fast text-2xl text-brandd"></i><h3 class="mt-4 text-xl font-bold">You're under a sink</h3><p class="mt-2 text-slate-600">You can't answer while you're on a job. Calls ring out, and the next one goes to the shop that picks up.</p></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-7"><i class="fa-solid fa-moon text-2xl text-brandd"></i><h3 class="mt-4 text-xl font-bold">Emergencies happen at 11 PM</h3><p class="mt-2 text-slate-600">After-hours calls are your highest-value jobs. Voicemail loses nearly all of them.</p></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-7"><i class="fa-solid fa-voicemail text-2xl text-brandd"></i><h3 class="mt-4 text-xl font-bold">Answering services take messages</h3><p class="mt-2 text-slate-600">A message isn't a booked job. Your receptionist qualifies the caller and books it.</p></div>
     </div>
   </div>
-</div></section>
+</section>
 
-<section aria-label="Live results" id="livestats" hidden><div class="wrap">
-  <div class="livestats-band">
-    <div class="ls-head">
-      <span class="ls-live"><span class="ls-dot"></span>LIVE</span>
-      <h2>Real numbers. Updating right now.</h2>
-      <p>Across every business running this system in the last 30 days — not projections, not studies of other companies.</p>
+<!-- How it works -->
+<section id="how" class="py-20 lg:py-24">
+  <div class="mx-auto max-w-[1200px] px-5">
+    <div class="text-center max-w-2xl mx-auto">
+      <p class="text-[13px] font-extrabold tracking-[.14em] uppercase text-brandd">How it works</p>
+      <h2 class="mt-2.5 text-3xl md:text-[42px] font-black tracking-tight leading-[1.1]">Set up online. Zero new hardware.</h2>
     </div>
-    <div class="ls-grid">
-      <div class="ls-stat"><b id="ls-leads">—</b><span>leads captured and answered</span></div>
-      <div class="ls-stat"><b id="ls-jobs">—</b><span>jobs booked through the system</span></div>
-      <div class="ls-stat"><b id="ls-speed">—</b><span>median response time</span></div>
+    <div class="mt-14 grid md:grid-cols-3 gap-6 relative">
+      <div class="relative bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <span class="w-11 h-11 rounded-full bg-navy text-white font-extrabold grid place-items-center">1</span>
+        <h3 class="mt-5 text-xl font-bold">Keep your number</h3>
+        <p class="mt-2 text-slate-600">A five-minute carrier setting forwards only unanswered calls. When you pick up, nothing changes.</p>
+      </div>
+      <div class="relative bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <span class="w-11 h-11 rounded-full bg-navy text-white font-extrabold grid place-items-center">2</span>
+        <h3 class="mt-5 text-xl font-bold">Every call gets answered</h3>
+        <p class="mt-2 text-slate-600">Picks up in your company's name and captures name, job, address, urgency and best callback time.</p>
+      </div>
+      <div class="relative bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <span class="w-11 h-11 rounded-full bg-brand text-white font-extrabold grid place-items-center">3</span>
+        <h3 class="mt-5 text-xl font-bold">The job is booked</h3>
+        <p class="mt-2 text-slate-600">Booked into your calendar or lead board, with a text on your phone. You show up and do the work.</p>
+      </div>
+    </div>
+    <div class="mt-10 text-center"><a href="/signup.html" class="inline-flex items-center gap-2 bg-brand hover:bg-brandd transition text-white font-bold rounded-xl px-7 h-14 text-lg shadow-lg shadow-orange-500/25" data-cta="how-start">Get set up free for 30 days <i class="fa-solid fa-arrow-right"></i></a></div>
+  </div>
+</section>
+
+<!-- ROI calculator -->
+<section id="roi" class="bg-navy text-white py-20 lg:py-24">
+  <div class="mx-auto max-w-[1200px] px-5">
+    <div class="max-w-2xl">
+      <p class="text-[13px] font-extrabold tracking-[.14em] uppercase text-ember">Do the math</p>
+      <h2 class="mt-2.5 text-3xl md:text-[42px] font-black tracking-tight leading-[1.1]">What are your missed calls costing you?</h2>
+    </div>
+    <div class="mt-10 bg-white text-navy rounded-3xl p-6 md:p-10 grid lg:grid-cols-2 gap-10 shadow-2xl">
+      <div class="space-y-6">
+        <div>
+          <div class="flex justify-between font-bold text-[15px]"><label for="job">Average job value</label><span id="jobOut" class="text-brandd">$400</span></div>
+          <input id="job" type="range" min="100" max="2000" step="50" value="400" class="w-full mt-3 accent-orange-600">
+        </div>
+        <div>
+          <div class="flex justify-between font-bold text-[15px]"><label for="calls">Calls missed per week</label><span id="callsOut" class="text-brandd">4</span></div>
+          <input id="calls" type="range" min="1" max="30" step="1" value="4" class="w-full mt-3 accent-orange-600">
+        </div>
+        <div>
+          <div class="flex justify-between font-bold text-[15px]"><label for="close">Jobs you'd close (conservative)</label><span id="closeOut" class="text-brandd">25%</span></div>
+          <input id="close" type="range" min="5" max="80" step="5" value="25" class="w-full mt-3 accent-orange-600">
+        </div>
+      </div>
+      <div class="text-center flex flex-col items-center justify-center bg-orange-50 rounded-2xl p-8">
+        <span class="text-[13px] font-bold tracking-widest uppercase text-slate-500">Walking past you every month</span>
+        <strong id="lost" class="mt-2 text-[60px] md:text-[72px] font-black text-brandd tracking-tight leading-none">$1,733</strong>
+        <p id="multiple" class="mt-3 text-slate-700 font-medium max-w-xs">That's about 9x the cost of the system, every month.</p>
+        <a href="/signup.html" class="mt-6 w-full max-w-xs h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition" data-cta="roi-start">Recover this revenue <i class="fa-solid fa-arrow-right"></i></a>
+        <p class="mt-2.5 text-sm text-slate-500">Continue online and test before activation.</p>
+      </div>
     </div>
   </div>
-</div></section>
+</section>
 
-<section class="alt" aria-labelledby="livetest-h"><div class="wrap">
-  <p class="kicker">Proof, not promises</p>
-  <h2 id="livetest-h">Don't take our word for it. Call it yourself.</h2>
-  <p class="intro">Call the live system and hear exactly what your customers will hear. Here's the text you get after the call.</p>
-  <div class="proof-live">
-    <div class="proof-card">
-      <span class="pc-tag">Test the product</span>
-      <h3>Call the demo line and describe a job.</h3>
-      <p>Talk to it like a customer would: a leak, a dead AC, an emergency. It answers as a plumbing and HVAC company, asks the right questions and logs your call as a lead, live.</p>
-      <a class="pc-num" href="tel:+13185158267" data-cta="demo-line"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9520c" stroke-width="2.2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.5 2.9.7a2 2 0 0 1 1.6 2z"/></svg>(318) 515-8267</a>
-      <div class="pc-cta">Free, 2 minutes, no signup. After your call, Jacob calls you back the same day to set it up for your shop.</div>
+<!-- Proof / demo -->
+<section id="demo" class="py-20 lg:py-24">
+  <div class="mx-auto max-w-[1200px] px-5">
+    <div class="max-w-2xl">
+      <p class="text-[13px] font-extrabold tracking-[.14em] uppercase text-brandd">Proof, not promises</p>
+      <h2 class="mt-2.5 text-3xl md:text-[42px] font-black tracking-tight leading-[1.1]">Don't take our word for it. Call it yourself.</h2>
     </div>
-    <div class="proof-card">
-      <span class="pc-tag">Talk to the founder</span>
-      <h3>Questions? Talk to Jacob directly.</h3>
-      <p>Call the founder to talk about your calls, calendar booking or setup.</p>
-      <a class="pc-num" href="tel:+18443351865" data-cta="call-founder"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9520c" stroke-width="2.2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>(844) 335-1865</a>
-      <div class="pc-cta">A real person, not a ticket queue</div>
-    </div>
-    <div class="proof-card">
-      <span class="pc-tag">What you get</span>
-      <h3>A text with every lead.</h3>
-      <div class="lead-alert-bubble" role="note" aria-label="Example lead alert text">New lead: Mike Thomas - Kitchen sink is leaking under the cabinet - 412 Pecan Street, Monroe. Routine. Call (318) •••-6366. Best time: Tomorrow morning after eight.</div>
-      <p class="lead-alert-caption">A real alert from a test call to our demo line.</p>
-    </div>
-  </div>
-</div></section>
-
-<section id="faq" aria-labelledby="faq-h"><div class="wrap">
-  <p class="kicker">FAQ</p>
-  <h2 id="faq-h">Questions owners ask us</h2>
-  <div class="faq">
-    <details><summary>Do I have to change my business phone number?</summary><p>No. Your number stays exactly as it is. We turn on conditional forwarding, a carrier setting that takes about five minutes, so only the calls you don't answer go to your receptionist. When you pick up, nothing changes.</p></details>
-    <details><summary>Will callers know it's not a person?</summary><p>Yes. It tells every caller they've reached your company's virtual assistant and that the call is recorded. It's friendly, quick and gets straight to the job, which is what callers want when something is broken.</p></details>
-    <details><summary>What happens with a real emergency?</summary><p>It recognizes emergencies like an active leak, no heat or no cooling, and flags the lead as an emergency so you know to call back first.</p></details>
-    <details><summary>Do I need a website?</summary><p>No. It runs on the phone number you already have. Your lead board opens in any web browser, on any phone.</p></details>
-    <details><summary>Does it text my customers?</summary><p>No. Your receptionist works by voice only. Customers talk to it on the phone, and the lead comes to you.</p></details>
-    <details><summary>Does it book jobs into my software?</summary><p>Yes. It books jobs straight into Jobber, Housecall Pro or your Google or Outlook calendar. If you use ServiceTitan, another system or no scheduling software, each lead lands on your live lead board and in a text to you.</p></details>
-    <details><summary>How is pricing charged?</summary><p>One flat monthly rate.</p></details>
-    <details><summary>How is this different from an answering service?</summary><p>An answering service takes a message. Your receptionist qualifies every call the same way, every time, books the job, and costs one flat monthly rate.</p></details>
-    <details><summary>What does it cost after the founding spots are gone?</summary><p>The standard price after the first 10 founding members is $297/month with a $499 setup fee. The first 10 founding members pay $197/month, locked in as long as they stay, with no setup fee.</p></details>
-    <details><summary>What if it doesn't book me anything?</summary><p>$0 for 30 days. Then $197 a month for first 10 founding members. No contract, cancel anytime.</p></details>
-    <details><summary>What happens after I leave my number?</summary><p>Jacob calls you back the same day from (844) 335-1865.</p></details>
-  </div>
-</div></section>
-
-<section id="start" class="start" aria-labelledby="start-h"><div class="wrap">
-  <div>
-    <p class="kicker" style="color:#ffb68a">Talk to Jacob</p>
-    <div class="start-heading"><img src="/assets/founder.jpg" alt="Jacob Levy" width="64" height="64"><h2 id="start-h">Talk to Jacob, the founder</h2></div>
-    <p class="intro">I'm Jacob, based in Monroe, Louisiana. I set up every system myself. Ask anything or get set up. No sales team, no pressure.</p>
-    <div class="start-actions tt-final">
-      <a class="btn btn-g" href="tel:+18443351865" data-cta="call-founder">Call Jacob</a><a class="tt-book" href="https://tradetoolsmithllc.zohobookings.com/5024318000000043009" data-cta="book-call">Book a call &rarr;</a>
+    <div class="mt-12 grid lg:grid-cols-3 gap-6">
+      <div class="rounded-2xl border-2 border-brand bg-white p-8 shadow-xl shadow-orange-500/10 relative">
+        <span class="absolute -top-3 left-6 bg-brand text-white text-[11px] font-extrabold tracking-widest uppercase rounded-full px-3 py-1">Most popular first step</span>
+        <i class="fa-solid fa-headset text-3xl text-brandd"></i>
+        <h3 class="mt-4 text-xl font-bold">Call the live demo line</h3>
+        <p class="mt-2 text-slate-600">Describe a leak or a dead AC. It answers like your company and logs a real lead.</p>
+        <a href="tel:3185158267" class="mt-5 flex items-center gap-3 text-3xl font-black tracking-tight" data-cta="demo-line"><i class="fa-solid fa-phone text-xl text-brandd"></i>(318) 515-8267</a>
+        <p class="mt-2 text-sm text-slate-500">Free, 2 minutes, no signup.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-8">
+        <i class="fa-solid fa-user-tie text-3xl text-brandd"></i>
+        <h3 class="mt-4 text-xl font-bold">Talk to the founder</h3>
+        <p class="mt-2 text-slate-600">Questions about calls, booking or setup? A real person, not a ticket queue.</p>
+        <a href="tel:8443351865" class="mt-5 flex items-center gap-3 text-3xl font-black tracking-tight" data-cta="call-founder-card"><i class="fa-solid fa-phone text-xl text-brandd"></i>(844) 335-1865</a>
+      </div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-8">
+        <i class="fa-solid fa-comment-sms text-3xl text-brandd"></i>
+        <h3 class="mt-4 text-xl font-bold">A text with every lead</h3>
+        <div class="mt-4 bg-slate-100 rounded-2xl p-4 text-[14.5px] leading-relaxed text-navy2">New lead: Mike Thomas – Kitchen sink leaking under the cabinet – 412 Pecan Street, Monroe. Routine. Call (318) •••-6366. Best time: Tomorrow morning.</div>
+        <p class="mt-3 text-sm text-slate-500">A real alert from a test call.</p>
+      </div>
     </div>
   </div>
+</section>
 
-  <form action='/thanks' class='form' id='lead' method='POST' name='tool-request' novalidate>
-    <input type="hidden" name="form-name" value="tool-request">
-    <p class="hp" aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
-    <input type="hidden" name="mm"><input type="hidden" name="lead_event_id"><input type="hidden" name="fbp"><input type="hidden" name="fbc"><input type="hidden" name="ua"><input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign"><input type="hidden" name="utm_content"><input type="hidden" name="utm_term"><input type="hidden" name="click_id"><input type="hidden" name="source_referrer"><input type="hidden" name="landing_page"><input type="hidden" name="page"><input type="hidden" name="headline_variant"><input type="hidden" name="price_variant"><input type="hidden" name="submitted_at"><input type="hidden" name="lead_score"><input type="hidden" name="ad_variant"><input type="hidden" name="gclid"><input type="hidden" name="gbraid"><input type="hidden" name="wbraid">
-
-    <fieldset data-step="1">
-      <legend>Get set up: Jacob calls you back the same day</legend>
-      <p class="help">Leave your number. Jacob returns calls the same day.</p>
-      <div class="f"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" required maxlength="100" aria-describedby="name-e"><p class="err" id="name-e">Please enter your name.</p></div>
-      <div class="f"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required maxlength="30" inputmode="tel" aria-describedby="phone-e"><p class="err" id="phone-e">Please enter a 10-digit mobile number.</p></div>
-      <p class="notice">By tapping below, you agree Jacob may call you about your request. <a href='/privacy' target='_blank'>Privacy policy</a> / <a href='/terms' target='_blank'>terms</a>.</p>
-    </fieldset>
-
-    <div class="formerr" id="formerr" role="alert">Something went wrong sending your request. Please try again in a moment.</div>
-    <div class="nav">
-      <button type="submit" class="btn btn-p btn-setup tt-submit" id="submit">Start 30 days free</button>
+<!-- Pricing -->
+<section id="pricing" class="bg-slate-50 py-20 lg:py-24">
+  <div class="mx-auto max-w-[1200px] px-5">
+    <div class="max-w-2xl">
+      <p class="text-[13px] font-extrabold tracking-[.14em] uppercase text-brandd">Pricing</p>
+      <h2 class="mt-2.5 text-3xl md:text-[42px] font-black tracking-tight leading-[1.1]">Pays for itself with one recovered job.</h2>
+      <p class="mt-4 text-lg text-slate-600">Founding rate is locked in for as long as you stay. After the first 10 shops it's $297/month plus a $499 setup fee.</p>
     </div>
-    <p class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Encrypted in transit. We never sell your information.</p>
-    <p class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Protected by the founding offer: $0 for 30 days. Then $197 a month for first 10 founding members. No contract, cancel anytime.</p>
-  </form>
-</div></section>
+    <div class="mt-12 grid lg:grid-cols-[1.15fr_.85fr] gap-7 items-start">
+      <div id="pricing-card" class="relative bg-navy text-white rounded-3xl p-8 md:p-10 shadow-2xl">
+        <span class="absolute -top-3.5 left-8 bg-brand text-white text-xs font-extrabold tracking-widest uppercase rounded-full px-3.5 py-1.5"><i class="fa-solid fa-fire mr-1"></i>Founding member · 10 spots</span>
+        <div class="flex items-end gap-2"><span class="text-[72px] leading-none font-black tracking-tight">$197</span><span class="pb-2 text-slate-400 text-lg font-semibold">/month</span></div>
+        <div class="mt-2 text-ember font-extrabold text-lg">$0 for your first 30 days</div>
+        <div class="text-slate-300 text-[15px]">No setup fee · No contract · <span class="line-through text-slate-500">$297/mo + $499 setup</span> later</div>
+        <ul class="mt-7 space-y-3 text-slate-200">
+          <li class="flex gap-3"><i class="fa-solid fa-circle-check text-ember mt-1"></i>AI receptionist answering in your company's name, 24/7</li>
+          <li class="flex gap-3"><i class="fa-solid fa-circle-check text-ember mt-1"></i>Every caller qualified: job, address, urgency, callback time</li>
+          <li class="flex gap-3"><i class="fa-solid fa-circle-check text-ember mt-1"></i>Books only after real calendar availability is confirmed; otherwise the lead and requested time appear on your Lead Board</li>
+          <li class="flex gap-3"><i class="fa-solid fa-circle-check text-ember mt-1"></i>A text to you for every lead</li>
+          <li class="flex gap-3"><i class="fa-solid fa-circle-check text-ember mt-1"></i>Emergencies flagged so you call back first</li>
+          <li class="flex gap-3"><i class="fa-solid fa-circle-check text-ember mt-1"></i>Setup and testing done for you</li>
+        </ul>
+        <a href="/signup.html" class="mt-8 w-full h-14 rounded-xl bg-brand hover:bg-brandd text-white font-extrabold text-lg flex items-center justify-center gap-2 transition pulse" data-cta="pricing-start">Claim my founding spot <i class="fa-solid fa-arrow-right"></i></a>
+        <p class="mt-3 text-center text-sm text-slate-400">Continue online and test before activation.</p>
+      </div>
+      <div class="space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-7">
+          <div class="flex gap-4"><span class="w-12 h-12 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center text-xl"><i class="fa-solid fa-shield-check"></i></span>
+          <div><h3 class="font-extrabold text-lg">The 30-day guarantee, in writing.</h3><p class="mt-1 text-slate-600">$0 for 30 days. Not a fit? Cancel anytime with no contract.</p></div></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-7">
+          <div class="flex gap-4"><span class="w-12 h-12 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center text-xl"><i class="fa-solid fa-handshake"></i></span>
+          <div><h3 class="font-extrabold text-lg">If it's not a fit, we say so.</h3><p class="mt-1 text-slate-600">If your call volume doesn't justify it, Jacob tells you honestly before you spend a dollar.</p></div></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-7">
+          <div class="flex gap-4"><span class="w-12 h-12 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center text-xl"><i class="fa-solid fa-lock"></i></span>
+          <div><h3 class="font-extrabold text-lg">Your data stays yours.</h3><p class="mt-1 text-slate-600">We never sell your data or share it with lead marketplaces.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-<script>
-(function(){
-  var THRESHOLD = 10;
-  fetch('/.netlify/functions/public-stats').then(function(r){return r.json()}).then(function(d){
-    if (!d || (d.leads_30d||0) < THRESHOLD) return;
-    var el = document.getElementById('livestats');
-    document.getElementById('ls-leads').textContent = d.leads_30d.toLocaleString();
-    document.getElementById('ls-jobs').textContent = (d.jobs_booked_30d||0).toLocaleString();
-    document.getElementById('ls-speed').textContent = d.median_response_seconds ? (d.median_response_seconds < 60 ? d.median_response_seconds + ' sec' : Math.round(d.median_response_seconds/60*10)/10 + ' min') : '—';
-    el.hidden = false;
-    if (window.gtag) gtag('event','livestats_shown');
-  }).catch(function(){});
-})();
-</script>
+<!-- FAQ -->
+<section id="faq" class="py-20 lg:py-24">
+  <div class="mx-auto max-w-[860px] px-5">
+    <p class="text-[13px] font-extrabold tracking-[.14em] uppercase text-brandd">FAQ</p>
+    <h2 class="mt-2.5 text-3xl md:text-[42px] font-black tracking-tight leading-[1.1]">Questions owners ask us</h2>
+    <div class="mt-10 divide-y divide-slate-200 border-y border-slate-200">
+      <details class="group py-5" open><summary class="flex justify-between items-center cursor-pointer font-bold text-lg">Do I have to change my business phone number?<span class="plus text-2xl text-slate-400 transition">+</span></summary><p class="mt-3 text-slate-600">No. Your number stays as it is. We turn on conditional forwarding, a five-minute carrier setting, so only the calls you don't answer go to your receptionist.</p></details>
+      <details class="py-5"><summary class="flex justify-between items-center cursor-pointer font-bold text-lg">Will callers know it's not a person?<span class="plus text-2xl text-slate-400 transition">+</span></summary><p class="mt-3 text-slate-600">Yes, it tells every caller they've reached your company's virtual assistant and that the call is recorded. It's friendly, quick and gets straight to the job.</p></details>
+      <details class="py-5"><summary class="flex justify-between items-center cursor-pointer font-bold text-lg">What happens with a real emergency?<span class="plus text-2xl text-slate-400 transition">+</span></summary><p class="mt-3 text-slate-600">It recognizes active leaks, no heat or no cooling and flags the lead as an emergency so you call back first.</p></details>
+      <details class="py-5"><summary class="flex justify-between items-center cursor-pointer font-bold text-lg">Does it book jobs into my software?<span class="plus text-2xl text-slate-400 transition">+</span></summary><p class="mt-3 text-slate-600">Connect a supported provider during setup. The receptionist checks real availability and calls an appointment confirmed only when your provider accepts it. Otherwise the complete lead and requested time go to your Lead Board.</p></details>
+      <details class="py-5"><summary class="flex justify-between items-center cursor-pointer font-bold text-lg">How is this different from an answering service?<span class="plus text-2xl text-slate-400 transition">+</span></summary><p class="mt-3 text-slate-600">An answering service takes a message. Your receptionist qualifies every call the same way, books the job, and costs one flat monthly rate.</p></details>
+      <details class="py-5"><summary class="flex justify-between items-center cursor-pointer font-bold text-lg">What does it cost after the founding spots are gone?<span class="plus text-2xl text-slate-400 transition">+</span></summary><p class="mt-3 text-slate-600">$297/month with a $499 setup fee. The first 10 founding members pay $197/month, locked in, with no setup fee.</p></details>
+      <details class="py-5"><summary class="flex justify-between items-center cursor-pointer font-bold text-lg">Do I need a website?<span class="plus text-2xl text-slate-400 transition">+</span></summary><p class="mt-3 text-slate-600">No. It runs on the number you already have, and your lead board opens in any browser on any phone.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- Final CTA -->
+<section id="start" class="bg-navy text-white py-20 lg:py-24 bg-[radial-gradient(900px_400px_at_10%_0%,#1F4468,transparent_60%)]">
+  <div class="mx-auto max-w-[1200px] px-5 grid lg:grid-cols-2 gap-12 items-center">
+    <div>
+      <p class="text-[13px] font-extrabold tracking-[.14em] uppercase text-ember">Talk to Jacob</p>
+      <h2 class="mt-2.5 text-4xl md:text-5xl font-black tracking-tight leading-[1.05]">Your next missed call is already ringing.</h2>
+      <p class="mt-5 text-lg text-slate-300 max-w-md">Create your account, connect your business tools, and complete a test call online. Jacob remains available if you need help.</p>
+      <div class="mt-7 flex items-center gap-4">
+        <img src="https://tradetoolsmith.com/assets/founder.jpg" width="64" height="64" alt="Jacob Levy" class="w-16 h-16 rounded-full object-cover ring-2 ring-ember/60">
+        <div><b class="block">Jacob Levy</b><span class="text-slate-400 text-sm">Founder · Monroe, Louisiana</span></div>
+      </div>
+      <div class="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
+        <a href="tel:8443351865" class="flex items-center gap-2 border border-white/25 rounded-xl px-4 h-12 hover:bg-white/10" data-cta="call-jacob-final"><i class="fa-solid fa-phone"></i>Call Jacob</a>
+        <a href="tel:3185158267" class="flex items-center gap-2 border border-white/25 rounded-xl px-4 h-12 hover:bg-white/10" data-cta="demo-line-final"><i class="fa-solid fa-headset"></i>Try the demo line</a>
+      </div>
+    </div>
+    <form id="final-form" method="GET" action="/signup.html" class="bg-white text-navy rounded-3xl p-7 md:p-9 shadow-2xl">
+      <p hidden aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
+      <input type="hidden" name="form-name" value="tool-request">
+      <input type="hidden" name="trade" value="Plumbing / HVAC">
+      <input type="hidden" name="problem" value="Callback requested from the homepage for a 30-day AI receptionist trial.">
+      <input type="hidden" name="intent" value="Start right away">
+      <input type="hidden" name="page" value="home">
+      <input type="hidden" name="lead_event_id">
+      <input type="hidden" name="fbp">
+      <input type="hidden" name="fbc">
+      <input type="hidden" name="ua">
+      <input type="hidden" name="utm_source">
+      <input type="hidden" name="utm_medium">
+      <input type="hidden" name="utm_campaign">
+      <input type="hidden" name="utm_content">
+      <input type="hidden" name="utm_term">
+      <input type="hidden" name="click_id">
+      <input type="hidden" name="source_referrer">
+      <input type="hidden" name="landing_page">
+      <input type="hidden" name="submitted_at">
+      <h3 class="text-2xl font-black tracking-tight">Start your account online</h3>
+      <p class="mt-1.5 text-slate-500 text-[15px]">Takes 10 seconds. $0 for 30 days.</p>
+      <label class="block mt-6 text-[15px] font-bold">Business name
+        <input type="text" name="business" autocomplete="organization" required minlength="2" maxlength="100" class="mt-1.5 w-full h-14 px-4 rounded-xl border border-slate-300 font-medium focus:outline-none focus:ring-2 focus:ring-brand" placeholder="Bayou Plumbing">
+      </label>
+      <label class="block mt-4 text-[15px] font-bold">Work email
+        <input type="email" name="email" autocomplete="email" required maxlength="254" class="mt-1.5 w-full h-14 px-4 rounded-xl border border-slate-300 font-medium focus:outline-none focus:ring-2 focus:ring-brand" placeholder="owner@business.com">
+      </label>
+      <button class="mt-5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2" data-cta="final-form-submit">Start 30 days free <i class="fa-solid fa-arrow-right"></i></button>
+      <p class="form-error mt-3 hidden text-center text-sm font-semibold text-red-700" role="alert">We couldn't send your request. Please try again or call Jacob at (844) 335-1865.</p>
+      <p class="mt-3 text-[12.5px] text-slate-500">By tapping above, you agree Jacob may call you about your request. <a href="/privacy.html" class="underline">Privacy policy</a> / <a href="/terms.html" class="underline">terms</a>.</p>
+      <div class="mt-5 pt-5 border-t border-slate-200 space-y-2 text-[13px] text-slate-500">
+        <p><i class="fa-solid fa-lock mr-2 text-slate-400"></i>Encrypted in transit. We never sell your information.</p>
+        <p><i class="fa-solid fa-shield-check mr-2 text-slate-400"></i>$0 for 30 days, then $197/mo for the first 10 founding members. No contract.</p>
+      </div>
+    </form>
+  </div>
+</section>
 </main>
 
-<div class="mobilecta" id="mcta"><a class="btn btn-p" href="tel:+13185158267" data-cta="demo-line">Call the demo</a><a class="btn btn-w btn-setup" href="#start" data-cta="sticky-setup">Get set up</a></div>
-<footer class="ft"><div class="wrap trades-ft"><b style="color:#fff">Built for plumbing &amp; HVAC</b><nav aria-label="Trades"><a href='/plumbing'>Plumbing</a><a href='/hvac'>HVAC</a></nav></div><div class="wrap">
-    <div><b style="color:#fff">Trade Toolsmith</b><br>AI receptionist for plumbing and HVAC companies.</div>
-  <nav aria-label="Legal"><a href='/privacy'>Privacy</a><a href='/terms'>Terms</a><a href="#start">Contact</a></nav>
-  <div>© <span id="yr">2026</span> Trade Toolsmith LLC</div>
-</div></footer>
-<script src="/assets/app.js?v=20261221" defer></script>
+<footer id="footer" class="bg-[#081521] text-slate-400 text-sm">
+  <div class="mx-auto max-w-[1200px] px-5 py-10 pb-28 md:pb-10 flex flex-col md:flex-row gap-5 md:items-center md:justify-between">
+    <div><b class="text-white">Trade Toolsmith</b><br>AI receptionist for plumbing and HVAC companies.</div>
+    <nav class="flex gap-6"><a href="/privacy.html" class="hover:text-white" data-cta="footer-privacy">Privacy</a><a href="/terms.html" class="hover:text-white" data-cta="footer-terms">Terms</a><a href="tel:8443351865" class="hover:text-white" data-cta="footer-contact">Contact</a></nav>
+    <div>© 2026 Trade Toolsmith LLC</div>
+  </div>
+</footer>
+
+<!-- Sticky mobile CTA -->
+<div id="mobile-cta" class="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-slate-200 p-3 flex gap-2.5 shadow-[0_-8px_30px_rgba(0,0,0,.12)]">
+  <a href="tel:3185158267" aria-label="Call the live demo line" class="w-14 h-12 rounded-xl border border-slate-300 grid place-items-center text-navy" data-cta="mobile-demo-call"><i class="fa-solid fa-phone" aria-hidden="true"></i></a>
+  <a href="/signup.html" class="flex-1 h-12 rounded-xl bg-brand text-white font-extrabold flex items-center justify-center gap-2" data-cta="mobile-start">Start 30 days free <i class="fa-solid fa-arrow-right"></i></a>
+</div>
+
+<script>
+  const job=document.getElementById('job'),calls=document.getElementById('calls'),close=document.getElementById('close');
+  function calc(){
+    const j=+job.value,c=+calls.value,p=+close.value;
+    const lost=Math.round(j*c*(p/100)*4.33);
+    document.getElementById('jobOut').textContent='$'+j.toLocaleString();
+    document.getElementById('callsOut').textContent=c;
+    document.getElementById('closeOut').textContent=p+'%';
+    document.getElementById('lost').textContent='$'+lost.toLocaleString();
+    const x=Math.max(1,Math.round(lost/197));
+    document.getElementById('multiple').textContent="That's about "+x+"x the cost of the system, every month.";
+  }
+  [job,calls,close].forEach(e=>e.addEventListener('input',calc));calc();
+  var roiTracked=false;
+  [job,calls,close].forEach(function(input){input.addEventListener('input',function(){
+    if(roiTracked)return;
+    roiTracked=true;
+    if(window.ttTrack)ttTrack('roi_use',{job_value:+job.value,calls_per_week:+calls.value,close_rate:+close.value});
+  });});
+  document.querySelectorAll('#faq details').forEach(function(detail,index){
+    detail.addEventListener('toggle',function(){
+      if(detail.open&&window.ttTrack)ttTrack('faq_open',{question:index+1});
+    });
+  });
+
+  (function(){
+    var chat=document.getElementById('chat');
+    if(!chat||!('IntersectionObserver' in window)||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    var messages=Array.prototype.slice.call(chat.children);
+    chat.classList.add('reenacting');
+    var started=false;
+    var play=function(){
+      if(started)return;
+      started=true;
+      if(window.ttTrack)ttTrack('reenactment_start');
+      messages.forEach(function(message,index){
+        setTimeout(function(){
+          message.classList.add('show');
+          if(index===messages.length-1&&window.ttTrack)ttTrack('reenactment_finish');
+        },300+index*850);
+      });
+    };
+    new IntersectionObserver(function(entries,observer){
+      if(entries.some(function(entry){return entry.isIntersecting;})){observer.disconnect();play();}
+    },{threshold:.25}).observe(chat);
+  })();
+
+  document.querySelectorAll('form[data-netlify="true"]').forEach(function(form){
+    var phone=form.querySelector('input[name="phone"]');
+    var button=form.querySelector('button[type="submit"], button:not([type])');
+    var error=form.querySelector('.form-error');
+    var original=button?button.innerHTML:'';
+    var sending=false;
+    var validatePhone=function(){
+      if(!phone)return;
+      var digits=phone.value.replace(/\D/g,'');
+      phone.setCustomValidity(digits.length>=10?'':'Enter a valid 10-digit mobile number.');
+    };
+    var params=new URLSearchParams(window.location.search);
+    var cookie=function(name){
+      var match=document.cookie.match(new RegExp('(?:^|; )'+name+'=([^;]+)'));
+      return match?match[1]:'';
+    };
+    var setField=function(name,value){var field=form.elements[name];if(field)field.value=value||'';};
+    setField('lead_event_id','lead-'+Date.now()+'-'+Math.random().toString(36).slice(2,10));
+    setField('fbp',cookie('_fbp'));
+    setField('fbc',cookie('_fbc')||((params.get('fbclid'))?'fb.1.'+Date.now()+'.'+params.get('fbclid'):''));
+    setField('ua',navigator.userAgent.slice(0,300));
+    ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(key){setField(key,params.get(key)&&params.get(key).slice(0,120));});
+    setField('click_id',(params.get('fbclid')||params.get('msclkid')||params.get('gclid')||params.get('rdt_cid')||'').slice(0,200));
+    setField('source_referrer',document.referrer.slice(0,300)||'(direct)');
+    setField('landing_page',window.location.href.slice(0,300));
+    if(phone){phone.addEventListener('input',validatePhone);}
+    form.addEventListener('input',function(){
+      if(form.dataset.started)return;
+      form.dataset.started='1';
+      if(window.ttTrack)ttTrack('form_start',{form:form.id});
+    },{once:true});
+    form.addEventListener('submit',function(event){
+      event.preventDefault();
+      validatePhone();
+      if(sending)return;
+      if(!form.reportValidity()){
+        if(window.ttTrack)ttTrack('form_validation_error',{form:form.id});
+        return;
+      }
+      sending=true;
+      window.TT_LEAD_EID=form.elements.lead_event_id.value;
+      if(window.ttTrack)ttTrack('form_submit',{form:form.id});
+      setField('submitted_at',new Date().toISOString());
+      if(error)error.classList.add('hidden');
+      if(button){button.disabled=true;button.textContent='Sending…';}
+      fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form)).toString()})
+        .then(function(response){
+          if(!response.ok)throw new Error('Submission failed');
+          if(window.ttTrack)ttTrack('generate_lead',{form:form.id,trade:'Plumbing / HVAC',intent:'Start right away',value:197,currency:'USD'});
+          setTimeout(function(){window.location.assign(form.action);},50);
+        })
+        .catch(function(){
+          sending=false;
+          if(window.ttTrack)ttTrack('form_submit_failed',{form:form.id});
+          if(error)error.classList.remove('hidden');
+          if(button){button.disabled=false;button.innerHTML=original;}
+        });
+    });
+  });
+</script>
 </body>
 </html>

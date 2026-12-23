@@ -81,8 +81,21 @@ const readClient = async id => {
 async function syncClient(tenantId) {
   const tenant = await tenants.get(tenantId);
   const existing = await readClient(tenantId);
-  if (!existing || !existing.twilio_number || !tenant.setup.completed_at) return;
-  await store.saveClient({ ...clientRecord(tenant, existing), service_suspended: !!existing.service_suspended });
+  if (!tenant.setup.completed_at) return;
+  if (!existing) {
+    await store.saveClient({
+      ...clientRecord(tenant, {}),
+      active: false,
+      ai_receptionist: false
+    });
+    return;
+  }
+  await store.saveClient({
+    ...clientRecord(tenant, existing),
+    active: !!existing.twilio_number && !tenant.activation.suspended,
+    ai_receptionist: !!existing.twilio_number,
+    service_suspended: !!existing.service_suspended
+  });
 }
 
 async function maybeQueue(tenantId, now = Date.now()) {
@@ -224,6 +237,7 @@ async function observeInbound(client, params, now = Date.now()) {
 async function confirmForwarding(tenantId, now = Date.now()) {
   let ok = false;
   await tenants.update(tenantId, t => {
+    ok = false;
     ok = !!t.activation.forwarding_verified_at;
     if (ok || !t.activation.forwarding_call_at || !(t.activation.forwarding_window_until > now)) return undefined;
     t.activation.forwarding_verified_at = iso(now);
@@ -263,6 +277,7 @@ async function activate(tenantId, { stripe, now = Date.now() } = {}) {
 async function setSuspended(tenantId, suspended) {
   let changed = false;
   await tenants.update(tenantId, t => {
+    changed = false;
     changed = !!t.activation.suspended !== suspended;
     if (!changed) return undefined;
     t.activation.suspended = suspended;

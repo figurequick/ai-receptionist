@@ -4,8 +4,10 @@ const Stripe = require('stripe');
 const offer = require('./offer');
 const tenants = require('./tenants');
 const { siteUrl } = require('./http');
+const { updateJson, readStrict } = require('./store');
 
 const HOLD_SECONDS = 31 * 60;
+const CHECKOUT_CLAIM_MS = 5 * 60e3;
 
 function stripeClient() {
   const key = process.env.STRIPE_BILLING_KEY || process.env.STRIPE_API_KEY;
@@ -38,12 +40,65 @@ async function ensureCustomer(stripe, tenant) {
   return customer.id;
 }
 
+async function claimCheckout(tenantId, plan, now) {
+  const token = `${tenantId}:${plan}:${now}:${Math.random().toString(36).slice(2)}`;
+  let claimed = false;
+  await updateJson(`checkout-claims/${tenantId}`, current => {
+    claimed = false;
+    if (current && current.expires_at > now) return undefined;
+    claimed = true;
+    return { token, plan, expires_at: now + CHECKOUT_CLAIM_MS };
+  });
+  return claimed ? token : null;
+}
+
+async function clearClaim(tenantId, token) {
+  await updateJson(`checkout-claims/${tenantId}`, current => {
+    if (!current || current.token !== token) return undefined;
+    return { ...current, expires_at: 0 };
+  });
+}
+
+async function checkoutInProgress(tenantId, plan) {
+  const current = await tenants.get(tenantId);
+  if (current.billing.checkout_session_id && current.billing.checkout_session_url) {
+    return { url: current.billing.checkout_session_url };
+  }
+  const claimRecord = await readStrict(`checkout-claims/${tenantId}`);
+  const claim = claimRecord && claimRecord.data;
+  if (claim && claim.plan === plan && claim.expires_at > Date.now()) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const tenant = await tenants.get(tenantId);
+      if (tenant.billing.checkout_session_id && tenant.billing.checkout_session_id !== current.billing.checkout_session_id) {
+        return tenant.billing.checkout_session_url
+          ? { url: tenant.billing.checkout_session_url }
+          : { error: 'checkout_pending' };
+      }
+      const latestClaim = await readStrict(`checkout-claims/${tenantId}`);
+      if (!latestClaim || latestClaim.data.expires_at <= Date.now()) break;
+    }
+    return { error: 'checkout_in_progress' };
+  }
+  return null;
+}
+
 // plan is what the customer was shown. A full founding offer is reported, never silently upsold.
 async function startCheckout(tenantId, plan, { stripe = stripeClient(), now = Date.now() } = {}) {
   const tenant = await tenants.get(tenantId);
   if (tenants.entitled(tenant)) return { error: 'already_subscribed' };
+  if (tenant.billing.checkout_session_id) {
+    const previous = await stripe.checkout.sessions.retrieve(tenant.billing.checkout_session_id);
+    if (previous && previous.status === 'open' && previous.url) return { url: previous.url };
+    if (previous && previous.status === 'complete') {
+      await applyCheckout(stripe, previous.id);
+      if (tenants.entitled(await tenants.get(tenantId))) return { error: 'already_subscribed' };
+    }
+  }
   if (!offer.OFFERS[plan]) return { error: 'unknown_plan' };
   if (plan === 'standard' && await offer.remaining() > 0) return { error: 'founding_still_open' };
+  const claim = await claimCheckout(tenantId, plan, now);
+  if (!claim) return await checkoutInProgress(tenantId, plan) || { error: 'checkout_in_progress' };
 
   const common = {
     client_reference_id: tenant.id,
@@ -54,39 +109,56 @@ async function startCheckout(tenantId, plan, { stripe = stripeClient(), now = Da
   };
 
   if (plan === 'founding') {
-    await verifiedPrice(stripe, 'STRIPE_PRICE_FOUNDING_MONTHLY', offer.OFFERS.founding.monthly_cents, true);
-    const held = await offer.reserve(tenant.id, {
-      now,
-      expiresAt: now + (HOLD_SECONDS + 15 * 60) * 1000,
-      sessionState: async id => (await stripe.checkout.sessions.retrieve(id)).status
-    });
-    if (!held) return { error: 'founding_full' };
     try {
+      await verifiedPrice(stripe, 'STRIPE_PRICE_FOUNDING_MONTHLY', offer.OFFERS.founding.monthly_cents, true);
+      const held = await offer.reserve(tenant.id, {
+        now,
+        expiresAt: now + (HOLD_SECONDS + 15 * 60) * 1000,
+        sessionState: async id => (await stripe.checkout.sessions.retrieve(id)).status
+      });
+      if (!held) {
+        await clearClaim(tenant.id, claim);
+        return { error: 'founding_full' };
+      }
       const customer = await ensureCustomer(stripe, tenant);
       const session = await stripe.checkout.sessions.create({
         ...common, mode: 'setup', customer, payment_method_types: ['card'],
         custom_text: { submit: { message:
           '$0 today. $197/month starts 30 days after your receptionist is activated. No setup fee.' } }
-      });
+      }, { idempotencyKey: `checkout-${claim}` });
       await offer.attachSession(tenant.id, session.id);
-      await tenants.update(tenant.id, t => { t.billing.checkout_session_id = session.id; return t; });
+      await tenants.update(tenant.id, t => {
+        t.billing.checkout_session_id = session.id;
+        t.billing.checkout_session_url = session.url;
+        return t;
+      });
       return { url: session.url };
     } catch (error) {
       await offer.release(tenant.id);
+      await clearClaim(tenant.id, claim);
       throw error;
     }
   }
 
-  const monthly = await verifiedPrice(stripe, 'STRIPE_PRICE_STANDARD_MONTHLY', offer.OFFERS.standard.monthly_cents, true);
-  const setup = await verifiedPrice(stripe, 'STRIPE_PRICE_STANDARD_SETUP', offer.OFFERS.standard.setup_cents, false);
-  const customer = await ensureCustomer(stripe, tenant);
-  const session = await stripe.checkout.sessions.create({
-    ...common, mode: 'subscription', customer,
-    line_items: [{ price: monthly, quantity: 1 }, { price: setup, quantity: 1 }],
-    subscription_data: { metadata: { tenant_id: tenant.id, plan } }
-  });
-  await tenants.update(tenant.id, t => { t.billing.checkout_session_id = session.id; return t; });
-  return { url: session.url };
+  try {
+    const monthly = await verifiedPrice(stripe, 'STRIPE_PRICE_STANDARD_MONTHLY', offer.OFFERS.standard.monthly_cents, true);
+    const setup = await verifiedPrice(stripe, 'STRIPE_PRICE_STANDARD_SETUP', offer.OFFERS.standard.setup_cents, false);
+    const customer = await ensureCustomer(stripe, tenant);
+    const session = await stripe.checkout.sessions.create({
+      ...common, mode: 'subscription', customer,
+      line_items: [{ price: monthly, quantity: 1 }, { price: setup, quantity: 1 }],
+      subscription_data: { metadata: { tenant_id: tenant.id, plan } }
+    }, { idempotencyKey: `checkout-${claim}` });
+    await tenants.update(tenant.id, t => {
+      t.billing.checkout_session_id = session.id;
+      t.billing.checkout_session_url = session.url;
+      return t;
+    });
+    return { url: session.url };
+  } catch (error) {
+    await clearClaim(tenant.id, claim);
+    throw error;
+  }
 }
 
 const statusFromSubscription = status =>

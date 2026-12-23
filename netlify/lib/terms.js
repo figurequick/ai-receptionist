@@ -1,4 +1,4 @@
-const TERMS_VERSION = '2026-12-20';
+const TERMS_VERSION = '2026-12-23';
 
 const base = () => (process.env.SITE_URL || 'https://tradetoolsmith.com').replace(/\/$/, '');
 

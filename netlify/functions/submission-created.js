@@ -1,17 +1,29 @@
 const { send } = require('../lib/mail');
 const { sendFounderText } = require('../lib/alerts');
+const { putJsonIfNew } = require('../lib/store');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
   if (!payload || payload.form_name !== 'tool-request') return { statusCode: 200, body: 'ignored' };
 
   const d = payload.data || {};
+  const submissionId = String(payload.id || payload.submission_id || '').trim().slice(0, 200);
+  if (submissionId) {
+    try {
+      if (!await putJsonIfNew('form-submission-seen/' + submissionId, { at: new Date().toISOString() })) {
+        return { statusCode: 200, body: 'duplicate' };
+      }
+    } catch (error) {
+      console.error('submission dedup unavailable', submissionId, error.message);
+    }
+  }
   const clean = (value, max) => String(value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
   const name = clean(d.name, 80);
   const phone = clean(d.phone, 30);
   const trade = clean(d.trade, 40);
   const from = clean(d.utm_content, 80) || clean(d.page, 80);
-  const subject = `CALL BACK NOW: ${name} ${phone}`;
+  const hot = d.intent === 'Start right away';
+  const subject = hot ? 'HOT lead' : `CALL BACK NOW: ${name} ${phone}`;
   const text = `Call back same day. ${name}${trade ? `, ${trade}` : ''}, ${phone}. From: ${from}`.slice(0, 299);
   const recipients = new Map();
 

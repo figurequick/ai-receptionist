@@ -40,6 +40,13 @@ exports.handler = async event => {
       phone: usPhone(args.phone) || usPhone(call.from_number),
       email: /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email) ? email : '',
       address: short(args.address, 200),
+      address_parts: args.address && args.city && args.state && args.zip ? {
+        street: short(args.address, 150),
+        city: short(args.city, 80),
+        state: short(args.state, 2).toUpperCase(),
+        zip: short(args.zip, 10),
+        country: 'US'
+      } : null,
       job: short(args.job_description, 300)
     }));
   }

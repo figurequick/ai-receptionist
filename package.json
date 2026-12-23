@@ -1,8 +1,20 @@
 {
   "name": "tradetoolsmith",
   "private": true,
+  "scripts": {
+    "test:activation": "node --test tools/activation/*.test.js",
+    "test:redesign": "node tests/submission-created-certification.test.js && node tests/redesign-certification.test.js",
+    "test:all": "npm run test:activation && npm run test:redesign && node tools/ai-receptionist/test.js && node tools/terms-acceptance.test.js"
+  },
   "dependencies": {
     "@netlify/blobs": "^10.0.0",
     "stripe": "^23.2.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.1",
+    "@netlify/aws-lambda-compat": "^3.0.1",
+    "@netlify/functions": "^7.1.1",
+    "playwright": "^1.66.1",
+    "tailwindcss": "^3.4.17"
   }
 }

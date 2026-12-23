@@ -14,7 +14,14 @@ async function request(url, { method = 'GET', body } = {}) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
     options.body = body;
   }
-  const response = await fetch(url, options);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  let response;
+  try {
+    response = await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!response.ok) {
     const detail = await response.text();
     throw new Error(`Twilio request failed (${response.status}): ${detail}`);

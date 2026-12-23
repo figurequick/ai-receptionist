@@ -3306,8 +3306,8 @@ async function main() {
       retellConfig.general_prompt.includes('{{text_step}}') &&
       !retellConfig.general_prompt.includes('TEXT CONSENT:') &&
       retellConfig.general_prompt.includes('{{phone_step}}') &&
-      retellConfig.general_prompt.includes('Close by confirming the callback time') &&
-      retellConfig.general_prompt.includes('as soon as possible." {{close_step}} Then end the call.') &&
+      retellConfig.general_prompt.includes('Only if the result status is "confirmed"') &&
+      retellConfig.general_prompt.includes('The appointment is not confirmed yet') &&
       !retellConfig.general_prompt.includes('Close with:') &&
       !!textConsent &&
       textConsent.description.includes('word for word') &&
@@ -4701,7 +4701,7 @@ async function main() {
       const storedClient = state.kv.get('clients/' + client.id);
       return result.statusCode === 200 &&
         result.headers['Set-Cookie'] === 'tt_jobber_state=; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=0' &&
-        result.body.includes('Jobber is connected. New calls will appear in Jobber as requests.') &&
+        result.body.includes('New calls will appear in Jobber as requests; appointment times will remain unconfirmed') &&
         fetches.length === 2 &&
         accountQueriedBeforeTokenSave &&
         !state.kv.has('jobber-oauth-state/' + stateValue) &&

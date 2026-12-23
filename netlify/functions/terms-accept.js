@@ -10,7 +10,7 @@ const headers = {
   'Content-Type': 'text/html; charset=utf-8'
 };
 
-const pricingSummary = "The first 10 shops pay $197/month, locked in as long as you stay. No setup fee. No minute limit and no per-minute charges. Nothing is charged until your first real job is booked. If no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.";
+const pricingSummary = "The first 10 founding members pay $0 for 30 days from verified activation, then $197/month, with no setup fee. The founding rate is retained while subscribed. After the first 10, the price is $297/month plus a one-time $499 setup fee, with no trial. No contract; cancel anytime.";
 
 function escapeHtml(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({

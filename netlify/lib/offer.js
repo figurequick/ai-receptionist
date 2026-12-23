@@ -54,6 +54,7 @@ async function reserve(tenantId, { sessionState, expiresAt, now = Date.now() }) 
   await reconcileExpired(sessionState, now);
   let ok = false;
   await updateJson(KEY, current => {
+    ok = false;
     const book = current || empty();
     const mine = book.members[tenantId];
     ok = true;
@@ -77,6 +78,7 @@ async function attachSession(tenantId, sessionId) {
 async function confirm(tenantId, now = Date.now()) {
   let ok = false;
   await updateJson(KEY, current => {
+    ok = false;
     const book = current || empty();
     const mine = book.members[tenantId];
     ok = true;

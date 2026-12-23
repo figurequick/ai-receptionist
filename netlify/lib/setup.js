@@ -31,6 +31,18 @@ const FIELDS = {
   business_hours: { check: text(2, 300), required: true },
   timezone: { check: oneOf(TIMEZONES), required: true },
   booking_preferences: { check: text(2, 500), required: true },
+  booking_start_hour: {
+    check: value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null,
+    required: true
+  },
+  booking_end_hour: {
+    check: value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null,
+    required: true
+  },
+  appointment_minutes: {
+    check: value => [30, 45, 60, 90, 120].includes(Number(value)) ? Number(value) : null,
+    required: true
+  },
   emergency_instructions: { check: text(2, 600), required: true },
   faqs: { check: text(0, 1500), required: false }
 };
