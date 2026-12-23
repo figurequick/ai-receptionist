@@ -7,6 +7,7 @@ const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
 const { bookLead } = require('../lib/jobber');
 const { isDemoCheckCall } = require('../lib/demo-check');
+const { notifyOwner } = require('../lib/notify');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -175,14 +176,12 @@ exports.handler = async (event) => {
         );
       } catch (error) { console.error('AI call owner alert failed', error); }
     }
-    if (mailEnabled() && client.owner_email) {
-      try {
-        await send({
-          to: client.owner_email,
-          subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
-          text: emailBody
-        });
-      } catch (error) { console.error('AI call email failed', error); }
+    if ((mailEnabled() && client.owner_email) || client.self_serve) {
+      await notifyOwner(client, {
+        kind: 'ai-call',
+        subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
+        text: emailBody
+      });
     }
   }
 

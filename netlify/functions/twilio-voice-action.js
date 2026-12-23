@@ -2,7 +2,8 @@
 const { twiml, xmlEscape, verifyTwilioRequest, accountMatchesClient, missedCallSmsEnabled } = require('../lib/twilio');
 const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
-const { send, enabled: mailEnabled } = require('../lib/mail');
+const { enabled: mailEnabled } = require('../lib/mail');
+const { notifyOwner } = require('../lib/notify');
 const { workerBaseUrl } = require('../lib/worker-url');
 
 exports.handler = async (event) => {
@@ -98,16 +99,14 @@ exports.handler = async (event) => {
         );
       } catch (e) { console.error('missed voice owner alert failed', e); }
     }
-    if (mailEnabled() && client.owner_email) {
-      try {
-        await send({
-          to: client.owner_email,
-          subject: `Missed voice message — ${caller}`,
-          text: missedCallSms
-            ? `${alertBody}\n\nCustomer: ${caller}`
-            : `${alertBody}\n\nCustomer: ${caller}\nMessage: ${speech.slice(0, 120)}`
-        });
-      } catch (e) { console.error('missed voice email failed', e); }
+    if ((mailEnabled() && client.owner_email) || client.self_serve) {
+      await notifyOwner(client, {
+        kind: 'missed-voice',
+        subject: `Missed voice message — ${caller}`,
+        text: missedCallSms
+          ? `${alertBody}\n\nCustomer: ${caller}`
+          : `${alertBody}\n\nCustomer: ${caller}\nMessage: ${speech.slice(0, 120)}`
+      });
     }
     return {
       statusCode: 200, headers: { 'Content-Type': 'text/xml' },

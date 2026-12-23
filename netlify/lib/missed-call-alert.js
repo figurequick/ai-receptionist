@@ -1,6 +1,7 @@
 const { missedCallSmsEnabled } = require('./twilio');
 const { sendOwnerAlert } = require('./alerts');
-const { send, enabled: mailEnabled } = require('./mail');
+const { enabled: mailEnabled } = require('./mail');
+const { notifyOwner } = require('./notify');
 
 async function sendMissedCallAlert(client, toNumber, caller) {
   const missedCallSms = missedCallSmsEnabled(client);
@@ -16,16 +17,14 @@ async function sendMissedCallAlert(client, toNumber, caller) {
       );
     } catch (e) { console.error('missed call owner alert failed', e); }
   }
-  if (mailEnabled() && client.owner_email) {
-    try {
-      await send({
-        to: client.owner_email,
-        subject: `Missed call — ${caller}`,
-        text: missedCallSms
-          ? alertBody
-          : `A customer called ${client.business_name} and nobody picked up. Automatic text-back is OFF — please call them back.\n\nCustomer: ${caller}`
-      });
-    } catch (e) { console.error('missed call email failed', e); }
+  if ((mailEnabled() && client.owner_email) || client.self_serve) {
+    await notifyOwner(client, {
+      kind: 'missed-call',
+      subject: `Missed call — ${caller}`,
+      text: missedCallSms
+        ? alertBody
+        : `A customer called ${client.business_name} and nobody picked up. Automatic text-back is OFF — please call them back.\n\nCustomer: ${caller}`
+    });
   }
 }
 
