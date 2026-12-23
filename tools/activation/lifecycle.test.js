@@ -297,7 +297,10 @@ test('access is granted only by the webhook, and repeated events change nothing'
   assert.deepStrictEqual(session.allowed_payment_method_types, ['card']);
   w.completeCheckout(id);
   assert.strictEqual((await w.view(cookie)).state, 'PAYMENT_PENDING', 'redirect alone grants nothing');
-  for (const event of ['evt_1', 'evt_1', 'evt_2']) await w.stripeEvent('checkout.session.completed', { id }, event);
+  for (const event of ['evt_1', 'evt_1', 'evt_2']) {
+    const result = await w.stripeEvent('checkout.session.completed', { id }, event);
+    assert.strictEqual(result.statusCode, 200, result.body);
+  }
   assert.strictEqual((await w.view(cookie)).billing.status, 'card_on_file');
   assert.strictEqual(Object.keys((await offer.read()).members).length, 1);
 });

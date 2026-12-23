@@ -5,6 +5,7 @@ const Module = require('module');
 const data = new Map();
 const faults = { read: new Map(), write: new Map() };
 let version = 0;
+let connected = false;
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function fail(kind, key) {
@@ -14,7 +15,15 @@ function fail(kind, key) {
   throw new Error(`injected ${kind} failure for ${key}`);
 }
 
+function connectLambda() { connected = true; }
+function resetInvocation() { connected = false; }
+
 function getStore(options) {
+  if (typeof options === 'string' && !connected) {
+    const error = new Error('The environment has not been configured to use Netlify Blobs');
+    error.name = 'MissingBlobsEnvironmentError';
+    throw error;
+  }
   const prefix = (typeof options === 'string' ? options : options.name) + ':';
   const read = async key => { await tick(); fail('read', key); return data.get(prefix + key) || null; };
   const parse = (entry, type) => !entry ? null : type === 'json' ? JSON.parse(entry.body) : entry.body;
@@ -45,13 +54,14 @@ function getStore(options) {
 
 const load = Module._load;
 Module._load = function (request, ...rest) {
-  if (request === '@netlify/blobs') return { getStore, connectLambda: () => {} };
+  if (request === '@netlify/blobs') return { getStore, connectLambda };
   return load.call(this, request, ...rest);
 };
 
 module.exports = {
   data,
-  reset() { data.clear(); faults.read.clear(); faults.write.clear(); },
+  reset() { data.clear(); faults.read.clear(); faults.write.clear(); resetInvocation(); },
+  resetInvocation,
   failReads: (key, times = 1) => faults.read.set(key, times),
   failWrites: (key, times = 1) => faults.write.set(key, times),
   peek: key => { const e = data.get('lead-response:' + key); return e ? JSON.parse(e.body) : null; },

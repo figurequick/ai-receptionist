@@ -244,7 +244,13 @@ global.fetch = async (input, options = {}) => {
   throw new Error('unexpected network call: ' + url.href);
 };
 
-const fn = name => require(`../../netlify/functions/${name}`).handler;
+const fn = name => {
+  const handler = require(`../../netlify/functions/${name}`).handler;
+  return (...args) => {
+    h.resetInvocation();
+    return handler(...args);
+  };
+};
 
 const post = (body, { cookie, headers } = {}) => ({
   httpMethod: 'POST',

@@ -1,6 +1,6 @@
 // Stripe webhook: verifies the signature, dedupes events, and emails the owner.
 const Stripe = require('stripe');
-const { getStore } = require('@netlify/blobs');
+const { getStore, connectLambda } = require('@netlify/blobs');
 const { send } = require('../lib/mail');
 const { sendFounderText } = require('../lib/alerts');
 const selfServe = require('../lib/http');
@@ -70,6 +70,7 @@ exports.handler = async (event) => {
     return { statusCode: 400, body: 'bad signature' };
   }
 
+  connectLambda(event);
   // Keep recognizing events written by the pre-self-service handler while new events use an
   // atomic claim. A get-then-set marker is unsafe when Stripe retries concurrently.
   const oldStore = getStore('stripe-events');
