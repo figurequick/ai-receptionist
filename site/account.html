@@ -62,7 +62,7 @@
   var data;
   var checkout = document.getElementById('checkout');
   var actionError = document.getElementById('action-error');
-  function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[x]; }); }
+  function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
   function request(action, extra) {
     return fetch('/.netlify/functions/account', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},extra||{}))})
       .then(function (r) { return r.json().then(function (body) { return {ok:r.ok,code:r.status,body:body}; }); });
