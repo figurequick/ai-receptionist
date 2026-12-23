@@ -8,6 +8,7 @@ const { isTextableNumber } = require('../lib/twilio');
 const { bookLead } = require('../lib/jobber');
 const { isDemoCheckCall } = require('../lib/demo-check');
 const { notifyOwner } = require('../lib/notify');
+const { recordTestCall } = require('../lib/provisioning');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -150,6 +151,11 @@ exports.handler = async (event) => {
     try {
       await saveLead(client.id, leadPhone, lead);
     } catch (error) { console.error('AI call lead save failed', client.id, leadPhone, error); }
+  }
+
+  if (client.self_serve && fields.is_spam !== true) {
+    try { await recordTestCall(client); }
+    catch (error) { console.error('test call record failed', client.id, error.message); }
   }
 
   if (fields.is_spam !== true) {

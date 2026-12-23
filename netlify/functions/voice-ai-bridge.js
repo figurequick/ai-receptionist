@@ -65,7 +65,7 @@ exports.handler = async (event) => {
     }
     const transferDoneUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'transfer-done', to: toNumber }).toString()}`;
     return xmlResponse(twiml(
-      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(transferDoneUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
+      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(transferDoneUrl)}" method="POST">${xmlEscape(client.transfer_number || client.owner_phone)}</Dial>`
     ));
   }
 

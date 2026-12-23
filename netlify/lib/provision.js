@@ -1,5 +1,5 @@
 const API_BASE = 'https://api.twilio.com/2010-04-01';
-const USAGE_ALERT_URL = 'https://tradetoolsmith.com/.netlify/functions/usage-alert';
+const USAGE_ALERT_URL = `${(process.env.SITE_URL || 'https://tradetoolsmith.com').replace(/\/$/, '')}/.netlify/functions/usage-alert`;
 
 function authorization() {
   const accountSid = process.env.TWILIO_ACCOUNT_SID || '';
@@ -160,6 +160,14 @@ async function provisionContractor(
   return { subaccountSid, numberSid: bought.sid, number: bought.phone_number };
 }
 
+// Confirms the purchased number really points at this deployment before it is offered for testing.
+async function verifyNumber(subaccountSid, numberSid, { voiceUrl }) {
+  const number = await request(
+    `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/IncomingPhoneNumbers/${encodeURIComponent(numberSid)}.json`
+  );
+  if (number.voice_url !== voiceUrl) throw new Error('number is not routed to the receptionist');
+}
+
 async function setSubaccountStatus(subSid, status) {
   if (status !== 'suspended' && status !== 'active') {
     throw new Error('subaccount status must be suspended or active');
@@ -171,4 +179,4 @@ async function setSubaccountStatus(subSid, status) {
   return request(`${API_BASE}/Accounts/${encodeURIComponent(subSid)}.json`, { method: 'POST', body });
 }
 
-module.exports = { provisionContractor, setSubaccountStatus };
+module.exports = { provisionContractor, verifyNumber, setSubaccountStatus };

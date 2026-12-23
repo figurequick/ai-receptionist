@@ -6,6 +6,7 @@ const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { isDemoCheckCall } = require('../lib/demo-check');
+const { observeInbound } = require('../lib/provisioning');
 
 exports.handler = async (event) => {
   if (!await verifyTwilioRequest(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
@@ -35,6 +36,19 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="Google.en-US-Neural2-F">Thanks for calling. Please try again in a moment.</Say><Hangup/>`) };
   }
   if (!accountMatchesClient(client, params.get('AccountSid'))) return { statusCode: 403, body: 'forbidden' };
+
+  if (client.self_serve) {
+    const destination = client.transfer_number || client.owner_phone;
+    // Cancelled accounts pass callers straight to the business so no call is lost.
+    if (client.service_suspended) {
+      const body = destination && params.get('ForwardedFrom') !== destination
+        ? `<Dial timeout="25">${xmlEscape(destination)}</Dial>`
+        : '<Say>Sorry, we cannot take your call right now.</Say><Hangup/>';
+      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(body) };
+    }
+    try { await observeInbound(client, params); }
+    catch (error) { console.error('forwarding observation failed', error.message); }
+  }
 
   if (client.ring_owner_first === true && client.owner_phone) {
     const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: toNumber }).toString()}`;

@@ -129,6 +129,46 @@ exports.handler = async (event) => {
     }
   }
 
+  // Self-service oversight: {secret, self_serve:true} lists accounts and founding slots.
+  if (d.self_serve) {
+    const tenants = require('../lib/tenants');
+    const provisioning = require('../lib/provisioning');
+    const offer = require('../lib/offer');
+    const accounts = [];
+    for (const id of await tenants.listIds()) {
+      const t = await tenants.get(id);
+      accounts.push({
+        id, email: t.account_email, state: provisioning.lifecycle(t), plan: t.billing.plan || null,
+        billing: t.billing.status, number: t.provisioning.number || null,
+        provisioning_error: t.provisioning.error || null, attempts: t.provisioning.attempts || 0
+      });
+    }
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accounts, founding: await offer.read(), notify_failures: await getJson('notify-failures', []) })
+    };
+  }
+
+  if (d.retry_provisioning) {
+    const tenants = require('../lib/tenants');
+    const provisioning = require('../lib/provisioning');
+    const id = d.retry_provisioning.id;
+    await tenants.update(id, t => {
+      if (!['failed', 'needs_input'].includes(t.provisioning.status)) return undefined;
+      t.provisioning = { ...t.provisioning, status: null, attempts: 0, error: null };
+      return t;
+    });
+    const queued = await provisioning.maybeQueue(id);
+    if (queued) await provisioning.invoke(id);
+    return { statusCode: queued ? 200 : 409, body: JSON.stringify({ ok: queued }) };
+  }
+
+  if (d.release_founding_slot) {
+    await require('../lib/offer').release(d.release_founding_slot.id, { admin: true });
+    return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+  }
+
   if (d.list) {
     const clients = await listClients();
     return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(clients.map(c => ({ id: c.id, business_name: c.business_name, twilio_number: c.twilio_number, active: c.active }))) };

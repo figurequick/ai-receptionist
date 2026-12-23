@@ -44,3 +44,7 @@
 
 [functions."demo-line-check"]
   schedule = "*/10 13 * * *"
+
+# Does nothing unless SELF_SERVE_ENABLED=true.
+[functions."provision-sweep"]
+  schedule = "*/5 * * * *"

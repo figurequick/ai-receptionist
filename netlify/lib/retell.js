@@ -39,7 +39,19 @@ async function registerPhoneCall({
         text_ok: textOk ? 'yes' : 'no',
         text_step: textStep,
         phone_step: phoneStep,
-        close_step: client.demo_close ? `Then say exactly: "${client.demo_close}"` : ''
+        close_step: client.demo_close ? `Then say exactly: "${client.demo_close}"` : '',
+        ...(client.voice_profile && {
+          services: client.voice_profile.services,
+          service_area: client.voice_profile.service_area,
+          business_hours: `${client.voice_profile.business_hours} (${client.voice_profile.timezone})`,
+          emergency_rules: client.voice_profile.emergency_instructions,
+          booking_preferences: client.voice_profile.booking_preferences,
+          faqs: client.voice_profile.faqs || 'none provided',
+          booking_enabled: client.booking_enabled ? 'yes' : 'no',
+          current_date: new Intl.DateTimeFormat('en-US', {
+            timeZone: client.voice_profile.timezone, dateStyle: 'full'
+          }).format(new Date())
+        })
       }
     };
     if (typeof env.RETELL_AGENT_VERSION === 'string' && /^-?\d+$/.test(env.RETELL_AGENT_VERSION)) {
