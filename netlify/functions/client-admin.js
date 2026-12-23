@@ -1,6 +1,6 @@
 // Admin endpoint for onboarding clients. Protected by ADMIN_SECRET.
 // POST {secret, client:{...}} or {secret, provision:{client:{id, business_name, ...}, area_code}}
-const { saveClient, listClients, listConvos, getConvo, getJson, putJson, deleteKey } = require('../lib/store');
+const { saveClient, listClients, listConvos, getConvo, getJson, putJson, deleteKey, removeClient } = require('../lib/store');
 const { provisionContractor, setSubaccountStatus } = require('../lib/provision');
 const { boardShortUrl } = require('../lib/links');
 const { termsAcceptUrl } = require('../lib/terms');
@@ -177,6 +177,7 @@ exports.handler = async (event) => {
     const numIdx = {};
     for (const c of Object.values(b.clients || {})) if (c && c.twilio_number) numIdx[c.twilio_number] = c.id;
     await putJson('clients/index', numIdx);
+    for (const [number, cid] of Object.entries(numIdx)) await putJson('numbers/' + encodeURIComponent(number), { client_id: cid });
     return { statusCode: 200, body: JSON.stringify({ ok: true, restored: count }) };
   }
 
@@ -204,7 +205,7 @@ exports.handler = async (event) => {
       await deleteKey(`leads/${id}/${enc}`);
     }
     await deleteKey(`convos-index/${id}`);
-    await deleteKey(`clients/${id}`);
+    await removeClient(id);
     return { statusCode: 200, body: JSON.stringify({ ok: true, deleted: id }) };
   }
 

@@ -34,19 +34,84 @@ async function deleteKey(key) {
   try { await store().delete(key); } catch (e) { console.error('blob delete failed', key, e); }
 }
 
+// ---- atomic read-modify-write ----
+// getJson() turns a failed read into the fallback, which is fine for display but destroys data
+// when the result is written back. Anything that rewrites shared state must use updateJson().
+const casStore = () => {
+  const siteID = process.env.NETLIFY_SITE_ID;
+  const token = process.env.NETLIFY_API_TOKEN;
+  // API access reads from the origin, so compare-and-swap never acts on a stale edge copy.
+  if (siteID && token) return getStore({ name: 'lead-response', siteID, token });
+  return getStore({ name: 'lead-response', consistency: 'strong' });
+};
+
+// Throws when the read fails; null only when the key really does not exist.
+async function readStrict(key) {
+  const found = await casStore().getWithMetadata(key, { type: 'json' });
+  return found ? { data: found.data, etag: found.etag } : null;
+}
+
+const CAS_ATTEMPTS = 25;
+// mutate(current|null) returns the next value, or undefined to leave the key untouched.
+async function updateJson(key, mutate) {
+  for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
+    const current = await readStrict(key);
+    const next = await mutate(current ? current.data : null);
+    if (next === undefined) return current ? current.data : null;
+    const condition = current ? { onlyIfMatch: current.etag } : { onlyIfNew: true };
+    if (current && !current.etag) throw new Error(`no etag for ${key}; refusing unsafe write`);
+    const result = await casStore().setJSON(key, next, condition);
+    if (result && result.modified) {
+      // The client reports modified:true for any non-412 response, so an empty etag means failure.
+      if (!result.etag) throw new Error(`write failed for ${key}`);
+      return next;
+    }
+    await new Promise(resolve => setTimeout(resolve, Math.random() * Math.min(20 * (attempt + 1), 250)));
+  }
+  throw new Error(`too much write contention on ${key}`);
+}
+
 // ---- clients (keyed by their assigned Twilio number, E.164) ----
+const numberKey = number => 'numbers/' + encodeURIComponent(number);
+
 async function getClientByNumber(toNumber) {
+  const ref = await getJson(numberKey(toNumber), null);
+  if (ref && ref.client_id) {
+    const client = await getJson('clients/' + ref.client_id, null);
+    if (client && client.twilio_number === toNumber) return client;
+  }
+  // Numbers saved before per-number keys existed (or by a rolled-back deploy).
   const idx = (await getJson('clients/index', {})) || {};
   const id = idx[toNumber];
   if (!id) return null;
   return getJson('clients/' + id, null);
 }
+// clients/index and clients/ids stay maintained so an older deploy can still route after a rollback.
 async function saveClient(client) {
   await putJson('clients/' + client.id, client);
-  const idx = (await getJson('clients/index', {})) || {};
-  if (client.twilio_number) { idx[client.twilio_number] = client.id; await putJson('clients/index', idx); }
-  const all = (await getJson('clients/ids', [])) || [];
-  if (!all.includes(client.id)) { all.push(client.id); await putJson('clients/ids', all); }
+  const number = client.twilio_number;
+  if (number) {
+    await putJson(numberKey(number), { client_id: client.id });
+    await updateJson('clients/index', idx =>
+      idx && idx[number] === client.id ? undefined : { ...(idx || {}), [number]: client.id });
+  }
+  await updateJson('clients/ids', ids =>
+    (ids || []).includes(client.id) ? undefined : [...(ids || []), client.id]);
+}
+async function removeClient(id) {
+  const client = await getJson('clients/' + id, null);
+  await updateJson('clients/index', idx => {
+    if (!idx) return undefined;
+    const kept = Object.entries(idx).filter(([, owner]) => owner !== id);
+    return kept.length === Object.keys(idx).length ? undefined : Object.fromEntries(kept);
+  });
+  await updateJson('clients/ids', ids =>
+    ids && ids.includes(id) ? ids.filter(other => other !== id) : undefined);
+  if (client && client.twilio_number) {
+    const ref = await getJson(numberKey(client.twilio_number), null);
+    if (ref && ref.client_id === id) await deleteKey(numberKey(client.twilio_number));
+  }
+  await deleteKey('clients/' + id);
 }
 async function listClients() {
   const ids = (await getJson('clients/ids', [])) || [];
@@ -192,4 +257,4 @@ async function loadBoardEntries(clientId, dependencies = {}) {
   return mapped;
 }
 
-module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot, loadBoardEntries };
+module.exports = { readStrict, updateJson, removeClient, getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot, loadBoardEntries };
