@@ -122,7 +122,7 @@ async function startCheckout(tenantId, plan, { stripe = stripeClient(), now = Da
       }
       const customer = await ensureCustomer(stripe, tenant);
       const session = await stripe.checkout.sessions.create({
-        ...common, mode: 'setup', customer, payment_method_types: ['card'],
+        ...common, mode: 'setup', customer, allowed_payment_method_types: ['card'],
         custom_text: { submit: { message:
           '$0 today. $197/month starts 30 days after your receptionist is activated. No setup fee.' } }
       }, { idempotencyKey: `checkout-${claim}` });

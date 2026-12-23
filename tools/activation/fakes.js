@@ -43,6 +43,7 @@ class FakeStripe {
     this.customers = { create: async (input) => ({ id: 'cus_' + input.metadata.tenant_id }) };
     this.checkout = { sessions: {
       create: async (input, options) => {
+        if (input.payment_method_types) throw new Error('payment_method_types is no longer supported');
         if (options && options.idempotencyKey && s().checkoutIdempotency.has(options.idempotencyKey)) {
           return s().checkoutIdempotency.get(options.idempotencyKey);
         }
