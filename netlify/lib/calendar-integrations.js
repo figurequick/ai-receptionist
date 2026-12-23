@@ -21,6 +21,7 @@ const PROVIDERS = {
 const aliases = { google_calendar: 'google', microsoft_outlook: 'outlook' };
 const canonical = value => aliases[value] || String(value || '');
 const TIMEOUT = 4000;
+const CALLBACK = { google: 'provider-oauth?provider=google', outlook: 'provider-oauth-outlook' };
 
 function config(provider) {
   provider = canonical(provider);
@@ -35,7 +36,7 @@ function configured(provider) {
   const c = config(provider);
   return !!(c && c.client_id && c.client_secret && process.env.TOKEN_ENCRYPTION_KEY);
 }
-const redirectUri = provider => `${siteUrl()}/.netlify/functions/provider-oauth?provider=${canonical(provider)}`;
+const redirectUri = provider => `${siteUrl()}/.netlify/functions/${CALLBACK[canonical(provider)]}`;
 const cipherKey = () => crypto.createHash('sha256').update(process.env.TOKEN_ENCRYPTION_KEY).digest();
 const storeKey = (tenantId, provider) => `integrations/${tenantId}/${canonical(provider)}`;
 const aad = (tenantId, provider) => Buffer.from(`${tenantId}:${canonical(provider)}`);

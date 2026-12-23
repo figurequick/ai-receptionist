@@ -148,9 +148,35 @@ for (const provider of ['google', 'outlook']) {
     const { cookie, id } = await provisionedTenant(`${provider}@x.test`);
     assert.strictEqual((await w.act(cookie, 'choose_provider', { provider })).code, 200);
     const start = await w.fn('provider-oauth')(w.get(cookie, { provider }));
-    const state = new URL(start.headers.Location).searchParams.get('state');
-    const complete = await w.fn('provider-oauth')(w.get(cookie, { provider, code: 'oauth-code', state }));
+    const authorize = new URL(start.headers.Location);
+    const redirectUri = authorize.searchParams.get('redirect_uri');
+    const expectedRedirectUri = provider === 'outlook'
+      ? 'https://app.test/.netlify/functions/provider-oauth-outlook'
+      : 'https://app.test/.netlify/functions/provider-oauth?provider=google';
+    assert.strictEqual(redirectUri, expectedRedirectUri);
+    if (provider === 'outlook') assert.ok(!redirectUri.includes('?'));
+    const state = authorize.searchParams.get('state');
+    const originalFetch = global.fetch;
+    let tokenRequest;
+    global.fetch = async (input, options = {}) => {
+      const url = new URL(String(input));
+      if (provider === 'outlook' && url.hostname === 'login.microsoftonline.com' && options.method === 'POST') {
+        tokenRequest = new URLSearchParams(options.body);
+      }
+      return originalFetch(input, options);
+    };
+    let complete;
+    try {
+      const callback = provider === 'outlook' ? w.fn('provider-oauth-outlook') : w.fn('provider-oauth');
+      const query = provider === 'outlook'
+        ? { code: 'oauth-code', state }
+        : { provider, code: 'oauth-code', state };
+      complete = await callback(w.get(cookie, query));
+    } finally {
+      global.fetch = originalFetch;
+    }
     assert.match(complete.headers.Location, /provider=connected/);
+    if (provider === 'outlook') assert.strictEqual(tokenRequest.get('redirect_uri'), expectedRedirectUri);
     assert.strictEqual((await w.act(cookie, 'select_booking')).code, 200);
 
     const client = w.h.peek(`clients/${id}`);
