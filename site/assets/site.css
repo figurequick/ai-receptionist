@@ -299,3 +299,12 @@ footer.ft a[aria-current=page]{color:#fff;font-weight:700}
 .cmp-strip b{color:#f0935a}
 .alt2{padding:26px 0}
 @media(min-width:761px){.hero .cta-note{text-align:left}}
+
+/* Hero standardization (approved Dec 20, 2026): signup-first CTA hierarchy */
+.hero .ctas .btn-setup{background:var(--brand);color:#fff;border:1px solid var(--brand)}
+.hero .ctas .btn-setup:hover{background:var(--brand-d);border-color:var(--brand-d);color:#fff}
+@media (max-width:760px){
+  .hero .ctas{flex-direction:column;align-items:stretch}
+  .hero .ctas .btn{width:100%;max-width:340px;margin:0 auto;flex:none}
+  .hero .ctas .cta-note{text-align:center}
+}
