@@ -1,0 +1,772 @@
+[
+ {
+  "id": "p0-zik9t2",
+  "business": "318 Heat & Air, LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 376-2881"
+ },
+ {
+  "id": "p1-dhqa33",
+  "business": "A Heat & Air LLC",
+  "city": "Monroe",
+  "trades": "electrical,hvac",
+  "phone": "(318) 557-3738"
+ },
+ {
+  "id": "p2-pt2yok",
+  "business": "A/C Unlimited LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 805-2990"
+ },
+ {
+  "id": "p3-05neua",
+  "business": "Aaa Gulf South Service Company LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 272-0415"
+ },
+ {
+  "id": "p4-tzcp75",
+  "business": "Afj Electrical, Mechanical & Plumbing, LLC",
+  "city": "Monroe",
+  "trades": "electrical,hvac",
+  "phone": "(318) 237-6169"
+ },
+ {
+  "id": "p11-6q2nlo",
+  "business": "Bmac Hvac Inc..",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 560-2477"
+ },
+ {
+  "id": "p12-tnudhp",
+  "business": "Brennan Investments, LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(210) 557-0899"
+ },
+ {
+  "id": "p14-vygh60",
+  "business": "Cruz Construction, LLC",
+  "city": "Monroe",
+  "trades": "electrical,general,hvac",
+  "phone": "(318) 791-6182"
+ },
+ {
+  "id": "p17-t371ir",
+  "business": "Garsee Builders, LLC",
+  "city": "Monroe",
+  "trades": "electrical,general,hvac,roofing,solar",
+  "phone": "(318) 557-4198"
+ },
+ {
+  "id": "p20-84uk99",
+  "business": "I.S.T Electrical Heating & Air, LLC",
+  "city": "Monroe",
+  "trades": "electrical,hvac",
+  "phone": "(318) 791-3331"
+ },
+ {
+  "id": "p24-6cv1p1",
+  "business": "John William Moden",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 348-8165"
+ },
+ {
+  "id": "p26-ys2ikn",
+  "business": "Jeromy Pruitt Heating & Cooling L.L.C.",
+  "city": "Monroe",
+  "trades": "general,hvac",
+  "phone": "(318) 732-3785"
+ },
+ {
+  "id": "p30-q7os6j",
+  "business": "Marish L. Washington Sr.",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 614-8477"
+ },
+ {
+  "id": "p32-sav5gb",
+  "business": "Nitro, Inc..",
+  "city": "Monroe",
+  "trades": "plumbing",
+  "phone": "(318) 443-8605"
+ },
+ {
+  "id": "p33-ysfxbj",
+  "business": "North La Heating And Cooling LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 202-2665"
+ },
+ {
+  "id": "p34-mnpfny",
+  "business": "P-6 Services Heat & Air LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 366-2706"
+ },
+ {
+  "id": "p35-0rs82s",
+  "business": "Pham Mechanical LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 348-7665"
+ },
+ {
+  "id": "p36-swy6v9",
+  "business": "Phillips Enterprises, Inc..",
+  "city": "Monroe",
+  "trades": "electrical,general,hvac",
+  "phone": "(318) 340-6204"
+ },
+ {
+  "id": "p37-eijiya",
+  "business": "Prolific Construction And Home Improvement LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 573-1536"
+ },
+ {
+  "id": "p38-398b3v",
+  "business": "Pruitt'S Airconditioning And Heating, Inc..",
+  "city": "Monroe",
+  "trades": "general,hvac,solar",
+  "phone": "(318) 388-3400"
+ },
+ {
+  "id": "p46-4mny37",
+  "business": "Tag Heating And Cooling LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 450-2211"
+ },
+ {
+  "id": "p47-o1knkp",
+  "business": "Wes Gregory'S Hvac LLC",
+  "city": "Monroe",
+  "trades": "hvac",
+  "phone": "(318) 376-9423"
+ },
+ {
+  "id": "p5-rx3wly",
+  "business": "Action Plumbing Of West Monroe LLC",
+  "city": "West Monroe",
+  "trades": "plumbing",
+  "phone": "(318) 398-4294"
+ },
+ {
+  "id": "p6-3ofksd",
+  "business": "Air Docs LLC",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 374-1539"
+ },
+ {
+  "id": "p8-m8d5or",
+  "business": "All Seasons Hvac, LLC",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 345-0154"
+ },
+ {
+  "id": "p9-vw3r8r",
+  "business": "B & L Plumbing, Inc..",
+  "city": "West Monroe",
+  "trades": "plumbing",
+  "phone": "(318) 977-2061"
+ },
+ {
+  "id": "p10-0r4bjc",
+  "business": "B Triple A Enterprises LLC",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 372-3636"
+ },
+ {
+  "id": "p13-qisr3v",
+  "business": "Chlo3 L.L.C.",
+  "city": "West Monroe",
+  "trades": "general,hvac",
+  "phone": "(225) 620-6008"
+ },
+ {
+  "id": "p16-0x9sgt",
+  "business": "Faith Heat And Cool LLC",
+  "city": "West Monroe",
+  "trades": "general,hvac",
+  "phone": "(318) 777-2665"
+ },
+ {
+  "id": "p18-dh3nek",
+  "business": "George Guy Owens",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 348-0704"
+ },
+ {
+  "id": "p19-kri5g7",
+  "business": "Guardian Air, LLC",
+  "city": "West Monroe",
+  "trades": "electrical,hvac",
+  "phone": "(318) 654-5620"
+ },
+ {
+  "id": "p22-l4s9b3",
+  "business": "Jason Brent Bigelow",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 355-1576"
+ },
+ {
+  "id": "p23-ghqg5z",
+  "business": "Jeremy Daniel Delancey",
+  "city": "West Monroe",
+  "trades": "electrical,hvac",
+  "phone": "(318) 376-6928"
+ },
+ {
+  "id": "p25-7jzq2b",
+  "business": "Jay F. Huckabee Plumbing Inc..",
+  "city": "West Monroe",
+  "trades": "plumbing",
+  "phone": "(318) 348-1436"
+ },
+ {
+  "id": "p27-af6yjc",
+  "business": "Kyle Pickering Plumbing Service LLC",
+  "city": "West Monroe",
+  "trades": "plumbing",
+  "phone": "(225) 380-8724"
+ },
+ {
+  "id": "p28-x0tcsk",
+  "business": "Leonard Myers Plumbing, Inc..",
+  "city": "West Monroe",
+  "trades": "plumbing",
+  "phone": "(318) 372-9071"
+ },
+ {
+  "id": "p29-ij42kc",
+  "business": "Lucky Services LLC",
+  "city": "West Monroe",
+  "trades": "general,hvac",
+  "phone": "(318) 397-9948"
+ },
+ {
+  "id": "p31-swhe3e",
+  "business": "Michael Edward Mccain",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(918) 728-9018"
+ },
+ {
+  "id": "p40-o1odq8",
+  "business": "Randy Franklin Wilkerson",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 376-1521"
+ },
+ {
+  "id": "p41-iaw3ci",
+  "business": "Randy Keith Causey",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 348-7983"
+ },
+ {
+  "id": "p42-jbw0xe",
+  "business": "River City Sheet Metal, Inc..",
+  "city": "West Monroe",
+  "trades": "electrical,general,hvac",
+  "phone": "(318) 396-0244"
+ },
+ {
+  "id": "p44-a4a7wq",
+  "business": "Service First, Inc..",
+  "city": "West Monroe",
+  "trades": "hvac",
+  "phone": "(318) 387-9625"
+ },
+ {
+  "id": "p45-8tcs06",
+  "business": "Shaffer Heating And Cooling, LLC",
+  "city": "West Monroe",
+  "trades": "general,hvac",
+  "phone": "(318) 453-1546"
+ },
+ {
+  "id": "p117-uwi0uj",
+  "business": "A.C.T. Plumbing, LLC",
+  "city": "Bossier City",
+  "trades": "plumbing",
+  "phone": "(318) 349-6730"
+ },
+ {
+  "id": "p118-l46xaw",
+  "business": "Absolute Heating And Air, LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 383-1313"
+ },
+ {
+  "id": "p120-3xz0sk",
+  "business": "Blue Dog Air Conditioning & Heating LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 250-1645"
+ },
+ {
+  "id": "p121-6b2n3s",
+  "business": "Bossier Remodeling Company, L.L.C.",
+  "city": "Bossier City",
+  "trades": "general,plumbing",
+  "phone": "(318) 272-9256"
+ },
+ {
+  "id": "p125-696ilz",
+  "business": "Certified Mechanical Solutions LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 453-1818"
+ },
+ {
+  "id": "p126-9hgpht",
+  "business": "Complete Air Solutions LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 550-5806"
+ },
+ {
+  "id": "p132-rs5r12",
+  "business": "Harper Serve LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 364-7657"
+ },
+ {
+  "id": "p133-e6was7",
+  "business": "Honest Aire LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 205-9512"
+ },
+ {
+  "id": "p137-ybr18p",
+  "business": "Lenaire Inc..",
+  "city": "Bossier City",
+  "trades": "electrical,hvac",
+  "phone": "(318) 742-6230"
+ },
+ {
+  "id": "p139-259ycw",
+  "business": "Mechanical Cooling Services, LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 205-0621"
+ },
+ {
+  "id": "p141-ubi2ys",
+  "business": "Oliver Brooks Inc..",
+  "city": "Bossier City",
+  "trades": "hvac,solar",
+  "phone": "(318) 742-9510"
+ },
+ {
+  "id": "p142-x00q2k",
+  "business": "Rabb\u2019S A Plus Heating And Air, L.L.C.",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 918-5132"
+ },
+ {
+  "id": "p147-4wvz1d",
+  "business": "Subcool Hvac And Refrigeration LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 393-8869"
+ },
+ {
+  "id": "p149-mnbcrt",
+  "business": "Tempco LLC",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 518-9231"
+ },
+ {
+  "id": "p150-8z3zbo",
+  "business": "Talor Grier Jones",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 510-4004"
+ },
+ {
+  "id": "p151-lqeanl",
+  "business": "Techserve Contracting, LLC",
+  "city": "Bossier City",
+  "trades": "electrical,hvac",
+  "phone": "(318) 470-5657"
+ },
+ {
+  "id": "p177-ps2tkq",
+  "business": "Floyd Sherman Parker Iii",
+  "city": "Bossier City",
+  "trades": "hvac",
+  "phone": "(318) 422-4762"
+ },
+ {
+  "id": "p153-5awq2t",
+  "business": "A M J Services, L.L.C.",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 771-0601"
+ },
+ {
+  "id": "p154-orer1c",
+  "business": "A&M Plumbing, LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 518-5198"
+ },
+ {
+  "id": "p155-le2png",
+  "business": "Action Air Conditioning, Inc..",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 868-8048"
+ },
+ {
+  "id": "p157-4gqbed",
+  "business": "Alpine Services, L. L. C.",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 797-2586"
+ },
+ {
+  "id": "p158-qdfti4",
+  "business": "Accurate Diagnostic Hvacr LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 707-9000"
+ },
+ {
+  "id": "p159-zf3lxb",
+  "business": "Advanced Services Of Louisiana Inc..",
+  "city": "Shreveport",
+  "trades": "electrical,general,hvac",
+  "phone": "(318) 469-7263"
+ },
+ {
+  "id": "p160-2av9sl",
+  "business": "Air Advisors Of Louisiana L.L.C.",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(918) 691-2377"
+ },
+ {
+  "id": "p161-i2mjq0",
+  "business": "Air Care Heating & Cooling Services, Inc..",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 525-7923"
+ },
+ {
+  "id": "p163-g2n4ub",
+  "business": "Alligate - Aire, L.L.C",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 617-4007"
+ },
+ {
+  "id": "p164-sfoxfc",
+  "business": "Alpha Exteriors LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 459-3960"
+ },
+ {
+  "id": "p165-oej66y",
+  "business": "Always There A/C & Heat LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 560-6778"
+ },
+ {
+  "id": "p166-5hlqoz",
+  "business": "Ark La Tex New/Used Restaurant Equippers LLC",
+  "city": "Shreveport",
+  "trades": "electrical,general,hvac",
+  "phone": "(318) 227-9969"
+ },
+ {
+  "id": "p167-0jhczg",
+  "business": "Bdk Hvac LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 440-6682"
+ },
+ {
+  "id": "p168-zd9ly0",
+  "business": "Barret Industries, L.L.C.",
+  "city": "Shreveport",
+  "trades": "general,hvac",
+  "phone": "(318) 564-2871"
+ },
+ {
+  "id": "p169-x23geu",
+  "business": "Bingo Heating & Air Conditioning LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 737-1151"
+ },
+ {
+  "id": "p170-8bh9e3",
+  "business": "Blue Note Pros LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 709-9090"
+ },
+ {
+  "id": "p171-mgkdys",
+  "business": "Christopher Bruce Mctire",
+  "city": "Shreveport",
+  "trades": "electrical,general,hvac",
+  "phone": "(318) 393-8372"
+ },
+ {
+  "id": "p172-b9yjzs",
+  "business": "Climatepro Heating And Cooling LLC",
+  "city": "Shreveport",
+  "trades": "general,hvac",
+  "phone": "(318) 350-9463"
+ },
+ {
+  "id": "p173-w3a1xs",
+  "business": "Corder Services, LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 347-5717"
+ },
+ {
+  "id": "p174-s193jk",
+  "business": "Dg Home Repair LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 934-2036"
+ },
+ {
+  "id": "p175-4n18k7",
+  "business": "Darrin Mccleskey",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 525-2220"
+ },
+ {
+  "id": "p176-gii0wv",
+  "business": "Emc Plumbing LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 469-2357"
+ },
+ {
+  "id": "p178-urxvbt",
+  "business": "Fortis Building & Development, LLC",
+  "city": "Shreveport",
+  "trades": "general,hvac",
+  "phone": "(318) 469-0638"
+ },
+ {
+  "id": "p179-7grv56",
+  "business": "Gerald Jerome Phill Jr.",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 762-9259"
+ },
+ {
+  "id": "p180-hj97n1",
+  "business": "Home Shield Heating And Air Inc..",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 759-0448"
+ },
+ {
+  "id": "p181-ykdp3d",
+  "business": "Haltom Plumbing Company, L.L.C.",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 286-8200"
+ },
+ {
+  "id": "p182-5hwkma",
+  "business": "Hamm Mechanical, L.L.C.",
+  "city": "Shreveport",
+  "trades": "hvac,plumbing",
+  "phone": "(318) 780-6409"
+ },
+ {
+  "id": "p183-ntehzi",
+  "business": "Hearthwell Heating & Air LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 588-0812"
+ },
+ {
+  "id": "p184-prcpds",
+  "business": "Home Team Services, LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 208-8897"
+ },
+ {
+  "id": "p185-ycz3ay",
+  "business": "Infinity Air LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 828-2250"
+ },
+ {
+  "id": "p187-3hh8wi",
+  "business": "Jh Heat And Air, LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 990-1242"
+ },
+ {
+  "id": "p188-0tuska",
+  "business": "John G. Procell",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 518-1875"
+ },
+ {
+  "id": "p189-zyb6ph",
+  "business": "Js Repair LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 840-2424"
+ },
+ {
+  "id": "p190-jpognf",
+  "business": "Ladanco, L.L.C.",
+  "city": "Shreveport",
+  "trades": "general,plumbing",
+  "phone": "(318) 841-1090"
+ },
+ {
+  "id": "p191-rqmeno",
+  "business": "Lane Mays Plumbing LLC",
+  "city": "Shreveport",
+  "trades": "general,plumbing",
+  "phone": "(318) 222-2606"
+ },
+ {
+  "id": "p192-uugqis",
+  "business": "Michael Dewayne Golemon",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 230-5402"
+ },
+ {
+  "id": "p194-pn68k3",
+  "business": "Moon'S Air, LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 671-5355"
+ },
+ {
+  "id": "p195-kd90lk",
+  "business": "North Louisiana Hvac LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 636-0823"
+ },
+ {
+  "id": "p196-q2qrpo",
+  "business": "Precision Plumbing L.L.C.",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 470-8211"
+ },
+ {
+  "id": "p198-3ruxis",
+  "business": "Platinum Plumbing, LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 751-2828"
+ },
+ {
+  "id": "p199-xh9mz0",
+  "business": "Premier Cooling, LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 222-1980"
+ },
+ {
+  "id": "p200-a9nma9",
+  "business": "Premier Mechanical Solutions LLC",
+  "city": "Shreveport",
+  "trades": "general,hvac",
+  "phone": "(318) 562-6839"
+ },
+ {
+  "id": "p201-vp65c4",
+  "business": "Prodigy Plumbing, LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 946-4674"
+ },
+ {
+  "id": "p203-bgjhnd",
+  "business": "Scott'S Comfort Systems LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 402-3090"
+ },
+ {
+  "id": "p204-f6dddn",
+  "business": "Ski Plumbing Repair And Drain Cleaning LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 489-5175"
+ },
+ {
+  "id": "p205-qa4b2j",
+  "business": "Stephen Bernard",
+  "city": "Shreveport",
+  "trades": "general,hvac",
+  "phone": "(318) 393-6637"
+ },
+ {
+  "id": "p206-x3l1m9",
+  "business": "Tj Air & Heat, LLC",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 422-7391"
+ },
+ {
+  "id": "p207-ih97l6",
+  "business": "The Parish Plumber LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 780-1845"
+ },
+ {
+  "id": "p210-s9ux3y",
+  "business": "Walkers Plumbing Co LLC",
+  "city": "Shreveport",
+  "trades": "plumbing",
+  "phone": "(318) 455-8445"
+ },
+ {
+  "id": "p212-ylnoic",
+  "business": "William Robert Lusby",
+  "city": "Shreveport",
+  "trades": "hvac",
+  "phone": "(318) 617-1043"
+ }
+]

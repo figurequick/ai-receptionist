@@ -1,0 +1,102 @@
+AI receptionist mocked tests
+
+  ✓ [T-CLEAN-SUMMARY-1] summary cleanup removes owner-alert callback tails
+  ✓ [T-CLEAN-SUMMARY-2] summary cleanup removes a later owner-alert sentence
+  ✓ [T-CLEAN-SUMMARY-3] summary cleanup preserves customer and job facts
+  ✓ [T-CLEAN-SUMMARY-4] summary cleanup preserves the original when nothing remains
+  ✓ [T-WORKER-URL-FALLBACKS] worker base uses forwarded host, host, DEPLOY_URL, then production fallback
+  ✓ [T-SIG-1] Twilio signature retains path-only behavior without a query
+  ✓ [T-SIG-2] Twilio signature includes rawUrl query string
+  ✓ [T-SIG-3] Twilio signature supports rawQuery and queryStringParameters fallbacks
+  ✓ [T-SIG-4] Twilio rejects a path-only signature when a query is present
+sms disabled for +13183746366 — not sending
+  ✓ [T-SMS-DISABLED-GUARD] sendSms skips disabled numbers before configuration checks while normal clients still send
+  ✓ [T-AI-OFF] AI-off voice response keeps press-2 TwiML and legacy missed-call alerts
+  ✓ [T-SMS-DISABLED-VOICE-PROMPT] sms-disabled missed calls get the no-text prompt and email alert
+  ✓ [T-DEMO-NO-NAME-ADOPTION] demo SMS keeps the configured business name when a prospect shares theirs
+  ✓ [T-SMS-DISABLED-INBOUND] disabled SMS lines record, email once, skip AI and SMS, and still close on STOP
+  ✓ [T-VOICE-ACTION-SMS-DISABLED] disabled press-2 action does not invoke the voice texter
+outreach inbound from +13185550123 Please text the appointment details.
+  ✓ [T-OUTREACH-SMS-RECORD] outreach SMS stores the inbound SID and forwards by email only
+outreach inbound from +13185550123 Can you call me back?
+outreach inbound from +13185550123 Can you call me back?
+  ✓ [T-OUTREACH-SMS-DEDUP] outreach SMS retry does not append the same MessageSid twice
+outreach inbound from +13185550123 I am returning your call.
+  ✓ [T-OUTREACH-SMS-NO-CLIENT] outreach SMS still emails when no client is configured
+  ✓ [T-OUTREACH-VOICE-RECORD] outreach calls are saved as voice-only and keep the Dial TwiML
+  ✓ [T-OUTREACH-VOICE-OWNER] outreach owner calling their own line is not recorded
+outreach inbound from +13185550123 Still trying to reach you.
+outreach conversation record failed Error: store unavailable
+    at store.getClientByNumber (/workspaces/ai-receptionist/tools/ai-receptionist/test.js:727:51)
+    at exports.handler (/workspaces/ai-receptionist/netlify/functions/outreach-sms.js:21:26)
+    at /workspaces/ai-receptionist/tools/ai-receptionist/test.js:729:80
+    at test (/workspaces/ai-receptionist/tools/ai-receptionist/test.js:88:27)
+    at main (/workspaces/ai-receptionist/tools/ai-receptionist/test.js:719:9)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+outreach call record failed Error: store unavailable
+    at store.getClientByNumber (/workspaces/ai-receptionist/tools/ai-receptionist/test.js:727:51)
+    at exports.handler (/workspaces/ai-receptionist/netlify/functions/outreach-voice.js:17:28)
+    at /workspaces/ai-receptionist/tools/ai-receptionist/test.js:738:84
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async test (/workspaces/ai-receptionist/tools/ai-receptionist/test.js:88:21)
+    at async main (/workspaces/ai-receptionist/tools/ai-receptionist/test.js:719:3)
+  ✓ [T-OUTREACH-STORE-FAILURE] store failures do not block outreach SMS forwards or voice TwiML
+  ✓ [T-PUBLIC-STATS-OUTREACH-INTERNAL] outreach client is excluded from public customer totals
+  ✓ [T-TWILIO-SMS-BOARD-SHORT] qualified-lead owner SMS uses the short board link
+  ✓ [T-ALERTS-EMAIL-BOARD] owner alert emails use the full short board URL
+  ✓ [T-RETELL-SUCCESS] AI registration uses required body and returns the Retell SIP Dial
+  ✓ [T-RETELL-NO-MISSED-CALL-ALERT] successful AI registration sends no legacy missed-call SMS or email
+  ✓ [T-RETELL-REGISTRATION-FAILURE-ALERT] failed AI registration sends one missed-call alert before press-2 fallback
+  ✓ [T-RETELL-CLOSED-TEXT-OK] AI registration tells Retell not to ask consent for a closed conversation
+  ✓ [T-RETELL-HIDDEN-CALLER-TEXT-OK] AI registration suppresses text consent for an invalid caller ID
+  ✓ [T-RETELL-ANONYMOUS-CALLER] AI registration asks for a callback number when caller ID is Anonymous
+  ✓ [T-RETELL-GATES] AI registration requires the exact flag and both credentials
+  ✓ [T-RETELL-FAIL] Non-2xx and missing-call_id registration responses fall back to press-2 TwiML
+  ✓ [T-RETELL-TIMEOUT] Registration timeout aborts the request and falls back to press-2 TwiML
+  ✓ [T-BRIDGE-SIGNATURE] AI bridge rejects an invalid Twilio signature
+  ✓ [T-BRIDGE-REFER] refer step dials only owner_phone and ignores ReferTransferTarget
+  ✓ [T-BRIDGE-NO-OWNER] refer step says goodbye and hangs up when owner_phone is missing
+  ✓ [T-BRIDGE-DONE-FAILED] failed AI bridge sends one missed-call alert before press-2 fallback
+  ✓ [T-BRIDGE-DONE-COMPLETED] completed AI bridge hangs up without a missed-call alert
+  ✓ [T-BRIDGE-TRANSFER-DONE] emergency transfer callback hangs up on success and reports failed owner transfers
+  ✓ [T-RETELL-SIGNATURE] Retell signature accepts raw body and rejects bad or stale signatures
+  ✓ [T-RETELL-WEBHOOK-KEY] webhook key is preferred when both Retell signing keys are set
+  ✓ [T-RETELL-API-KEY-FALLBACK] API key still verifies webhooks when RETELL_WEBHOOK_KEY is unset
+  ✓ [T-RETELL-TRANSFER-SIGNATURE] transfer rejects bad or missing signatures without a Twilio request
+  ✓ [T-RETELL-TRANSFER-SUCCESS] transfer updates the parent Twilio call with an absolute bridge action URL
+  ✓ [T-RETELL-TRANSFER-DEFAULTS] transfer and consent settings match approved values
+  ✓ [T-RETELL-TRANSFER-DELAY] transfer waits before calling Twilio and then returns transferring
+  ✓ [T-RETELL-TRANSFER-VALIDATION-NO-DELAY] validation failure returns promptly without waiting for the transfer delay
+  ✓ [T-RETELL-TRANSFER-ARGS] transfer ignores a caller-supplied owner number and uses the configured owner_phone
+  ✓ [T-RETELL-TRANSFER-CLIENT-MISMATCH] client metadata mismatch prevents a Twilio request
+  ✓ [T-RETELL-TRANSFER-NO-OWNER] missing configured owner_phone prevents a Twilio request
+  ✓ [T-RETELL-TRANSFER-TWILIO-FAILURE] Twilio non-2xx response returns transfer_failed
+  ✓ [T-RETELL-TRANSFER-BASE64] base64 encoded Retell request verifies and initiates transfer
+  ✓ [T-WEBHOOK-BAD-SIGNATURE] Retell webhook rejects bad and stale signatures without writes
+  ✓ [T-WEBHOOK-IGNORE] non-call_analyzed Retell events return 200 without writes
+  ✓ [T-WEBHOOK-PERSIST-CONSENT] analyzed call saves extracted lead, consent, alerts, board link, and worker call
+  ✓ [T-WEBHOOK-HIDDEN-CALLER-CONSENT] hidden caller ID saves the lead and alerts without invoking the text worker
+  ✓ [T-WEBHOOK-HIDDEN-CALLER-NO-CALLBACK] hidden caller without a spoken number is saved under a stable hidden key and identified in alerts
+  ✓ [T-BOARD-SLUG-AND-REDIRECT] board slug is deterministic and redirects to the full board URL with no-store
+  ✓ [T-BOARD-LINK-OVERRIDE] boardShortUrl uses a configured board link and falls back for blank values
+  ✓ [T-BOARD-COMBINED] combined board tags and sorts source entries and computes aggregate stats
+  ✓ [T-BOARD-DEFAULT-SOURCE] board without merge keeps single-client stats and emits a null source without a label
+  ✓ [T-BOARD-MERGED-CLIENT-ISOLATION] a merged client board still shows only that client’s own leads
+  ✓ [T-BOARD-MERGED-COLD-REBUILD] merged client without a snapshot rebuilds and persists entries once
+  ✓ [T-LEAD-OUTCOME-MERGED-CLIENT] lead_client in board_merge applies outcome to that client’s lead
+  ✓ [T-LEAD-OUTCOME-REJECT-UNMERGED] lead_client outside board_merge returns 403 without writes
+  ✓ [T-LEAD-OUTCOME-DEFAULT] missing lead_client applies outcome to the authenticated board client
+  ✓ [T-WEBHOOK-BOARD-LINK] Retell owner alert uses the configured combined-board link
+  ✓ [T-WEBHOOK-IDEMPOTENCY] duplicate analyzed call is acknowledged without repeated writes or alerts
+  ✓ [T-WEBHOOK-CLIENT-MATCH] metadata client_id must match the client found by called number
+  ✓ [T-WEBHOOK-SPAM] spam calls are saved but do not alert owner or invoke the worker
+  ✓ [T-WEBHOOK-EMERGENCY] emergency urgency prefixes the owner alert and falls back to job summary
+  ✓ [T-VOICE-ACTION-REQUEST-ORIGIN] press-2 worker invocation uses the request origin and saves consent first
+  ✓ [T-WORKER-VERBAL-AI] verbal-AI consent sends the exact confirmation with service and call SID
+  ✓ [T-WORKER-JOB-CLEANUP] verbal-AI opener removes trailing punctuation and lowercases a sentence-style job
+  ✓ [T-WORKER-AC-JOB] verbal-AI opener preserves an initialism when the second character is uppercase
+  ✓ [T-WORKER-EMPTY-JOB] verbal-AI opener omits the job phrase when cleanup leaves it empty
+  ✓ [T-WORKER-LENGTH] verbal-AI confirmation stays within the worker SMS length limit
+  ✓ [T-WORKER-PRESS2] press-2 opener copy remains unchanged
+
+AI receptionist: 78 passed, 0 failed

@@ -1,0 +1,38 @@
+# Headers live in site/_headers. Remove "X-Robots-Tag: noindex" there once the real domain is connected.
+[build]
+  publish = "site"
+
+[[redirects]]
+  from = "/b/*"
+  to = "/.netlify/functions/board-link?slug=:splat"
+  status = 200
+
+# Scheduled functions — declared here because CLI-deployed functions in streaming
+# mode do not execute on schedule; classic handlers + toml declarations are the
+# documented reliable path.
+[functions."followup-sequence"]
+  schedule = "*/30 * * * *"
+
+[functions."owner-nudge"]
+  schedule = "*/15 * * * *"
+
+[functions."weekly-report"]
+  schedule = "0 13 * * 1"
+
+[functions."followup-partials"]
+  schedule = "@hourly"
+
+[functions."review-requests"]
+  schedule = "@hourly"
+
+[functions."call-reconcile"]
+  schedule = "0 14 * * *"
+
+[functions."sms-recovery"]
+  schedule = "*/5 * * * *"
+
+[functions."ops-watchdog"]
+  schedule = "@hourly"
+
+[functions."data-backup"]
+  schedule = "0 13 * * 0"

@@ -1,0 +1,29 @@
+
+> test:redesign
+> node tests/submission-created-certification.test.js && node tests/redesign-certification.test.js
+
+Submission-created certification passed for hero and final forms, including deduplication.
+
+Homepage redesign certification: http://127.0.0.1:4173
+
+  ✓ homepage returns 200 and approved page identity is correct when required
+  ✓ canonical, description, social metadata, favicon hooks, and structured data are present
+  ✓ Tailwind, Inter, icons, images, and approved hero layout load
+  ✓ live-demo reenactment and telephone handoff are correct
+  ✓ all in-page anchors and telephone links resolve
+  ✓ ROI calculator updates outputs from all three controls
+  ✓ FAQ native disclosure interaction works
+  ✓ both Netlify forms have approved fields and required validation
+  ✓ both forms enforce validation and generate the complete intercepted Netlify payload
+  ✓ callback-specific thank-you confirmation matches the phone-only workflow
+  ✓ phone validation rejects blank, short, and nonnumeric values
+  ✓ failed submissions show an explicit retry message and re-enable the CTA
+  ✓ automated accessibility audit completed: only 11 locked-design contrast findings remain
+  ✓ keyboard focus is visible and FAQ controls operate from the keyboard
+  ✓ calculator minimum, midpoint, and maximum outputs remain valid
+  ✓ 390, 768, 1440, and 1920 px layouts render without overflow or sticky-CTA obstruction
+  ✓ reduced motion and a 320 px reflow viewport are supported; physical 200% zoom remains manual
+  ✓ browser runtime and CSP produce no console errors
+
+Homepage redesign certification passed.
+

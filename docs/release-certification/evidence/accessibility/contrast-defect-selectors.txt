@@ -1,0 +1,11 @@
+.sm\:px-5
+#hero-submit
+.px-7
+.tracking-widest.uppercase.text-\[13px\]
+a[data-cta="roi-start"]
+.mt-2\.5.text-sm.text-slate-500
+.-top-3
+.-top-3\.5
+.line-through
+a[data-cta="pricing-start"]
+button[data-cta="final-form-submit"]
