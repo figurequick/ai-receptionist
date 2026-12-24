@@ -99,7 +99,8 @@ function check(id, name, condition, detail = '') {
 const RETIRED = [
   [/^T-PAYMENT-TRIGGER-|^T-LEAD-OUTCOME-VOICE-FOUNDING-PAYMENT$/, 'booked jobs never trigger payment'],
   [/^T-JOBBER-(ACCOUNT-CHANGE|ADDRESS-|ADMIN-LINK|DECIMAL-UNIT|PROPERTY-FAILURE|UNIT-PUNCTUATION|WEBHOOK-)/, 'no booking or CRM integrations'],
-  [/^T-RETELL-WEBHOOK-KEY$/, 'Retell signatures are verified with RETELL_API_KEY only']
+  [/^T-RETELL-WEBHOOK-KEY$/, 'Retell signatures are verified with RETELL_API_KEY only'],
+  [/^T-ADMIN-(PROVISION|PROVISION-PARTIAL-SAVE|SUBACCOUNT-STATUS)$/, 'self-activation replaces founder-run provisioning']
 ];
 
 async function test(id, name, fn) {
