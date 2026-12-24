@@ -22,7 +22,11 @@ test('customer-facing copy uses approved pricing and no legacy payment link', ()
     'missed-call text-back',
     'Books into Jobber',
     'books the job',
-    'guaranteed to book'
+    'guaranteed to book',
+    'setup fee comes back',
+    'recover or book',
+    'book you at least one job',
+    'pay nothing until it books'
   ]) assert.ok(!publicCopy.includes(obsolete), `obsolete copy remains: ${obsolete}`);
   assert.match(read('site/thanks.html'), /\$197\/month with no setup fee/);
   assert.match(read('site/thanks.html'), /\$297\/month plus a \$499 one-time setup fee/);
