@@ -253,6 +253,14 @@ async function applyCheckout(stripe, sessionId) {
   return applySubscription(session.subscription);
 }
 
+// The customer can return from Checkout before the webhook arrives; confirm with Stripe directly.
+async function confirmCheckout(tenant, { stripe = stripeClient() } = {}) {
+  if (tenant.billing.status !== 'none' || !tenant.billing.checkout_session_id) return tenant;
+  try { await applyCheckout(stripe, tenant.billing.checkout_session_id); }
+  catch (error) { console.error('checkout confirmation failed', tenant.id, error.message); }
+  return tenants.get(tenant.id);
+}
+
 // Safe to run repeatedly and out of order. Returns the affected tenant id, if any.
 async function handleStripeEvent(event, stripe = stripeClient()) {
   const object = event.data.object;
@@ -314,4 +322,4 @@ async function portalUrl(tenantId, { stripe = stripeClient() } = {}) {
   return session.url;
 }
 
-module.exports = { stripeClient, reconcileEntitlement, startCheckout, handleStripeEvent, startFoundingSubscription, cancel, portalUrl };
+module.exports = { stripeClient, confirmCheckout, reconcileEntitlement, startCheckout, handleStripeEvent, startFoundingSubscription, cancel, portalUrl };

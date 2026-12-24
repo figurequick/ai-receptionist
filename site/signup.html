@@ -36,7 +36,11 @@
         <div class="nav"><button class="btn btn-p" id="signup-submit" type="submit">Continue</button></div>
         <p class="privacy-note">By continuing, you agree to our <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy policy</a>.</p>
       </fieldset>
-      <p id="sent" class="help" hidden>Check your email for your one-time sign-in link. If it does not arrive, check spam and try again in a minute.</p>
+      <div id="sent" class="help" hidden role="status">
+        <p>Check <b id="sent-email"></b> for your one-time sign-in link.</p>
+        <p>If it does not arrive, check spam, then retry in a minute.</p>
+        <div class="nav"><button class="btn btn-g" id="resend" type="button">Send another link</button><button class="btn btn-g" id="change-email" type="button">Use a different email</button></div>
+      </div>
     </form>
   </div></section>
 </main>
@@ -48,6 +52,7 @@
   var submit = document.getElementById('signup-submit');
   var error = document.getElementById('form-error');
   var sent = document.getElementById('sent');
+  var lastEmail = '';
   var params = new URLSearchParams(location.search);
   if (params.get('email')) document.getElementById('email').value = params.get('email').slice(0, 254);
   if (params.get('business')) {
@@ -81,13 +86,30 @@
     event.preventDefault();
     submit.disabled = true; submit.textContent = 'Sending…';
     error.classList.remove('show');
-    post({action:'request_link', email:form.email.value}).then(function (r) {
+    lastEmail = form.email.value;
+    post({action:'request_link', email:lastEmail}).then(function (r) {
       if (!r.ok) throw new Error('We could not send the link. Please try again.');
+      document.getElementById('sent-email').textContent = lastEmail;
       form.querySelector('fieldset').hidden = true; sent.hidden = false;
     }).catch(function (e) {
       submit.disabled = false; submit.textContent = 'Continue';
       error.textContent = e.message; error.classList.add('show');
     });
+  });
+  document.getElementById('resend').addEventListener('click', function () {
+    var button = document.getElementById('resend');
+    button.disabled = true; button.textContent = 'Sending…';
+    post({action:'request_link', email:lastEmail}).then(function (r) {
+      if (!r.ok) throw new Error('We could not resend the link. Please try again.');
+      button.textContent = 'Link requested';
+    }).catch(function (e) {
+      button.disabled = false; button.textContent = 'Send another link';
+      sent.querySelector('p').textContent = e.message;
+    });
+  });
+  document.getElementById('change-email').addEventListener('click', function () {
+    sent.hidden = true; form.querySelector('fieldset').hidden = false;
+    form.email.focus(); form.email.select();
   });
 })();
 </script>

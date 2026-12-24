@@ -57,7 +57,7 @@ function renderDemo(key){var d=D.demos[key];demo.setAttribute('data-trade',key);
     if(i.options){h+='<select data-k="'+i.k+'">'+i.options.map(function(o,n){return '<option value="'+n+'"'+(o.length>2?' selected':'')+'>'+esc(o[0])+'</option>'}).join('')+'</select>';}
     else h+='<input data-k="'+i.k+'" type="number" inputmode="numeric" value="'+i.value+'" min="'+i.min+'" max="'+i.max+'" step="'+i.step+'">';
     h+='</label>';});
-  h+='</div><div class="mres"><div><small>'+esc(d.result)+'</small><strong id="demo-out" aria-live="polite"></strong></div><button type="button" class="tag" id="demo-cta">'+esc(d.cta)+'</button></div><div class="mlead" id="demo-lead" hidden role="status"></div><p class="demo-note">Sample prices for this demo. Yours are built on your real prices and rules.</p>';
+  h+='</div><div class="mres"><div><small>'+esc(d.result)+'</small><strong id="demo-out" aria-live="polite"></strong></div><button type="button" class="tag" id="demo-cta">'+esc(d.cta)+'</button></div><div class="mlead" id="demo-lead" hidden role="status"></div><p class="demo-note">Sample prices for this demo. Illustration only.</p>';
   document.getElementById('demo-body').innerHTML=h;readDemo();}
 if(demo&&D){
   demo.addEventListener('input',function(e){if(e.target.matches('[data-k]')){readDemo();if(!demoTouched){demoTouched=true;track('demo_use',{trade:demo.getAttribute('data-trade')})}}});
@@ -88,7 +88,7 @@ if(pdThread){
     {who:'in',t:'not running at all, the unit is about 12 years old'},
     {who:'out',t:'Got it. Text a photo of the model sticker if you can. We have a tech open today at 3 PM or 5:30 — which works better?'},
     {who:'in',t:'5:30 works'},
-    {who:'booked',t:'Booked: today 5:30 PM · Owner notified with photos and job details'}
+    {who:'lead',t:'Preferred time captured: 5:30 PM · Owner notified with the call details'}
   ];
   var pdTimers=[],pdStarted=false,pdDone=false;
   function pdClear(){pdTimers.forEach(clearTimeout);pdTimers=[];pdThread.querySelectorAll('.bub,.typing').forEach(function(x){x.remove()});}
@@ -108,8 +108,8 @@ if(pdThread){
         (function(ty,m){pdAfter(at,function(){ty.remove();var b=document.createElement('div');b.className='bub out';b.textContent=m.t;pdThread.appendChild(b);requestAnimationFrame(function(){b.classList.add('show')});pdThread.parentNode.scrollTop=1e6})})(ty,m);
         at+=450;
       }else{
-        (function(m){pdAfter(at,function(){var b=document.createElement('div');b.className='bub '+(m.who==='booked'?'booked':'in');b.textContent=m.t;pdThread.appendChild(b);requestAnimationFrame(function(){b.classList.add('show')});pdThread.parentNode.scrollTop=1e6})})(m);
-        at+=m.who==='booked'?600:1500;
+        (function(m){pdAfter(at,function(){var b=document.createElement('div');b.className='bub '+(m.who==='lead'?'booked':'in');b.textContent=m.t;pdThread.appendChild(b);requestAnimationFrame(function(){b.classList.add('show')});pdThread.parentNode.scrollTop=1e6})})(m);
+        at+=m.who==='lead'?600:1500;
       }
     });
     pdAfter(at,function(){status.textContent='74 seconds. No apps. No missed job.';pdDone=true;track('demo_finish')});

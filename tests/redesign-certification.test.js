@@ -49,7 +49,7 @@ function assertMessages(messages) {
     "Got it. What's your name and the address?",
     'Mike Daigle, 412 Oak Street. Today please.',
     'Flagged as urgent. The team will call you back right away.',
-    'Job booked. Emergency · Mike Daigle · 412 Oak St'
+    'Lead captured. Emergency · Mike Daigle · 412 Oak St'
   ];
   assert.deepEqual(messages.map(text => text.trim().replace(/\s+/g, ' ')), expected);
 }
@@ -92,7 +92,7 @@ async function verifyPage(browser, base) {
   if (requireRedesign) {
     assert.equal(
       await page.title(),
-      'Trade Toolsmith – Never Miss Another Plumbing or HVAC Call',
+      'Trade Toolsmith – Answer More Plumbing and HVAC Calls',
       'deployed page is not the approved redesign'
     );
   }
@@ -364,17 +364,9 @@ async function verifyPage(browser, base) {
   pass('browser runtime and CSP produce no console errors');
   for (const cta of ['header-start', 'pricing-start', 'roi-start', 'mobile-start']) {
     await page.goto(`${base}/`, { waitUntil: 'networkidle' });
-    await page.locator(`[data-cta="${cta}"]`).scrollIntoViewIfNeeded();
-    await page.locator(`[data-cta="${cta}"]`).click();
-    await page.waitForTimeout(1800);
-    const landing = await page.locator('#final-form').evaluate(element => {
-      const rect = element.getBoundingClientRect();
-      return { hash: location.hash, top: rect.top, visible: rect.top >= 0 && rect.top < innerHeight };
-    });
-    assert.equal(landing.hash, '#final-form');
-    assert.equal(landing.visible, true, `${cta} did not land on the final form: ${JSON.stringify(landing)}`);
+    assert.equal(await page.locator(`[data-cta="${cta}"]`).getAttribute('href'), '/signup.html', `${cta} must open self-service signup`);
   }
-  pass('all mobile start CTAs land directly on the final form without scroll hijacking');
+  pass('all start CTAs open self-service signup');
   await context.close();
 }
 

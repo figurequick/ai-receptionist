@@ -31,6 +31,8 @@ async function status(tenant) {
       test_passed_at: tenant.activation.test_passed_at || null,
       forwarding_verified_at: tenant.activation.forwarding_verified_at || null,
       forwarding_call_seen: !!tenant.activation.forwarding_call_at,
+      forwarding_check_active: !!tenant.activation.forwarding_window_until &&
+        tenant.activation.forwarding_window_until > Date.now(),
       activated_at: tenant.activation.activated_at || null
     },
     leads: entries.slice(0, 50).map(e => ({
@@ -116,7 +118,10 @@ exports.handler = async event => {
   }
 
   try {
-    if (event.httpMethod === 'GET') return http.json(200, await status(tenant));
+    if (event.httpMethod === 'GET') {
+      const returning = (event.queryStringParameters || {}).checkout === 'done';
+      return http.json(200, await status(returning ? await billing.confirmCheckout(tenant) : tenant));
+    }
     if (event.httpMethod !== 'POST') return http.json(405, { error: 'method' });
     const body = http.parsePost(event);
     if (!body || !Object.hasOwn(ACTIONS, body.action)) return http.json(400, { error: 'bad_request' });

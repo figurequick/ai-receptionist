@@ -7,7 +7,7 @@ const { fetchWithTimeout } = require('./http');
 async function draftPlanContent(lead) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error('ANTHROPIC_API_KEY missing');
-  const system = `You write personalized sales plan documents for Trade Toolsmith, a missed-call text-back service for plumbing and HVAC companies. You write in the voice of Jacob, the founder: direct, warm, plain-spoken, Louisiana-practical, never corporate. You are writing TO the owner of a specific shop, using what they told us.
+  const system = `You write personalized sales plan documents for Trade Toolsmith, an AI receptionist service for plumbing and HVAC companies. You write in the voice of Jacob, the founder: direct, warm, plain-spoken, Louisiana-practical, never corporate. You are writing TO the owner of a specific shop, using what they told us.
 
 Voice rules:
 - Write like a smart person who read their note carefully, not a marketing machine
@@ -26,7 +26,7 @@ Return ONLY valid JSON, no markdown fences:
   "sample_scenario_3": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
   "owner_experience": "2-3 sentences on what they personally see and do — alerts, board, staying in control",
   "recovery_math": "3-4 sentences: conservative payback framing against $297/mo — jobs recovered to break even, then upside",
-  "close": "2-3 sentences: founding terms, guarantee, and the single next step — confident, not pushy"
+  "close": "2-3 sentences: the single next step, self-service signup or a callback — confident, not pushy. Do not state prices, guarantees or payment terms"
 }`;
   const user = `Their form submission:
 - Name: ${lead.name || 'unknown'}
@@ -129,7 +129,7 @@ p{margin-bottom:12px;font-size:15.5px;color:#2c3d4f}
   <h2>Terms</h2>
   <div class="terms">
     <p style="margin-bottom:8px">${esc(c.close)}</p>
-    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> $1,000 setup + $297/month, no contract, cancel anytime. Founding terms: <b>you pay nothing until the system books your first real job</b>, then setup is spread over months 1–3. If it doesn't book you at least one job in your first 60 days, the setup fee comes back in full.</p>
+    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> First 10 founding members: $0 for 30 days after activation, then $197/month with no setup fee. After that, $297/month plus a $499 one-time setup fee. Start at <a href="https://tradetoolsmith.com/signup.html">tradetoolsmith.com/signup.html</a>.</p>
   </div>
 </div>
 <div class="foot">Trade Toolsmith · Monroe, Louisiana · tradetoolsmith.com · (318) 374-6366<br>Questions? Just reply to the email this came in — a person reads everything.</div>

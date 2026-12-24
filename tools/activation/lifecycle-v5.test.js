@@ -206,6 +206,22 @@ test('clicking checkout twice resumes one open Stripe session', async () => {
   assert.strictEqual(w.world.stripe.sessions.size, 1);
 });
 
+test('checkout return reconciles only a verified completed Stripe session', async () => {
+  const { cookie } = await w.signIn('return@x.test');
+  const checkout = await w.act(cookie, 'checkout', { plan: 'founding', accept_terms: TERMS_VERSION });
+  const sessionId = checkout.body.url.split('/').pop();
+
+  const pending = await w.fn('account')(w.get(cookie, { checkout: 'done' }));
+  assert.strictEqual(JSON.parse(pending.body).billing.status, 'none');
+
+  w.completeCheckout(sessionId);
+  const verified = await w.fn('account')(w.get(cookie, { checkout: 'done' }));
+  assert.strictEqual(JSON.parse(verified.body).billing.status, 'card_on_file');
+  const repeated = await w.fn('account')(w.get(cookie, { checkout: 'done' }));
+  assert.strictEqual(JSON.parse(repeated.body).billing.status, 'card_on_file');
+  assert.strictEqual(w.world.stripe.created.length, 0);
+});
+
 test('customers only see and change their own account', async () => {
   const a = await provisionedTenant('a@x.test', { business_name: 'Alpha Plumbing' });
   await w.signIn('b@x.test');

@@ -55,6 +55,7 @@
   var form = document.getElementById('setup-form');
   var error = document.getElementById('setup-error');
   var account;
+  var saveTimer;
   function request(action, extra) {
     return fetch('/.netlify/functions/account', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -94,6 +95,14 @@
   document.getElementById('save').addEventListener('click', function () {
     error.classList.remove('show');
     request('save_setup', {data:data()}).then(function (r) { if (!r.ok) showError(r.body); });
+  });
+  form.addEventListener('change', function () {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      request('save_setup', {data:data()}).then(function (saved) {
+        if (!saved.ok) showError(saved.body);
+      });
+    }, 650);
   });
   form.addEventListener('submit', function (event) {
     event.preventDefault();

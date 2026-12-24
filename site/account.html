@@ -54,6 +54,7 @@
 (function () {
   'use strict';
   var data;
+  var statusTimer;
   var checkout = document.getElementById('checkout');
   var actionError = document.getElementById('action-error');
   function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
@@ -63,7 +64,9 @@
   }
   function setActionError(body) { actionError.textContent = body.message || body.error || 'This action could not be completed.'; actionError.classList.add('show'); }
   function load() {
-    return fetch('/.netlify/functions/account').then(function (r) {
+    var checkout = new URLSearchParams(location.search).get('checkout');
+    var suffix = checkout === 'done' ? '?checkout=done' : '';
+    return fetch('/.netlify/functions/account' + suffix).then(function (r) {
       if (r.status === 404) { location.replace('/'); throw new Error('disabled'); }
       if (r.status === 401) { location.replace('/signup.html'); throw new Error('signed out'); }
       if (!r.ok) throw new Error('load');
@@ -86,6 +89,14 @@
     if (value.offer.founding_remaining === 0) {
       document.getElementById('checkout-button').textContent = 'Choose standard plan ($297 + $499 setup)';
     }
+    var forwardStart = document.getElementById('forward-start');
+    var forwardConfirm = document.getElementById('forward-confirm');
+    var activate = document.getElementById('activate');
+    forwardStart.disabled = !value.activation.test_passed_at ||
+      !!value.activation.forwarding_check_active || !!value.activation.forwarding_verified_at;
+    forwardConfirm.disabled = !value.activation.forwarding_check_active ||
+      !value.activation.forwarding_call_seen || !!value.activation.forwarding_verified_at;
+    activate.disabled = value.blockers.length !== 0;
 
     var action = document.getElementById('setup-action'), heading = document.getElementById('next-heading'), copy = document.getElementById('next-copy'), link = document.getElementById('next-link');
     action.hidden = true; document.getElementById('activation').hidden = true;
@@ -103,6 +114,10 @@
     document.getElementById('lead-list').innerHTML = value.leads.length ? value.leads.map(function (lead) {
       return '<p><b>' + esc(lead.name || lead.phone) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(lead.urgency) + ' · ' + esc(lead.updated_at) + '</small></p>';
     }).join('') : 'No leads yet.';
+    clearTimeout(statusTimer);
+    if (['PAYMENT_VERIFIED','SETUP_IN_PROGRESS','SETUP_COMPLETE','PROVISIONING_QUEUED','PROVISIONING_RUNNING','TEST_READY','ACTIVATION_READY'].indexOf(value.state) !== -1) {
+      statusTimer = setTimeout(load, 5000);
+    }
   }
   document.getElementById('checkout-form').addEventListener('submit', function (event) {
     event.preventDefault(); var error = document.getElementById('checkout-error'); error.classList.remove('show');
