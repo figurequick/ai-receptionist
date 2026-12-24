@@ -157,8 +157,11 @@ exports.handler = async (event) => {
     try {
       await saveLead(client.id, leadPhone, lead);
       leadSaved = true;
+    } catch (error) {
+      console.error('AI call lead save failed', client.id, leadPhone, error);
+      try { await deleteKey(seenKey); } catch (deleteError) {}
+      return response(500, 'lead save failed');
     }
-    catch (error) { console.error('AI call lead save failed', client.id, leadPhone, error); }
   }
   let ownerSmsOk = false;
   let ownerEmailOk = false;

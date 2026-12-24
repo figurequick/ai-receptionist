@@ -4390,7 +4390,7 @@ async function main() {
       board.length === 1 && board[0].qualified === true && board[0].outcome === null;
   });
 
-  await test('T-WEBHOOK-LEAD-SAVE-FAILURE', 'lead persistence failure does not block owner notifications or response', async () => {
+  await test('T-WEBHOOK-LEAD-SAVE-FAILURE', 'lead persistence failure clears dedup so Retell can retry safely', async () => {
     resetState();
     state.mailEnabled = true;
     const originalSaveLead = store.saveLead;
@@ -4398,12 +4398,20 @@ async function main() {
     store.saveLead = async () => { throw new Error('mock lead save failure'); };
     console.error = () => {};
     try {
-      const result = await runWebhook(callPayload({
+      const payload = callPayload({
         callId: 'retell-lead-save-failure',
         fields: { text_consent: false }
-      }));
-      return result.statusCode === 200 && state.saves === 1 &&
-        state.leads.length === 0 && state.ownerAlerts.length === 1 &&
+      });
+      const first = await runWebhook(payload);
+      const cleared = !state.seen.has('retell-seen/retell-lead-save-failure');
+      const alertsBeforeRetry = state.ownerAlerts.length;
+      const emailsBeforeRetry = state.emails.length;
+      store.saveLead = originalSaveLead;
+      const retry = await runWebhook(payload);
+      return first.statusCode === 500 && cleared &&
+        alertsBeforeRetry === 0 && emailsBeforeRetry === 0 &&
+        retry.statusCode === 200 &&
+        state.leads.length === 1 && state.ownerAlerts.length === 1 &&
         state.emails.length === 1;
     } finally {
       store.saveLead = originalSaveLead;

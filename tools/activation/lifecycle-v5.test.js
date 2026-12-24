@@ -407,7 +407,7 @@ test('test verification waits for lead persistence, owner SMS and owner email', 
   assert.strictEqual(w.h.peek(`tenants/${id}`).activation.test_passed_at, undefined);
 
   w.h.failWrites(`leads/${id}/%2B13182220009`, 1);
-  assert.strictEqual((await testCall(client, `call_lead_fail_${id}`)).statusCode, 200);
+  assert.strictEqual((await testCall(client, `call_lead_fail_${id}`)).statusCode, 500);
   assert.strictEqual((await w.view(cookie)).state, 'TEST_READY');
 
   w.world.twilio.messagesFail = 1;
