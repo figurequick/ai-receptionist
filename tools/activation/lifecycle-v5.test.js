@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const tenants = require('../../netlify/lib/tenants');
 const offer = require('../../netlify/lib/offer');
 const provisioning = require('../../netlify/lib/provisioning');
+const store = require('../../netlify/lib/store');
 const { TERMS_VERSION } = require('../../netlify/lib/terms');
 
 test.beforeEach(() => w.reset());
@@ -105,6 +106,21 @@ test('signup to active without booking integrations, then suspend safely', async
   assert.strictEqual('appointments' in active, false);
   assert.strictEqual('booking' in active, false);
 
+  const bookingOutcome = {
+    httpMethod: 'GET',
+    queryStringParameters: {
+      client: client.id,
+      token: client.board_token,
+      phone: '+13182220009',
+      outcome: 'booked',
+      json: '1'
+    }
+  };
+  assert.strictEqual((await w.fn('lead-outcome')(bookingOutcome)).statusCode, 200);
+  assert.strictEqual((await w.fn('lead-outcome')(bookingOutcome)).statusCode, 200);
+  assert.strictEqual(w.world.stripe.created.length, 1, 'booked outcomes never create a subscription');
+  assert.strictEqual([...w.world.stripe.subscriptions.values()][0].trial_period_days, undefined);
+
   const subscription = [...w.world.stripe.subscriptions.values()][0];
   subscription.status = 'canceled';
   await w.stripeEvent('customer.subscription.deleted', { id: subscription.id });
@@ -157,6 +173,29 @@ test('access is granted only by Stripe webhook and repeated events change nothin
   assert.strictEqual((await w.view(cookie)).state, 'PAYMENT_VERIFIED');
   await w.stripeEvent('checkout.session.completed', { id: session.id });
   assert.strictEqual(w.world.stripe.created.length, 0);
+});
+
+test('standard checkout charges only the approved subscription and setup prices', async () => {
+  for (let i = 0; i < 10; i++) assert.strictEqual(await offer.confirm(`founder-${i}`), true);
+  const { cookie } = await w.signIn('standard@x.test');
+  const checkout = await w.act(cookie, 'checkout', { plan: 'standard', accept_terms: TERMS_VERSION });
+  assert.strictEqual(checkout.code, 200, JSON.stringify(checkout.body));
+  const sessionId = checkout.body.url.split('/').pop();
+  const session = w.world.stripe.sessions.get(sessionId);
+  assert.strictEqual(session.mode, 'subscription');
+  assert.deepStrictEqual(session.line_items, [
+    { price: 'price_standard', quantity: 1 },
+    { price: 'price_setup', quantity: 1 }
+  ]);
+  assert.strictEqual(w.world.stripe.created.length, 0, 'standard checkout does not create a second subscription locally');
+  w.completeCheckout(sessionId);
+  const eventId = 'evt-standard-duplicate';
+  assert.strictEqual((await w.stripeEvent('checkout.session.completed', { id: sessionId }, eventId)).statusCode, 200);
+  const stateAfterFirst = await w.view(cookie);
+  assert.strictEqual(stateAfterFirst.billing.plan, 'standard');
+  assert.strictEqual(stateAfterFirst.billing.status, 'active');
+  assert.strictEqual((await w.stripeEvent('checkout.session.completed', { id: sessionId }, eventId)).statusCode, 200);
+  assert.strictEqual((await w.view(cookie)).billing.status, 'active');
 });
 
 test('clicking checkout twice resumes one open Stripe session', async () => {
@@ -223,3 +262,67 @@ test('disabled self-service exposes no action', async () => {
     process.env.SELF_SERVE_ENABLED = prior;
   }
 });
+
+test('duplicate cancellation events preserve one canceled subscription state', async () => {
+  const { cookie, id } = await provisionedTenant('cancel@x.test');
+  const client = w.h.peek(`clients/${id}`);
+  assert.strictEqual((await testCall(client)).statusCode, 200);
+  await w.act(cookie, 'verify_forwarding');
+  await w.fn('twilio-voice')(inboundPayload(client, { ForwardedFrom: client.business_phone }));
+  assert.strictEqual((await w.act(cookie, 'activate')).code, 200);
+  const subscription = [...w.world.stripe.subscriptions.values()][0];
+  const eventId = 'evt-cancel-duplicate';
+  subscription.status = 'canceled';
+  assert.strictEqual((await w.stripeEvent('customer.subscription.deleted', { id: subscription.id }, eventId)).statusCode, 200);
+  assert.strictEqual((await w.stripeEvent('customer.subscription.deleted', { id: subscription.id }, eventId)).statusCode, 200);
+  assert.strictEqual((await w.view(cookie)).state, 'SUSPENDED');
+});
+
+test('legacy founding booked outcomes remain non-billing compatible', async () => {
+  const legacy = {
+    id: 'legacy-founding',
+    business_name: 'Legacy Plumbing',
+    terms: 'founding',
+    active: true,
+    twilio_number: '+13185559999',
+    owner_phone: '+13185550001',
+    board_token: 'legacy-token'
+  };
+  await store.saveClient(legacy);
+  await store.saveConvo(legacy.id, '+13185550002', {
+    client_id: legacy.id,
+    customer_phone: '+13185550002',
+    status: 'active',
+    messages: []
+  });
+  await store.saveLead(legacy.id, '+13185550002', {
+    client_id: legacy.id,
+    customer_phone: '+13185550002'
+  });
+  const event = {
+    httpMethod: 'GET',
+    queryStringParameters: {
+      client: legacy.id,
+      token: legacy.board_token,
+      phone: '+13185550002',
+      outcome: 'booked',
+      json: '1'
+    }
+  };
+  assert.strictEqual((await w.fn('lead-outcome')(event)).statusCode, 200);
+  assert.strictEqual((await w.fn('lead-outcome')(event)).statusCode, 200);
+  assert.strictEqual(w.world.stripe.created.length, 0);
+  assert.strictEqual((await store.getConvo(legacy.id, '+13185550002')).status, 'closed');
+});
+
+function inboundPayload(client, params = {}) {
+  return w.twilioSigned(
+    {
+      From: '+13182220009',
+      To: client.twilio_number,
+      CallSid: 'CA' + Math.random().toString(16).slice(2),
+      ...params
+    },
+    client.twilio_subaccount_sid
+  );
+}
