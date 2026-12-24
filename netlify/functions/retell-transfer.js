@@ -20,7 +20,7 @@ exports.handler = async event => {
   const body = rawBody(event || {});
   const headers = (event && event.headers) || {};
   const signature = headers['x-retell-signature'] || headers['X-Retell-Signature'];
-  const signingKey = process.env.RETELL_WEBHOOK_KEY || process.env.RETELL_API_KEY;
+  const signingKey = process.env.RETELL_API_KEY;
   if (!verifyWebhookSignature(body, signature, signingKey)) return response('transfer_failed', 401);
 
   try {

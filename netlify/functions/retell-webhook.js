@@ -31,7 +31,7 @@ exports.handler = async (event) => {
   const body = rawBody(event);
   const headers = event.headers || {};
   const signature = headers['x-retell-signature'] || headers['X-Retell-Signature'];
-  if (!verifyWebhookSignature(body, signature, process.env.RETELL_WEBHOOK_KEY || process.env.RETELL_API_KEY)) {
+  if (!verifyWebhookSignature(body, signature, process.env.RETELL_API_KEY)) {
     return response(401, 'unauthorized');
   }
 
