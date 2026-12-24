@@ -1,6 +1,6 @@
 const { getClientByNumber } = require('../lib/store');
 const { enabled, twiml, xmlEscape } = require('../lib/twilio');
-const { verifyAnyWebhookSignature } = require('../lib/retell');
+const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 
 const response = (result, statusCode = 200) => ({
@@ -20,10 +20,8 @@ exports.handler = async event => {
   const body = rawBody(event || {});
   const headers = (event && event.headers) || {};
   const signature = headers['x-retell-signature'] || headers['X-Retell-Signature'];
-  if (!verifyAnyWebhookSignature(body, signature, [
-    process.env.RETELL_WEBHOOK_KEY,
-    process.env.RETELL_API_KEY
-  ])) return response('transfer_failed', 401);
+  const signingKey = process.env.RETELL_WEBHOOK_KEY || process.env.RETELL_API_KEY;
+  if (!verifyWebhookSignature(body, signature, signingKey)) return response('transfer_failed', 401);
 
   try {
     const payload = JSON.parse(body);

@@ -1103,7 +1103,7 @@ async function main() {
       !verifyWebhookSignature(raw, signRetell(raw, now - 6 * 60 * 1000), process.env.RETELL_API_KEY, now);
   });
 
-  await test('T-RETELL-WEBHOOK-KEY', 'webhook and API keys both verify when configured', async () => {
+  await test('T-RETELL-WEBHOOK-KEY', 'webhook key is preferred when both Retell signing keys are set', async () => {
     resetState();
     const raw = JSON.stringify(callPayload({ callId: 'retell-webhook-key' }));
     const timestamp = Date.now();
@@ -1116,7 +1116,7 @@ async function main() {
       const apiKeyResult = await runWebhook(raw, {
         signature: signRetell(raw, timestamp, process.env.RETELL_API_KEY)
       });
-      return webhookKeyResult.statusCode === 200 && apiKeyResult.statusCode === 200 &&
+      return webhookKeyResult.statusCode === 200 && apiKeyResult.statusCode === 401 &&
         state.saves === 1;
     } finally {
       if (originalWebhookKey === undefined) delete process.env.RETELL_WEBHOOK_KEY;

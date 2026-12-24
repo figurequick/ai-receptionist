@@ -2,7 +2,7 @@ const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
-const { verifyAnyWebhookSignature } = require('../lib/retell');
+const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
 const { fetchWithTimeout } = require('../lib/http');
@@ -31,10 +31,7 @@ exports.handler = async (event) => {
   const body = rawBody(event);
   const headers = event.headers || {};
   const signature = headers['x-retell-signature'] || headers['X-Retell-Signature'];
-  if (!verifyAnyWebhookSignature(body, signature, [
-    process.env.RETELL_WEBHOOK_KEY,
-    process.env.RETELL_API_KEY
-  ])) {
+  if (!verifyWebhookSignature(body, signature, process.env.RETELL_WEBHOOK_KEY || process.env.RETELL_API_KEY)) {
     return response(401, 'unauthorized');
   }
 
