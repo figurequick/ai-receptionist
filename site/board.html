@@ -100,7 +100,7 @@
       '<div class="facts"><div class="fact"><b>Phone</b>' + esc(lead.phone) + '</div>' +
       (lead.address ? '<div class="fact"><b>Service location</b>' + esc(lead.address) + '</div>' : '') +
       '<div class="fact"><b>Urgency</b>' + esc(lead.urgency || 'routine') + '</div>' +
-      (lead.callback_time ? '<div class="fact"><b>Preferred appointment time</b>' + esc(lead.callback_time) + '</div>' : '') +
+      ((lead.preferred_service_time || lead.callback_time) ? '<div class="fact"><b>Preferred service time</b>' + esc(lead.preferred_service_time || lead.callback_time) + '</div>' : '') +
       '<div class="fact"><b>Call summary</b>' + esc(lead.summary || 'No summary available') + '</div></div>' +
       '<div class="actions"><a class="btn primary" href="tel:' + esc(lead.phone) + '">Call customer</a><button class="btn" id="copy">Copy number</button></div>' +
       '<div class="formrow"><label for="lead-status">Lead status</label><select class="field" id="lead-status">' +

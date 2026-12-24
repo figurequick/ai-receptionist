@@ -68,8 +68,13 @@
     },
     {
       "type": "string",
+      "name": "preferred_service_time",
+      "description": "The caller's preferred day or time for service, captured as a preference only. Empty if none was given. Never classify it as confirmed availability or a booked appointment."
+    },
+    {
+      "type": "string",
       "name": "callback_number",
-      "description": "The phone number the caller gave for a callback, only if the assistant asked for one because caller ID was hidden. Digits only. Empty if none was given."
+      "description": "The corrected callback phone number the caller provided, or empty if none was given. Digits only. Do not copy caller ID unless the caller confirmed it is the best callback number."
     },
     {
       "type": "boolean",
@@ -88,7 +93,7 @@
     {
       "word": "Acadiana",
       "alphabet": "ipa",
-      "phoneme": "əˌkeɪdiˈænə"
+      "phoneme": "\u0259\u02ccke\u026adi\u02c8\u00e6n\u0259"
     }
   ]
 }

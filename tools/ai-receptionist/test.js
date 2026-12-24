@@ -1592,6 +1592,7 @@ async function main() {
       address: '200 Pine St',
       callback: '+13379182074',
       callbackTime: 'Afternoon',
+      preferredServiceTime: 'Tomorrow morning',
       board: 'tradetoolsmith.com/b/trade-2d2mxz'
     });
     const maximum = alerts.aiCallAlertSms({
@@ -1601,16 +1602,43 @@ async function main() {
       address: 'A'.repeat(70),
       callback: '+13379182074',
       callbackTime: 'T'.repeat(40),
+      preferredServiceTime: 'P'.repeat(40),
       board: 'tradetoolsmith.com/b/trade-2d2mxz'
     });
     return twilio.toGsm('José Núñez — leak') === 'Jose Nunez - leak' &&
       twilio.toGsm('—–‘’“”…\u00a0•') === `--''""... ` &&
       /^[\x20-\x7E\n]*$/.test(typical) && /^[\x20-\x7E\n]*$/.test(maximum) &&
-      typical.length <= 160 && maximum.length <= 306 &&
-      maximum.includes(`${'N'.repeat(37)}...`) &&
-      maximum.includes(`${'J'.repeat(77)}...`) &&
-      maximum.includes(`${'A'.repeat(57)}...`) &&
-      maximum.includes(`${'T'.repeat(27)}...`);
+      typical.length <= 306 && maximum.length <= 306 &&
+      typical.includes('Service: water heater replacement') &&
+      typical.includes('Service time: Tomorrow morning') &&
+      typical.includes('Callback: Afternoon') &&
+      maximum.includes(`${'N'.repeat(27)}...`) &&
+      maximum.includes(`${'J'.repeat(57)}...`) &&
+      maximum.includes(`${'A'.repeat(37)}...`) &&
+      maximum.includes(`${'P'.repeat(21)}...`) &&
+      maximum.includes(`${'T'.repeat(21)}...`);
+  });
+
+  await test('T-ALERT-AI-CALL-OPTIONAL-FIELDS', 'AI-call SMS omits absent preferences and keeps distinct labels', () => {
+    const base = {
+      urgency: 'routine',
+      name: 'Sam',
+      job: 'No hot water',
+      address: '8 Main St',
+      callback: '+13185550123',
+      board: 'tradetoolsmith.com/b/demo'
+    };
+    const neither = alerts.aiCallAlertSms(base);
+    const callback = alerts.aiCallAlertSms(Object.assign({}, base, { callbackTime: 'After 5 PM' }));
+    const service = alerts.aiCallAlertSms(Object.assign({}, base, { preferredServiceTime: 'Tomorrow AM' }));
+    const both = alerts.aiCallAlertSms(Object.assign({}, base, {
+      callbackTime: 'After 5 PM', preferredServiceTime: 'Tomorrow AM'
+    }));
+    return !neither.includes('Callback:') && !neither.includes('Service time:') &&
+      callback.includes('Callback: After 5 PM') && !callback.includes('Service time:') &&
+      service.includes('Service time: Tomorrow AM') && !service.includes('Callback:') &&
+      both.includes('Service time: Tomorrow AM') && both.includes('Callback: After 5 PM') &&
+      both.indexOf('Service time:') < both.indexOf('Callback:');
   });
 
   await test('T-OWNER-ALERT-CENTRAL-FROM', 'owner alerts use the central number when configured and the client number otherwise', async () => {
@@ -3331,6 +3359,7 @@ async function main() {
     const transferTool = (retellConfig.general_tools || []).find(tool => tool.name === 'transfer_to_owner');
     const textConsent = (agentConfig.post_call_analysis_data || []).find(field => field.name === 'text_consent');
     const callbackNumber = (agentConfig.post_call_analysis_data || []).find(field => field.name === 'callback_number');
+    const preferredServiceTime = (agentConfig.post_call_analysis_data || []).find(field => field.name === 'preferred_service_time');
     return transfer.transferDelayMs === 6500 &&
       !!transferTool &&
       transferTool.timeout_ms === 15000 &&
@@ -3346,7 +3375,10 @@ async function main() {
       textConsent.description.includes('word for word') &&
       !!callbackNumber &&
       callbackNumber.type === 'string' &&
-      callbackNumber.description === 'The phone number the caller gave for a callback, only if the assistant asked for one because caller ID was hidden. Digits only. Empty if none was given.';
+      callbackNumber.description === 'The corrected callback phone number the caller provided, or empty if none was given. Digits only. Do not copy caller ID unless the caller confirmed it is the best callback number.' &&
+      !!preferredServiceTime &&
+      preferredServiceTime.type === 'string' &&
+      preferredServiceTime.description.includes('preference only');
   });
 
   await test('T-RETELL-TRANSFER-DELAY', 'transfer waits before calling Twilio and then returns transferring', async () => {
@@ -3586,9 +3618,9 @@ async function main() {
         consent.retell_call_id === 'retell-call-consent' &&
         consent.number === state.client.twilio_number &&
         consent.script_version === 'ai-2026-12-16' &&
-        alertBody === `New lead: Alex Smith - Burst pipe repair - 123 Oak St. Urgent. Call +13185550123. Best time: After 5 PM. ${shortBoardUrl}` &&
+        alertBody === `URGENT Lead: Alex Smith | Service: Burst pipe repair | Address: 123 Oak St | Call: +13185550123 | Callback: After 5 PM | ${shortBoardUrl}` &&
         state.emails.length === 1 &&
-        state.emails[0].text === `New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: ${fullBoardUrl}` &&
+        state.emails[0].text === `New AI-call lead\nCaller: Alex Smith\nService: Burst pipe repair\nAddress: 123 Oak St\nUrgency: urgent\nCall: +13185550123\nPreferred callback time: After 5 PM\nBoard: ${fullBoardUrl}` &&
         workerUrl === 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-texter-background' &&
         form.get('secret') === 'qa-internal-secret' &&
         form.get('callSid') === 'CA_RETELL_CONSENT' &&
@@ -3621,6 +3653,61 @@ async function main() {
       record.lead.channel === 'voice' &&
       record.lead.retell_call_id === 'retell-call-voice-lead' &&
       board.length === 1 && board[0].qualified === true && board[0].outcome === null;
+  });
+
+  await test('T-WEBHOOK-CORRECTED-CALLBACK', 'a corrected callback number and preferred service time replace caller ID in the board and alert', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const result = await runWebhook(callPayload({
+      callId: 'retell-call-corrected-callback',
+      fields: {
+        callback_number: '3185550188',
+        preferred_service_time: 'Tomorrow afternoon',
+        callback_time: 'Before 5 PM',
+        text_consent: false
+      }
+    }));
+    const record = state.leads[0];
+    const board = await boardEntriesFor(state.client.id);
+    return result.statusCode === 200 &&
+      record.phone === '+13185550188' &&
+      record.lead.customer_phone === '+13185550188' &&
+      record.lead.preferred_service_time === 'Tomorrow afternoon' &&
+      board[0].phone === '+13185550188' &&
+      board[0].preferred_service_time === 'Tomorrow afternoon' &&
+      state.ownerAlerts[0].body.includes('Call: +13185550188') &&
+      state.ownerAlerts[0].body.includes('Service time: Tomorrow afternoon') &&
+      state.emails[0].text.includes('Call: +13185550188') &&
+      state.emails[0].text.includes('Preferred service time: Tomorrow afternoon');
+  });
+
+  await test('T-WEBHOOK-NOTIFICATION-PREFERENCES', 'owner SMS and email include only captured preference fields', async () => {
+    const cases = [
+      { fields: { callback_time: 'After 5', preferred_service_time: 'Tomorrow AM' }, sms: ['Service time:', 'Callback:'], email: ['Preferred service time:', 'Preferred callback time:'] },
+      { fields: { callback_time: 'After 5' }, sms: ['Callback:'], email: ['Preferred callback time:'], omit: ['Service time:', 'Preferred service time:'] },
+      { fields: { preferred_service_time: 'Tomorrow AM' }, sms: ['Service time:'], email: ['Preferred service time:'], omit: ['Callback:', 'Preferred callback time:'] },
+      { fields: {}, sms: [], email: [], omit: ['Service time:', 'Callback:', 'Preferred service time:', 'Preferred callback time:'] }
+    ];
+    for (let index = 0; index < cases.length; index++) {
+      resetState();
+      state.mailEnabled = true;
+      const spec = cases[index];
+      const result = await runWebhook(callPayload({
+        callId: `retell-notification-preferences-${index}`,
+        fields: Object.assign({
+          callback_time: '',
+          preferred_service_time: '',
+          text_consent: false
+        }, spec.fields)
+      }));
+      const sms = state.ownerAlerts[0] && state.ownerAlerts[0].body;
+      const email = state.emails[0] && state.emails[0].text;
+      if (result.statusCode !== 200 || !sms || !email ||
+          spec.sms.some(label => !sms.includes(label)) ||
+          spec.email.some(label => !email.includes(label)) ||
+          (spec.omit || []).some(label => sms.includes(label) || email.includes(label))) return false;
+    }
+    return true;
   });
 
   await test('T-WEBHOOK-SMS-DISABLED-CONSENT', 'voice-only contractors never invoke the text worker even if analysis says consent was given', async () => {
@@ -3670,7 +3757,7 @@ async function main() {
         convo && convo.customer_phone === leadPhone &&
         convo && convo.name === 'Alex Smith' && convo.service === 'Burst pipe repair' &&
         state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.customer_phone === leadPhone &&
-        alertBody.includes('Call +13185550123.') &&
+        alertBody.includes('Call: +13185550123') &&
         alertBody.endsWith(shortBoardUrl) &&
         state.emails.length === 1 &&
         state.emails[0].text.endsWith(`Board: ${fullBoardUrl}`) &&
@@ -3696,7 +3783,7 @@ async function main() {
     return result.statusCode === 200 &&
       convo && convo.customer_phone === leadPhone &&
       state.ownerAlerts[0].meta.customer_phone === leadPhone &&
-      alertBody.includes('Call number not given (caller ID hidden).') &&
+      alertBody.includes('Call: No callback number') &&
       state.emails[0].subject.endsWith(leadPhone) &&
       state.workerCalls.length === 0;
   });
@@ -4230,13 +4317,16 @@ async function main() {
 
   await test('T-WEBHOOK-IDEMPOTENCY', 'duplicate analyzed call is acknowledged without repeated writes or alerts', async () => {
     resetState();
+    state.mailEnabled = true;
     const payload = callPayload({ callId: 'retell-call-duplicate', fields: { text_consent: false } });
     const first = await runWebhook(payload);
     const savesAfterFirst = state.saves;
     const alertCount = state.ownerAlerts.length;
+    const emailCount = state.emails.length;
     const second = await runWebhook(payload);
     return first.statusCode === 200 && second.statusCode === 200 && second.body === 'duplicate' &&
-      state.saves === savesAfterFirst && state.ownerAlerts.length === alertCount;
+      state.saves === savesAfterFirst && state.ownerAlerts.length === alertCount &&
+      state.emails.length === emailCount;
   });
 
   await test('T-WEBHOOK-CLIENT-MATCH', 'metadata client_id must match the client found by called number', async () => {
@@ -4412,7 +4502,7 @@ async function main() {
     const convo = state.convos.get(convoKey(state.client.id, '+13185550124'));
     return result.statusCode === 200 &&
       convo.summary === 'Gas leak' &&
-      state.ownerAlerts[0].body.startsWith('EMERGENCY New lead: Jamie Doe - Gas leak - 44 Pine St.') &&
+      state.ownerAlerts[0].body.startsWith('EMERGENCY Lead: Jamie Doe | Service: Gas leak | Address: 44 Pine St') &&
       state.ownerAlerts[0].body.includes(links.boardShortUrl(state.client).replace(/^https:\/\//, ''));
   });
 

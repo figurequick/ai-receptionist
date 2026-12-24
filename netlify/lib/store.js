@@ -243,6 +243,7 @@ function convoToEntry(phone, convo, lead) {
     summary: convo.summary || null,
     address: convo.address || null,
     callback_time: convo.callback_time || (lead && lead.callback_time) || null,
+    preferred_service_time: convo.preferred_service_time || (lead && lead.preferred_service_time) || null,
     created_at: convo.created_at || (lead && lead.created_at) || null,
     lead_status: convo.lead_status || null,
     owner_ack_at: convo.owner_ack_at || null,

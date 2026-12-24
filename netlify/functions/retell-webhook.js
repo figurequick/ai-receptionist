@@ -79,8 +79,9 @@ exports.handler = async (event) => {
   const job = String(fields.job_description || '').trim();
   const address = String(fields.service_address || '').trim();
   const spokenE164 = normalizeCallbackNumber(fields.callback_number);
-  const leadPhone = isTextableNumber(caller) ? caller : (spokenE164 || `hidden-${callId}`);
+  const leadPhone = spokenE164 || (isTextableNumber(caller) ? caller : `hidden-${callId}`);
   const callbackTime = String(fields.callback_time || '').trim();
+  const preferredServiceTime = String(fields.preferred_service_time || '').trim();
   const rawUrgency = String(fields.urgency || '').toLowerCase();
   const urgency = ['emergency', 'urgent', 'routine'].includes(rawUrgency) ? rawUrgency : 'routine';
   const summary = String(analysis.call_summary || job || '').trim();
@@ -104,6 +105,7 @@ exports.handler = async (event) => {
   if (address) convo.address = address;
   convo.urgency = urgency;
   if (callbackTime) convo.callback_time = callbackTime;
+  if (preferredServiceTime) convo.preferred_service_time = preferredServiceTime;
   convo.summary = summary;
   convo.messages.push({ direction: 'in', body: '[AI call] ' + summary, at: now, call_sid: callSid, voice_only: true });
 
@@ -143,6 +145,7 @@ exports.handler = async (event) => {
     urgency,
     address: address || null,
     callback_time: callbackTime || null,
+    preferred_service_time: preferredServiceTime || null,
     status: convo.status,
     summary: summary || null,
     created_at: convo.created_at,
@@ -159,10 +162,21 @@ exports.handler = async (event) => {
   }
 
   if (fields.is_spam !== true) {
-    const callbackLabel = isTextableNumber(caller)
+    const callbackLabel = spokenE164 || (isTextableNumber(caller)
       ? caller
-      : (spokenE164 || 'number not given (caller ID hidden)');
-    const label = `New lead from AI call: ${name || 'Caller'} — ${job || 'service request'} — ${address || 'not provided'} — ${urgency}. Call back: ${callbackLabel}.`;
+      : 'No callback number');
+    const labelLines = [
+      `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New AI-call lead`,
+      `Caller: ${name || 'Not provided'}`,
+      `Service: ${job || 'Not provided'}`,
+      `Address: ${address || 'Not provided'}`,
+      `Urgency: ${urgency}`,
+      `Call: ${callbackLabel}`
+    ];
+    if (preferredServiceTime) labelLines.push(`Preferred service time: ${preferredServiceTime}`);
+    if (callbackTime) labelLines.push(`Preferred callback time: ${callbackTime}`);
+    labelLines.push(`Board: ${boardShortUrl(client)}`);
+    const label = labelLines.join('\n');
     const alertBody = aiCallAlertSms({
       urgency,
       name,
@@ -170,9 +184,10 @@ exports.handler = async (event) => {
       address,
       callback: callbackLabel,
       callbackTime,
+      preferredServiceTime,
       board: boardShortUrl(client).replace(/^https:\/\//, '')
     });
-    const emailBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client)}`;
+    const emailBody = label;
     if (client.owner_phone) {
       try {
         await sendOwnerAlert(
@@ -186,14 +201,14 @@ exports.handler = async (event) => {
       try {
         if (client.self_serve) {
           await notifyOwner(client, {
-            subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
+            subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New AI-call lead — ${name || leadPhone}`,
             kind: 'ai-call',
             text: emailBody
           });
         } else {
           await send({
             to: client.owner_email,
-            subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
+            subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New AI-call lead — ${name || leadPhone}`,
             text: emailBody
           });
         }

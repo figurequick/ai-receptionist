@@ -54,16 +54,17 @@ function truncateField(value, maxLength) {
   return text.length > maxLength ? text.slice(0, maxLength - 3) + '...' : text;
 }
 
-function aiCallAlertSms({ urgency, name, job, address, callback, callbackTime, board }) {
-  const shortenedName = truncateField(name || 'Caller', 40);
-  const shortenedJob = truncateField(job || 'service request', 80);
-  const shortenedAddress = truncateField(address || 'no address given', 60);
-  const shortenedCallbackTime = truncateField(callbackTime, 30);
-  return toGsm(
-    `${urgency === 'emergency' ? 'EMERGENCY ' : ''}New lead: ${shortenedName} - ${shortenedJob} - ${shortenedAddress}.` +
-    `${urgency === 'emergency' ? '' : (urgency === 'urgent' ? ' Urgent.' : ' Routine.')}` +
-    ` Call ${callback}.${shortenedCallbackTime ? ` Best time: ${shortenedCallbackTime}.` : ''} ${board}`
-  );
+function aiCallAlertSms({ urgency, name, job, address, callback, callbackTime, preferredServiceTime, board }) {
+  const fields = [
+    `${urgency === 'emergency' ? 'EMERGENCY ' : urgency === 'urgent' ? 'URGENT ' : ''}Lead: ${truncateField(name || 'Caller', 30)}`,
+    job && `Service: ${truncateField(job, 60)}`,
+    address && `Address: ${truncateField(address, 40)}`,
+    callback && `Call: ${truncateField(callback, 24)}`,
+    preferredServiceTime && `Service time: ${truncateField(preferredServiceTime, 24)}`,
+    callbackTime && `Callback: ${truncateField(callbackTime, 24)}`,
+    board
+  ].filter(Boolean);
+  return toGsm(fields.join(' | '));
 }
 
 async function alertInterrupted(client, toNumber, from, body, sid) {
