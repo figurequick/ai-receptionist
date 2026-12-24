@@ -78,8 +78,9 @@ async function provisionContractor(
   let reusedSubaccount = !!subaccountSid;
   if (subaccountSid) {
     const account = await request(`${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}.json`);
-    if (account.owner_account_sid !== mainAccountSid || account.status !== 'active') {
-      throw new Error('existing subaccount must be active and owned by the main account');
+    if (account.owner_account_sid !== mainAccountSid || account.status !== 'active' ||
+        (account.friendly_name && account.friendly_name !== `tt-${clientId}`)) {
+      throw new Error('existing subaccount must be active, tenant-specific, and owned by the main account');
     }
   } else {
     const accountQuery = new URLSearchParams({ FriendlyName: `tt-${clientId}`, Status: 'active' });

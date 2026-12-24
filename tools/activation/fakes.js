@@ -23,9 +23,11 @@ const fresh = () => ({
       price_founding: { id: 'price_founding', active: true, currency: 'usd', unit_amount: 19700, recurring: { interval: 'month', interval_count: 1 } },
       price_standard: { id: 'price_standard', active: true, currency: 'usd', unit_amount: 29700, recurring: { interval: 'month', interval_count: 1 } },
       price_setup: { id: 'price_setup', active: true, currency: 'usd', unit_amount: 49900, recurring: null }
-    }
+    },
+    subscriptionCreateFail: 0
   },
-  twilio: { accounts: new Map(), numbers: new Map(), purchases: 0, fail: 0, noNumbers: false, seq: 0 },
+  twilio: { accounts: new Map(), numbers: new Map(), purchases: 0, fail: 0, noNumbers: false, seq: 0, messagesFail: 0, purchaseLost: 0, routingFail: 0 },
+  emailFail: 0,
   dispatched: []
 });
 const world = fresh();
@@ -52,6 +54,10 @@ class FakeStripe {
     } };
     this.subscriptions = {
       create: async (input, options) => {
+        if (s().subscriptionCreateFail > 0) {
+          s().subscriptionCreateFail--;
+          throw new Error('subscription create unavailable');
+        }
         s().created.push({ input, options });
         const sub = {
           id: 'sub_' + ++s().seq, customer: input.customer, metadata: input.metadata, status: 'trialing',
@@ -120,13 +126,21 @@ function twilio(url, options) {
   const one = /IncomingPhoneNumbers\/([^/]+)\.json$/.exec(path);
   if (one) {
     const number = t.numbers.get(one[1]);
-    if (options.method === 'POST') number.voice_url = form.get('VoiceUrl');
+    if (options.method === 'POST') {
+      if (t.routingFail > 0) { t.routingFail--; return reply({ message: 'routing rejected' }, 503); }
+      number.voice_url = form.get('VoiceUrl');
+    }
     return reply(number);
   }
   if (options.method === 'POST') {
+    if (path.endsWith('/Messages.json')) {
+      if (t.messagesFail > 0) { t.messagesFail--; return reply({ message: 'sms rejected' }, 503); }
+      return reply({ sid: 'SM' + ++t.seq });
+    }
     t.purchases++;
     const number = { sid: 'PN' + t.purchases, phone_number: form.get('PhoneNumber'), voice_url: form.get('VoiceUrl'), account: sub };
     t.numbers.set(number.sid, number);
+    if (t.purchaseLost > 0) { t.purchaseLost--; throw new Error('purchase response lost'); }
     return reply(number);
   }
   return reply({ incoming_phone_numbers: [...t.numbers.values()].filter(n => n.account === sub) });
@@ -135,7 +149,11 @@ function twilio(url, options) {
 global.fetch = async (input, options = {}) => {
   const url = new URL(String(input));
   if (url.hostname === 'api.twilio.com') return twilio(url, options);
-  if (url.hostname === 'api.resend.com') { world.emails.push(JSON.parse(options.body)); return reply({ id: 'e' }); }
+  if (url.hostname === 'api.resend.com') {
+    const body = JSON.parse(options.body);
+    if (world.emailFail > 0) { world.emailFail--; return reply({ message: 'email rejected' }, 503); }
+    world.emails.push(body); return reply({ id: 'e' });
+  }
   if (url.pathname.endsWith('/provision-background')) { world.dispatched.push(JSON.parse(options.body).tenant_id); return reply({}, 202); }
   throw new Error('unexpected network call: ' + url.href);
 };
@@ -182,8 +200,8 @@ function retellSigned(body) {
   return { httpMethod: 'POST', headers: { 'x-retell-signature': `v=${at},d=${digest}` }, body: raw };
 }
 
-function twilioSigned(params, accountSid) {
-  const url = 'https://app.test/.netlify/functions/twilio-voice';
+function twilioSigned(params, accountSid, functionName = 'twilio-voice') {
+  const url = `https://app.test/.netlify/functions/${functionName}`;
   const all = { ...params, AccountSid: accountSid };
   const data = url + Object.keys(all).sort().map(k => k + all[k]).join('');
   const signature = crypto.createHmac('sha1', 'tok-' + accountSid).update(data).digest('base64');

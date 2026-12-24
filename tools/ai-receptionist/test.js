@@ -1343,7 +1343,7 @@ async function main() {
     }
   });
 
-  await test('T-SMS-STATUS-MAIN-ACCOUNT', 'SMS status rejects a valid subaccount signature but accepts the main account', async () => {
+  await test('T-SMS-STATUS-SUBACCOUNT', 'SMS status accepts valid main-account and known tenant-subaccount signatures', async () => {
     const client = Object.assign(clientBase(), { id: 'tt-support' });
     resetState(client);
     state.clients.push({ id: 'qa-subaccount', twilio_subaccount_sid: TWILIO_SUB_SID });
@@ -1377,7 +1377,7 @@ async function main() {
         'main-account-token',
         'sms-status'
       ));
-      return subaccount.statusCode === 403 && subaccount.body === 'forbidden' &&
+      return subaccount.statusCode === 200 && subaccount.body === 'ok' &&
         main.statusCode === 200 && main.body === 'ok';
     } finally {
       global.fetch = oldFetch;

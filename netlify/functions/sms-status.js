@@ -6,6 +6,7 @@
 const { verifyTwilioRequest } = require('../lib/twilio');
 const { incr } = require('../lib/metrics');
 const { getJson, putJson, deleteKey } = require('../lib/store');
+const { recordTestCall } = require('../lib/provisioning');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
@@ -15,9 +16,7 @@ const ALERT_CODES = { '30032': 'toll-free number unverified', '30034': 'A2P 10DL
 exports.handler = async (event) => {
   if (!await verifyTwilioRequest(event)) { return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
-  // Platform SMS is only sent from the main account.
-  const accountSid = params.get('AccountSid');
-  if (accountSid && accountSid !== process.env.TWILIO_ACCOUNT_SID) return { statusCode: 403, body: 'forbidden' };
+  // verifyTwilioRequest accepts the main account and known tenant subaccounts only.
   const sid = params.get('MessageSid') || params.get('SmsSid') || '';
   const status = params.get('MessageStatus') || '';
   const err = params.get('ErrorCode') || '';
@@ -35,6 +34,14 @@ exports.handler = async (event) => {
   // Owner-alert delivery confirmation: carrier-confirmed delivery clears the pending record
   // so the escalation cron stands down. A failure status leaves it in place — escalation fires.
   if (sid && status === 'delivered') {
+    const verification = await getJson('test-call-pending/' + sid, null);
+    if (verification && verification.client_id) {
+      const client = await getJson('clients/' + verification.client_id, null);
+      if (client) {
+        await recordTestCall(client);
+        await deleteKey('test-call-pending/' + sid);
+      }
+    }
     try { await deleteKey('alert-pending/' + sid); } catch (e) {}
   }
 

@@ -38,10 +38,10 @@ async function provisionedTenant(email = 'sam@bayou.test', extra = {}) {
   return { cookie, id: tenant.id };
 }
 
-const testCall = client => w.fn('retell-webhook')(w.retellSigned({
+const testCall = (client, callId = 'call_test_' + client.id) => w.fn('retell-webhook')(w.retellSigned({
   event: 'call_analyzed',
   call: {
-    call_id: 'call_test_' + client.id,
+    call_id: callId,
     from_number: '+13182220009',
     to_number: client.twilio_number,
     metadata: { client_id: client.id, call_sid: 'CA' + 'a'.repeat(32) },
@@ -56,6 +56,12 @@ const testCall = client => w.fn('retell-webhook')(w.retellSigned({
     }
   }
 }));
+
+const deliverOwnerSms = client => w.fn('sms-status')(w.twilioSigned({
+  MessageSid: 'SM' + w.world.twilio.seq,
+  MessageStatus: 'delivered',
+  To: client.owner_phone
+}, client.twilio_subaccount_sid, 'sms-status'));
 
 const inbound = (client, params = {}) => w.fn('twilio-voice')(w.twilioSigned(
   {
@@ -89,6 +95,7 @@ test('signup to active without booking integrations, then suspend safely', async
   assert.strictEqual((await w.act(cookie, 'activate')).code, 409);
 
   assert.strictEqual((await testCall(client)).statusCode, 200);
+  assert.strictEqual((await deliverOwnerSms(client)).statusCode, 200);
   assert.strictEqual((await w.view(cookie)).state, 'ACTIVATION_READY');
   assert.deepStrictEqual((await w.act(cookie, 'activate')).body.blockers, ['forwarding']);
 
@@ -127,6 +134,37 @@ test('signup to active without booking integrations, then suspend safely', async
   assert.strictEqual((await w.view(cookie)).state, 'SUSPENDED');
   const passthrough = await inbound(client);
   assert.match(passthrough.body, /<Dial timeout="25">\+13182220001<\/Dial>/);
+});
+
+test('HVAC and plumbing tenants provision independently with distinct resources', async () => {
+  const plumbing = await provisionedTenant('plumbing-independent@x.test', { industry: 'plumbing' });
+  const hvac = await provisionedTenant('hvac-independent@x.test', {
+    industry: 'hvac',
+    business_name: 'Delta HVAC',
+    services: 'Cooling, heating'
+  });
+  const p = w.h.peek(`clients/${plumbing.id}`);
+  const h = w.h.peek(`clients/${hvac.id}`);
+  assert.notStrictEqual(p.twilio_number, h.twilio_number);
+  assert.notStrictEqual(p.twilio_subaccount_sid, h.twilio_subaccount_sid);
+  assert.notStrictEqual(p.board_token, h.board_token);
+  assert.strictEqual(p.trade, 'plumbing');
+  assert.strictEqual(h.trade, 'hvac');
+  assert.strictEqual(w.world.twilio.purchases, 2);
+});
+
+test('missing setup and returning login resume the same tenant', async () => {
+  const { cookie, token } = await w.signIn('resume@x.test');
+  await subscribe(cookie);
+  assert.strictEqual((await w.act(cookie, 'submit_setup', { data: { business_name: 'Resume Plumbing' } })).code, 400);
+  assert.strictEqual((await w.view(cookie)).state, 'SETUP_IN_PROGRESS');
+  const again = await w.signIn('resume@x.test');
+  assert.notStrictEqual(again.cookie, cookie);
+  const view = await w.view(again.cookie);
+  assert.strictEqual(view.email, 'resume@x.test');
+  assert.strictEqual(view.setup.data.business_name, 'Resume Plumbing');
+  assert.strictEqual((await tenantOf(cookie)).id, (await tenantOf(again.cookie)).id);
+  assert.ok(token);
 });
 
 test('founding membership never exceeds 10 under simultaneous signups', async () => {
@@ -253,6 +291,141 @@ test('provisioning retries and never buys a second number', async () => {
   assert.strictEqual(await provisioning.run(tenant.id), 'skipped');
 });
 
+test('no available number becomes actionable needs-input without a purchase', async () => {
+  const { cookie } = await w.signIn('no-number@x.test');
+  await subscribe(cookie);
+  await w.act(cookie, 'submit_setup', { data: w.SETUP });
+  const tenant = await tenantOf(cookie);
+  w.world.twilio.noNumbers = true;
+  assert.strictEqual(await provisioning.run(tenant.id), 'needs_input');
+  assert.strictEqual(w.world.twilio.purchases, 0);
+  assert.strictEqual((await w.view(cookie)).state, 'NEEDS_INPUT');
+});
+
+test('invalid Twilio credentials stop provisioning without paid operations', async () => {
+  const { cookie } = await w.signIn('invalid-credentials@x.test');
+  await subscribe(cookie);
+  await w.act(cookie, 'submit_setup', { data: w.SETUP });
+  const tenant = await tenantOf(cookie);
+  const prior = process.env.TWILIO_AUTH_TOKEN;
+  delete process.env.TWILIO_AUTH_TOKEN;
+  try {
+    assert.strictEqual(await provisioning.run(tenant.id), 'retry_wait');
+    assert.strictEqual(w.world.twilio.purchases, 0);
+    assert.strictEqual(w.world.twilio.accounts.size, 0);
+  } finally {
+    process.env.TWILIO_AUTH_TOKEN = prior;
+  }
+});
+
+test('routing and Retell credential failures preserve prior paid resources', async () => {
+  const tenantInfo = await provisionedTenant('routing-repair@x.test');
+  const tenant = await tenants.get(tenantInfo.id);
+  const purchases = w.world.twilio.purchases;
+  await tenants.update(tenant.id, t => {
+    t.provisioning = { ...t.provisioning, status: 'queued', lease_until: 0 };
+    return t;
+  });
+  const oldAgent = process.env.RETELL_AGENT_ID;
+  delete process.env.RETELL_AGENT_ID;
+  assert.strictEqual(await provisioning.run(tenant.id), 'retry_wait');
+  assert.strictEqual(w.world.twilio.purchases, purchases);
+  process.env.RETELL_AGENT_ID = oldAgent;
+  await tenants.update(tenant.id, t => {
+    t.provisioning.status = 'retry_wait';
+    t.provisioning.next_attempt_at = Date.now();
+    return t;
+  });
+  w.world.twilio.routingFail = 1;
+  assert.strictEqual(await provisioning.run(tenant.id, { now: Date.now() + 1 }), 'retry_wait');
+  assert.strictEqual(w.world.twilio.purchases, purchases);
+});
+
+test('concurrent provisioning claims create one tenant resource set', async () => {
+  const { cookie } = await w.signIn('concurrent-provision@x.test');
+  await subscribe(cookie);
+  await w.act(cookie, 'submit_setup', { data: w.SETUP });
+  const tenant = await tenantOf(cookie);
+  const results = await Promise.all([
+    provisioning.run(tenant.id),
+    provisioning.run(tenant.id)
+  ]);
+  assert.deepStrictEqual(results.sort(), ['provisioned', 'skipped']);
+  assert.strictEqual(w.world.twilio.purchases, 1);
+  assert.strictEqual(w.world.twilio.accounts.size, 1);
+});
+
+test('a lost Twilio purchase response is reconciled without another purchase', async () => {
+  const { cookie } = await w.signIn('lost-purchase@x.test');
+  await subscribe(cookie);
+  await w.act(cookie, 'submit_setup', { data: w.SETUP });
+  const tenant = await tenantOf(cookie);
+  w.world.twilio.purchaseLost = 1;
+  assert.strictEqual(await provisioning.run(tenant.id), 'retry_wait');
+  assert.strictEqual(w.world.twilio.purchases, 1);
+  assert.strictEqual((await w.view(cookie)).state, 'PROVISIONING_QUEUED');
+  assert.strictEqual(await provisioning.run(tenant.id, { now: Date.now() + 120e3 }), 'provisioned');
+  assert.strictEqual(w.world.twilio.purchases, 1);
+  assert.strictEqual(w.world.twilio.numbers.size, 1);
+});
+
+test('cancellation while setup is queued prevents any paid provisioning operation', async () => {
+  const { cookie } = await w.signIn('cancel-queued@x.test');
+  await subscribe(cookie);
+  await w.act(cookie, 'submit_setup', { data: w.SETUP });
+  const tenant = await tenantOf(cookie);
+  assert.strictEqual((await w.act(cookie, 'cancel_subscription')).code, 200);
+  assert.strictEqual(await provisioning.run(tenant.id), 'skipped');
+  assert.strictEqual(w.world.twilio.purchases, 0);
+  assert.strictEqual(w.world.twilio.accounts.size, 0);
+  assert.strictEqual((await w.view(cookie)).state, 'SUSPENDED');
+});
+
+test('a subaccount from another tenant is rejected before reconciliation', async () => {
+  const first = await provisionedTenant('subaccount-owner@x.test');
+  const second = await w.signIn('subaccount-other@x.test');
+  await subscribe(second.cookie);
+  await w.act(second.cookie, 'submit_setup', { data: { ...w.SETUP, owner_email: 'subaccount-other@x.test' } });
+  const secondTenant = await tenantOf(second.cookie);
+  const firstClient = w.h.peek(`clients/${first.id}`);
+  await store.saveClient({
+    id: secondTenant.id,
+    self_serve: true,
+    business_name: 'Other Plumbing',
+    owner_email: 'subaccount-other@x.test',
+    twilio_subaccount_sid: firstClient.twilio_subaccount_sid
+  });
+  const purchases = w.world.twilio.purchases;
+  assert.strictEqual(await provisioning.run(secondTenant.id), 'retry_wait');
+  assert.strictEqual(w.world.twilio.purchases, purchases);
+  assert.notStrictEqual((await tenants.get(secondTenant.id)).provisioning.number, firstClient.twilio_number);
+});
+
+test('test verification waits for lead persistence, owner SMS and owner email', async () => {
+  const { cookie, id } = await provisionedTenant('notification-gate@x.test');
+  const client = w.h.peek(`clients/${id}`);
+  assert.strictEqual(w.h.peek(`tenants/${id}`).activation.test_passed_at, undefined);
+
+  w.h.failWrites(`leads/${id}/%2B13182220009`, 1);
+  assert.strictEqual((await testCall(client, `call_lead_fail_${id}`)).statusCode, 200);
+  assert.strictEqual((await w.view(cookie)).state, 'TEST_READY');
+
+  w.world.twilio.messagesFail = 1;
+  assert.strictEqual((await testCall(client, `call_sms_fail_${id}`)).statusCode, 200);
+  assert.strictEqual((await w.view(cookie)).state, 'TEST_READY');
+
+  w.world.emailFail = 2;
+  assert.strictEqual((await testCall(client, `call_email_fail_${id}`)).statusCode, 200);
+  assert.strictEqual((await w.view(cookie)).state, 'TEST_READY');
+
+  assert.strictEqual((await testCall(client, `call_notifications_ok_${id}`)).statusCode, 200);
+  assert.strictEqual((await w.view(cookie)).state, 'TEST_READY');
+  const delivered = await deliverOwnerSms(client);
+  assert.strictEqual(delivered.statusCode, 200);
+  assert.strictEqual((await w.view(cookie)).state, 'ACTIVATION_READY');
+  assert.ok(w.h.peek(`tenants/${id}`).activation.test_passed_at);
+});
+
 test('a crash after buying the number resumes with the same number', async () => {
   const { id } = await provisionedTenant('crash@x.test');
   const tenant = await tenants.get(id);
@@ -283,6 +456,7 @@ test('duplicate cancellation events preserve one canceled subscription state', a
   const { cookie, id } = await provisionedTenant('cancel@x.test');
   const client = w.h.peek(`clients/${id}`);
   assert.strictEqual((await testCall(client)).statusCode, 200);
+  assert.strictEqual((await deliverOwnerSms(client)).statusCode, 200);
   await w.act(cookie, 'verify_forwarding');
   await w.fn('twilio-voice')(inboundPayload(client, { ForwardedFrom: client.business_phone }));
   assert.strictEqual((await w.act(cookie, 'activate')).code, 200);
@@ -292,6 +466,22 @@ test('duplicate cancellation events preserve one canceled subscription state', a
   assert.strictEqual((await w.stripeEvent('customer.subscription.deleted', { id: subscription.id }, eventId)).statusCode, 200);
   assert.strictEqual((await w.stripeEvent('customer.subscription.deleted', { id: subscription.id }, eventId)).statusCode, 200);
   assert.strictEqual((await w.view(cookie)).state, 'SUSPENDED');
+});
+
+test('duplicate activation and transient trial creation failure never duplicate subscriptions', async () => {
+  const { cookie, id } = await provisionedTenant('activation-retry@x.test');
+  const client = w.h.peek(`clients/${id}`);
+  assert.strictEqual((await testCall(client)).statusCode, 200);
+  assert.strictEqual((await deliverOwnerSms(client)).statusCode, 200);
+  await w.act(cookie, 'verify_forwarding');
+  await w.fn('twilio-voice')(inboundPayload(client, { ForwardedFrom: client.business_phone }));
+  w.world.stripe.subscriptionCreateFail = 1;
+  assert.strictEqual((await w.act(cookie, 'activate')).code, 502);
+  assert.strictEqual(w.h.peek(`tenants/${id}`).activation.activated_at, undefined);
+  assert.strictEqual(w.world.stripe.created.length, 0);
+  assert.strictEqual((await w.act(cookie, 'activate')).code, 200);
+  assert.strictEqual((await w.act(cookie, 'activate')).code, 200);
+  assert.strictEqual(w.world.stripe.created.length, 1);
 });
 
 test('legacy founding booked outcomes remain non-billing compatible', async () => {

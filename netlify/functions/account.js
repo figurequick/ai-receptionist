@@ -54,7 +54,13 @@ async function saveSetup(tenant, input, submit) {
   if (Object.keys(errors).length) return { code: 400, body: { error: 'invalid', fields: errors } };
   const merged = { ...tenant.setup.data, ...values };
   const missing = setup.missing(merged);
-  if (submit && missing.length) return { code: 400, body: { error: 'missing', missing } };
+  if (submit && missing.length) {
+    await tenants.update(tenant.id, t => {
+      t.setup.data = merged;
+      return t;
+    });
+    return { code: 400, body: { error: 'missing', missing } };
+  }
   if (tenant.setup.completed_at && missing.length) return { code: 400, body: { error: 'missing', missing } };
   await tenants.update(tenant.id, t => {
     t.setup.data = merged;

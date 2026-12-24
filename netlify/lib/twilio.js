@@ -22,17 +22,19 @@ function withOptOut(convo, body, client) {
 }
 const missedCallSmsEnabled = client => !!client && client.sms_disabled !== true && client.missed_call_sms === true;
 
-async function sendSms(from, to, body) {
+async function sendSms(from, to, body, { ownerAlert = false } = {}) {
+  let accountSid = process.env.TWILIO_ACCOUNT_SID;
   try {
     const client = await require('./store').getClientByNumber(from);
-    if (client && client.sms_disabled === true) {
+    if (client && !ownerAlert && client.sms_disabled === true) {
       console.log('sms disabled for', from, '— not sending');
       return { ok: false, skipped: true, disabled: true };
     }
+    if (client) accountSid = accountSidForClient(client);
   } catch (e) {}
   if (!enabled()) { console.log('twilio not configured; would text', to, body); return { skipped: true }; }
   const auth = Buffer.from(process.env.TWILIO_ACCOUNT_SID + ':' + process.env.TWILIO_AUTH_TOKEN).toString('base64');
-  const r = await fetchWithTimeout(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`, {
+  const r = await fetchWithTimeout(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
     method: 'POST',
     headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({

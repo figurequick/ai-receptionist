@@ -12,12 +12,12 @@ async function sendFounderText(body) {
   const to = process.env.OWNER_SMS_NUMBER;
   const from = process.env.OWNER_ALERT_FROM_NUMBER || process.env.TT_DEMO_NUMBER;
   if (!from || !to) return { skipped: true };
-  return sendSms(from, to, toGsm(body));
+  return sendSms(from, to, toGsm(body), { ownerAlert: true });
 }
 
 async function sendOwnerAlert(client, body, meta) {
   const from = process.env.OWNER_ALERT_FROM_NUMBER || client.twilio_number;
-  const res = await sendSms(from, client.owner_phone, toGsm(body));
+  const res = await sendSms(from, client.owner_phone, toGsm(body), { ownerAlert: true });
   if (res && res.sid) {
     try {
       await putJson('alert-pending/' + res.sid, {

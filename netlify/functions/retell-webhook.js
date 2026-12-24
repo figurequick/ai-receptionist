@@ -1,5 +1,5 @@
 const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, saveLead, putJson, putJsonIfNew, deleteKey } = require('../lib/store');
+const { getClientByNumber, getConvo, getJson, saveConvo, saveLead, putJson, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
@@ -152,15 +152,17 @@ exports.handler = async (event) => {
     channel: 'voice',
     retell_call_id: callId
   };
+  let leadSaved = false;
   if (fields.is_spam !== true) {
-    try { await saveLead(client.id, leadPhone, lead); }
+    try {
+      await saveLead(client.id, leadPhone, lead);
+      leadSaved = true;
+    }
     catch (error) { console.error('AI call lead save failed', client.id, leadPhone, error); }
   }
-  if (client.self_serve && fields.is_spam !== true) {
-    try { await recordTestCall(client); }
-    catch (error) { console.error('test call record failed', client.id, error.message); }
-  }
-
+  let ownerSmsOk = false;
+  let ownerEmailOk = false;
+  let ownerSmsSid = '';
   if (fields.is_spam !== true) {
     const callbackLabel = spokenE164 || (isTextableNumber(caller)
       ? caller
@@ -190,21 +192,24 @@ exports.handler = async (event) => {
     const emailBody = label;
     if (client.owner_phone) {
       try {
-        await sendOwnerAlert(
+        const result = await sendOwnerAlert(
           Object.assign({}, client, { twilio_number: toNumber }),
           alertBody,
           { kind: 'ai-call', customer_phone: leadPhone }
         );
+        ownerSmsOk = !!(result && result.ok && result.sid);
+        ownerSmsSid = ownerSmsOk ? result.sid : '';
       } catch (error) { console.error('AI call owner alert failed', error); }
     }
     if (mailEnabled() && client.owner_email) {
       try {
         if (client.self_serve) {
-          await notifyOwner(client, {
+          const result = await notifyOwner(client, {
             subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New AI-call lead — ${name || leadPhone}`,
             kind: 'ai-call',
             text: emailBody
           });
+          ownerEmailOk = !!(result && result.ok);
         } else {
           await send({
             to: client.owner_email,
@@ -214,6 +219,18 @@ exports.handler = async (event) => {
         }
       } catch (error) { console.error('AI call email failed', error); }
     }
+  }
+  if (client.self_serve && fields.is_spam !== true && leadSaved && ownerSmsOk && ownerEmailOk) {
+    try {
+      await putJson(`test-call-pending/${ownerSmsSid}`, {
+        client_id: client.id, call_id: callId, lead_phone: leadPhone, at: now
+      });
+      const delivery = await getJson(`sms-status/${ownerSmsSid}`, null);
+      if (delivery && delivery.status === 'delivered') {
+        await recordTestCall(client);
+        await deleteKey(`test-call-pending/${ownerSmsSid}`);
+      }
+    } catch (error) { console.error('test call verification record failed', client.id, error.message); }
   }
 
   if (textConsent && isTextableNumber(caller) && client.sms_disabled !== true) {
