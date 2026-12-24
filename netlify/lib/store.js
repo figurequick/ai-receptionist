@@ -149,6 +149,12 @@ async function saveConvoUnlocked(clientId, phone, convo) {
   convo.updated_at = new Date().toISOString();
   const existing = await getJsonOrThrow(convoKey(clientId, phone), null);
   if (existing && Array.isArray(existing.messages) && Array.isArray(convo.messages)) {
+    // A returning caller's archived outcome may be cleared; any other blank outcome is a stale save.
+    const outcomeReset = !!existing.outcome && convo.outcome === null &&
+      Array.isArray(convo.outcome_history) &&
+      convo.outcome_history.some(entry =>
+        entry && entry.outcome === existing.outcome && entry.outcome_at === existing.outcome_at
+      );
     const seen = new Set();
     const union = [...existing.messages, ...convo.messages].filter(m => {
       const k = (m.at || '') + '|' + (m.direction || '') + '|' + (m.body || '') +
@@ -168,15 +174,21 @@ async function saveConvoUnlocked(clientId, phone, convo) {
     // a lost ack means nudges keep hammering an owner who already responded, and a lost
     // outcome means the payment-trigger reporting and board go wrong. (2026-12-14 audit)
     for (const f of ['owner_ack_at', 'outcome', 'outcome_at', 'warm_sent_at', 'review_sent_at', 'review_request_at']) {
+      if (outcomeReset && (f === 'outcome' || f === 'outcome_at')) continue;
       if (existing[f] && !convo[f]) convo[f] = existing[f];
     }
+    // Lead Board edits are written separately; an older in-flight copy must not drop them.
+    for (const f of ['notes', 'follow_up_at', 'followup_reminded_at', 'lead_status', 'status_updated_at', 'callback_time']) {
+      if (convo[f] === undefined && existing[f] !== undefined) convo[f] = existing[f];
+    }
+    if ((existing.notes || []).length > (convo.notes || []).length) convo.notes = existing.notes;
     // monotonic counters take the max — a lost increment means duplicate warm texts/nudges
     for (const f of ['nudge_count', 'followup_count']) {
       if ((existing[f] || 0) > (convo[f] || 0)) convo[f] = existing[f];
     }
     // closed is a one-way door unless deliberately re-opened: a stale in-flight save must
     // not resurrect a conversation the system or owner already closed
-    if (existing.status === 'closed' && convo.status === 'active' && existing.outcome) convo.status = 'closed';
+    if (existing.status === 'closed' && convo.status === 'active' && existing.outcome && !outcomeReset) convo.status = 'closed';
     if (!convo.created_at && existing.created_at) convo.created_at = existing.created_at;
   }
   await putJson(convoKey(clientId, phone), convo);
@@ -218,6 +230,10 @@ async function listLeads(clientId) {
 // of conversation count. Worst-case write race loses one entry update; the next write to
 // that conversation heals it, and board.js rebuilds the whole snapshot if it's ever missing.
 function convoToEntry(phone, convo, lead) {
+  const explicitOutcome = convo.lead_status === 'WON' ? 'booked'
+    : convo.lead_status === 'LOST' ? 'lost'
+    : convo.lead_status ? null
+    : (lead && lead.outcome) || convo.outcome || null;
   return {
     phone,
     name: convo.name || null,
@@ -226,9 +242,17 @@ function convoToEntry(phone, convo, lead) {
     status: convo.status,
     summary: convo.summary || null,
     address: convo.address || null,
+    callback_time: convo.callback_time || (lead && lead.callback_time) || null,
+    created_at: convo.created_at || (lead && lead.created_at) || null,
+    lead_status: convo.lead_status || null,
+    owner_ack_at: convo.owner_ack_at || null,
+    follow_up_at: convo.follow_up_at || null,
+    followup_reminded_at: convo.followup_reminded_at || null,
+    notes: Array.isArray(convo.notes) ? convo.notes.slice(-50) : [],
     updated_at: convo.updated_at,
     qualified: !!lead,
-    outcome: (lead && lead.outcome) || convo.outcome || null,
+    outcome: explicitOutcome,
+    outcome_history: Array.isArray(convo.outcome_history) ? convo.outcome_history : [],
     acked: !!convo.owner_ack_at,
     messages: (convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
   };

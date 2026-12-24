@@ -90,6 +90,8 @@ exports.handler = async (event) => {
 
   const c = d.client || {};
   if (!c.id || !c.business_name || !c.twilio_number) return { statusCode: 400, body: 'need id, business_name, twilio_number' };
+  // These ids would overwrite the client index blobs and break call routing.
+  if (c.id === 'ids' || c.id === 'index') return { statusCode: 400, body: 'invalid client id' };
   if (!c.board_token) c.board_token = crypto.randomBytes(16).toString('hex');
   c.active = c.active !== false;
   c.created_at = c.created_at || new Date().toISOString();

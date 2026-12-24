@@ -1,7 +1,7 @@
-const { twiml, xmlEscape, validSignature } = require('../lib/twilio');
+const { twiml, xmlEscape, verifyTwilioRequest, accountMatchesClient } = require('../lib/twilio');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
-const { getClientByNumber } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 
 function queryParams(event) {
   let query = '';
@@ -22,7 +22,7 @@ function xmlResponse(body) {
 }
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) return { statusCode: 403, body: 'forbidden' };
+  if (!await verifyTwilioRequest(event)) return { statusCode: 403, body: 'forbidden' };
   const query = queryParams(event);
   const step = query.get('step') || '';
   const toNumber = query.get('to') || '';
@@ -40,13 +40,30 @@ exports.handler = async (event) => {
     return xmlResponse(twiml('<Say voice="Polly.Joanna-Generative"><s>Thanks for calling.</s><break time="400ms"/><s>Please try again in a moment.</s></Say><Hangup/>'));
   }
 
+  const accountSid = new URLSearchParams(event.body || '').get('AccountSid');
+  if (!accountMatchesClient(client, accountSid)) return { statusCode: 403, body: 'forbidden' };
+
+  if (step === 'owner-ring-done') {
+    const form = new URLSearchParams(event.body || '');
+    if (form.get('DialCallStatus') === 'completed') return xmlResponse(twiml('<Hangup/>'));
+    const caller = form.get('From') || '';
+    const now = new Date().toISOString();
+    const convo = await getConvo(client.id, caller) ||
+      { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
+    convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: form.get('CallSid') || '', voice_only: true });
+    await saveConvo(client.id, caller, convo);
+    try { await sendMissedCallAlert(client, toNumber, caller); }
+    catch (e) { console.error('missed call owner alert failed', e); }
+    return xmlResponse(pressTwoTwiml(client));
+  }
+
   if (step === 'refer') {
     if (!client.owner_phone) {
       return xmlResponse(twiml('<Say voice="Polly.Joanna-Generative"><s>Sorry, nobody could pick up.</s><break time="400ms"/><s>The team will call you back.</s></Say><Hangup/>'));
     }
     const transferDoneUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'transfer-done', to: toNumber }).toString()}`;
     return xmlResponse(twiml(
-      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(transferDoneUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
+      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(transferDoneUrl)}" method="POST">${xmlEscape(client.transfer_number || client.owner_phone)}</Dial>`
     ));
   }
 

@@ -45,6 +45,12 @@
 [functions."data-backup"]
   schedule = "0 13 * * 0"
 
+[functions."demo-line-check"]
+  schedule = "*/10 13 * * *"
+
+[functions."lead-followups"]
+  schedule = "*/15 * * * *"
+
 # Inert unless SELF_SERVE_ENABLED=true.
 [functions."provision-sweep"]
   schedule = "*/5 * * * *"

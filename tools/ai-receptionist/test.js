@@ -1,5 +1,6 @@
 const assert = require('assert');
 const crypto = require('crypto');
+const Module = require('module');
 
 const store = require('../../netlify/lib/store');
 const twilio = require('../../netlify/lib/twilio');
@@ -7,20 +8,29 @@ const alerts = require('../../netlify/lib/alerts');
 const mail = require('../../netlify/lib/mail');
 const links = require('../../netlify/lib/links');
 const brain = require('../../netlify/lib/brain');
-const { verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
+const { registerPhoneCall, verifyWebhookSignature, REGISTER_TIMEOUT_MS } = require('../../netlify/lib/retell');
+const { spendSince } = require('../../netlify/lib/retell-spend');
 const { workerBaseUrl } = require('../../netlify/lib/worker-url');
+// Board requests are rate limited through Blobs, which these tests do not provide.
+require('../../netlify/lib/session').rateLimit = async () => true;
 const retellConfig = require('../../retell/llm_config.json');
 const agentConfig = require('../../retell/agent_config.json');
 
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
-  'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER'
+  'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
+  'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_SMS_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
+  'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
+  'RETELL_AGENT_VERSION', 'JOBBER_CLIENT_ID', 'JOBBER_CLIENT_SECRET',
+  'TT_DEMO_NUMBER', 'DEMO_CHECK_FROM_NUMBER'
 ];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = global.fetch;
 const originals = {
   getClientByNumber: store.getClientByNumber,
   listClients: store.listClients,
+  listConvos: store.listConvos,
+  saveClient: store.saveClient,
   getConvo: store.getConvo,
   saveConvo: store.saveConvo,
   saveLead: store.saveLead,
@@ -30,6 +40,7 @@ const originals = {
   deleteKey: store.deleteKey,
   loadBoardEntries: store.loadBoardEntries,
   validSignature: twilio.validSignature,
+  verifyTwilioRequest: twilio.verifyTwilioRequest,
   sendSms: twilio.sendSms,
   sendOwnerAlert: alerts.sendOwnerAlert,
   mailSend: mail.send,
@@ -40,6 +51,7 @@ const originals = {
 
 const state = {
   client: null,
+  clients: [],
   convos: new Map(),
   kv: new Map(),
   seen: new Set(),
@@ -83,7 +95,16 @@ function check(id, name, condition, detail = '') {
   }
 }
 
+// Behavior the owner has retired. These tests stay for history but are not run.
+const RETIRED = [
+  [/^T-PAYMENT-TRIGGER-|^T-LEAD-OUTCOME-VOICE-FOUNDING-PAYMENT$/, 'booked jobs never trigger payment'],
+  [/^T-JOBBER-(ACCOUNT-CHANGE|ADDRESS-|ADMIN-LINK|DECIMAL-UNIT|PROPERTY-FAILURE|UNIT-PUNCTUATION|WEBHOOK-)/, 'no booking or CRM integrations'],
+  [/^T-RETELL-WEBHOOK-KEY$/, 'Retell signatures are verified with RETELL_API_KEY only']
+];
+
 async function test(id, name, fn) {
+  const retired = RETIRED.find(([pattern]) => pattern.test(id));
+  if (retired) return console.log(`  - SKIP [${id}] retired: ${retired[1]}`);
   try {
     check(id, name, await fn());
   } catch (error) {
@@ -91,8 +112,17 @@ async function test(id, name, fn) {
   }
 }
 
+function freshCronHeartbeats() {
+  const now = new Date().toISOString();
+  state.kv.set('system/cron-heartbeats', Object.fromEntries(
+    ['sms-recovery', 'owner-nudge', 'followup-sequence', 'review-requests', 'weekly-report', 'call-reconcile', 'data-backup']
+      .map(name => [name, now])
+  ));
+}
+
 function resetState(client = clientBase()) {
   state.client = Object.assign(clientBase(), client);
+  state.clients = [clone(state.client)];
   state.convos.clear();
   state.kv.clear();
   state.seen.clear();
@@ -107,13 +137,21 @@ function resetState(client = clientBase()) {
   state.workerSawConsent = false;
   state.mailEnabled = false;
   state.twilioSignatureValid = true;
+  twilio._resetSubaccountTokenCache();
 }
 
 store.getClientByNumber = async number => {
   state.lookups.push(number);
   return number === state.client.twilio_number ? clone(state.client) : null;
 };
-store.listClients = async () => [clone(state.client)];
+store.listClients = async () => clone(state.clients);
+store.saveClient = async client => {
+  state.kv.set('clients/' + client.id, clone(client));
+  const index = state.clients.findIndex(candidate => candidate.id === client.id);
+  if (index === -1) state.clients.push(clone(client));
+  else state.clients[index] = clone(client);
+  return client;
+};
 store.getConvo = async (clientId, phone) => clone(state.convos.get(convoKey(clientId, phone)) || null);
 store.saveConvo = async (clientId, phone, convo) => {
   state.saves++;
@@ -122,6 +160,7 @@ store.saveConvo = async (clientId, phone, convo) => {
 };
 store.saveLead = async (clientId, phone, lead) => {
   state.leads.push({ clientId, phone, lead: clone(lead) });
+  state.kv.set(`leads/${clientId}/${encodeURIComponent(phone)}`, clone(lead));
   return lead;
 };
 store.getJson = async (key, fallback) => state.kv.has(key) ? clone(state.kv.get(key)) : fallback;
@@ -134,6 +173,7 @@ store.putJsonIfNew = async (key, value) => {
 };
 store.deleteKey = async key => { state.seen.delete(key); };
 twilio.validSignature = () => state.twilioSignatureValid;
+twilio.verifyTwilioRequest = () => state.twilioSignatureValid;
 twilio.sendSms = async (from, to, body) => {
   state.sms.push({ from, to, body });
   return { ok: true, sid: `SM_${state.sms.length}` };
@@ -189,11 +229,87 @@ async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', caller = 
   }
 }
 
+async function runReconcile(clients, {
+  calls = [],
+  convos = [],
+  childCalls = [],
+  childFetchOk = true,
+  mailEnabled = false
+} = {}) {
+  const oldFetch = global.fetch;
+  const oldListClients = store.listClients;
+  const oldListConvos = store.listConvos;
+  const oldMailEnabled = state.mailEnabled;
+  const oldEmails = state.emails.slice();
+  const requests = [];
+  store.listClients = async () => clone(clients);
+  store.listConvos = async () => clone(convos);
+  state.mailEnabled = mailEnabled;
+  state.emails.length = 0;
+  global.fetch = async (url, options) => {
+    requests.push({ url: String(url), options });
+    const parsedUrl = new URL(String(url));
+    if (parsedUrl.searchParams.has('ParentCallSid')) {
+      return childFetchOk
+        ? { ok: true, json: async () => ({ calls: clone(childCalls) }) }
+        : { ok: false, status: 500, json: async () => ({}) };
+    }
+    return { ok: true, json: async () => ({ calls: clone(calls) }) };
+  };
+  try {
+    const response = await fresh('../../netlify/functions/call-reconcile.js').handler();
+    return { response, requests, emails: state.emails.slice() };
+  } finally {
+    global.fetch = oldFetch;
+    store.listClients = oldListClients;
+    store.listConvos = oldListConvos;
+    state.mailEnabled = oldMailEnabled;
+    state.emails.splice(0, state.emails.length, ...oldEmails);
+  }
+}
+
+function reconcileInboundCall(sid) {
+  return {
+    sid,
+    from: '+13185550123',
+    direction: 'inbound',
+    start_time: new Date().toISOString(),
+    duration: '0',
+    status: 'no-answer'
+  };
+}
+
 function signTwilio(url, bodyParams = {}, token = process.env.TWILIO_AUTH_TOKEN) {
   let data = url;
   for (const key of Object.keys(bodyParams).sort()) data += key + bodyParams[key];
   return crypto.createHmac('sha1', token).update(data).digest('base64');
 }
+
+function twilioEvent(params, token = process.env.TWILIO_AUTH_TOKEN, functionName = 'twilio-sms') {
+  const rawUrl = `https://example.test/.netlify/functions/${functionName}`;
+  return {
+    rawUrl,
+    body: new URLSearchParams(params).toString(),
+    headers: {
+      host: 'example.test',
+      'x-forwarded-host': 'example.test',
+      'x-forwarded-proto': 'https',
+      'x-twilio-signature': signTwilio(rawUrl, params, token)
+    }
+  };
+}
+
+function twilioApiResponse(data, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => clone(data),
+    text: async () => typeof data === 'string' ? data : JSON.stringify(data)
+  };
+}
+
+const TWILIO_MAIN_SID = 'AC' + '1'.repeat(32);
+const TWILIO_SUB_SID = 'AC' + '2'.repeat(32);
 
 function signatureHeaders(url, bodyParams = {}) {
   return {
@@ -253,6 +369,20 @@ async function runWebhook(payload, { base64 = false, signature, timestamp, rawUr
   };
   if (rawUrl) event.rawUrl = rawUrl;
   return fresh('../../netlify/functions/retell-webhook.js').handler(event);
+}
+
+async function boardEntriesFor(clientId) {
+  return store.loadBoardEntries(clientId, {
+    readBoardSnapshot: async () => null,
+    listLeads: async requestedId => state.leads
+      .filter(record => record.clientId === requestedId)
+      .map(record => ({
+        phone: record.phone,
+        convo: clone(state.convos.get(convoKey(requestedId, record.phone))),
+        lead: clone(record.lead)
+      })),
+    putJson: async () => {}
+  });
 }
 
 function transferPayload({
@@ -345,6 +475,155 @@ async function main() {
   delete process.env.SITE_URL;
   process.env.INTERNAL_WEBHOOK_SECRET = 'qa-internal-secret';
 
+  await test('T-PAYMENT-TRIGGER-EMAILS-ONCE', 'founding trigger emails owner and founder once without sending SMS', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const client = Object.assign(clientBase(), {
+        id: 'qa-founding-payment',
+        terms: 'founding',
+        payment_triggered_at: null
+      });
+      const convo = { outcome: 'booked', name: 'Test Customer' };
+      await payment.triggerPaymentCheck(client, convo);
+      await payment.triggerPaymentCheck(client, convo);
+      const ownerEmail = state.emails.find(email => email.to === client.owner_email);
+      const founderEmail = state.emails.find(email => email.to === 'founder@example.com');
+      return state.sms.length === 0 && state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' && state.emails[1].to === client.owner_email &&
+        ownerEmail && ownerEmail.subject === 'Your first booked job through Trade Toolsmith' &&
+        ownerEmail.text === "Congratulations on the first booked job from your Trade Toolsmith line. As agreed, your $197/month founding plan starts today and is billed to the card you saved at setup. Your rate stays locked while you're subscribed. Thank you for being a founding shop. — Jacob, Trade Toolsmith" &&
+        founderEmail && founderEmail.subject === `PAYMENT TRIGGER: ${client.business_name} booked their first job` &&
+        founderEmail.text === `${client.business_name}'s first booked job was just confirmed (Test Customer). End their trial now in Stripe: Customers → ${client.business_name} → subscription → End trial now. If they have no card on file, send them https://buy.stripe.com/14A6oGdQie4K8dggp0g3605.`;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-NOT-OK-RETRIES', 'a not-ok founder email clears the marker and retries both messages', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    let failFounder = true;
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === 'founder@example.com' && failFounder) {
+        failFounder = false;
+        return { ok: false };
+      }
+      state.emails.push(clone(message));
+      return { ok: true };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const convo = { outcome: 'booked', name: 'First lead' };
+      await payment.triggerPaymentCheck(client, convo);
+      const savedAfterFailure = state.kv.get('clients/' + client.id);
+      const markerCleared = !client.payment_triggered_at &&
+        savedAfterFailure && !savedAfterFailure.payment_triggered_at;
+      const ownerNotSent = state.emails.length === 0;
+      await payment.triggerPaymentCheck(client, convo);
+      return markerCleared && ownerNotSent && attempts.length === 3 &&
+        attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === 'founder@example.com' &&
+        attempts[2].to === client.owner_email &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' &&
+        state.emails[1].to === client.owner_email &&
+        client.payment_triggered_at &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        state.sms.length === 0;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-FAILURE-PRESERVES-CLIENT-EDITS', 'a failed founder email preserves client edits made while sending', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    mail.send = async message => {
+      attempts.push(clone(message));
+      const key = 'clients/' + client.id;
+      const stored = state.kv.get(key);
+      state.kv.set(key, Object.assign({}, stored, { business_name: 'Edited Name' }));
+      return { ok: false };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      await payment.triggerPaymentCheck(client, { outcome: 'booked', name: 'First lead' });
+      const saved = state.kv.get('clients/' + client.id);
+      return attempts.length === 1 &&
+        attempts[0].to === 'founder@example.com' &&
+        saved.business_name === 'Edited Name' &&
+        !saved.payment_triggered_at &&
+        !client.payment_triggered_at;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-THROW-RETRIES', 'a thrown founder email clears the marker and retries both messages', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    let failFounder = true;
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === 'founder@example.com' && failFounder) {
+        failFounder = false;
+        throw new Error('mock founder email failure');
+      }
+      state.emails.push(clone(message));
+      return { ok: true };
+    };
+    console.error = () => {};
+    try {
+      const payment = fresh('../../netlify/functions/lead-outcome.js');
+      const convo = { outcome: 'booked', name: 'First lead' };
+      await payment.triggerPaymentCheck(client, convo);
+      const savedAfterFailure = state.kv.get('clients/' + client.id);
+      const markerCleared = !client.payment_triggered_at &&
+        savedAfterFailure && !savedAfterFailure.payment_triggered_at;
+      const ownerNotSent = state.emails.length === 0;
+      await payment.triggerPaymentCheck(client, convo);
+      return markerCleared && ownerNotSent && attempts.length === 3 &&
+        attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === 'founder@example.com' &&
+        attempts[2].to === client.owner_email &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'founder@example.com' &&
+        state.emails[1].to === client.owner_email &&
+        client.payment_triggered_at &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        state.sms.length === 0;
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
   await test('T-CLEAN-SUMMARY-1', 'summary cleanup removes owner-alert callback tails', () =>
     brain.cleanSummary('Jacob reports a burst pipe flooding the kitchen at 123 Main St, Lafayette; water shut-off advised and owner alerted for emergency callback.') ===
       'Jacob reports a burst pipe flooding the kitchen at 123 Main St, Lafayette.');
@@ -416,6 +695,307 @@ async function main() {
     });
   });
 
+  await test('T-SIG-SUBACCOUNT-ACCEPT', 'subaccount signatures use the subaccount token fetched with main-account auth and are cached', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    state.clients = [Object.assign(clientBase(), { twilio_subaccount_sid: TWILIO_SUB_SID })];
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({
+        sid: TWILIO_SUB_SID,
+        owner_account_sid: TWILIO_MAIN_SID,
+        status: 'active',
+        auth_token: 'subaccount-token'
+      });
+    };
+    twilio._resetSubaccountTokenCache();
+    try {
+      const event = twilioEvent({ AccountSid: TWILIO_SUB_SID, CallSid: 'CA_SUBACCOUNT' }, 'subaccount-token');
+      const first = await originals.verifyTwilioRequest(event);
+      const second = await originals.verifyTwilioRequest(event);
+      return first && second && requests.length === 1 &&
+        requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json` &&
+        requests[0].options.headers.Authorization === `Basic ${Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64')}`;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
+    }
+  });
+
+  await test('T-SIG-SUBACCOUNT-REJECT-MAIN', 'subaccount verification rejects a request signed only with the main token and refreshes once', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    state.clients = [Object.assign(clientBase(), { twilio_subaccount_sid: TWILIO_SUB_SID })];
+    let fetches = 0;
+    const oldFetch = global.fetch;
+    global.fetch = async () => {
+      fetches++;
+      return twilioApiResponse({
+        owner_account_sid: TWILIO_MAIN_SID,
+        status: 'active',
+        auth_token: 'subaccount-token'
+      });
+    };
+    twilio._resetSubaccountTokenCache();
+    try {
+      const event = twilioEvent({ AccountSid: TWILIO_SUB_SID, CallSid: 'CA_MAIN_TOKEN' }, 'main-account-token');
+      return !(await originals.verifyTwilioRequest(event)) && fetches === 2;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
+    }
+  });
+
+  await test('T-SIG-SUBACCOUNT-UNKNOWN', 'unknown subaccount SIDs are rejected without a Twilio API fetch', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    let fetches = 0;
+    const oldFetch = global.fetch;
+    global.fetch = async () => { fetches++; throw new Error('unexpected fetch'); };
+    twilio._resetSubaccountTokenCache();
+    try {
+      const event = twilioEvent({ AccountSid: 'AC' + '3'.repeat(32), CallSid: 'CA_UNKNOWN' }, 'unknown-token');
+      return !(await originals.verifyTwilioRequest(event)) && fetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
+    }
+  });
+
+  await test('T-SIG-SUBACCOUNT-ACCOUNT-STATE', 'subaccount verification rejects wrong owners and suspended accounts', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    state.clients = [Object.assign(clientBase(), { twilio_subaccount_sid: TWILIO_SUB_SID })];
+    const oldFetch = global.fetch;
+    let account = {};
+    global.fetch = async () => twilioApiResponse(account);
+    twilio._resetSubaccountTokenCache();
+    try {
+      const event = twilioEvent({ AccountSid: TWILIO_SUB_SID, CallSid: 'CA_ACCOUNT_STATE' }, 'subaccount-token');
+      account = { owner_account_sid: 'AC' + '4'.repeat(32), status: 'active', auth_token: 'subaccount-token' };
+      const wrongOwner = await originals.verifyTwilioRequest(event);
+      twilio._resetSubaccountTokenCache();
+      account = { owner_account_sid: TWILIO_MAIN_SID, status: 'suspended', auth_token: 'subaccount-token' };
+      const suspended = await originals.verifyTwilioRequest(event);
+      return !wrongOwner && !suspended;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
+    }
+  });
+
+  await test('T-SIG-MAIN-ACCOUNT', 'main-account and missing-AccountSid requests retain main-token validation', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    let fetches = 0;
+    const oldFetch = global.fetch;
+    global.fetch = async () => { fetches++; throw new Error('unexpected fetch'); };
+    twilio._resetSubaccountTokenCache();
+    try {
+      const mainEvent = twilioEvent({ AccountSid: TWILIO_MAIN_SID, CallSid: 'CA_MAIN' }, 'main-account-token');
+      const missingEvent = twilioEvent({ CallSid: 'CA_MISSING' }, 'main-account-token');
+      return await originals.verifyTwilioRequest(mainEvent) &&
+        await originals.verifyTwilioRequest(missingEvent) && fetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
+    }
+  });
+
+  await test('T-RECONCILE-SUBACCOUNT-CALLS', 'call reconciliation fetches calls through the client subaccount', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = {
+        id: 'qa-reconcile-sub',
+        twilio_subaccount_sid: TWILIO_SUB_SID,
+        twilio_number: '+13185550131'
+      };
+      const { response, requests } = await runReconcile([client]);
+      const url = new URL(requests[0].url);
+      return response.statusCode === 200 &&
+        url.pathname === `/2010-04-01/Accounts/${TWILIO_SUB_SID}/Calls.json` &&
+        url.searchParams.get('To') === client.twilio_number &&
+        requests[0].options.headers.Authorization ===
+          'Basic ' + Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-MAIN-CALLS', 'call reconciliation keeps main-account clients on the main Calls API path', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = { id: 'qa-reconcile-main', twilio_number: '+13185550132' };
+      const { response, requests } = await runReconcile([client]);
+      const url = new URL(requests[0].url);
+      return response.statusCode === 200 &&
+        url.pathname === `/2010-04-01/Accounts/${TWILIO_MAIN_SID}/Calls.json` &&
+        url.searchParams.get('To') === client.twilio_number;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-TWILIO-NUMBER', 'call reconciliation queries clients that only have twilio_number', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = { id: 'qa-reconcile-number-only', twilio_number: '+13185550133' };
+      const { response, requests } = await runReconcile([client]);
+      const url = new URL(requests[0].url);
+      return !Object.prototype.hasOwnProperty.call(client, 'number') &&
+        response.statusCode === 200 && requests.length === 1 &&
+        url.searchParams.get('To') === client.twilio_number;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-COMPLETED', 'owner-answered ring-first calls are not reported as gaps', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), {
+        id: 'qa-reconcile-owner-ring',
+        ring_owner_first: true,
+        twilio_subaccount_sid: TWILIO_SUB_SID
+      });
+      const call = reconcileInboundCall('CA_RECON_OWNER_COMPLETED');
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [call],
+        childCalls: [{ sid: 'CA_RECON_OWNER_LEG', status: 'completed' }],
+        mailEnabled: true
+      });
+      const childRequest = requests.find(request =>
+        new URL(request.url).searchParams.has('ParentCallSid')
+      );
+      const childUrl = childRequest && new URL(childRequest.url);
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 0 &&
+        emails.length === 0 && childUrl &&
+        childUrl.pathname === `/2010-04-01/Accounts/${TWILIO_SUB_SID}/Calls.json` &&
+        childUrl.searchParams.get('ParentCallSid') === call.sid &&
+        childUrl.searchParams.get('PageSize') === '20';
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-NO-ANSWER', 'ring-first calls with no-answer child legs remain gaps', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), { ring_owner_first: true });
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [reconcileInboundCall('CA_RECON_OWNER_NO_ANSWER')],
+        childCalls: [{ sid: 'CA_RECON_OWNER_LEG', status: 'no-answer' }],
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 1 &&
+        requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 1 &&
+        emails[0].text.includes('NOT RECOVERED — needs manual callback NOW');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-CHILD-FAILURE', 'child-leg lookup failures fall through to gap alerts', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), { ring_owner_first: true });
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [reconcileInboundCall('CA_RECON_OWNER_CHILD_FAILURE')],
+        childFetchOk: false,
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 1 &&
+        requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 1 &&
+        emails[0].text.includes('NOT RECOVERED — needs manual callback NOW');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-NO-OWNER-RING-FLAG', 'clients without ring_owner_first are not queried for child legs', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = clientBase();
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [reconcileInboundCall('CA_RECON_NO_OWNER_RING')],
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 1 &&
+        !requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 1;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-RECONCILE-OWNER-RING-RECORDED', 'recorded ring-first calls skip child-leg lookup', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    try {
+      const client = Object.assign(clientBase(), { ring_owner_first: true });
+      const call = reconcileInboundCall('CA_RECON_OWNER_RECORDED');
+      const { response, requests, emails } = await runReconcile([client], {
+        calls: [call],
+        convos: [{
+          customer_phone: call.from,
+          messages: [{ direction: 'in', call_sid: call.sid }]
+        }],
+        mailEnabled: true
+      });
+      return response.statusCode === 200 && JSON.parse(response.body).gaps === 0 &&
+        !requests.some(request => new URL(request.url).searchParams.has('ParentCallSid')) &&
+        emails.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
   await test('T-SMS-DISABLED-GUARD', 'sendSms skips disabled numbers before configuration checks while normal clients still send', async () => {
     const from = '+13183746366';
     const oldFetch = global.fetch;
@@ -452,7 +1032,61 @@ async function main() {
     const result = await runVoice({ client: fallbackClient, callSid: 'CA_AI_OFF', mailEnabled: true });
     return result.statusCode === 200 && result.body === expectedFallback &&
       state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
-      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123' &&
+      state.saves === 1 && state.convos.size === 1;
+  });
+
+  await test('T-OWNER-RING-FIRST', 'owner-first client dials the owner without writing a missed-call lead', async () => {
+    const client = Object.assign(clientBase(), { ring_owner_first: true });
+    const result = await runVoice({ client, callSid: 'CA_OWNER_RING_FIRST' });
+    const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: client.twilio_number }).toString()}`;
+    return result.statusCode === 200 &&
+      result.body === twilio.twiml(`<Dial timeout="12" action="${twilio.xmlEscape(bridgeUrl)}" method="POST">${twilio.xmlEscape(client.owner_phone)}</Dial>`) &&
+      !result.body.includes('callerId=') &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+      state.saves === 0 && state.convos.size === 0;
+  });
+
+  await test('T-OWNER-RING-ANONYMOUS', 'owner-first dial uses the called line as caller ID for anonymous callers', async () => {
+    const client = Object.assign(clientBase(), { ring_owner_first: true });
+    const result = await runVoice({ client, callSid: 'CA_OWNER_RING_ANONYMOUS', caller: 'Anonymous' });
+    return result.statusCode === 200 &&
+      result.body.includes(`<Dial callerId="${twilio.xmlEscape(client.twilio_number)}" timeout="12"`) &&
+      result.body.includes('step=owner-ring-done&amp;to=%2B13185550111') &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+      state.saves === 0 && state.convos.size === 0;
+  });
+
+  await test('T-OWNER-RING-NO-PHONE', 'owner-first flag without an owner phone keeps the existing missed-call flow', async () => {
+    const client = Object.assign(clientBase(), { owner_phone: '' });
+    const summarize = () => {
+      const convo = state.convos.get(convoKey(client.id, '+13185550123'));
+      return {
+        saves: state.saves,
+        convo: convo && {
+          client_id: convo.client_id,
+          customer_phone: convo.customer_phone,
+          channel: convo.channel,
+          status: convo.status,
+          created: !!convo.created_at,
+          messages: convo.messages.map(({ direction, body, call_sid, voice_only }) => ({
+            direction, body, call_sid, voice_only
+          }))
+        },
+        alerts: state.ownerAlerts.map(({ body, meta }) => ({ body, meta })),
+        emails: state.emails.map(({ to, subject, text }) => ({ to, subject, text }))
+      };
+    };
+    const flagged = await runVoice({
+      client: Object.assign({}, client, { ring_owner_first: true }),
+      callSid: 'CA_OWNER_RING_NO_PHONE',
+      mailEnabled: true
+    });
+    const flaggedState = summarize();
+    const legacy = await runVoice({ client, callSid: 'CA_OWNER_RING_NO_PHONE', mailEnabled: true });
+    return flagged.statusCode === 200 && flagged.body === expectedFallback &&
+      legacy.statusCode === 200 && legacy.body === expectedFallback &&
+      JSON.stringify(flaggedState) === JSON.stringify(summarize());
   });
 
   await test('T-SMS-DISABLED-VOICE-PROMPT', 'sms-disabled missed calls get the no-text prompt and email alert', async () => {
@@ -562,6 +1196,43 @@ async function main() {
     }
   });
 
+  await test('T-TWILIO-ACCOUNT-MISMATCH-WEBHOOKS', 'SMS, voice-action, and bridge reject requests from another Twilio account', async () => {
+    const restoreEnv = overrideEnv({ TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID });
+    const oldVerifier = twilio.verifyTwilioRequest;
+    twilio.verifyTwilioRequest = async () => true;
+    try {
+      resetState();
+      const sms = await fresh('../../netlify/functions/twilio-sms.js').handler({
+        body: new URLSearchParams({
+          AccountSid: TWILIO_SUB_SID,
+          From: '+13185550123',
+          To: state.client.twilio_number,
+          Body: 'status please',
+          MessageSid: 'SM_ACCOUNT_MISMATCH'
+        }).toString()
+      });
+      resetState();
+      const action = await fresh('../../netlify/functions/twilio-voice-action.js').handler({
+        body: new URLSearchParams({
+          AccountSid: TWILIO_SUB_SID,
+          From: '+13185550123',
+          To: state.client.twilio_number,
+          CallSid: 'CA_ACTION_MISMATCH',
+          Digits: '2'
+        }).toString()
+      });
+      resetState();
+      const bridge = await fresh('../../netlify/functions/voice-ai-bridge.js').handler({
+        rawUrl: `https://example.test/.netlify/functions/voice-ai-bridge?step=refer&to=${encodeURIComponent(state.client.twilio_number)}`,
+        body: new URLSearchParams({ AccountSid: TWILIO_SUB_SID, From: '+13185550123' }).toString()
+      });
+      return [sms, action, bridge].every(result => result.statusCode === 403 && result.body === 'forbidden');
+    } finally {
+      twilio.verifyTwilioRequest = oldVerifier;
+      restoreEnv();
+    }
+  });
+
   await test('T-VOICE-ACTION-SMS-DISABLED', 'disabled press-2 action does not invoke the voice texter', async () => {
     const client = Object.assign(clientBase(), { sms_disabled: true, missed_call_sms: true });
     resetState(client);
@@ -618,6 +1289,100 @@ async function main() {
         state.sms.length === 0;
     } finally {
       restoreEnv();
+    }
+  });
+
+  await test('T-OUTREACH-SMS-MAIN-ACCOUNT', 'outreach SMS rejects a valid subaccount signature but accepts the main account', async () => {
+    const outreachNumber = '+13187688330';
+    const client = Object.assign(clientBase(), {
+      id: 'tt-outreach', twilio_number: outreachNumber, sms_disabled: true
+    });
+    resetState(client);
+    state.clients.push({ id: 'qa-subaccount', twilio_subaccount_sid: TWILIO_SUB_SID });
+    const restoreEnv = overrideEnv({
+      OUTREACH_NUMBER: outreachNumber,
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const oldFetch = global.fetch;
+    const oldVerifier = twilio.verifyTwilioRequest;
+    twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
+    global.fetch = async () => twilioApiResponse({
+      owner_account_sid: TWILIO_MAIN_SID,
+      status: 'active',
+      auth_token: 'subaccount-token'
+    });
+    twilio._resetSubaccountTokenCache();
+    try {
+      const params = {
+        From: '+13185550123',
+        To: outreachNumber,
+        Body: 'Please call me back.',
+        MessageSid: 'SM_OUTREACH_ACCOUNT'
+      };
+      const handler = fresh('../../netlify/functions/outreach-sms.js').handler;
+      const subaccount = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_SUB_SID }, params),
+        'subaccount-token',
+        'outreach-sms'
+      ));
+      const main = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_MAIN_SID }, params),
+        'main-account-token',
+        'outreach-sms'
+      ));
+      return subaccount.statusCode === 403 && subaccount.body === 'forbidden' &&
+        main.statusCode === 200 && main.body === twilio.twiml('') &&
+        state.emails.length === 1;
+    } finally {
+      global.fetch = oldFetch;
+      twilio.verifyTwilioRequest = oldVerifier;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
+    }
+  });
+
+  await test('T-SMS-STATUS-MAIN-ACCOUNT', 'SMS status rejects a valid subaccount signature but accepts the main account', async () => {
+    const client = Object.assign(clientBase(), { id: 'tt-support' });
+    resetState(client);
+    state.clients.push({ id: 'qa-subaccount', twilio_subaccount_sid: TWILIO_SUB_SID });
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const oldFetch = global.fetch;
+    const oldVerifier = twilio.verifyTwilioRequest;
+    twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
+    global.fetch = async () => twilioApiResponse({
+      owner_account_sid: TWILIO_MAIN_SID,
+      status: 'active',
+      auth_token: 'subaccount-token'
+    });
+    twilio._resetSubaccountTokenCache();
+    try {
+      const params = {
+        To: client.twilio_number,
+        MessageSid: 'SM_STATUS_ACCOUNT',
+        MessageStatus: 'sent'
+      };
+      const handler = fresh('../../netlify/functions/sms-status.js').handler;
+      const subaccount = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_SUB_SID }, params),
+        'subaccount-token',
+        'sms-status'
+      ));
+      const main = await handler(twilioEvent(
+        Object.assign({ AccountSid: TWILIO_MAIN_SID }, params),
+        'main-account-token',
+        'sms-status'
+      ));
+      return subaccount.statusCode === 403 && subaccount.body === 'forbidden' &&
+        main.statusCode === 200 && main.body === 'ok';
+    } finally {
+      global.fetch = oldFetch;
+      twilio.verifyTwilioRequest = oldVerifier;
+      restoreEnv();
+      twilio._resetSubaccountTokenCache();
     }
   });
 
@@ -818,8 +1583,1089 @@ async function main() {
       !email.text.includes('board.html');
   });
 
+  await test('T-ALERT-AI-CALL-GSM', 'AI-call SMS alerts are ASCII and bounded for typical and maximum fields', () => {
+    const typical = alerts.aiCallAlertSms({
+      urgency: 'routine',
+      name: 'Dana Price',
+      job: 'water heater replacement',
+      address: '200 Pine St',
+      callback: '+13379182074',
+      callbackTime: 'Afternoon',
+      board: 'tradetoolsmith.com/b/trade-2d2mxz'
+    });
+    const maximum = alerts.aiCallAlertSms({
+      urgency: 'emergency',
+      name: 'N'.repeat(50),
+      job: 'J'.repeat(90),
+      address: 'A'.repeat(70),
+      callback: '+13379182074',
+      callbackTime: 'T'.repeat(40),
+      board: 'tradetoolsmith.com/b/trade-2d2mxz'
+    });
+    return twilio.toGsm('José Núñez — leak') === 'Jose Nunez - leak' &&
+      twilio.toGsm('—–‘’“”…\u00a0•') === `--''""... ` &&
+      /^[\x20-\x7E\n]*$/.test(typical) && /^[\x20-\x7E\n]*$/.test(maximum) &&
+      typical.length <= 160 && maximum.length <= 306 &&
+      maximum.includes(`${'N'.repeat(37)}...`) &&
+      maximum.includes(`${'J'.repeat(77)}...`) &&
+      maximum.includes(`${'A'.repeat(57)}...`) &&
+      maximum.includes(`${'T'.repeat(27)}...`);
+  });
+
+  await test('T-OWNER-ALERT-CENTRAL-FROM', 'owner alerts use the central number when configured and the client number otherwise', async () => {
+    resetState(Object.assign(clientBase(), { sms_disabled: true }));
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: 'AC_TEST',
+      TWILIO_AUTH_TOKEN: 'twilio-test-token',
+      OWNER_ALERT_FROM_NUMBER: '+13375550124'
+    });
+    const oldTwilioSendSms = twilio.sendSms;
+    const metrics = require('../../netlify/lib/metrics');
+    const oldSmsSent = metrics.smsSent;
+    twilio.sendSms = originals.sendSms;
+    metrics.smsSent = async () => {};
+    const alertModule = fresh('../../netlify/lib/alerts.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      const sid = `SM_ALERT_${requests.length}`;
+      return {
+        ok: true,
+        status: 201,
+        clone: () => ({ json: async () => ({ sid }) }),
+        text: async () => ''
+      };
+    };
+    try {
+      await alertModule.sendOwnerAlert(state.client, 'Owner — call “soon”…', { kind: 'ai-call' });
+      const centralForm = new URLSearchParams(requests[0].options.body);
+      const centralPending = state.kv.get('alert-pending/SM_ALERT_1');
+      resetState(Object.assign(clientBase(), { sms_disabled: false }));
+      process.env.OWNER_ALERT_FROM_NUMBER = '';
+      await alertModule.sendOwnerAlert(state.client, 'Fallback alert', { kind: 'ai-call' });
+      const fallbackForm = new URLSearchParams(requests[1].options.body);
+      const fallbackPending = state.kv.get('alert-pending/SM_ALERT_2');
+      return requests.length === 2 &&
+        centralForm.get('From') === '+13375550124' &&
+        centralForm.get('Body') === 'Owner - call "soon"...' &&
+        centralPending.twilio_number === '+13375550124' &&
+        fallbackForm.get('From') === state.client.twilio_number &&
+        fallbackPending.twilio_number === state.client.twilio_number;
+    } finally {
+      global.fetch = oldFetch;
+      twilio.sendSms = oldTwilioSendSms;
+      metrics.smsSent = oldSmsSent;
+      delete require.cache[require.resolve('../../netlify/lib/alerts.js')];
+      require('../../netlify/lib/alerts.js').sendOwnerAlert = alerts.sendOwnerAlert;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-HAPPY-PATH', 'contractor provisioning creates a subaccount, searches, and buys a configured local number', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token',
+      SUBACCOUNT_DAILY_USAGE_ALERT_USD: '7.5'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const callbacks = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url) === `https://api.twilio.com/2010-04-01/Accounts.json?FriendlyName=tt-qa-contractor&Status=active`) {
+        return twilioApiResponse({ accounts: [] });
+      }
+      if (String(url) === 'https://api.twilio.com/2010-04-01/Accounts.json') {
+        return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      }
+      if (String(url).includes('/Usage/Triggers.json')) {
+        return options.method === 'POST'
+          ? twilioApiResponse({ sid: 'UT_NEW' })
+          : twilioApiResponse({ usage_triggers: [] });
+      }
+      if (String(url).includes('/AvailablePhoneNumbers/')) {
+        return twilioApiResponse({ available_phone_numbers: [{ phone_number: '+13185550123' }] });
+      }
+      return twilioApiResponse({ sid: 'PN' + '5'.repeat(32), phone_number: '+13185550123' });
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-contractor',
+        areaCode: '318',
+        onSubaccount: async sid => callbacks.push(sid)
+      }, {
+        voiceUrl: 'https://test.example/voice',
+        smsUrl: 'https://test.example/sms',
+        voiceFallbackUrl: 'https://test.example/fallback'
+      });
+      const createForm = new URLSearchParams(requests[1].options.body);
+      const triggerForm = new URLSearchParams(requests[3].options.body);
+      const buyForm = new URLSearchParams(requests[5].options.body);
+      const expectedAuth = `Basic ${Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64')}`;
+      return JSON.stringify(result) === JSON.stringify({
+        subaccountSid: TWILIO_SUB_SID,
+        numberSid: 'PN' + '5'.repeat(32),
+        number: '+13185550123'
+      }) &&
+        callbacks.length === 1 && callbacks[0] === TWILIO_SUB_SID &&
+        requests.length === 6 &&
+        requests[0].url === 'https://api.twilio.com/2010-04-01/Accounts.json?FriendlyName=tt-qa-contractor&Status=active' &&
+        requests[0].options.method === 'GET' &&
+        requests[1].url === 'https://api.twilio.com/2010-04-01/Accounts.json' &&
+        requests[1].options.method === 'POST' && createForm.get('FriendlyName') === 'tt-qa-contractor' &&
+        requests[2].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
+        requests[2].options.method === 'GET' &&
+        requests[3].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
+        requests[3].options.method === 'POST' &&
+        triggerForm.get('UsageCategory') === 'totalprice' &&
+        triggerForm.get('TriggerBy') === 'price' &&
+        triggerForm.get('TriggerValue') === '7.5' &&
+        triggerForm.get('Recurring') === 'daily' &&
+        triggerForm.get('CallbackUrl') === 'https://tradetoolsmith.com/.netlify/functions/usage-alert' &&
+        triggerForm.get('CallbackMethod') === 'POST' &&
+        requests[4].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/AvailablePhoneNumbers/US/Local.json?AreaCode=318&VoiceEnabled=true&PageSize=5` &&
+        requests[5].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json` &&
+        buyForm.get('PhoneNumber') === '+13185550123' &&
+        buyForm.get('VoiceUrl') === 'https://test.example/voice' && buyForm.get('VoiceMethod') === 'POST' &&
+        buyForm.get('SmsUrl') === 'https://test.example/sms' && buyForm.get('SmsMethod') === 'POST' &&
+        buyForm.get('VoiceFallbackUrl') === 'https://test.example/fallback' &&
+        buyForm.get('VoiceFallbackMethod') === 'POST' &&
+        buyForm.get('FriendlyName') === 'tt-qa-contractor' &&
+        requests.every(request => request.options.headers.Authorization === expectedAuth);
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-USAGE-ALERT-SIGNATURES', 'usage alert rejects unsigned callbacks and emails main and subaccount context for signed callbacks', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token',
+      OWNER_EMAIL: 'owner@example.com'
+    });
+    const oldVerifier = twilio.verifyTwilioRequest;
+    const oldFetch = global.fetch;
+    const requests = [];
+    twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({
+        owner_account_sid: TWILIO_MAIN_SID,
+        status: 'active',
+        auth_token: 'subaccount-token'
+      });
+    };
+    try {
+      resetState();
+      const handler = fresh('../../netlify/functions/usage-alert.js').handler;
+      const unsigned = await handler({
+        body: new URLSearchParams({ AccountSid: TWILIO_MAIN_SID, CurrentUsage: '1.25' }).toString()
+      });
+      const main = await handler(twilioEvent({
+        AccountSid: TWILIO_MAIN_SID,
+        CurrentValue: '1.75',
+        CurrentUsage: '1.25'
+      }, 'main-account-token', 'usage-alert'));
+      const mainEmail = clone(state.emails[0]);
+      const subClient = Object.assign(clientBase(), {
+        id: 'qa-sub',
+        business_name: 'QA Sub Plumbing',
+        twilio_subaccount_sid: TWILIO_SUB_SID
+      });
+      resetState(subClient);
+      const subaccount = await handler(twilioEvent({
+        AccountSid: TWILIO_SUB_SID,
+        CurrentValue: '3.00',
+        CurrentUsage: '2.50'
+      }, 'subaccount-token', 'usage-alert'));
+      return unsigned.statusCode === 403 &&
+        main.statusCode === 200 && subaccount.statusCode === 200 &&
+        mainEmail.subject.includes('main account') &&
+        mainEmail.text.includes('main account') &&
+        mainEmail.text.includes('Current usage: 1.75') &&
+        state.emails.length === 1 &&
+        state.emails[0].subject.includes('qa-sub (QA Sub Plumbing)') &&
+        state.emails[0].text.includes('qa-sub (QA Sub Plumbing)') &&
+        state.emails[0].text.includes('Current usage: 3.00') &&
+        requests.length === 1 &&
+        requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json` &&
+        requests[0].options.headers.Authorization === `Basic ${Buffer.from(`${TWILIO_MAIN_SID}:main-account-token`).toString('base64')}`;
+    } finally {
+      twilio.verifyTwilioRequest = oldVerifier;
+      twilio._resetSubaccountTokenCache();
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-USAGE-TRIGGER-FAILURE', 'a failed daily usage trigger prevents number provisioning', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) return twilioApiResponse({ accounts: [] });
+      if (String(url) === 'https://api.twilio.com/2010-04-01/Accounts.json') {
+        return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return options.method === 'POST'
+          ? twilioApiResponse('trigger service unavailable', 503)
+          : twilioApiResponse({ usage_triggers: [] });
+      }
+      throw new Error('number provisioning must not continue');
+    };
+    try {
+      let message = '';
+      try {
+        await provision.provisionContractor({ clientId: 'qa-trigger-failure', areaCode: '318' });
+      } catch (error) {
+        message = error.message;
+      }
+      return message.startsWith('Twilio request failed (503):') &&
+        requests.some(request => request.url.endsWith('/Usage/Triggers.json') && request.options.method === 'POST') &&
+        !requests.some(request => request.url.includes('/AvailablePhoneNumbers/'));
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-FALLBACK-DEFAULT', 'reused-number repair uses the configured voice fallback URL by default', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token',
+      TWILIO_VOICE_FALLBACK_URL: ''
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      return twilioApiResponse({});
+    };
+    try {
+      await provision.provisionContractor({
+        clientId: 'qa-default-fallback',
+        areaCode: '318',
+        existing: {
+          twilio_subaccount_sid: TWILIO_SUB_SID,
+          twilio_number_sid: 'PN_DEFAULT',
+          twilio_number: '+13185550133'
+        }
+      });
+      const form = new URLSearchParams(requests[2].options.body);
+      return requests[2].url.endsWith('/IncomingPhoneNumbers/PN_DEFAULT.json') &&
+        form.get('VoiceFallbackUrl') === 'https://tt-fallback-1421-prod.twil.io/voice-fallback?voice_only=1' &&
+        form.get('VoiceFallbackMethod') === 'POST';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-RETELL-SPEND-PAGINATION', 'Retell spend paginates, converts cents, groups clients, and stops at the first older call', async () => {
+    const sinceMs = Date.now();
+    const requests = [];
+    const pages = [
+      {
+        items: [
+          { start_timestamp: sinceMs + 2000, call_cost: { combined_cost: 13.6 }, metadata: { client_id: 'qa-a' } },
+          { start_timestamp: sinceMs + 1000, call_cost: { combined_cost: 6.4 }, metadata: { client_id: 'qa-b' } }
+        ],
+        has_more: true,
+        pagination_key: 'page-two'
+      },
+      {
+        items: [
+          { start_timestamp: sinceMs - 1, call_cost: { combined_cost: 500 }, metadata: { client_id: 'old' } },
+          { start_timestamp: sinceMs + 500, call_cost: { combined_cost: 900 }, metadata: { client_id: 'out-of-order' } }
+        ],
+        has_more: true,
+        pagination_key: 'page-three'
+      }
+    ];
+    const result = await spendSince(sinceMs, {
+      env: { RETELL_API_KEY: 'retell-test-key' },
+      fetchImpl: async (url, options) => {
+        requests.push({ url: String(url), options, payload: JSON.parse(options.body) });
+        return twilioApiResponse(pages[requests.length - 1]);
+      }
+    });
+    return requests.length === 2 &&
+      requests.every(request => request.url === 'https://api.retellai.com/v3/list-calls' && request.options.method === 'POST') &&
+      requests[0].payload.sort_order === 'descending' && requests[0].payload.limit === 100 &&
+      !Object.prototype.hasOwnProperty.call(requests[0].payload, 'filter_criteria') &&
+      requests[1].payload.pagination_key === 'page-two' &&
+      result.totalCents === 20 && result.totalUsd === 0.2 &&
+      result.byClientCents['qa-a'] === 13.6 && result.byClientCents['qa-b'] === 6.4 &&
+      result.byClientUsd['qa-a'] === 0.136 && result.byClientUsd['qa-b'] === 0.064;
+  });
+
+  await test('T-RETELL-SPEND-WINDOW', 'Retell spend excludes calls at or after untilMs while retaining the sinceMs boundary', async () => {
+    let requests = 0;
+    const result = await spendSince(1000, {
+      untilMs: 2000,
+      env: { RETELL_API_KEY: 'retell-test-key' },
+      fetchImpl: async () => {
+        requests++;
+        return twilioApiResponse({
+          items: [
+            { start_timestamp: 2500, call_cost: { combined_cost: 100 } },
+            { start_timestamp: 2000, call_cost: { combined_cost: 100 } },
+            { start_timestamp: 1500, call_cost: { combined_cost: 2 }, metadata: { client_id: 'in-window' } },
+            { start_timestamp: 1000, call_cost: { combined_cost: 3 }, metadata: { client_id: 'boundary' } },
+            { start_timestamp: 999, call_cost: { combined_cost: 100 }, metadata: { client_id: 'old' } }
+          ],
+          has_more: false
+        });
+      }
+    });
+    return requests === 1 && result.totalCents === 5 &&
+      result.byClientCents['in-window'] === 2 && result.byClientCents.boundary === 3 &&
+      !Object.prototype.hasOwnProperty.call(result.byClientCents, 'old');
+  });
+
+  await test('T-RETELL-SPEND-PAGE-CAP', 'Retell spend collection stops after twenty pages', async () => {
+    let requests = 0;
+    const result = await spendSince(1000, {
+      env: { RETELL_API_KEY: 'retell-test-key' },
+      fetchImpl: async (_url, options) => {
+        requests++;
+        const payload = JSON.parse(options.body);
+        return twilioApiResponse({
+          items: [{ start_timestamp: 1000, call_cost: { combined_cost: 1 }, metadata: { client_id: 'qa' } }],
+          has_more: true,
+          pagination_key: `page-${requests + (payload.pagination_key ? 1 : 0)}`
+        });
+      }
+    });
+    return requests === 20 && result.totalCents === 20;
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-SPEND', 'watchdog emails an over-threshold Retell daily total once per UTC day', async () => {
+    resetState();
+    freshCronHeartbeats();
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_DAILY_ALERT_USD: '10',
+      OWNER_EMAIL: 'jacob@tradetoolsmith.com',
+      OWNER_ALERT_EMAIL: 'ops-owner@example.com'
+    });
+    const oldFetch = global.fetch;
+    const requests = [];
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({
+        items: [{
+          start_timestamp: Date.now(),
+          call_cost: { combined_cost: 1250 },
+          metadata: { client_id: 'qa-contractor' }
+        }],
+        has_more: false
+      });
+    };
+    try {
+      const handler = fresh('../../netlify/functions/ops-watchdog.js').handler;
+      const first = await handler();
+      const second = await handler();
+      const today = new Date().toISOString().slice(0, 10);
+      const email = state.emails[0];
+      return first.statusCode === 200 && second.statusCode === 200 &&
+        requests.length === 4 && state.emails.length === 1 &&
+        email.to === 'jacob@tradetoolsmith.com' &&
+        email.subject.includes('$12.50') &&
+        email.text.includes(`Retell spend for UTC day ${today}: $12.50`) &&
+        email.text.includes('qa-contractor: $12.50') &&
+        state.kv.has(`retell-spend-alert/${today}`);
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-SPEND-RECIPIENT-FALLBACK', 'Retell spend email falls back to the watchdog owner when OWNER_EMAIL is unset', async () => {
+    resetState();
+    freshCronHeartbeats();
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_DAILY_ALERT_USD: '10',
+      OWNER_EMAIL: undefined,
+      OWNER_ALERT_EMAIL: 'ops-owner@example.com'
+    });
+    const oldFetch = global.fetch;
+    let requests = 0;
+    global.fetch = async () => {
+      requests++;
+      return twilioApiResponse({
+        items: [{
+          start_timestamp: Date.now(),
+          call_cost: { combined_cost: 1250 },
+          metadata: { client_id: 'qa-contractor' }
+        }],
+        has_more: false
+      });
+    };
+    try {
+      const response = await fresh('../../netlify/functions/ops-watchdog.js').handler();
+      return response.statusCode === 200 && requests === 2 &&
+        state.emails.length === 1 && state.emails[0].to === 'ops-owner@example.com';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-YESTERDAY', 'watchdog reports over-threshold spend for the completed UTC day once', async () => {
+    resetState();
+    freshCronHeartbeats();
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_DAILY_ALERT_USD: '10',
+      OWNER_EMAIL: 'owner@example.com'
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const todayStartMs = Date.parse(`${today}T00:00:00.000Z`);
+    const yesterday = new Date(todayStartMs - 86400000).toISOString().slice(0, 10);
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({
+        items: [{
+          start_timestamp: todayStartMs - 3600000,
+          call_cost: { combined_cost: 1200 },
+          metadata: { client_id: 'qa-yesterday' }
+        }],
+        has_more: false
+      });
+    };
+    try {
+      const handler = fresh('../../netlify/functions/ops-watchdog.js').handler;
+      const first = await handler();
+      const second = await handler();
+      return first.statusCode === 200 && second.statusCode === 200 &&
+        requests.length === 4 && state.emails.length === 1 &&
+        state.emails[0].text.includes(`Retell spend for UTC day ${yesterday}: $12.00`) &&
+        state.emails[0].text.includes('qa-yesterday: $12.00') &&
+        state.kv.has(`retell-spend-alert/${yesterday}`) &&
+        !state.kv.has(`retell-spend-alert/${today}`);
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-OPS-WATCHDOG-RETELL-ERROR', 'Retell spend failures are logged without failing the watchdog', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-test-key' });
+    const oldFetch = global.fetch;
+    global.fetch = async () => { throw new Error('mock Retell outage'); };
+    try {
+      const response = await fresh('../../netlify/functions/ops-watchdog.js').handler();
+      return response.statusCode === 200;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-RESERVED-IDS', 'contractor provisioning rejects client IDs that collide with store keys', async () => {
+    const provision = fresh('../../netlify/lib/provision.js');
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('unexpected Twilio request'); };
+    try {
+      const errors = [];
+      for (const clientId of ['ids', 'index']) {
+        try {
+          await provision.provisionContractor({ clientId, areaCode: '318' });
+        } catch (error) {
+          errors.push(error.message);
+        }
+      }
+      return errors.length === 2 && errors.every(message => message === 'invalid client id') && fetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-PROVISION-ORPHAN-SUBACCOUNT', 'contractor provisioning reuses an active owned subaccount found by friendly name', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const callbacks = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) {
+        return twilioApiResponse({
+          accounts: [{
+            sid: TWILIO_SUB_SID,
+            status: 'active',
+            owner_account_sid: TWILIO_MAIN_SID
+          }]
+        });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      if (String(url).endsWith('/IncomingPhoneNumbers.json?PageSize=1')) {
+        return twilioApiResponse({
+          incoming_phone_numbers: [{ sid: 'PN_ORPHAN', phone_number: '+13185550131' }]
+        });
+      }
+      return twilioApiResponse({});
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-orphan',
+        areaCode: '318',
+        onSubaccount: async sid => callbacks.push(sid)
+      });
+      return result.subaccountSid === TWILIO_SUB_SID &&
+        result.numberSid === 'PN_ORPHAN' &&
+        result.number === '+13185550131' &&
+        callbacks.length === 1 && callbacks[0] === TWILIO_SUB_SID &&
+        requests[0].url === 'https://api.twilio.com/2010-04-01/Accounts.json?FriendlyName=tt-qa-orphan&Status=active' &&
+        requests[0].options.method === 'GET' &&
+        !requests.some(request => request.url === 'https://api.twilio.com/2010-04-01/Accounts.json' && request.options.method === 'POST') &&
+        !requests.some(request => request.url.endsWith('/IncomingPhoneNumbers.json') && request.options.method === 'POST');
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-REUSE', 'contractor provisioning reuses an active subaccount and existing number', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      return twilioApiResponse({});
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-contractor',
+        areaCode: '318',
+        existing: {
+          twilio_subaccount_sid: TWILIO_SUB_SID,
+          twilio_number_sid: 'PN_EXISTING',
+          twilio_number: '+13185550124'
+        }
+      }, {
+        voiceUrl: 'https://test.example/voice',
+        smsUrl: 'https://test.example/sms',
+        voiceFallbackUrl: 'https://test.example/fallback'
+      });
+      const updateForm = new URLSearchParams(requests[2].options.body);
+      return result.subaccountSid === TWILIO_SUB_SID &&
+        result.numberSid === 'PN_EXISTING' && result.number === '+13185550124' &&
+        requests.length === 3 &&
+        requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json` &&
+        requests[1].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
+        requests[1].options.method === 'GET' &&
+        requests[2].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers/PN_EXISTING.json` &&
+        requests[2].options.method === 'POST' &&
+        !requests.some(request => request.url.endsWith('/Usage/Triggers.json') && request.options.method === 'POST') &&
+        updateForm.get('VoiceUrl') === 'https://test.example/voice' &&
+        updateForm.get('VoiceMethod') === 'POST' &&
+        updateForm.get('SmsUrl') === 'https://test.example/sms' &&
+        updateForm.get('SmsMethod') === 'POST' &&
+        updateForm.get('VoiceFallbackUrl') === 'https://test.example/fallback' &&
+        updateForm.get('VoiceFallbackMethod') === 'POST';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-REUSE-OWNED-NUMBER', 'contractor provisioning reuses a number already owned by an existing subaccount', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json?PageSize=1`)) {
+        return twilioApiResponse({
+          incoming_phone_numbers: [{ sid: 'PN_OWNED', phone_number: '+13185550129' }]
+        });
+      }
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers/PN_OWNED.json`)) {
+        return twilioApiResponse({});
+      }
+      throw new Error('unexpected Twilio request');
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-contractor',
+        areaCode: '318',
+        existing: { twilio_subaccount_sid: TWILIO_SUB_SID }
+      }, {
+        voiceUrl: 'https://test.example/voice',
+        smsUrl: 'https://test.example/sms',
+        voiceFallbackUrl: 'https://test.example/fallback'
+      });
+      const updateForm = new URLSearchParams(requests[3].options.body);
+      return JSON.stringify(result) === JSON.stringify({
+        subaccountSid: TWILIO_SUB_SID,
+        numberSid: 'PN_OWNED',
+        number: '+13185550129'
+      }) &&
+        requests.length === 4 &&
+        requests[1].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Usage/Triggers.json` &&
+        requests[1].options.method === 'GET' &&
+        requests[2].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers.json?PageSize=1` &&
+        requests[2].options.method === 'GET' &&
+        requests[3].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/IncomingPhoneNumbers/PN_OWNED.json` &&
+        requests[3].options.method === 'POST' &&
+        updateForm.get('VoiceFallbackUrl') === 'https://test.example/fallback' &&
+        updateForm.get('VoiceFallbackMethod') === 'POST' &&
+        !requests.some(request =>
+          request.url.endsWith('/IncomingPhoneNumbers.json') && request.options.method === 'POST');
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PROVISION-NEAR-NUMBER', 'contractor provisioning searches near the owner number when the area code has no inventory', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).endsWith(`/Accounts/${TWILIO_SUB_SID}.json`)) {
+        return twilioApiResponse({ owner_account_sid: TWILIO_MAIN_SID, status: 'active' });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      if (String(url).endsWith('/IncomingPhoneNumbers.json?PageSize=1')) {
+        return twilioApiResponse({ incoming_phone_numbers: [] });
+      }
+      if (String(url).includes('/AvailablePhoneNumbers/')) {
+        return String(url).includes('NearNumber=')
+          ? twilioApiResponse({ available_phone_numbers: [{ phone_number: '+13185550132' }] })
+          : twilioApiResponse({ available_phone_numbers: [] });
+      }
+      return twilioApiResponse({ sid: 'PN_NEAR', phone_number: '+13185550132' });
+    };
+    try {
+      const result = await provision.provisionContractor({
+        clientId: 'qa-near',
+        areaCode: '318',
+        nearNumber: '+13185550199',
+        existing: { twilio_subaccount_sid: TWILIO_SUB_SID }
+      });
+      return result.number === '+13185550132' &&
+        requests[3].url.endsWith('/AvailablePhoneNumbers/US/Local.json?AreaCode=318&VoiceEnabled=true&PageSize=5') &&
+        requests[4].url.endsWith('/AvailablePhoneNumbers/US/Local.json?NearNumber=%2B13185550199&Distance=50&VoiceEnabled=true&PageSize=5') &&
+        requests[5].url.endsWith('/IncomingPhoneNumbers.json') &&
+        requests[5].options.method === 'POST';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-FALLBACK-VOICE-ONLY', 'fallback suppresses text suggestion and supports the configured alert sender', async () => {
+    const fallback = fresh('../../tools/twilio-fallback/functions/voice-fallback.js');
+    const oldTwilio = global.Twilio;
+    const calls = [];
+    global.Twilio = {
+      twiml: {
+        VoiceResponse: class {
+          say(_options, text) { this.greeting = text; }
+          hangup() {}
+        }
+      }
+    };
+    const invoke = async (event, context) => {
+      let result;
+      await new Promise((resolve, reject) => {
+        fallback.handler(context, event, (error, twiml) => {
+          if (error) reject(error);
+          else { result = twiml; resolve(); }
+        });
+      });
+      return result.greeting;
+    };
+    const context = {
+      FALLBACK_ALERT_PHONE: '+13185550999',
+      FALLBACK_ALERT_FROM: '+13375550124',
+      getTwilioClient: () => ({
+        messages: {
+          create: async message => { calls.push(message); }
+        }
+      })
+    };
+    const oldConsoleError = console.error;
+    const errors = [];
+    console.error = (...args) => errors.push(args);
+    try {
+      const voiceOnlyGreeting = await invoke({
+        From: '+13185550123',
+        To: '+13185550111',
+        voice_only: '1'
+      }, context);
+      const defaultGreeting = await invoke({
+        From: '+13185550123',
+        To: '+13185550111'
+      }, Object.assign({}, context, { FALLBACK_ALERT_FROM: '' }));
+      await invoke({
+        From: '+13185550123',
+        To: '+13185550222',
+        voice_only: '1'
+      }, Object.assign({}, context, { FALLBACK_ALERT_FROM: '' }));
+      return voiceOnlyGreeting.includes('brief technical hiccup') &&
+        !voiceOnlyGreeting.includes('feel free to text this number') &&
+        defaultGreeting.includes('please feel free to text this number as well') &&
+        calls.length === 2 &&
+        calls[0].from === '+13375550124' &&
+        calls[0].body.includes('Line called: +13185550111') &&
+        calls[1].from === '+13185550111' &&
+        errors.length === 1 &&
+        errors[0][0] === 'FALLBACK_ALERT_FROM not set; cannot alert for subaccount number' &&
+        errors[0][1] === '+13185550222';
+    } finally {
+      console.error = oldConsoleError;
+      global.Twilio = oldTwilio;
+    }
+  });
+
+  await test('T-PROVISION-NO-NUMBERS', 'contractor provisioning reports an empty area-code search without a purchase', async () => {
+    const restoreEnv = overrideEnv({
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const provision = fresh('../../netlify/lib/provision.js');
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) return twilioApiResponse({ accounts: [] });
+      if (String(url) === 'https://api.twilio.com/2010-04-01/Accounts.json') {
+        return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      }
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return options.method === 'POST'
+          ? twilioApiResponse({ sid: 'UT_NEW' })
+          : twilioApiResponse({ usage_triggers: [] });
+      }
+      return twilioApiResponse({ available_phone_numbers: [] });
+    };
+    try {
+      let message = '';
+      try {
+        await provision.provisionContractor({ clientId: 'qa-contractor', areaCode: '318' });
+      } catch (error) {
+        message = error.message;
+      }
+      return message === 'no local numbers available in area code 318' &&
+        requests.length === 5 &&
+        requests[2].url.endsWith('/Usage/Triggers.json') &&
+        requests[3].url.endsWith('/Usage/Triggers.json') &&
+        !requests.some(request => request.url.endsWith('/IncomingPhoneNumbers.json'));
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-ADMIN-PROVISION', 'client-admin provisions and persists a voice-only client while rejecting conflicts and bad secrets', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({
+      ADMIN_SECRET: 'admin-test-secret',
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token',
+      URL: 'https://admin.example',
+      SITE_URL: 'https://admin.example'
+    });
+    const handler = fresh('../../netlify/functions/client-admin.js').handler;
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      requests.push({ url: String(url), options });
+      if (String(url).includes('/Accounts.json?FriendlyName=')) return twilioApiResponse({ accounts: [] });
+      if (String(url).endsWith('/Accounts.json')) return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      if (String(url).endsWith('/Usage/Triggers.json')) {
+        return twilioApiResponse({
+          usage_triggers: [{ callback_url: 'https://tradetoolsmith.com/.netlify/functions/usage-alert' }]
+        });
+      }
+      if (String(url).includes('/AvailablePhoneNumbers/')) {
+        return String(url).includes('NearNumber=')
+          ? twilioApiResponse({ available_phone_numbers: [{ phone_number: '+13185550125' }] })
+          : twilioApiResponse({ available_phone_numbers: [] });
+      }
+      return twilioApiResponse({ sid: 'PN_ADMIN', phone_number: '+13185550125' });
+    };
+    try {
+      const event = {
+        httpMethod: 'POST',
+        body: JSON.stringify({
+          secret: 'admin-test-secret',
+          provision: {
+            client: { id: 'qa-admin', business_name: 'QA Admin Plumbing', owner_phone: '+13185550126' },
+            area_code: '318',
+            near_number: '+13185550127'
+          }
+        })
+      };
+      const result = await handler(event);
+      const response = JSON.parse(result.body);
+      const saved = state.kv.get('clients/qa-admin');
+      const success = result.statusCode === 200 &&
+        response.ok && response.number === '+13185550125' &&
+        response.subaccount_sid === TWILIO_SUB_SID &&
+        response.board_url === links.boardShortUrl(saved) &&
+        requests.some(request => request.url.endsWith('/AvailablePhoneNumbers/US/Local.json?NearNumber=%2B13185550127&Distance=50&VoiceEnabled=true&PageSize=5')) &&
+        saved.twilio_number === '+13185550125' && saved.twilio_number_sid === 'PN_ADMIN' &&
+        saved.twilio_subaccount_sid === TWILIO_SUB_SID &&
+        saved.sms_disabled === true && saved.missed_call_sms === false &&
+        saved.ai_receptionist === true && saved.active === true &&
+        !!saved.board_token && !!saved.created_at;
+
+      state.kv.set('clients/qa-main-only', {
+        id: 'qa-main-only',
+        business_name: 'QA Main Only',
+        twilio_number: '+13185550126'
+      });
+      const conflict = await handler({
+        httpMethod: 'POST',
+        body: JSON.stringify({
+          secret: 'admin-test-secret',
+          provision: {
+            client: { id: 'qa-main-only', business_name: 'QA Main Only' },
+            area_code: '318'
+          }
+        })
+      });
+      const badSecret = await handler({
+        httpMethod: 'POST',
+        body: JSON.stringify({
+          secret: 'wrong-secret',
+          provision: { client: { id: 'qa-bad-secret', business_name: 'QA' }, area_code: '318' }
+        })
+      });
+      return success &&
+        conflict.statusCode === 409 && conflict.body === 'client already has a main-account number' &&
+        badSecret.statusCode === 403 && requests.length === 6;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-ADMIN-PROVISION-PARTIAL-SAVE', 'failed number purchase keeps the new subaccount SID for safe retry', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({
+      ADMIN_SECRET: 'admin-test-secret',
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    const handler = fresh('../../netlify/functions/client-admin.js').handler;
+    const oldFetch = global.fetch;
+    let creates = 0;
+    global.fetch = async url => {
+      if (String(url).endsWith('/Accounts.json')) {
+        creates++;
+        return twilioApiResponse({ sid: TWILIO_SUB_SID });
+      }
+      if (String(url).includes('/Accounts/')) {
+        return twilioApiResponse({
+          owner_account_sid: TWILIO_MAIN_SID,
+          status: 'active'
+        });
+      }
+      return twilioApiResponse({ available_phone_numbers: [] });
+    };
+    try {
+      const event = {
+        httpMethod: 'POST',
+        body: JSON.stringify({
+          secret: 'admin-test-secret',
+          provision: {
+            client: { id: 'qa-partial', business_name: 'QA Partial Plumbing' },
+            area_code: '318'
+          }
+        })
+      };
+      const failedPurchase = await handler(event);
+      const partial = state.kv.get('clients/qa-partial');
+      const retry = await handler(event);
+      return failedPurchase.statusCode === 409 &&
+        failedPurchase.body === 'no local numbers available in area code 318' &&
+        partial.twilio_subaccount_sid === TWILIO_SUB_SID &&
+        retry.statusCode === 409 && creates === 1;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-ADMIN-RESERVED-IDS', 'client-admin rejects reserved IDs in generic client saves', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({ ADMIN_SECRET: 'admin-test-secret' });
+    const handler = fresh('../../netlify/functions/client-admin.js').handler;
+    try {
+      const results = [];
+      for (const id of ['ids', 'index']) {
+        results.push(await handler({
+          httpMethod: 'POST',
+          body: JSON.stringify({
+            secret: 'admin-test-secret',
+            client: { id, business_name: 'Reserved ID', twilio_number: '+13185550130' }
+          })
+        }));
+      }
+      return results.every(result => result.statusCode === 400 && result.body === 'invalid client id') &&
+        !state.kv.has('clients/ids') && !state.kv.has('clients/index');
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-ADMIN-SUBACCOUNT-STATUS', 'client-admin suspends and reactivates subaccounts and refuses closed status', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({
+      ADMIN_SECRET: 'admin-test-secret',
+      TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID,
+      TWILIO_AUTH_TOKEN: 'main-account-token'
+    });
+    state.kv.set('clients/qa-managed', {
+      id: 'qa-managed',
+      business_name: 'QA Managed Plumbing',
+      twilio_subaccount_sid: TWILIO_SUB_SID,
+      active: true
+    });
+    const handler = fresh('../../netlify/functions/client-admin.js').handler;
+    const requests = [];
+    const oldFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return twilioApiResponse({ sid: TWILIO_SUB_SID });
+    };
+    try {
+      const suspended = await handler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ secret: 'admin-test-secret', suspend: { id: 'qa-managed' } })
+      });
+      const suspendedClient = state.kv.get('clients/qa-managed');
+      const reactivated = await handler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ secret: 'admin-test-secret', reactivate: { id: 'qa-managed' } })
+      });
+      const activeClient = state.kv.get('clients/qa-managed');
+      const suspendForm = new URLSearchParams(requests[0].options.body);
+      const reactivateForm = new URLSearchParams(requests[1].options.body);
+      let closedRejected = false;
+      try {
+        await fresh('../../netlify/lib/provision.js').setSubaccountStatus(TWILIO_SUB_SID, 'closed');
+      } catch (error) {
+        closedRejected = /suspended or active/.test(error.message);
+      }
+      return suspended.statusCode === 200 && suspendedClient.active === false &&
+        reactivated.statusCode === 200 && activeClient.active === true &&
+        requests.length === 2 &&
+        requests[0].url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}.json` &&
+        suspendForm.get('Status') === 'suspended' && reactivateForm.get('Status') === 'active' &&
+        closedRejected;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-TWILIO-VOICE-ACCOUNT-MISMATCH', 'voice rejects either account SID when it does not match the resolved client', async () => {
+    const restoreEnv = overrideEnv({ TWILIO_ACCOUNT_SID: TWILIO_MAIN_SID });
+    const oldVerifier = twilio.verifyTwilioRequest;
+    twilio.verifyTwilioRequest = async () => true;
+    try {
+      resetState();
+      const subaccountOnMainClient = await fresh('../../netlify/functions/twilio-voice.js').handler({
+        body: new URLSearchParams({
+          CallSid: 'CA_MAIN_CLIENT',
+          From: '+13185550123',
+          To: state.client.twilio_number,
+          AccountSid: TWILIO_SUB_SID
+        }).toString()
+      });
+      const subClient = Object.assign(clientBase(), { twilio_subaccount_sid: TWILIO_SUB_SID });
+      resetState(subClient);
+      const mainOnSubaccountClient = await fresh('../../netlify/functions/twilio-voice.js').handler({
+        body: new URLSearchParams({
+          CallSid: 'CA_SUB_CLIENT',
+          From: '+13185550123',
+          To: state.client.twilio_number,
+          AccountSid: TWILIO_MAIN_SID
+        }).toString()
+      });
+      return subaccountOnMainClient.statusCode === 403 && subaccountOnMainClient.body === 'forbidden' &&
+        mainOnSubaccountClient.statusCode === 403 && mainOnSubaccountClient.body === 'forbidden';
+    } finally {
+      twilio.verifyTwilioRequest = oldVerifier;
+      restoreEnv();
+    }
+  });
+
   let registrationRequest;
-  await test('T-RETELL-SUCCESS', 'AI registration uses required body and returns the Retell SIP Dial', async () => {
+  await test('T-RETELL-SUCCESS', 'AI registration suppresses caller texting and returns the Retell SIP Dial', async () => {
     const client = Object.assign(clientBase(), { ai_receptionist: true, trade: '', city: '' });
     const result = await runVoice({
       client,
@@ -843,15 +2689,187 @@ async function main() {
       requestBody.metadata.call_sid === 'CA_RETELL_SUCCESS' &&
       requestBody.retell_llm_dynamic_variables.business_name === client.business_name &&
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
-      requestBody.retell_llm_dynamic_variables.city === '' &&
-      requestBody.retell_llm_dynamic_variables.text_ok === 'yes' &&
+      requestBody.retell_llm_dynamic_variables.city === 'the area' &&
+      requestBody.retell_llm_dynamic_variables.text_ok === 'no' &&
+      requestBody.retell_llm_dynamic_variables.close_step === '' &&
       phoneStep === "You already have the caller's phone number from caller ID, so never ask for it." &&
-      textStep.includes('word for word') &&
-      textStep.includes('Can QA Remediation Plumbing text you a confirmation and updates about this request? Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out anytime. Our terms and privacy policy are linked in the text. Is it okay to text you, yes or no?') &&
+      textStep.includes('Do not ask about texting') &&
       result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
       result.body.includes('<Sip>sip:call_qa_123@sip.retellai.com;transport=tcp</Sip>');
+  });
+
+  await test('T-RETELL-DEMO-CLOSE', 'demo registration supplies the configured close sentence', async () => {
+    let requestBody;
+    const demoClose = 'One more thing: that was a demo of the Trade Toolsmith AI receptionist, so nobody from Acadiana Plumbing & HVAC will call you. Jacob, the founder, will call you back the same day to set one up for your shop.';
+    const client = Object.assign(clientBase(), { ai_receptionist: true, demo_close: demoClose });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_DEMO_CLOSE',
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_demo_close' }) };
+      }
+    });
+    return result.statusCode === 200 &&
+      requestBody.retell_llm_dynamic_variables.close_step === `Then say exactly: "${demoClose}"`;
+  });
+
+  await test('T-VOICE-NO-TEXT-OFFER-DEMO', 'demo calls never offer caller confirmation texts', async () => {
+    let requestBody;
+    const client = Object.assign(clientBase(), {
+      id: 'demo-no-text-offer',
+      demo: true,
+      sms_disabled: false,
+      ai_receptionist: true
+    });
+    const result = await runVoice({
+      client,
+      caller: '+13185550123',
+      callSid: 'CA_DEMO_NO_TEXT_OFFER',
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_demo_no_text_offer' }) };
+      }
+    });
+    const dynamicVariables = requestBody.retell_llm_dynamic_variables;
+    return result.statusCode === 200 && dynamicVariables.text_ok === 'no' &&
+      dynamicVariables.text_step.includes('Do not ask about texting') &&
+      !dynamicVariables.text_step.includes('Can QA Remediation Plumbing text you');
+  });
+
+  await test('T-RETELL-AGENT-VERSION', 'Retell registration pins only a valid configured integer agent version', async () => {
+    const captured = [];
+    const makeFetch = async (_url, options) => {
+      captured.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ call_id: 'call_qa_version' }) };
+    };
+    const base = {
+      client: clientBase(),
+      caller: '+13185550123',
+      toNumber: '+13185550111',
+      callSid: 'CA_RETELL_VERSION'
+    };
+    await registerPhoneCall(Object.assign({}, base, {
+      env: { RETELL_API_KEY: 'retell-test-key', RETELL_AGENT_ID: 'agent-test-id', RETELL_AGENT_VERSION: '42' },
+      fetchImpl: makeFetch
+    }));
+    await registerPhoneCall(Object.assign({}, base, {
+      env: { RETELL_API_KEY: 'retell-test-key', RETELL_AGENT_ID: 'agent-test-id' },
+      fetchImpl: makeFetch
+    }));
+    await registerPhoneCall(Object.assign({}, base, {
+      env: { RETELL_API_KEY: 'retell-test-key', RETELL_AGENT_ID: 'agent-test-id', RETELL_AGENT_VERSION: '4.2' },
+      fetchImpl: makeFetch
+    }));
+    return captured.length === 3 &&
+      captured[0].agent_version === 42 &&
+      !Object.prototype.hasOwnProperty.call(captured[1], 'agent_version') &&
+      !Object.prototype.hasOwnProperty.call(captured[2], 'agent_version');
+  });
+
+  const runAgentPinCheck = async ({
+    version = '0',
+    livePrompt = retellConfig.general_prompt,
+    liveModel = retellConfig.model_config.primary.model,
+    liveTools,
+    callVersion = 0,
+    webhookRecord = { call_id: 'call-pin-test' }
+  } = {}) => {
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-pin-test-key',
+      RETELL_AGENT_ID: 'agent-test-id',
+      RETELL_AGENT_VERSION: version
+    });
+    const oldFetch = global.fetch;
+    const requests = [];
+    const liveAgent = clone(agentConfig);
+    liveAgent.is_published = true;
+    liveAgent.response_engine.version = '7';
+    const liveLlm = clone(retellConfig);
+    liveLlm.is_published = true;
+    liveLlm.general_prompt = livePrompt;
+    liveLlm.model_config.primary.model = liveModel;
+    if (liveTools) liveLlm.general_tools = clone(liveTools);
+    global.fetch = async (url, options = {}) => {
+      const parsed = new URL(String(url));
+      requests.push({ url: parsed, options });
+      if (parsed.pathname === '/get-agent/agent-test-id') {
+        return { ok: true, status: 200, json: async () => clone(liveAgent) };
+      }
+      if (parsed.pathname === `/get-retell-llm/${agentConfig.response_engine.llm_id}`) {
+        return { ok: true, status: 200, json: async () => clone(liveLlm) };
+      }
+      if (parsed.pathname === '/v2/get-call/call-pin-test') {
+        return { ok: true, status: 200, json: async () => ({ agent_version: callVersion }) };
+      }
+      throw new Error(`Unexpected Retell URL: ${parsed}`);
+    };
+    try {
+      const checker = fresh('../../netlify/functions/demo-line-check.js');
+      return { reasons: await checker.verifyAgentPin(webhookRecord), requests };
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  };
+
+  await test('T-DEMO-AGENT-PIN-MATCH', 'the pinned live Retell agent matches repository configuration', async () => {
+    const liveTools = clone(retellConfig.general_tools);
+    liveTools[0].server_added_id = 'server-tool-id';
+    const { reasons, requests } = await runAgentPinCheck({ liveTools });
+    return reasons.length === 0 &&
+      requests.length === 3 &&
+      requests.every(request => request.options.headers.Authorization === 'Bearer retell-pin-test-key') &&
+      requests[0].url.searchParams.get('version') === '0' &&
+      requests[1].url.searchParams.get('version') === '7' &&
+      requests[2].url.pathname === '/v2/get-call/call-pin-test';
+  });
+
+  await test('T-DEMO-AGENT-PIN-TOOL-SETTINGS', 'transfer tool settings must match repo values', async () => {
+    const liveTools = clone(retellConfig.general_tools);
+    liveTools.find(tool => tool.name === 'transfer_to_owner').url = 'https://example.com/different-transfer';
+    const { reasons } = await runAgentPinCheck({ liveTools });
+    return reasons.includes('Live AI tool "transfer_to_owner" settings differ from retell/llm_config.json.');
+  });
+
+  await test('T-DEMO-AGENT-PIN-PROMPT', 'prompt drift adds a reason mentioning the prompt', async () => {
+    const { reasons } = await runAgentPinCheck({ livePrompt: retellConfig.general_prompt + ' changed' });
+    return reasons.some(reason => /prompt/i.test(reason));
+  });
+
+  await test('T-DEMO-AGENT-PIN-MODEL', 'model drift adds a reason', async () => {
+    const { reasons } = await runAgentPinCheck({ liveModel: 'different-model' });
+    return reasons.some(reason => /model/i.test(reason));
+  });
+
+  await test('T-DEMO-AGENT-PIN-UNSET', 'an unset version reports unlocked latest and skips API calls', async () => {
+    const { reasons, requests } = await runAgentPinCheck({ version: null });
+    return reasons.includes('RETELL_AGENT_VERSION is not set, so calls use the unlocked latest agent version.') &&
+      requests.length === 0;
+  });
+
+  await test('T-DEMO-AGENT-PIN-CALL-VERSION', 'the daily check call must use the pinned agent version', async () => {
+    const { reasons } = await runAgentPinCheck({ callVersion: 1 });
+    return reasons.some(reason => /Demo check call ran on Retell agent version 1, expected 0/.test(reason));
+  });
+
+  await test('T-RETELL-SMS-DISABLED-TEXT-OK', 'voice-only contractor registration tells Retell not to ask for text consent', async () => {
+    let requestBody;
+    const client = Object.assign(clientBase(), { ai_receptionist: true, sms_disabled: true });
+    const result = await runVoice({
+      client,
+      callSid: 'CA_RETELL_SMS_DISABLED',
+      fetchImpl: async (_url, options) => {
+        requestBody = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ call_id: 'call_qa_sms_disabled' }) };
+      }
+    });
+    const dynamicVariables = requestBody.retell_llm_dynamic_variables;
+    return result.statusCode === 200 && dynamicVariables.text_ok === 'no' &&
+      dynamicVariables.text_step.includes('cannot receive texts') &&
+      !dynamicVariables.text_step.includes('Can QA Remediation Plumbing text you');
   });
 
   await test('T-RETELL-NO-MISSED-CALL-ALERT', 'successful AI registration sends no legacy missed-call SMS or email', async () => {
@@ -877,6 +2895,81 @@ async function main() {
     return result.statusCode === 200 && result.body === expectedFallback &&
       state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
       state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+  });
+
+  await test('T-VOICE-DEMO-CHECK', 'demo check calls skip conversation saves when Retell registration succeeds', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom,
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: checkFrom,
+        callSid: 'CA_VOICE_DEMO_CHECK',
+        fetchImpl: async () => ({ ok: true, json: async () => ({ call_id: 'call_demo_check' }) })
+      });
+      return result.statusCode === 200 && result.body.includes('<Sip>sip:call_demo_check@sip.retellai.com;transport=tcp</Sip>') &&
+        state.saves === 0 && state.convos.size === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-VOICE-DEMO-CHECK-REGISTRATION-FAILURE', 'failed demo check registration hangs up without alerts or a conversation', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom,
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: checkFrom,
+        callSid: 'CA_VOICE_DEMO_CHECK_FAILED',
+        fetchImpl: async () => { throw new Error('Retell registration unavailable'); }
+      });
+      return result.statusCode === 200 && result.body.includes('<Hangup/>') &&
+        state.saves === 0 && state.convos.size === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-VOICE-DEMO-CHECK-NORMAL-CALLER', 'non-check callers keep the missed-call conversation and alert fallback', async () => {
+    const demoNumber = '+13185558267';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: '+13183746366',
+      RETELL_API_KEY: 'retell-test-key',
+      RETELL_AGENT_ID: 'agent-test-id'
+    });
+    try {
+      const client = Object.assign(clientBase(), { twilio_number: demoNumber, ai_receptionist: true });
+      const result = await runVoice({
+        client,
+        caller: '+13185550123',
+        callSid: 'CA_VOICE_DEMO_NORMAL',
+        mailEnabled: true,
+        fetchImpl: async () => ({ ok: true, json: async () => ({}) })
+      });
+      return result.statusCode === 200 && result.body === expectedFallback &&
+        state.saves === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+    } finally {
+      restoreEnv();
+    }
   });
 
   await test('T-RETELL-CLOSED-TEXT-OK', 'AI registration tells Retell not to ask consent for a closed conversation', async () => {
@@ -1073,6 +3166,48 @@ async function main() {
       state.ownerAlerts.length === 0 && state.emails.length === 0;
   });
 
+  await test('T-BRIDGE-OWNER-RING-COMPLETED', 'completed owner-first call hangs up without a missed-call lead or alert', async () => {
+    resetState();
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    const completed = await bridge.handler({
+      headers: {},
+      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=owner-ring-done&to=%2B13185550111',
+      body: new URLSearchParams({
+        DialCallStatus: 'completed',
+        From: '+13185550123',
+        CallSid: 'CA_OWNER_RING_COMPLETED'
+      }).toString()
+    });
+    return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
+      state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+      state.saves === 0 && state.convos.size === 0;
+  });
+
+  await test('T-BRIDGE-OWNER-RING-FAILED', 'unanswered owner-first calls save the missed-call lead, alert once, and play the existing prompt', async () => {
+    const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
+    for (const status of ['no-answer', 'busy', 'failed']) {
+      resetState();
+      const caller = '+13185550123';
+      const callSid = `CA_OWNER_RING_${status.toUpperCase().replace('-', '_')}`;
+      const result = await bridge.handler({
+        headers: {},
+        rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=owner-ring-done&to=%2B13185550111',
+        body: new URLSearchParams({ DialCallStatus: status, From: caller, CallSid: callSid }).toString()
+      });
+      const convo = state.convos.get(convoKey(state.client.id, caller));
+      if (result.statusCode !== 200 || result.body !== expectedFallback ||
+          state.saves !== 1 || !convo || convo.client_id !== state.client.id ||
+          convo.customer_phone !== caller || convo.channel !== 'sms' || convo.status !== 'active' ||
+          !convo.created_at || convo.messages.length !== 1 ||
+          convo.messages[0].direction !== 'in' || convo.messages[0].body !== '[missed call]' ||
+          !convo.messages[0].at || convo.messages[0].call_sid !== callSid ||
+          convo.messages[0].voice_only !== true ||
+          state.ownerAlerts.length !== 1 || state.ownerAlerts[0].meta.kind !== 'missed-call' ||
+          state.ownerAlerts[0].meta.customer_phone !== caller) return false;
+    }
+    return true;
+  });
+
   await test('T-BRIDGE-TRANSFER-DONE', 'emergency transfer callback hangs up on success and reports failed owner transfers', async () => {
     resetState();
     const bridge = fresh('../../netlify/functions/voice-ai-bridge.js');
@@ -1103,7 +3238,7 @@ async function main() {
       !verifyWebhookSignature(raw, signRetell(raw, now - 6 * 60 * 1000), process.env.RETELL_API_KEY, now);
   });
 
-  await test('T-RETELL-WEBHOOK-KEY', 'webhook verification uses the Retell API signing key even if a legacy webhook key is present', async () => {
+  await test('T-RETELL-WEBHOOK-KEY', 'webhook key is preferred when both Retell signing keys are set', async () => {
     resetState();
     const raw = JSON.stringify(callPayload({ callId: 'retell-webhook-key' }));
     const timestamp = Date.now();
@@ -1116,7 +3251,7 @@ async function main() {
       const apiKeyResult = await runWebhook(raw, {
         signature: signRetell(raw, timestamp, process.env.RETELL_API_KEY)
       });
-      return webhookKeyResult.statusCode === 401 && apiKeyResult.statusCode === 200 &&
+      return webhookKeyResult.statusCode === 200 && apiKeyResult.statusCode === 401 &&
         state.saves === 1;
     } finally {
       if (originalWebhookKey === undefined) delete process.env.RETELL_WEBHOOK_KEY;
@@ -1168,6 +3303,28 @@ async function main() {
       callTwiml.includes('method="POST">+13185550999</Dial>');
   });
 
+  await test('T-RETELL-TRANSFER-CONFIGURED-DESTINATION', 'emergency transfer dials the configured transfer number, not the owner phone', async () => {
+    const client = Object.assign(clientBase(), { transfer_number: '+13185550177' });
+    const { requests } = await runTransfer(transferPayload(), {
+      client,
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    const twimlSent = new URLSearchParams(requests[0].options.body).get('Twiml');
+    return twimlSent.includes('>+13185550177</Dial>') && !twimlSent.includes(`>${client.owner_phone}</Dial>`);
+  });
+
+  await test('T-RETELL-TRANSFER-SUBACCOUNT', 'transfer updates a subaccount Call with main-account auth', async () => {
+    const client = Object.assign(clientBase(), { twilio_subaccount_sid: TWILIO_SUB_SID });
+    const { result, requests } = await runTransfer(transferPayload(), {
+      client,
+      fetchImpl: async () => ({ ok: true, status: 200 })
+    });
+    const request = requests[0];
+    return result.statusCode === 200 && JSON.parse(result.body).result === 'transferring' &&
+      request.url === `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SUB_SID}/Calls/CA${'a'.repeat(32)}.json` &&
+      request.options.headers.Authorization === `Basic ${Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}`;
+  });
+
   await test('T-RETELL-TRANSFER-DEFAULTS', 'transfer and consent settings match approved values', async () => {
     const transfer = fresh('../../netlify/functions/retell-transfer.js');
     const transferTool = (retellConfig.general_tools || []).find(tool => tool.name === 'transfer_to_owner');
@@ -1182,6 +3339,7 @@ async function main() {
       !retellConfig.general_prompt.includes('TEXT CONSENT:') &&
       retellConfig.general_prompt.includes('{{phone_step}}') &&
       retellConfig.general_prompt.includes('Close by confirming the callback time') &&
+      retellConfig.general_prompt.includes('as soon as possible." {{close_step}} Then end the call.') &&
       !retellConfig.general_prompt.includes('Close with:') &&
       !!textConsent &&
       textConsent.description.includes('word for word') &&
@@ -1291,6 +3449,101 @@ async function main() {
       state.lookups.length === 0 && state.claims.length === 0 && state.saves === 0;
   });
 
+  await test('T-WEBHOOK-DEMO-CHECK', 'demo-line test callback records greeting without lead-processing side effects', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom
+    });
+    try {
+      resetState({ twilio_number: demoNumber });
+      const payload = callPayload({
+        callId: 'retell-demo-line-check',
+        callSid: 'CA_DEMO_LINE_CHECK',
+        caller: checkFrom
+      });
+      payload.call.transcript = 'The virtual assistant answered the test call.';
+      const result = await runWebhook(payload);
+      const date = new Date().toISOString().slice(0, 10);
+      const record = state.kv.get(`demo-line-check-call/${date}`);
+      return result.statusCode === 200 && result.body === 'demo check' &&
+        record && record.call_id === 'retell-demo-line-check' &&
+        record.greeting_ok === true && Number.isFinite(Date.parse(record.at)) &&
+        state.claims.length === 1 &&
+        state.claims[0].key === 'retell-seen/retell-demo-line-check' &&
+        state.lookups.length === 1 && state.lookups[0] === demoNumber &&
+        state.saves === 0 && state.convos.size === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0 &&
+        state.workerCalls.length === 0;
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  await test('T-WEBHOOK-DEMO-CHECK-RETRY', 'failed demo record persistence clears dedup for Retell retry', async () => {
+    const demoNumber = '+13185558267';
+    const checkFrom = '+13183746366';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: checkFrom
+    });
+    const savedPutJson = store.putJson;
+    let failRecordSave = true;
+    store.putJson = async (key, value) => {
+      if (key.startsWith('demo-line-check-call/') && failRecordSave) {
+        failRecordSave = false;
+        throw new Error('store unavailable');
+      }
+      return savedPutJson(key, value);
+    };
+    try {
+      resetState({ twilio_number: demoNumber });
+      const payload = callPayload({
+        callId: 'retell-demo-line-check-retry',
+        callSid: 'CA_DEMO_LINE_CHECK_RETRY',
+        caller: checkFrom
+      });
+      payload.call.transcript = 'The virtual assistant answered the test call.';
+      const first = await runWebhook(payload);
+      const clearedAfterFailure = !state.seen.has('retell-seen/retell-demo-line-check-retry');
+      const retry = await runWebhook(payload);
+      const record = state.kv.get(`demo-line-check-call/${new Date().toISOString().slice(0, 10)}`);
+      return first.statusCode === 500 && first.body === 'demo check save failed' &&
+        clearedAfterFailure && retry.statusCode === 200 && retry.body === 'demo check' &&
+        record && record.call_id === 'retell-demo-line-check-retry' &&
+        state.saves === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      store.putJson = savedPutJson;
+      restoreEnv();
+    }
+  });
+
+  await test('T-WEBHOOK-DEMO-CHECK-NORMAL', 'ordinary callers still use normal lead and alert processing with demo check enabled', async () => {
+    const demoNumber = '+13185558267';
+    const restoreEnv = overrideEnv({
+      TT_DEMO_NUMBER: demoNumber,
+      DEMO_CHECK_FROM_NUMBER: '+13183746366'
+    });
+    try {
+      resetState({ twilio_number: demoNumber });
+      state.mailEnabled = true;
+      const result = await runWebhook(callPayload({
+        callId: 'retell-demo-line-normal-caller',
+        callSid: 'CA_DEMO_LINE_NORMAL',
+        caller: '+13185550123'
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.saves === 1 && state.convos.size === 1 &&
+        state.leads.length === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1 &&
+        !state.kv.has(`demo-line-check-call/${new Date().toISOString().slice(0, 10)}`);
+    } finally {
+      restoreEnv();
+    }
+  });
+
   await test('T-WEBHOOK-PERSIST-CONSENT', 'analyzed call saves extracted lead, consent, alerts, board link, and worker call', async () => {
     resetState();
     state.mailEnabled = true;
@@ -1332,13 +3585,59 @@ async function main() {
         consent.retell_call_id === 'retell-call-consent' &&
         consent.number === state.client.twilio_number &&
         consent.script_version === 'ai-2026-12-16' &&
-        alertBody === `New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: ${shortBoardUrl}` &&
+        alertBody === `New lead: Alex Smith - Burst pipe repair - 123 Oak St. Urgent. Call +13185550123. Best time: After 5 PM. ${shortBoardUrl}` &&
         state.emails.length === 1 &&
         state.emails[0].text === `New lead from AI call: Alex Smith — Burst pipe repair — 123 Oak St — urgent. Call back: +13185550123. Best callback time: After 5 PM. Board: ${fullBoardUrl}` &&
         workerUrl === 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-texter-background' &&
         form.get('secret') === 'qa-internal-secret' &&
         form.get('callSid') === 'CA_RETELL_CONSENT' &&
         state.workerSawConsent;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-WEBHOOK-VOICE-LEAD', 'non-spam AI calls create qualified voice leads with extracted fields', async () => {
+    resetState();
+    const result = await runWebhook(callPayload({
+      callId: 'retell-call-voice-lead',
+      fields: { text_consent: false }
+    }));
+    const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+    const record = state.leads[0];
+    const board = await boardEntriesFor(state.client.id);
+    return result.statusCode === 200 && state.leads.length === 1 &&
+      record.clientId === state.client.id && record.phone === '+13185550123' &&
+      record.lead.client_id === state.client.id &&
+      record.lead.customer_phone === '+13185550123' &&
+      record.lead.name === 'Alex Smith' &&
+      record.lead.service === 'Burst pipe repair' &&
+      record.lead.urgency === 'urgent' &&
+      record.lead.address === '123 Oak St' &&
+      record.lead.status === 'active' &&
+      record.lead.summary === 'Caller needs a burst pipe repair.' &&
+      record.lead.created_at === convo.created_at &&
+      record.lead.channel === 'voice' &&
+      record.lead.retell_call_id === 'retell-call-voice-lead' &&
+      board.length === 1 && board[0].qualified === true && board[0].outcome === null;
+  });
+
+  await test('T-WEBHOOK-SMS-DISABLED-CONSENT', 'voice-only contractors never invoke the text worker even if analysis says consent was given', async () => {
+    resetState(Object.assign(clientBase(), { sms_disabled: true }));
+    let workerCalls = 0;
+    const oldFetch = global.fetch;
+    global.fetch = async () => {
+      workerCalls++;
+      return { ok: true, status: 200 };
+    };
+    try {
+      const result = await runWebhook(callPayload({
+        callId: 'retell-sms-disabled-consent',
+        fields: { text_consent: true }
+      }));
+      const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+      return result.statusCode === 200 && convo && convo.sms_consent &&
+        workerCalls === 0 && state.workerCalls.length === 0;
     } finally {
       global.fetch = oldFetch;
     }
@@ -1370,8 +3669,8 @@ async function main() {
         convo && convo.customer_phone === leadPhone &&
         convo && convo.name === 'Alex Smith' && convo.service === 'Burst pipe repair' &&
         state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.customer_phone === leadPhone &&
-        alertBody.includes('Call back: +13185550123.') &&
-        alertBody.endsWith(`Board: ${shortBoardUrl}`) &&
+        alertBody.includes('Call +13185550123.') &&
+        alertBody.endsWith(shortBoardUrl) &&
         state.emails.length === 1 &&
         state.emails[0].text.endsWith(`Board: ${fullBoardUrl}`) &&
         fetchCalls === 0 && state.workerCalls.length === 0;
@@ -1396,7 +3695,7 @@ async function main() {
     return result.statusCode === 200 &&
       convo && convo.customer_phone === leadPhone &&
       state.ownerAlerts[0].meta.customer_phone === leadPhone &&
-      alertBody.includes('Call back: number not given (caller ID hidden).') &&
+      alertBody.includes('Call number not given (caller ID hidden).') &&
       state.emails[0].subject.endsWith(leadPhone) &&
       state.workerCalls.length === 0;
   });
@@ -1542,6 +3841,112 @@ async function main() {
     }
   });
 
+  await test('T-BOARD-OUTCOME-HISTORY-BOOKED', 'board booked stats include archived and current bookings', async () => {
+    const client = Object.assign(clientBase(), { id: 'tt-support', board_token: 'support-board-token' });
+    resetState(client);
+    state.kv.set('clients/' + client.id, client);
+    const historyPhone = '+13185550123';
+    const currentPhone = '+13185550124';
+    const history = [{ outcome: 'booked', outcome_at: new Date().toISOString() }];
+    const sourceEntries = [
+      {
+        phone: historyPhone,
+        convo: {
+          customer_phone: historyPhone,
+          name: 'Archived booking',
+          status: 'active',
+          updated_at: new Date().toISOString(),
+          outcome: null,
+          outcome_history: history,
+          messages: []
+        },
+        lead: null
+      },
+      {
+        phone: currentPhone,
+        convo: {
+          customer_phone: currentPhone,
+          name: 'Current booking',
+          status: 'closed',
+          updated_at: new Date().toISOString(),
+          outcome: 'booked',
+          messages: []
+        },
+        lead: null
+      }
+    ];
+    const entries = await originals.loadBoardEntries(client.id, {
+      readBoardSnapshot: async () => null,
+      listLeads: async () => sourceEntries,
+      putJson: async () => {}
+    });
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async id => id === client.id ? clone(entries) : [];
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: client.id, token: client.board_token }
+      });
+      const body = JSON.parse(result.body);
+      const archived = body.leads.find(lead => lead.phone === historyPhone);
+      return result.statusCode === 200 &&
+        body.stats.booked === 2 &&
+        archived.outcome_history.length === 1 &&
+        archived.outcome_history[0].outcome === 'booked';
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-WEEKLY-REPORT-OUTCOME-HISTORY-BOOKED', 'weekly report counts history bookings only when they fall within the week', async () => {
+    const client = Object.assign(clientBase(), { id: 'weekly-history-client' });
+    const phone = '+13185550123';
+    const now = Date.now();
+    const convo = {
+      customer_phone: phone,
+      name: 'Weekly lead',
+      service: 'Repair',
+      urgency: 'routine',
+      status: 'active',
+      updated_at: new Date(now).toISOString(),
+      outcome: null,
+      outcome_history: [],
+      messages: []
+    };
+    const originalListClients = store.listClients;
+    const originalListConvos = store.listConvos;
+    const originalMailEnabled = state.mailEnabled;
+    const previousEmails = state.emails.slice();
+    store.listClients = async () => [clone(client)];
+    store.listConvos = async id => id === client.id ? [clone(convo)] : [];
+    state.mailEnabled = true;
+    state.emails.length = 0;
+    try {
+      const report = fresh('../../netlify/functions/weekly-report.js');
+      convo.outcome_history = [{
+        outcome: 'booked',
+        outcome_at: new Date(now - 2 * 24 * 3600e3).toISOString()
+      }];
+      await report.handler({});
+      const recentText = state.emails[0] && state.emails[0].text;
+
+      state.emails.length = 0;
+      convo.outcome_history = [{
+        outcome: 'booked',
+        outcome_at: new Date(now - 8 * 24 * 3600e3).toISOString()
+      }];
+      await report.handler({});
+      const oldText = state.emails[0] && state.emails[0].text;
+      return recentText && recentText.includes('Marked as booked jobs: 1') &&
+        oldText && !oldText.includes('Marked as booked jobs:');
+    } finally {
+      store.listClients = originalListClients;
+      store.listConvos = originalListConvos;
+      state.mailEnabled = originalMailEnabled;
+      state.emails.splice(0, state.emails.length, ...previousEmails);
+      delete require.cache[require.resolve('../../netlify/functions/weekly-report.js')];
+    }
+  });
+
   await test('T-BOARD-MERGED-CLIENT-ISOLATION', 'a merged client board still shows only that client’s own leads', async () => {
     const sales = Object.assign(clientBase(), { id: 'tt-sales', board_token: 'sales-board-token', board_label: 'Sales' });
     resetState(sales);
@@ -1615,6 +4020,66 @@ async function main() {
         Object.keys(writes[0].value.entries).length === 1;
     } finally {
       store.loadBoardEntries = originalLoad;
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-NON-FOUNDING', 'non-founding clients do not trigger payment emails or SMS', async () => {
+    const client = Object.assign(clientBase(), { terms: 'standard', sms_disabled: true });
+    resetState(client);
+    state.mailEnabled = true;
+    await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
+      outcome: 'booked',
+      name: 'First lead'
+    });
+    return state.sms.length === 0 && state.emails.length === 0 &&
+      !client.payment_triggered_at && !state.kv.has('clients/' + client.id);
+  });
+
+  await test('T-PAYMENT-TRIGGER-EMAIL-FAILURE', 'founder email still sends when the owner email fails', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding' });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalSend = mail.send;
+    const originalError = console.error;
+    const attempts = [];
+    mail.send = async message => {
+      attempts.push(clone(message));
+      if (message.to === client.owner_email) throw new Error('mock owner email failure');
+      state.emails.push(clone(message));
+      return { ok: true };
+    };
+    console.error = () => {};
+    try {
+      await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
+        outcome: 'booked',
+        name: 'First lead'
+      });
+      return attempts.length === 2 && attempts[0].to === 'founder@example.com' &&
+        attempts[1].to === client.owner_email && state.emails.length === 1 &&
+        state.emails[0].to === 'founder@example.com';
+    } finally {
+      mail.send = originalSend;
+      console.error = originalError;
+      restoreEnv();
+    }
+  });
+
+  await test('T-PAYMENT-TRIGGER-FOUNDER-RECIPIENT', 'founder email falls back to OWNER_EMAIL', async () => {
+    const client = Object.assign(clientBase(), { terms: 'founding', sms_disabled: true });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: null, OWNER_EMAIL: 'founder@example.com' });
+    try {
+      await fresh('../../netlify/functions/lead-outcome.js').triggerPaymentCheck(client, {
+        outcome: 'booked',
+        name: 'First lead'
+      });
+      return state.sms.length === 0 && state.emails.length === 2 &&
+        state.emails.some(email => email.to === 'founder@example.com' &&
+          email.subject === `PAYMENT TRIGGER: ${client.business_name} booked their first job`);
+    } finally {
+      restoreEnv();
     }
   });
 
@@ -1704,6 +4169,53 @@ async function main() {
     }
   });
 
+  await test('T-LEAD-OUTCOME-VOICE-FOUNDING-PAYMENT', 'booking a voice lead triggers founding emails once without SMS', async () => {
+    const client = Object.assign(clientBase(), {
+      id: 'voice-founding-client',
+      terms: 'founding',
+      owner_email: 'contractor@example.com'
+    });
+    resetState(client);
+    state.mailEnabled = true;
+    const restoreEnv = overrideEnv({ OWNER_SMS_EMAIL: 'founder@example.com', OWNER_EMAIL: null });
+    const originalListClients = store.listClients;
+    try {
+      const webhookResult = await runWebhook(callPayload({
+        callId: 'retell-founding-voice-lead',
+        fields: { text_consent: false }
+      }));
+      const phone = '+13185550123';
+      const lead = state.kv.get(`leads/${client.id}/${encodeURIComponent(phone)}`);
+      store.listClients = async () => [clone(state.kv.get('clients/' + client.id) || client)];
+      const event = {
+        queryStringParameters: {
+          client: client.id,
+          token: client.board_token,
+          phone,
+          outcome: 'booked',
+          json: '1'
+        }
+      };
+      const outcomeResult = await fresh('../../netlify/functions/lead-outcome.js').handler(event);
+      const repeatedResult = await fresh('../../netlify/functions/lead-outcome.js').handler(event);
+      const paymentEmails = state.emails.filter(email =>
+        email.subject === 'Your first booked job through Trade Toolsmith' ||
+        email.subject.startsWith('PAYMENT TRIGGER:')
+      );
+      return webhookResult.statusCode === 200 && lead && lead.channel === 'voice' &&
+        outcomeResult.statusCode === 200 && repeatedResult.statusCode === 200 &&
+        state.kv.get(`leads/${client.id}/${encodeURIComponent(phone)}`).outcome === 'booked' &&
+        state.kv.get('clients/' + client.id).payment_triggered_at &&
+        paymentEmails.length === 2 &&
+        paymentEmails.some(email => email.to === client.owner_email) &&
+        paymentEmails.some(email => email.to === 'founder@example.com') &&
+        state.sms.length === 0;
+    } finally {
+      store.listClients = originalListClients;
+      restoreEnv();
+    }
+  });
+
   await test('T-WEBHOOK-BOARD-LINK', 'Retell owner alert uses the configured combined-board link', async () => {
     resetState();
     state.client.board_link = 'https://tradetoolsmith.com/b/combined-board';
@@ -1712,7 +4224,7 @@ async function main() {
       fields: { text_consent: false }
     }));
     return result.statusCode === 200 && state.ownerAlerts.length === 1 &&
-      state.ownerAlerts[0].body.includes('Board: tradetoolsmith.com/b/combined-board');
+      state.ownerAlerts[0].body.includes('tradetoolsmith.com/b/combined-board');
   });
 
   await test('T-WEBHOOK-IDEMPOTENCY', 'duplicate analyzed call is acknowledged without repeated writes or alerts', async () => {
@@ -1736,13 +4248,148 @@ async function main() {
   await test('T-WEBHOOK-SPAM', 'spam calls are saved but do not alert owner or invoke the worker', async () => {
     resetState();
     state.mailEnabled = true;
+    const previousOutcomeAt = '2026-01-01T12:00:00.000Z';
+    state.convos.set(convoKey(state.client.id, '+13185550123'), {
+      client_id: state.client.id,
+      customer_phone: '+13185550123',
+      status: 'closed',
+      outcome: 'booked',
+      outcome_at: previousOutcomeAt,
+      outcome_history: [],
+      messages: [],
+      created_at: '2026-01-01T11:00:00.000Z'
+    });
     const result = await runWebhook(callPayload({
       callId: 'retell-spam-call',
       fields: { is_spam: true, text_consent: false }
     }));
+    const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
     return result.statusCode === 200 && state.saves === 1 &&
       state.convos.has(convoKey(state.client.id, '+13185550123')) &&
+      state.leads.length === 0 && convo.outcome === 'booked' &&
+      convo.outcome_at === previousOutcomeAt && convo.status === 'closed' &&
+      convo.outcome_history.length === 0 &&
       state.ownerAlerts.length === 0 && state.emails.length === 0 && state.workerCalls.length === 0;
+  });
+
+  await test('T-WEBHOOK-RETURNING-CALLER-OUTCOME-RESET', 'returning callers archive the previous outcome and reopen the board lead', async () => {
+    resetState();
+    const previousOutcomeAt = '2026-01-01T12:00:00.000Z';
+    state.convos.set(convoKey(state.client.id, '+13185550123'), {
+      client_id: state.client.id,
+      customer_phone: '+13185550123',
+      status: 'closed',
+      outcome: 'booked',
+      outcome_at: previousOutcomeAt,
+      outcome_history: [],
+      messages: [],
+      created_at: '2026-01-01T11:00:00.000Z'
+    });
+    const result = await runWebhook(callPayload({
+      callId: 'retell-returning-caller',
+      fields: { text_consent: false }
+    }));
+    const convo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+    const board = await boardEntriesFor(state.client.id);
+    return result.statusCode === 200 && state.saves === 1 &&
+      convo.outcome === null && convo.outcome_at === null && convo.status === 'active' &&
+      convo.outcome_history.length === 1 &&
+      convo.outcome_history[0].outcome === 'booked' &&
+      convo.outcome_history[0].outcome_at === previousOutcomeAt &&
+      board.length === 1 && board[0].qualified === true && board[0].outcome === null;
+  });
+
+  await test('T-WEBHOOK-LEAD-SAVE-FAILURE', 'lead persistence failure does not block owner notifications or response', async () => {
+    resetState();
+    state.mailEnabled = true;
+    const originalSaveLead = store.saveLead;
+    const originalError = console.error;
+    store.saveLead = async () => { throw new Error('mock lead save failure'); };
+    console.error = () => {};
+    try {
+      const result = await runWebhook(callPayload({
+        callId: 'retell-lead-save-failure',
+        fields: { text_consent: false }
+      }));
+      return result.statusCode === 200 && state.saves === 1 &&
+        state.leads.length === 0 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 1;
+    } finally {
+      store.saveLead = originalSaveLead;
+      console.error = originalError;
+    }
+  });
+
+  await test('T-STORE-OUTCOME-RESET', 'saveConvo preserves an explicitly archived outcome reset', async () => {
+    const storePath = require.resolve('../../netlify/lib/store');
+    const blobsPath = require.resolve('@netlify/blobs');
+    const originalStoreModule = require.cache[storePath];
+    const originalBlobsModule = require.cache[blobsPath];
+    const records = new Map();
+    const memoryStore = {
+      async get(key) {
+        return records.has(key) ? clone(records.get(key)) : null;
+      },
+      async setJSON(key, value, options = {}) {
+        if (options.onlyIfNew && records.has(key)) return { modified: false };
+        records.set(key, clone(value));
+        return { modified: true };
+      },
+      async delete(key) {
+        records.delete(key);
+      }
+    };
+    const mockBlobsModule = new Module(blobsPath);
+    mockBlobsModule.filename = blobsPath;
+    mockBlobsModule.loaded = true;
+    mockBlobsModule.exports = { getStore: () => memoryStore };
+    require.cache[blobsPath] = mockBlobsModule;
+    delete require.cache[storePath];
+    try {
+      const isolatedStore = require('../../netlify/lib/store');
+      const clientId = 'outcome-reset-client';
+      const phone = '+13185550123';
+      const previousOutcomeAt = '2026-01-01T12:00:00.000Z';
+      const original = {
+        client_id: clientId,
+        customer_phone: phone,
+        status: 'active',
+        outcome: null,
+        outcome_at: null,
+        messages: [],
+        created_at: '2026-01-01T11:00:00.000Z'
+      };
+      await isolatedStore.saveConvo(clientId, phone, original);
+      const ownerOutcome = Object.assign({}, original, {
+        status: 'closed',
+        outcome: 'booked',
+        outcome_at: previousOutcomeAt
+      });
+      await isolatedStore.saveConvo(clientId, phone, ownerOutcome);
+      await isolatedStore.saveConvo(clientId, phone, original);
+      const afterStaleSave = await isolatedStore.getConvo(clientId, phone);
+      const reopened = Object.assign({}, afterStaleSave, {
+        status: 'active',
+        outcome: null,
+        outcome_at: null,
+        outcome_history: [{ outcome: 'booked', outcome_at: previousOutcomeAt }],
+        messages: afterStaleSave.messages.concat([
+          { direction: 'in', body: '[AI call] New job', at: '2026-01-02T11:00:00.000Z' }
+        ])
+      });
+      await isolatedStore.saveConvo(clientId, phone, reopened);
+      const saved = await isolatedStore.getConvo(clientId, phone);
+      return afterStaleSave.status === 'closed' && afterStaleSave.outcome === 'booked' &&
+        saved.status === 'active' && saved.outcome === null && saved.outcome_at === null &&
+        saved.outcome_history.length === 1 &&
+        saved.outcome_history[0].outcome === 'booked' &&
+        saved.outcome_history[0].outcome_at === previousOutcomeAt;
+    } finally {
+      delete require.cache[storePath];
+      if (originalStoreModule) require.cache[storePath] = originalStoreModule;
+      if (originalBlobsModule) require.cache[blobsPath] = originalBlobsModule;
+      else delete require.cache[blobsPath];
+    }
   });
 
   await test('T-WEBHOOK-EMERGENCY', 'emergency urgency prefixes the owner alert and falls back to job summary', async () => {
@@ -1764,8 +4411,8 @@ async function main() {
     const convo = state.convos.get(convoKey(state.client.id, '+13185550124'));
     return result.statusCode === 200 &&
       convo.summary === 'Gas leak' &&
-      state.ownerAlerts[0].body.startsWith('EMERGENCY: New lead from AI call: Jamie Doe — Gas leak — 44 Pine St — emergency.') &&
-      state.ownerAlerts[0].body.includes(`Board: ${links.boardShortUrl(state.client).replace(/^https:\/\//, '')}`);
+      state.ownerAlerts[0].body.startsWith('EMERGENCY New lead: Jamie Doe - Gas leak - 44 Pine St.') &&
+      state.ownerAlerts[0].body.includes(links.boardShortUrl(state.client).replace(/^https:\/\//, ''));
   });
 
   await test('T-VOICE-ACTION-REQUEST-ORIGIN', 'press-2 worker invocation uses the request origin and saves consent first', async () => {
@@ -1843,6 +4490,1336 @@ async function main() {
       sent[0].body === 'QA Remediation Plumbing: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
   });
 
+  await test('T-JOBBER-ADMIN-LINK', 'client-admin creates a stable link and reports missing or present Jobber credentials', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-admin-client',
+      jobber_connected_at: 'previously-connected',
+      jobber_account_name: 'Old Jobber Account'
+    });
+    state.kv.set('clients/' + client.id, client);
+    const restoreEnv = overrideEnv({ ADMIN_SECRET: 'jobber-admin-test-secret' });
+    const originalPut = store.putJson;
+    let writes = 0;
+    store.putJson = async (key, value) => {
+      writes++;
+      return originalPut(key, value);
+    };
+    try {
+      const admin = fresh('../../netlify/functions/client-admin.js');
+      const invoke = secret => admin.handler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ secret, jobber_link: { client_id: client.id } })
+      });
+      const forbidden = await invoke('wrong-secret');
+      const first = await invoke('jobber-admin-test-secret');
+      const writesAfterFirst = writes;
+      const firstBody = JSON.parse(first.body);
+      state.kv.set('jobber/' + client.id, { refresh_token: 'mock-refresh-token' });
+      const second = await invoke('jobber-admin-test-secret');
+      const secondBody = JSON.parse(second.body);
+      const link = new URL(firstBody.url);
+      const savedClient = state.kv.get('clients/' + client.id);
+      return forbidden.statusCode === 403 &&
+        first.statusCode === 200 && second.statusCode === 200 &&
+        writesAfterFirst === 1 && writes === 1 &&
+        firstBody.url === secondBody.url &&
+        firstBody.url.startsWith('https://tradetoolsmith.com/.netlify/functions/jobber-oauth?') &&
+        link.searchParams.get('c') === client.id &&
+        link.searchParams.get('t') === savedClient.jobber_token &&
+        /^[a-f0-9]{32}$/.test(savedClient.jobber_token) &&
+        firstBody.connected === null && firstBody.account === 'Old Jobber Account' &&
+        firstBody.needs_reconnect === true &&
+        secondBody.connected === 'previously-connected' &&
+        secondBody.account === 'Old Jobber Account' &&
+        !Object.prototype.hasOwnProperty.call(secondBody, 'needs_reconnect');
+    } finally {
+      store.putJson = originalPut;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-START', 'OAuth start validates the link and stores a PKCE state with the exact redirect URI', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-oauth-start',
+      jobber_token: 'jobber-link-test-token'
+    });
+    state.kv.set('clients/' + client.id, client);
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret'
+    });
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('OAuth start must not fetch'); };
+    try {
+      const oauth = fresh('../../netlify/functions/jobber-oauth.js');
+      const startUrl = token => `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?c=${client.id}&t=${encodeURIComponent(token)}`;
+      const bad = await oauth.handler({ httpMethod: 'GET', rawUrl: startUrl('wrong-token') });
+      const good = await oauth.handler({ httpMethod: 'GET', rawUrl: startUrl(client.jobber_token) });
+      const location = new URL(good.headers.Location);
+      const stateValue = location.searchParams.get('state');
+      const saved = state.kv.get('jobber-oauth-state/' + stateValue);
+      const cookie = good.headers['Set-Cookie'];
+      const expectedChallenge = crypto.createHash('sha256').update(saved.verifier).digest('base64url');
+      return bad.statusCode === 404 && bad.body === 'Link not found' &&
+        good.statusCode === 302 &&
+        cookie === `tt_jobber_state=${stateValue}; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=900` &&
+        location.searchParams.get('redirect_uri') === 'https://tradetoolsmith.com/.netlify/functions/jobber-oauth' &&
+        location.searchParams.get('client_id') === 'jobber-app-test-id' &&
+        location.searchParams.get('code_challenge_method') === 'S256' &&
+        location.searchParams.get('code_challenge') === expectedChallenge &&
+        /^[a-f0-9]{64}$/.test(stateValue) &&
+        saved.client_id === client.id &&
+        saved.verifier.length >= 43 && saved.verifier.length <= 128 &&
+        fetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-INVALID-STATE', 'missing, unknown, expired, and reused OAuth state never exchanges a code', async () => {
+    resetState();
+    const oldFetch = global.fetch;
+    const originalDelete = store.deleteKey;
+    let tokenFetches = 0;
+    store.deleteKey = async key => {
+      state.kv.delete(key);
+      return originalDelete(key);
+    };
+    global.fetch = async url => {
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') tokenFetches++;
+      throw new Error('Invalid callback must not fetch');
+    };
+    try {
+      const oauth = fresh('../../netlify/functions/jobber-oauth.js');
+      const callback = (query, cookie) => oauth.handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?${query}`,
+        headers: cookie ? { cookie: `tt_jobber_state=${cookie}` } : {}
+      });
+      const missing = await callback('code=ignored');
+      const unknown = await callback('code=ignored&state=unknown-state', 'unknown-state');
+      const expiredState = 'expired-state';
+      state.kv.set('jobber-oauth-state/' + expiredState, {
+        client_id: 'client',
+        verifier: 'verifier',
+        created_at: new Date(Date.now() - 16 * 60 * 1000).toISOString()
+      });
+      const expired = await callback(`code=ignored&state=${expiredState}`, expiredState);
+      const reusedState = 'reused-state';
+      state.kv.set('jobber-oauth-state/' + reusedState, {
+        client_id: 'client',
+        verifier: 'verifier',
+        created_at: new Date().toISOString()
+      });
+      const firstUse = await callback(`error=access_denied&state=${reusedState}`, reusedState);
+      const reused = await callback(`code=ignored&state=${reusedState}`, reusedState);
+      return missing.statusCode === 400 &&
+        unknown.statusCode === 400 &&
+        expired.statusCode === 400 && !state.kv.has('jobber-oauth-state/' + expiredState) &&
+        firstUse.statusCode === 200 && firstUse.body.includes('Not connected') &&
+        firstUse.headers['Set-Cookie'].endsWith('Max-Age=0') &&
+        reused.statusCode === 400 && !state.kv.has('jobber-oauth-state/' + reusedState) &&
+        tokenFetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      store.deleteKey = originalDelete;
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-BROWSER-BINDING', 'callbacks without the starting browser cookie keep state and never exchange tokens', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), { id: 'jobber-oauth-browser-binding' });
+    const stateValue = 'browser-bound-state';
+    state.kv.set('clients/' + client.id, client);
+    state.kv.set('jobber-oauth-state/' + stateValue, {
+      client_id: client.id,
+      verifier: 'A'.repeat(43),
+      created_at: new Date().toISOString()
+    });
+    const oldFetch = global.fetch;
+    let tokenFetches = 0;
+    global.fetch = async url => {
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') tokenFetches++;
+      throw new Error('Browser-mismatched callback must not fetch');
+    };
+    try {
+      const oauth = fresh('../../netlify/functions/jobber-oauth.js');
+      const invoke = headers => oauth.handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=authorization-code&state=${stateValue}`,
+        headers
+      });
+      const missing = await invoke({});
+      const wrong = await invoke({ Cookie: 'other=value; tt_jobber_state=wrong-state' });
+      const expectedMessage = 'This connection was started in a different browser. Open your setup link again in this browser.';
+      return missing.statusCode === 400 && missing.body.includes(expectedMessage) &&
+        wrong.statusCode === 400 && wrong.body.includes(expectedMessage) &&
+        state.kv.has('jobber-oauth-state/' + stateValue) &&
+        !state.kv.has('jobber/' + client.id) &&
+        !state.kv.get('clients/' + client.id).jobber_connected_at &&
+        tokenFetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-CALLBACK', 'valid callback stores tokens separately and preserves client metadata', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-oauth-callback',
+      jobber_token: 'jobber-link-test-token',
+      notes: 'preserve this field'
+    });
+    state.kv.set('clients/' + client.id, client);
+    const stateValue = 'valid-callback-state';
+    const verifier = 'A'.repeat(43);
+    state.kv.set('jobber-oauth-state/' + stateValue, {
+      client_id: client.id,
+      verifier,
+      created_at: new Date().toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalDelete = store.deleteKey;
+    const fetches = [];
+    let accountQueriedBeforeTokenSave = false;
+    store.deleteKey = async key => {
+      state.kv.delete(key);
+      return originalDelete(key);
+    };
+    global.fetch = async (url, options) => {
+      fetches.push({ url: String(url), options });
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') {
+        const form = new URLSearchParams(options.body);
+        if (form.get('grant_type') !== 'authorization_code' ||
+            form.get('redirect_uri') !== 'https://tradetoolsmith.com/.netlify/functions/jobber-oauth' ||
+            form.get('code') !== 'authorization-code' || form.get('code_verifier') !== verifier) {
+          throw new Error('Unexpected OAuth token exchange form');
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ access_token: 'mock-access-token', refresh_token: 'mock-refresh-token', expires_in: 3600 })
+        };
+      }
+      if (String(url) === 'https://api.getjobber.com/api/graphql') {
+        accountQueriedBeforeTokenSave = !state.kv.has('jobber/' + client.id);
+        const request = JSON.parse(options.body);
+        if (!request.query.includes('account { id name }') ||
+            options.headers['X-JOBBER-GRAPHQL-VERSION'] !== '2026-11-26') {
+          throw new Error('Unexpected account GraphQL request');
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { account: { id: 'mock-account-id', name: 'Mock Jobber Account' } } })
+        };
+      }
+      throw new Error('Unexpected OAuth callback URL');
+    };
+    try {
+      const result = await fresh('../../netlify/functions/jobber-oauth.js').handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=authorization-code&state=${stateValue}`,
+        headers: { cookie: `tt_jobber_state=${stateValue}` }
+      });
+      const storedTokens = state.kv.get('jobber/' + client.id);
+      const storedClient = state.kv.get('clients/' + client.id);
+      return result.statusCode === 200 &&
+        result.headers['Set-Cookie'] === 'tt_jobber_state=; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=0' &&
+        result.body.includes('Jobber is connected. New calls will appear in Jobber as requests.') &&
+        fetches.length === 2 &&
+        accountQueriedBeforeTokenSave &&
+        !state.kv.has('jobber-oauth-state/' + stateValue) &&
+        storedTokens.access_token === 'mock-access-token' &&
+        storedTokens.refresh_token === 'mock-refresh-token' &&
+        storedTokens.account_id === 'mock-account-id' &&
+        storedTokens.account_name === 'Mock Jobber Account' &&
+        !!storedTokens.expires_at && !!storedTokens.connected_at &&
+        storedClient.notes === client.notes &&
+        storedClient.jobber_connected_at === storedTokens.connected_at &&
+        storedClient.jobber_account_name === 'Mock Jobber Account' &&
+        !Object.prototype.hasOwnProperty.call(storedClient, 'access_token') &&
+        !Object.prototype.hasOwnProperty.call(storedClient, 'refresh_token') &&
+        !Object.prototype.hasOwnProperty.call(storedClient, 'expires_at') &&
+        state.emails.length === 1 &&
+        state.emails[0].subject === 'Jobber connected: QA Remediation Plumbing (Mock Jobber Account)';
+    } finally {
+      global.fetch = oldFetch;
+      store.deleteKey = originalDelete;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-OAUTH-EXCHANGE-FAILURE', 'token exchange failure returns 502 without storing tokens or connection metadata', async () => {
+    resetState();
+    const client = Object.assign(clientBase(), { id: 'jobber-oauth-failure' });
+    const stateValue = 'failed-callback-state';
+    state.kv.set('clients/' + client.id, client);
+    state.kv.set('jobber-oauth-state/' + stateValue, {
+      client_id: client.id,
+      verifier: 'A'.repeat(43),
+      created_at: new Date().toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret'
+    });
+    const oldFetch = global.fetch;
+    const originalDelete = store.deleteKey;
+    store.deleteKey = async key => {
+      state.kv.delete(key);
+      return originalDelete(key);
+    };
+    global.fetch = async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: 'invalid_grant' })
+    });
+    const originalConsoleError = console.error;
+    console.error = () => {};
+    try {
+      const result = await fresh('../../netlify/functions/jobber-oauth.js').handler({
+        httpMethod: 'GET',
+        rawUrl: `https://tradetoolsmith.com/.netlify/functions/jobber-oauth?code=bad-code&state=${stateValue}`,
+        headers: { Cookie: `tt_jobber_state=${stateValue}` }
+      });
+      return result.statusCode === 502 &&
+        result.headers['Set-Cookie'].endsWith('Max-Age=0') &&
+        !state.kv.has('jobber/' + client.id) &&
+        !state.kv.get('clients/' + client.id).jobber_connected_at &&
+        !state.kv.has('jobber-oauth-state/' + stateValue);
+    } finally {
+      console.error = originalConsoleError;
+      global.fetch = oldFetch;
+      store.deleteKey = originalDelete;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-REFRESH', 'refresh persists rotated tokens before GraphQL and uses a newer stored access token', async () => {
+    resetState();
+    const clientId = 'jobber-refresh-client';
+    const key = 'jobber/' + clientId;
+    const oldRecord = {
+      access_token: 'old-access-token',
+      refresh_token: 'old-refresh-token',
+      expires_at: new Date(Date.now() + 30000).toISOString(),
+      account_id: 'account',
+      account_name: 'Account',
+      connected_at: new Date().toISOString()
+    };
+    state.kv.set(key, oldRecord);
+    const restoreEnv = overrideEnv({
+      JOBBER_CLIENT_ID: 'jobber-app-test-id',
+      JOBBER_CLIENT_SECRET: 'jobber-app-test-secret'
+    });
+    const oldFetch = global.fetch;
+    const originalPut = store.putJson;
+    const originalGet = store.getJson;
+    const order = [];
+    let graphQlSawRotatedTokens = false;
+    store.putJson = async (storedKey, value) => {
+      if (storedKey === key) order.push('persist');
+      return originalPut(storedKey, value);
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) === 'https://api.getjobber.com/api/oauth/token') {
+        order.push('refresh');
+        const form = new URLSearchParams(options.body);
+        if (form.get('refresh_token') !== 'old-refresh-token') throw new Error('Wrong refresh token');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ access_token: 'rotated-access-token', refresh_token: 'rotated-refresh-token', expires_in: 3600 })
+        };
+      }
+      if (String(url) === 'https://api.getjobber.com/api/graphql') {
+        const current = state.kv.get(key);
+        graphQlSawRotatedTokens = current.access_token === 'rotated-access-token' &&
+          current.refresh_token === 'rotated-refresh-token' &&
+          options.headers.Authorization === 'Bearer rotated-access-token';
+        order.push('graphql');
+        return { ok: true, status: 200, json: async () => ({ data: { account: { id: 'account' } } }) };
+      }
+      throw new Error('Unexpected Jobber URL');
+    };
+    try {
+      const jobber = fresh('../../netlify/lib/jobber.js');
+      await jobber.graphql(clientId, 'query Test { account { id } }', {});
+      const rotatedRecord = state.kv.get(key);
+      const rotatedInOrder = order.join('|') === 'refresh|persist|graphql' &&
+        graphQlSawRotatedTokens &&
+        rotatedRecord.refresh_token === 'rotated-refresh-token';
+
+      const newerRecord = Object.assign({}, oldRecord, {
+        access_token: 'newer-access-token',
+        refresh_token: 'newer-refresh-token',
+        expires_at: new Date(Date.now() + 3600000).toISOString()
+      });
+      let reads = 0;
+      let unexpectedFetches = 0;
+      store.getJson = async (storedKey, fallback) => {
+        if (storedKey === key) {
+          reads++;
+          return clone(reads === 1 ? oldRecord : newerRecord);
+        }
+        return originalGet(storedKey, fallback);
+      };
+      global.fetch = async () => { unexpectedFetches++; throw new Error('Newer token must skip refresh'); };
+      const concurrentJobber = fresh('../../netlify/lib/jobber.js');
+      const accessToken = await concurrentJobber.getAccessToken(clientId);
+      return rotatedInOrder &&
+        accessToken === 'newer-access-token' &&
+        reads === 2 && unexpectedFetches === 0;
+    } finally {
+      global.fetch = oldFetch;
+      store.putJson = originalPut;
+      store.getJson = originalGet;
+      delete require.cache[require.resolve('../../netlify/lib/jobber.js')];
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-BOOKING', 'connected webhook alerts first, creates a client and request note, then saves Jobber ids', async () => {
+    resetState(Object.assign(clientBase(), {
+      jobber_connected_at: new Date().toISOString(),
+      jobber_account_name: 'Mock Jobber Account'
+    }));
+    state.mailEnabled = true;
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      expires_at: new Date(Date.now() + 3600000).toISOString(),
+      account_id: 'mock-account-id',
+      account_name: 'Mock Jobber Account',
+      connected_at: state.client.jobber_connected_at
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key', OWNER_EMAIL: 'founder@example.com' });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    const timeline = [];
+    let clientInput;
+    let requestInput;
+    let requestNote;
+    let notificationsBeforeFirstJobberCall = false;
+    mail.send = async options => {
+      timeline.push('owner-email');
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        notificationsBeforeFirstJobberCall = state.ownerAlerts.length === 1 && state.emails.length === 1;
+        timeline.push('clientCreate');
+        clientInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: { id: 'jobber-client-created', clientProperties: { nodes: [{ id: 'jobber-property-created' }] } },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        timeline.push('requestCreateNote');
+        requestNote = request.variables.input.message;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'jobber-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        timeline.push('requestCreate');
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'jobber-request-created' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-connected' }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, '+13185550123'));
+      const assertions = {
+        response: result.statusCode === 200 && result.body === 'ok',
+        order: timeline.join('|') === 'owner-email|clientCreate|requestCreate|requestCreateNote' &&
+          notificationsBeforeFirstJobberCall,
+        localLead: state.leads.length === 1,
+        notifications: state.ownerAlerts.length === 1 && state.emails.length === 1,
+        name: clientInput.firstName === 'Alex' && clientInput.lastName === 'Smith',
+        phone: clientInput.phones[0].number === '+13185550123' &&
+          clientInput.phones[0].primary === true && clientInput.phones[0].description === 'MOBILE',
+        property: clientInput.properties[0].address.street1 === '123 Oak St',
+        request: requestInput.clientId === 'jobber-client-created' &&
+          requestInput.propertyId === 'jobber-property-created' &&
+          requestInput.title === 'URGENT: Burst pipe repair',
+        note: requestNote.includes('Urgency: urgent') &&
+          requestNote.includes('Callback time: After 5 PM') &&
+          requestNote.includes('Phone: +13185550123') &&
+          requestNote.includes('Address: 123 Oak St') &&
+          requestNote.includes('Summary: Caller needs a burst pipe repair.') &&
+          requestNote.endsWith('Created by the Trade Toolsmith AI receptionist'),
+        savedIds: savedConvo.jobber_client_id === 'jobber-client-created' &&
+          savedConvo.jobber_account_id === 'mock-account-id' &&
+          savedConvo.jobber_property_id === 'jobber-property-created' &&
+          savedConvo.jobber_property_address === '123 Oak St' &&
+          savedConvo.jobber_request_id === 'jobber-request-created' &&
+          !!savedConvo.jobber_booked_at
+      };
+      if (Object.values(assertions).some(value => !value)) {
+        throw new Error(JSON.stringify({ assertions, timeline, requestInput, requestNote, savedConvo }));
+      }
+      return true;
+    } finally {
+      global.fetch = oldFetch;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-UNCONNECTED', 'unconnected webhooks make no Jobber API calls', async () => {
+    resetState();
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('Unconnected client must not call Jobber'); };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-unconnected' }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        fetches === 0 && state.leads.length === 1 &&
+        !state.convos.get(convoKey(state.client.id, '+13185550123')).jobber_request_id;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-FAILURE', 'GraphQL user errors and fetch failures preserve the lead and send founder alerts', async () => {
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalAlert = alerts.sendOwnerAlert;
+    const originalSend = mail.send;
+    alerts.sendOwnerAlert = async (client, body, meta) => {
+      state.ownerAlerts.push({ client: clone(client), body, meta: clone(meta) });
+      return { ok: true };
+    };
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    const runFailure = async (callId, shouldThrow) => {
+      resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+      state.mailEnabled = true;
+      state.kv.set('jobber/' + state.client.id, {
+        access_token: 'mock-access-token',
+        refresh_token: 'mock-refresh-token',
+        expires_at: new Date(Date.now() + 3600000).toISOString()
+      });
+      global.fetch = async () => {
+        if (shouldThrow) throw new Error('simulated Jobber network failure');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { clientCreate: { client: null, userErrors: [{ message: 'Invalid client', path: ['input'] }] } }
+          })
+        };
+      };
+      const result = await runWebhook(callPayload({ callId }));
+      const failureEmail = state.emails[1] && state.emails[1].text || '';
+      const errorMessage = shouldThrow
+        ? 'simulated Jobber network failure'
+        : 'Jobber mutation error: Invalid client';
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.leads.length === 1 && state.ownerAlerts.length === 1 &&
+        state.emails.length === 2 &&
+        state.emails[0].to === 'owner@example.com' &&
+        state.emails[1].to === 'founder@example.com' &&
+        state.emails[1].subject === 'Jobber booking failed: QA Remediation Plumbing' &&
+        failureEmail.includes(`Error: ${errorMessage}`) &&
+        failureEmail.includes('lead is on their board and the owner was alerted.') &&
+        !failureEmail.includes('mock-access-token') &&
+        !failureEmail.includes('mock-refresh-token');
+    };
+    try {
+      const userErrorsHandled = await runFailure('retell-jobber-user-errors', false);
+      const fetchErrorHandled = await runFailure('retell-jobber-fetch-error', true);
+      return userErrorsHandled && fetchErrorHandled;
+    } finally {
+      global.fetch = oldFetch;
+      alerts.sendOwnerAlert = originalAlert;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-PARTIAL-RETRY', 'partial Jobber booking saves created IDs and reuses the client on retry', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    state.mailEnabled = true;
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'mock-account-id',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    const caller = '+13185550123';
+    const key = convoKey(state.client.id, caller);
+    let clientCreates = 0;
+    const requestInputs = [];
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: {
+                  id: 'partial-jobber-client',
+                  clientProperties: { nodes: [{ id: 'partial-jobber-property' }] }
+                },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInputs.push(request.variables.input);
+        if (requestInputs.length === 1) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: {
+                requestCreate: {
+                  request: null,
+                  userErrors: [{ message: 'Request denied by Jobber', path: ['input'] }]
+                }
+              }
+            })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { requestCreate: { request: { id: 'partial-retry-request' }, userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { requestCreateNote: { requestNote: { id: 'partial-retry-note' }, userErrors: [] } }
+          })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const first = await runWebhook(callPayload({ callId: 'retell-jobber-partial-first' }));
+      const firstConvo = state.convos.get(key);
+      const partialState = {
+        clientId: firstConvo.jobber_client_id,
+        accountId: firstConvo.jobber_account_id,
+        propertyId: firstConvo.jobber_property_id,
+        propertyAddress: firstConvo.jobber_property_address,
+        requestId: firstConvo.jobber_request_id || null,
+        bookedAt: firstConvo.jobber_booked_at || null
+      };
+      const failureEmail = state.emails.find(email =>
+        email.to === 'founder@example.com' && email.subject === 'Jobber booking failed: QA Remediation Plumbing');
+      const firstCallValid = first.statusCode === 200 && first.body === 'ok' &&
+        partialState.clientId === 'partial-jobber-client' &&
+        partialState.accountId === 'mock-account-id' &&
+        partialState.propertyId === 'partial-jobber-property' &&
+        partialState.propertyAddress === '123 Oak St' &&
+        partialState.requestId === null &&
+        partialState.bookedAt === null &&
+        failureEmail && failureEmail.text.includes('Error: Jobber mutation error: Request denied by Jobber') &&
+        !failureEmail.text.includes('mock-access-token') &&
+        !failureEmail.text.includes('mock-refresh-token');
+
+      const second = await runWebhook(callPayload({ callId: 'retell-jobber-partial-retry' }));
+      const savedConvo = state.convos.get(key);
+      return firstCallValid &&
+        second.statusCode === 200 && second.body === 'ok' &&
+        clientCreates === 1 && requestInputs.length === 2 &&
+        requestInputs[0].clientId === 'partial-jobber-client' &&
+        requestInputs[0].propertyId === 'partial-jobber-property' &&
+        requestInputs[1].clientId === 'partial-jobber-client' &&
+        requestInputs[1].propertyId === 'partial-jobber-property' &&
+        savedConvo.jobber_client_id === 'partial-jobber-client' &&
+        savedConvo.jobber_account_id === 'mock-account-id' &&
+        savedConvo.jobber_property_id === 'partial-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
+        savedConvo.jobber_request_id === 'partial-retry-request' &&
+        !!savedConvo.jobber_booked_at;
+    } finally {
+      global.fetch = oldFetch;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-REPEAT', 'same account and normalized address reuse the saved Jobber client and property', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      urgency: 'urgent',
+      summary: 'Caller needs a burst pipe repair.',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'existing-jobber-property',
+      jobber_property_address: '123 Oak St.'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    let operations = 0;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Repeat caller must not create a client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('Normalized address must reuse the saved property');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        operations++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        operations++;
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'repeat-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-repeat' }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 &&
+        clientCreates === 0 && propertyCreates === 0 && operations === 2 &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'existing-jobber-property' &&
+        savedConvo.jobber_client_id === 'existing-jobber-client' &&
+        savedConvo.jobber_account_id === 'account' &&
+        savedConvo.jobber_property_id === 'existing-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
+        savedConvo.jobber_request_id === 'repeat-request';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ADDRESS-ABBREVIATION', 'compass abbreviation periods normalize to the same property address', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 N.E. Main St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'compass-property',
+      jobber_property_address: '100 N.E. Main St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    let operations = 0;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Repeat caller must reuse the Jobber client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('Compass abbreviation must reuse the saved property');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        operations++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'compass-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        operations++;
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'compass-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 NE Main St';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-address-abbreviation',
+        fields: { service_address: address }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 0 && propertyCreates === 0 && operations === 2 &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'compass-property' &&
+        savedConvo.jobber_property_id === 'compass-property' &&
+        savedConvo.jobber_property_address === address;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-DECIMAL-UNIT', 'decimal unit punctuation does not collide with an integer unit number', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 Main St Unit 1.02',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'decimal-unit-property',
+      jobber_property_address: '100 Main St Unit 1.02'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) throw new Error('Repeat caller must reuse the Jobber client');
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'integer-unit-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'integer-unit-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'integer-unit-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 Main St Unit 102';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-decimal-unit',
+        fields: { service_address: address }
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === address &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'integer-unit-property';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-UNIT-PUNCTUATION', 'hyphenated unit numbers do not reuse a property for a different unit', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '100 Main St Unit 12',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'account',
+      jobber_property_id: 'unit-twelve-property',
+      jobber_property_address: '100 Main St Unit 12'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) throw new Error('Repeat caller must reuse the Jobber client');
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'unit-one-two-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'unit-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'unit-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const address = '100 Main St Unit 1-2';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-unit-punctuation',
+        fields: { service_address: address }
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === address &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'unit-one-two-property';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ADDRESS-CHANGE', 'same-account repeat caller creates a property for a new spoken address', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'current-account',
+      jobber_property_id: 'old-jobber-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'current-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyInput;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        throw new Error('Same-account repeat caller must reuse the Jobber client');
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyInput = request.variables;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { propertyCreate: { properties: [{ id: 'new-jobber-property' }], userErrors: [] } }
+          })
+        };
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'new-address-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'new-address-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const newAddress = '508 Oak Street, West Monroe';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-address-change',
+        fields: { service_address: newAddress }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 0 &&
+        propertyInput.clientId === 'existing-jobber-client' &&
+        propertyInput.input.properties[0].address.street1 === newAddress &&
+        requestInput.clientId === 'existing-jobber-client' &&
+        requestInput.propertyId === 'new-jobber-property' &&
+        savedConvo.jobber_account_id === 'current-account' &&
+        savedConvo.jobber_property_id === 'new-jobber-property' &&
+        savedConvo.jobber_property_address === newAddress;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-ACCOUNT-CHANGE', 'a different connected Jobber account creates and saves a new client', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'old-account-client',
+      jobber_account_id: 'old-account',
+      jobber_property_id: 'old-account-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'new-access-token',
+      refresh_token: 'new-refresh-token',
+      account_id: 'new-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let clientCreates = 0;
+    let propertyCreates = 0;
+    let requestInput;
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('clientCreate(')) {
+        clientCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              clientCreate: {
+                client: { id: 'new-account-client', clientProperties: { nodes: [{ id: 'new-account-property' }] } },
+                userErrors: []
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        throw new Error('New account must create its property with the client');
+      }
+      if (request.query.includes('requestCreateNote(')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreateNote: { requestNote: { id: 'new-account-note' }, userErrors: [] } } })
+        };
+      }
+      if (request.query.includes('requestCreate(')) {
+        requestInput = request.variables.input;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { requestCreate: { request: { id: 'new-account-request' }, userErrors: [] } } })
+        };
+      }
+      throw new Error('Unexpected Jobber GraphQL operation');
+    };
+    try {
+      const result = await runWebhook(callPayload({ callId: 'retell-jobber-account-change' }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        clientCreates === 1 && propertyCreates === 0 &&
+        requestInput.clientId === 'new-account-client' &&
+        requestInput.propertyId === 'new-account-property' &&
+        savedConvo.jobber_client_id === 'new-account-client' &&
+        savedConvo.jobber_account_id === 'new-account' &&
+        savedConvo.jobber_property_id === 'new-account-property' &&
+        savedConvo.jobber_property_address === '123 Oak St';
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-PROPERTY-FAILURE', 'property creation errors preserve the old property and keep the lead', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    state.mailEnabled = true;
+    const caller = '+13185550123';
+    state.convos.set(convoKey(state.client.id, caller), {
+      client_id: state.client.id,
+      customer_phone: caller,
+      name: 'Alex Smith',
+      service: 'Burst pipe repair',
+      address: '123 Oak St',
+      status: 'active',
+      messages: [],
+      created_at: new Date().toISOString(),
+      jobber_client_id: 'existing-jobber-client',
+      jobber_account_id: 'current-account',
+      jobber_property_id: 'old-jobber-property',
+      jobber_property_address: '123 Oak St'
+    });
+    state.kv.set('jobber/' + state.client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      account_id: 'current-account',
+      expires_at: new Date(Date.now() + 3600000).toISOString()
+    });
+    const restoreEnv = overrideEnv({
+      RETELL_API_KEY: 'retell-jobber-test-key',
+      OWNER_EMAIL: 'founder@example.com'
+    });
+    const oldFetch = global.fetch;
+    const originalSend = mail.send;
+    let propertyCreates = 0;
+    let requestCreates = 0;
+    mail.send = async options => {
+      state.emails.push(clone(options));
+      return { ok: true };
+    };
+    global.fetch = async (url, options) => {
+      if (String(url) !== 'https://api.getjobber.com/api/graphql') throw new Error('Unexpected Jobber URL');
+      const request = JSON.parse(options.body);
+      if (request.query.includes('propertyCreate(')) {
+        propertyCreates++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              propertyCreate: {
+                properties: [],
+                userErrors: [{ message: 'Property denied by Jobber', path: ['input'] }]
+              }
+            }
+          })
+        };
+      }
+      if (request.query.includes('requestCreate(')) requestCreates++;
+      throw new Error('No further Jobber operation is expected');
+    };
+    try {
+      const newAddress = '508 Oak Street, West Monroe';
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-property-failure',
+        fields: { service_address: newAddress }
+      }));
+      const savedConvo = state.convos.get(convoKey(state.client.id, caller));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        state.leads.length === 1 && state.leads[0].clientId === state.client.id &&
+        propertyCreates === 1 && requestCreates === 0 &&
+        savedConvo.jobber_client_id === 'existing-jobber-client' &&
+        savedConvo.jobber_account_id === 'current-account' &&
+        savedConvo.jobber_property_id === 'old-jobber-property' &&
+        savedConvo.jobber_property_address === '123 Oak St' &&
+        !savedConvo.jobber_booked_at &&
+        state.emails.some(email => email.to === 'owner@example.com') &&
+        state.emails.some(email => email.to === 'founder@example.com' &&
+          email.text.includes('Error: Jobber mutation error: Property denied by Jobber'));
+    } finally {
+      global.fetch = oldFetch;
+      mail.send = originalSend;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-WEBHOOK-SPAM', 'spam calls never contact Jobber', async () => {
+    resetState(Object.assign(clientBase(), { jobber_connected_at: new Date().toISOString() }));
+    const restoreEnv = overrideEnv({ RETELL_API_KEY: 'retell-jobber-test-key' });
+    const oldFetch = global.fetch;
+    let fetches = 0;
+    global.fetch = async () => { fetches++; throw new Error('Spam calls must not contact Jobber'); };
+    try {
+      const result = await runWebhook(callPayload({
+        callId: 'retell-jobber-spam',
+        fields: { is_spam: true }
+      }));
+      return result.statusCode === 200 && result.body === 'ok' &&
+        fetches === 0 && state.leads.length === 0 &&
+        state.ownerAlerts.length === 0 && state.emails.length === 0;
+    } finally {
+      global.fetch = oldFetch;
+      restoreEnv();
+    }
+  });
+
+  await test('T-JOBBER-BOARD-REDACTION', 'connected board JSON never exposes Jobber tokens', async () => {
+    const client = Object.assign(clientBase(), {
+      id: 'jobber-board-client',
+      jobber_token: 'mock-link-token',
+      jobber_connected_at: new Date().toISOString(),
+      jobber_account_name: 'Mock Jobber Account'
+    });
+    resetState(client);
+    state.kv.set('clients/' + client.id, client);
+    state.kv.set('jobber/' + client.id, {
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      expires_at: new Date(Date.now() + 3600000).toISOString(),
+      account_id: 'mock-account-id',
+      account_name: 'Mock Jobber Account',
+      connected_at: client.jobber_connected_at
+    });
+    const originalLoad = store.loadBoardEntries;
+    store.loadBoardEntries = async () => [{
+      phone: '+13185550123',
+      name: 'Lead',
+      status: 'active',
+      updated_at: new Date().toISOString(),
+      outcome: null,
+      outcome_history: [],
+      messages: []
+    }];
+    try {
+      const result = await fresh('../../netlify/functions/board.js').handler({
+        queryStringParameters: { client: client.id, token: client.board_token }
+      });
+      return result.statusCode === 200 &&
+        !result.body.includes('mock-access-token') &&
+        !result.body.includes('mock-refresh-token') &&
+        !result.body.includes('mock-link-token') &&
+        !result.body.includes('access_token') &&
+        !result.body.includes('refresh_token') &&
+        !result.body.includes('jobber_token');
+    } finally {
+      store.loadBoardEntries = originalLoad;
+    }
+  });
+
   console.log(`\nAI receptionist: ${checks.passed} passed, ${checks.failed} failed`);
   process.exitCode = checks.failed ? 1 : 0;
 }
@@ -1867,7 +5844,9 @@ main().catch(error => {
   store.deleteKey = originals.deleteKey;
   store.loadBoardEntries = originals.loadBoardEntries;
   twilio.validSignature = originals.validSignature;
+  twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
   twilio.sendSms = originals.sendSms;
+  store.saveClient = originals.saveClient;
   alerts.sendOwnerAlert = originals.sendOwnerAlert;
   mail.send = originals.mailSend;
   mail.enabled = originals.mailEnabled;
@@ -1883,7 +5862,10 @@ main().catch(error => {
     '../../netlify/functions/voice-texter-background.js',
     '../../netlify/functions/outreach-sms.js',
     '../../netlify/functions/outreach-voice.js',
-    '../../netlify/functions/public-stats.js'
+    '../../netlify/functions/public-stats.js',
+    '../../netlify/functions/client-admin.js',
+    '../../netlify/functions/jobber-oauth.js',
+    '../../netlify/lib/jobber.js'
   ]) {
     delete require.cache[require.resolve(relative)];
   }

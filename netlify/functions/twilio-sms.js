@@ -1,6 +1,6 @@
 // Twilio inbound SMS webhook: the core conversation loop.
 // Receives a customer text, thinks, replies, qualifies, alerts the owner.
-const { sendSms, validSignature, withOptOut } = require('../lib/twilio');
+const { sendSms, verifyTwilioRequest, accountMatchesClient, withOptOut } = require('../lib/twilio');
 const { sendOwnerAlert, alertInterrupted } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
@@ -13,7 +13,7 @@ const { ackUrl, boardShortUrl } = require('../lib/links');
 const EMPTY = () => ({ statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: '<Response/>' });
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
+  if (!await verifyTwilioRequest(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const from = params.get('From') || '';
   const toNumber = params.get('To') || '';
@@ -44,6 +44,7 @@ exports.handler = async (event) => {
   try { require('../lib/metrics').smsInbound(); } catch (e) {}
   client = await getClientByNumber(toNumber);
   if (!client) { console.error('sms to unknown number', toNumber); return EMPTY(); }
+  if (!accountMatchesClient(client, params.get('AccountSid'))) return { statusCode: 403, body: 'forbidden' };
 
   const now = new Date().toISOString();
   // Owner texts are never customer conversations — silently ignore so they can't

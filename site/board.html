@@ -5,292 +5,143 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0b1b2b">
-<title>Lead board | Trade Toolsmith</title>
+<title>Lead Board | Trade Toolsmith</title>
 <style>
-:root{
-  --ink:#0b1b2b;--ink2:#13293f;--mut:#5b6b7c;--line:#e5eaf0;--bg:#eef1f5;
-  --accent:#f26a1b;--good:#0e8a5f;--goodbg:#e6f7f0;--bad:#b91c1c;--badbg:#fdeaea;
-  --warn:#c9520c;--warnbg:#fdf0e4;--blue:#1d4ed8;--bluebg:#e8eefb;
-  --card:#ffffff;--shadow:0 1px 2px rgba(11,27,43,.05),0 4px 14px rgba(11,27,43,.06);
-}
-*{box-sizing:border-box;margin:0}
-html{-webkit-text-size-adjust:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
-.wrap{max-width:640px;margin:0 auto;padding:0 14px 60px}
-
-/* Header */
-header{background:var(--ink);color:#fff;padding:22px 14px 0;margin:0 -14px;padding-left:14px;padding-right:14px;border-radius:0 0 22px 22px}
-header .brandrow{display:flex;align-items:center;gap:10px;margin-bottom:2px}
-header .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#fff;flex-shrink:0}
-header h1{font-size:19px;line-height:1.2;font-weight:800}
-header .sub{color:#9db2c6;font-size:13px;margin:3px 0 16px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding-bottom:16px}
-.stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:11px 12px 9px}
-.stat .n{font-size:23px;font-weight:800;line-height:1;color:#fff}
-.stat .n.g{color:#4ade9e}
-.stat .l{font-size:10.5px;color:#9db2c6;margin-top:5px;text-transform:uppercase;letter-spacing:.07em;font-weight:700}
-
-/* Filters */
-.filters{display:flex;gap:7px;margin:16px 0 14px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-.filters::-webkit-scrollbar{display:none}
-.chip{border:1.5px solid var(--line);background:#fff;color:var(--mut);border-radius:999px;padding:7px 15px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s}
-.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-
-/* Lead cards */
-.lead{background:var(--card);border-radius:16px;box-shadow:var(--shadow);margin-bottom:13px;overflow:hidden;border:1px solid rgba(229,234,240,.7);position:relative}
-.lead::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
-.lead.u-emergency::before{background:#dc2626}
-.lead.u-soon::before{background:var(--warn)}
-.lead.u-flexible::before{background:#94a3b8}
-.lead.s-booked::before{background:var(--good)}
-.lead .in{padding:15px 16px 14px 18px}
-.lead .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.lead .idblock{display:flex;gap:11px;align-items:center;min-width:0}
-.avatar{width:40px;height:40px;border-radius:12px;background:var(--bluebg);color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0}
-.u-emergency .avatar{background:var(--badbg);color:var(--bad)}
-.s-booked .avatar{background:var(--goodbg);color:var(--good)}
-.lead .who{font-weight:800;font-size:16.5px;line-height:1.25}
-.lead .svc{color:var(--mut);font-size:13px;margin-top:2px;line-height:1.35}
-.badge{font-size:10.5px;font-weight:800;padding:4.5px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;flex-shrink:0}
-.badge.emergency{background:var(--badbg);color:var(--bad)}
-.badge.soon{background:var(--warnbg);color:var(--warn)}
-.badge.booked{background:var(--goodbg);color:var(--good)}
-.badge.qualified{background:var(--bluebg);color:var(--blue)}
-.badge.active{background:var(--bluebg);color:var(--blue)}
-.badge.closed{background:#eceff3;color:#6b7a89}
-.badge.flexible{background:#eceff3;color:#6b7a89}
-.badge.lost{background:#eceff3;color:#6b7a89}
-.addr{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:13.5px;font-weight:600;color:var(--ink2);text-decoration:none;padding:8px 11px;background:#f2f7ff;border-radius:9px;border:1px solid #dbe7fb;-webkit-tap-highlight-color:transparent}
-.addr:active{transform:scale(.98)}
-.addr svg{color:var(--blue);flex-shrink:0}
-.meta{font-size:12px;color:var(--mut);margin-top:9px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.meta .dot{opacity:.4}
-.meta .source{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:var(--bluebg);color:var(--blue);font-size:10px;font-weight:700;line-height:1.3}
-.summary{font-size:13.5px;margin:10px 0 0;color:#33404f;line-height:1.5;background:#f8fafc;border-radius:10px;padding:9px 12px;border-left:3px solid var(--line)}
-.u-emergency .summary{border-left-color:#fca5a5}
-
-/* Action buttons — thumb-zone sized */
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
-.actions.single{grid-template-columns:1fr}
-.abtn{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:11px;padding:12px 10px;font-size:14px;font-weight:700;cursor:pointer;border:1.5px solid transparent;text-decoration:none;transition:transform .08s;-webkit-tap-highlight-color:transparent}
-.abtn:active{transform:scale(.97)}
-.abtn.call{background:var(--ink);color:#fff}
-.abtn.outcome-good{background:var(--goodbg);color:var(--good);border-color:#bfe8d6}
-.abtn.outcome-bad{background:#fff;color:var(--mut);border-color:var(--line)}
-.abtn.marked{background:var(--goodbg);color:var(--good);border-color:#bfe8d6;cursor:default;grid-column:1/-1}
-.abtn.marked-lost{background:#eceff3;color:#6b7a89;border-color:var(--line);cursor:default;grid-column:1/-1}
-.abtn svg{flex-shrink:0}
-
-/* Conversation */
-.toggle{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--accent);cursor:pointer;font-weight:700;margin-top:13px;padding:10px 12px;background:#fff7f2;border-radius:10px;-webkit-tap-highlight-color:transparent}
-.toggle .arr{transition:transform .2s;font-size:11px}
-.lead.open .toggle .arr{transform:rotate(180deg)}
-.msgs{display:none;margin-top:11px}
-.lead.open .msgs{display:flex;flex-direction:column;gap:7px;padding:4px 2px 2px}
-.msg{max-width:85%;padding:9px 13px;border-radius:15px;font-size:13.5px;line-height:1.45}
-.msg.in{align-self:flex-start;background:#eef1f5;border-bottom-left-radius:5px}
-.msg.out{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:5px}
-.msg .mt{display:block;font-size:10px;opacity:.55;margin-top:4px}
-.nomsg{color:var(--mut);font-size:13px;text-align:center;padding:8px}
-
-/* States */
-.empty{color:var(--mut);text-align:center;padding:56px 24px;font-size:15px;line-height:1.6}
-.empty b{color:var(--ink)}
-.footer{text-align:center;color:#93a3b3;font-size:11.5px;margin-top:28px;line-height:1.6}
-.loading{display:flex;justify-content:center;padding:50px}
-.spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.sk{background:var(--card);border-radius:16px;box-shadow:var(--shadow);margin-bottom:13px;padding:15px 16px 14px 18px;border:1px solid rgba(229,234,240,.7)}
-.skline{height:14px;border-radius:7px;background:linear-gradient(90deg,#edf0f4 25%,#f7f9fb 50%,#edf0f4 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;margin-bottom:10px}
-@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-@keyframes pulse-red{0%,100%{box-shadow:var(--shadow)}50%{box-shadow:0 0 0 4px rgba(220,38,38,.12),var(--shadow)}}
-.lead.u-emergency:not(.s-booked){animation:pulse-red 2.4s ease-in-out infinite}
-@media(min-width:640px){
-  body{padding:24px 0}
-  header{border-radius:22px;margin:0}
-}
+:root{--ink:#0b1b2b;--ink2:#13293f;--muted:#5b6b7c;--line:#dce3ea;--bg:#eef1f5;--card:#fff;--orange:#f26a1b;--green:#0e8a5f;--red:#b91c1c;--blue:#1d4ed8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}
+.shell{max-width:1180px;margin:auto;padding:18px}.top{background:var(--ink);color:#fff;border-radius:20px;padding:20px 22px}.brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;border-radius:9px;background:var(--orange);display:grid;place-items:center;font-weight:900}.brand h1{font-size:21px;margin:0}.sub{color:#b6c5d3;margin:5px 0 0;font-size:14px}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px}.stat{background:#142b41;border:1px solid #284258;border-radius:12px;padding:12px}.stat b{display:block;font-size:24px}.stat span{color:#aac0d1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.toolbar{display:grid;grid-template-columns:minmax(220px,1fr) repeat(3,minmax(150px,auto));gap:9px;margin:16px 0}.field{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:11px 12px;min-height:44px}.field:focus{outline:3px solid rgba(242,106,27,.22);border-color:var(--orange)}
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,380px);gap:16px}.list{display:grid;gap:11px;align-content:start}.lead{border:1px solid var(--line);border-left:5px solid #94a3b8;background:var(--card);border-radius:14px;padding:15px;box-shadow:0 2px 10px rgba(11,27,43,.05);cursor:pointer}.lead.selected{border-color:#95b6d8;box-shadow:0 0 0 3px rgba(29,78,216,.10)}.lead.emergency{border-left-color:var(--red)}.lead.urgent{border-left-color:var(--orange)}.lead.overdue{border-left-color:#dc2626}.lead.won{border-left-color:var(--green)}
+.leadtop{display:flex;justify-content:space-between;gap:12px}.lead h2{font-size:17px;margin:0}.lead p{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.4}.pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800;letter-spacing:.03em;background:#e8eefb;color:var(--blue)}.pill.WON{background:#e6f7f0;color:var(--green)}.pill.LOST{background:#eceff3;color:#64748b}.pill.FOLLOW_UP{background:#fdf0e4;color:#b45309}.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;color:var(--muted);font-size:12px}.detail{position:sticky;top:16px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 3px 18px rgba(11,27,43,.07)}.detail h2{margin:0;font-size:20px}.detail .service{color:var(--muted);margin:4px 0 14px}.facts{display:grid;gap:8px}.fact{background:#f7f9fb;border-radius:9px;padding:9px 11px}.fact b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:750;cursor:pointer}.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}.btn:hover{filter:brightness(.98)}.btn:disabled{opacity:.6;cursor:wait}.formrow{display:grid;gap:6px;margin-top:12px}.formrow label{font-weight:700;font-size:13px}.detail textarea{resize:vertical;min-height:82px}.notes{display:grid;gap:8px;margin-top:10px}.note{background:#fff8f1;border-left:3px solid var(--orange);padding:9px 10px;border-radius:8px;font-size:13px}.note time{display:block;color:var(--muted);font-size:11px;margin-top:4px}.empty,.error{padding:52px 18px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:14px}.error{color:var(--red)}.save{color:var(--muted);font-size:12px;min-height:18px;margin-top:8px}
+@media(max-width:820px){.shell{padding:10px}.stats{grid-template-columns:repeat(3,1fr)}.toolbar{grid-template-columns:1fr 1fr}.board{grid-template-columns:1fr}.detail{position:static}.lead{padding:14px}}@media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr}.top{border-radius:14px}.brand h1{font-size:19px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <div class="brandrow">
-    <div class="logo" aria-hidden="true">T</div>
-    <h1 id="biz">Lead board</h1>
+<main class="shell">
+  <header class="top">
+    <div class="brand"><div class="mark" aria-hidden="true">T</div><div><h1 id="business">Lead Board</h1><p class="sub">Review, prioritize and follow up from one secure view.</p></div></div>
+    <div class="stats" id="stats" hidden>
+      <div class="stat"><b id="s-new">0</b><span>New</span></div><div class="stat"><b id="s-attention">0</b><span>Needs attention</span></div>
+      <div class="stat"><b id="s-follow">0</b><span>Follow-ups</span></div><div class="stat"><b id="s-won">0</b><span>Won</span></div><div class="stat"><b id="s-total">0</b><span>Total</span></div>
+    </div>
+  </header>
+  <div class="toolbar" id="toolbar" hidden>
+    <input class="field" id="search" type="search" placeholder="Search caller or phone" aria-label="Search leads">
+    <select class="field" id="status" aria-label="Filter by status"><option value="">All statuses</option><option>NEW</option><option>CONTACTED</option><option>FOLLOW_UP</option><option>WON</option><option>LOST</option></select>
+    <select class="field" id="urgency" aria-label="Filter by urgency"><option value="">All priorities</option><option value="emergency">Emergency</option><option value="urgent">Urgent</option><option value="routine">Routine</option></select>
+    <input class="field" id="date" type="date" aria-label="Filter by call date">
   </div>
-  <p class="sub">Every lead, every conversation, in one place.</p>
-  <div class="stats" id="stats" hidden>
-    <div class="stat"><div class="n" id="st-week">0</div><div class="l">Caught this week</div></div>
-    <div class="stat"><div class="n g" id="st-booked">0</div><div class="l">Jobs booked</div></div>
-    <div class="stat"><div class="n" id="st-active">0</div><div class="l">Active now</div></div>
+  <div class="board">
+    <section class="list" id="list" aria-live="polite"><p class="empty">Loading leads…</p></section>
+    <aside class="detail" id="detail"><p class="empty">Select a lead to review and update it.</p></aside>
   </div>
-</header>
-
-<div class="filters" id="filters" hidden>
-  <button class="chip on" data-f="all">All leads</button>
-  <button class="chip" data-f="active">Active</button>
-  <button class="chip" data-f="booked">Booked</button>
-  <button class="chip" data-f="emergency">Emergencies</button>
-</div>
-
-<div id="list">
-<div class="sk"><div class="skline" style="width:45%"></div><div class="skline" style="width:70%"></div><div class="skline" style="width:55%;margin-bottom:0"></div></div>
-<div class="sk"><div class="skline" style="width:40%"></div><div class="skline" style="width:65%"></div><div class="skline" style="width:50%;margin-bottom:0"></div></div>
-<div class="sk"><div class="skline" style="width:48%"></div><div class="skline" style="width:60%"></div><div class="skline" style="width:52%;margin-bottom:0"></div></div>
-</div>
-<p class="footer">Powered by Trade Toolsmith · leads appear within seconds of contact<br>Questions? Text us anytime.</p>
-</div>
-
+</main>
 <script>
-(async function(){
-  var q=new URLSearchParams(location.search);
-  var list=document.getElementById('list');
-  var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
-  function relTime(iso){
-    if(!iso)return'';
-    var d=new Date(iso),s=(Date.now()-d.getTime())/1000;
-    if(s<90)return'just now';
-    if(s<3600)return Math.floor(s/60)+'m ago';
-    if(s<86400)return Math.floor(s/3600)+'h ago';
-    if(s<172800)return'yesterday';
-    if(s<604800)return Math.floor(s/86400)+'d ago';
-    return d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
-  }
-  function initials(name){
-    if(!name)return null;
-    var p=name.trim().split(/\s+/);
-    return (p[0][0]+(p[1]?p[1][0]:'')).toUpperCase();
-  }
-  var phoneSvg='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
-
-  try{
-    var r=await fetch('/.netlify/functions/board?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||''));
-    if(!r.ok){list.innerHTML='<p class="empty"><b>This link is not valid.</b><br>Ask us for a fresh one — we\'ll send it right over.</p>';return}
-    var d=await r.json();
-    document.getElementById('biz').textContent=d.business;
-    document.title=d.business+' — lead board';
-
-    // Stats header
-    if(d.stats){
-      document.getElementById('st-week').textContent=d.stats.week;
-      document.getElementById('st-booked').textContent=d.stats.booked;
-      document.getElementById('st-active').textContent=d.stats.active;
-      document.getElementById('stats').hidden=false;
-    }
-
-    if(!d.leads.length){
-      list.innerHTML='<p class="empty"><b>No leads yet.</b><br>When someone reaches out, they\'ll appear here within seconds — qualified, summarized, and ready to call back.</p>';
-      return;
-    }
-    document.getElementById('filters').hidden=false;
-    list.innerHTML='';
-
-    var cards=[];
-    d.leads.forEach(function(l){
-      var st=l.outcome==='booked'?'booked':(l.outcome==='lost'?'lost':l.status);
-      var urg=l.urgency||'';
-      var badgeClass,badgeText;
-      if(st==='booked'){badgeClass='booked';badgeText='Booked'}
-      else if(l.outcome==='lost'){badgeClass='lost';badgeText='Lost'}
-      else if(st==='closed'){badgeClass='closed';badgeText='Closed'}
-      else if(urg==='emergency'){badgeClass='emergency';badgeText='Emergency'}
-      else if(l.qualified){badgeClass='qualified';badgeText='Qualified'}
-      else{badgeClass='active';badgeText='Active'}
-
-      var el=document.createElement('div');
-      el.className='lead'+(urg?' u-'+urg:'')+(st==='booked'?' s-booked':'');
-      el.dataset.state=(st==='booked'?'booked':(l.outcome==='lost'?'lost':'active'))+(urg==='emergency'?' emergency':'');
-
-      var ini=initials(l.name);
-      var avatar=ini?esc(ini):phoneSvg;
-      var displayName=l.name?esc(l.name):esc(l.phone);
-      var svcParts=[];
-      if(l.service)svcParts.push(esc(l.service));
-      else svcParts.push('New inquiry');
-
-      var actionsHtml='';
-      var callBtn='<a class="abtn call" href="tel:'+esc(l.phone)+'">'+phoneSvg+' Call back</a>';
-      if(l.qualified&&!l.outcome){
-        actionsHtml='<div class="actions">'+callBtn+'<button class="abtn outcome-good act-booked">Booked it</button></div>'+
-                    '<div class="actions single" style="margin-top:8px"><button class="abtn outcome-bad act-lost">Didn\'t land</button></div>';
-      }else if(l.outcome){
-        actionsHtml='<div class="actions single"><button class="abtn '+(l.outcome==='booked'?'marked':'marked-lost')+'" disabled>'+(l.outcome==='booked'?'✓ Booked — nice work':'Marked as lost')+'</button></div>';
-      }else{
-        actionsHtml='<div class="actions single">'+callBtn+'</div>';
-      }
-
-      var msgsHtml=l.messages&&l.messages.length?l.messages.map(function(m){
-        return '<div class="msg '+m.direction+'">'+esc(m.body)+(m.at?'<span class="mt">'+relTime(m.at)+'</span>':'')+'</div>';
-      }).join(''):'<p class="nomsg">No messages yet</p>';
-
-      el.innerHTML='<div class="in"><div class="top"><div class="idblock"><div class="avatar">'+avatar+'</div><div>'+
-        '<div class="who">'+displayName+'</div>'+
-        '<div class="svc">'+svcParts.join(' · ')+'</div></div></div>'+
-        '<span class="badge '+badgeClass+'">'+badgeText+'</span></div>'+
-        '<div class="meta">'+phoneSvg.replace('width="15" height="15"','width="11" height="11"')+' '+esc(l.phone)+'<span class="dot">·</span>'+esc(relTime(l.updated_at))+
-        (l.source?'<span class="dot">·</span><span class="source">'+esc(l.source)+'</span>':'')+'</div>'+
-        (l.address?'<a class="addr" href="https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(l.address)+'" target="_blank" rel="noopener" style="margin-top:7px">'+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'+'<span>'+esc(l.address)+'</span><span style="margin-left:auto;font-size:11px;color:var(--blue);font-weight:700">NAVIGATE →</span></a>':'')+
-        (l.summary?'<p class="summary">'+esc(l.summary)+'</p>':'')+
-        actionsHtml+
-        '<div class="toggle">View conversation<span class="arr">▼</span></div>'+
-        '<div class="msgs">'+msgsHtml+'</div></div>';
-
-      el.querySelector('.toggle').addEventListener('click',function(){
-        el.classList.toggle('open');
-        el.querySelector('.toggle').firstChild.textContent=el.classList.contains('open')?'Hide conversation':'View conversation';
-      });
-
-      var mark=function(outcome,btn){
-        btn.disabled=true;btn.textContent='Saving…';
-        var leadClientParam=l.client_id&&l.client_id!==q.get('client')?'&lead_client='+encodeURIComponent(l.client_id):'';
-        fetch('/.netlify/functions/lead-outcome?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||'')+'&phone='+encodeURIComponent(l.phone)+'&outcome='+outcome+leadClientParam+'&json=1')
-          .then(function(r){if(!r.ok)throw 0;return r.json?r.json():{}})
-          .then(function(){
-            var acts=el.querySelectorAll('.actions');
-            var html='<div class="actions single"><button class="abtn '+(outcome==='booked'?'marked':'marked-lost')+'" disabled>'+(outcome==='booked'?'✓ Booked — nice work':'Marked as lost')+'</button></div>';
-            acts.forEach(function(a,i){if(i===0)a.outerHTML=html;else a.remove()});
-            var b=el.querySelector('.badge');
-            if(outcome==='booked'){b.className='badge booked';b.textContent='Booked';el.classList.add('s-booked');el.dataset.state='booked'+(urg==='emergency'?' emergency':'')}
-            else{b.className='badge lost';b.textContent='Lost';el.dataset.state='lost'}
-          })
-          .catch(function(){btn.disabled=false;btn.textContent='Try again'})
-      };
-      var bb=el.querySelector('.act-booked'),lb=el.querySelector('.act-lost');
-      if(bb)bb.addEventListener('click',function(){mark('booked',bb)});
-      if(lb)lb.addEventListener('click',function(){mark('lost',lb)});
-
-      cards.push(el);
-      list.appendChild(el);
+(function(){
+  'use strict';
+  var query = new URLSearchParams(location.search);
+  var state = { leads: [], selected: null };
+  var list = document.getElementById('list');
+  var detail = document.getElementById('detail');
+  var endpoint = '/.netlify/functions/board?client=' + encodeURIComponent(query.get('client') || '') + '&token=' + encodeURIComponent(query.get('token') || '');
+  var esc = function(value) { return String(value == null ? '' : value).replace(/[&<>\"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  }); };
+  var relative = function(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    return date.toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+  };
+  function api(body) {
+    return fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(response) {
+      return response.json().then(function(value) { if (!response.ok) throw value; return value; });
     });
-
-    // Filters
-    document.querySelectorAll('.chip').forEach(function(ch){
-      ch.addEventListener('click',function(){
-        document.querySelectorAll('.chip').forEach(function(c){c.classList.remove('on')});
-        ch.classList.add('on');
-        var f=ch.dataset.f;
-        cards.forEach(function(el){
-          var show=f==='all'||(f==='active'&&el.dataset.state.indexOf('active')===0)||(f==='booked'&&el.dataset.state.indexOf('booked')===0)||(f==='emergency'&&el.dataset.state.indexOf('emergency')>-1);
-          el.style.display=show?'':'none';
-        });
-      });
-    });
-
-    // Refresh only when data actually changed — preserves scroll position and open conversations.
-    // Fingerprint = counts + newest update timestamp; cheap client-side comparison.
-    var fp=d.stats.week+'|'+d.stats.booked+'|'+d.stats.active+'|'+(d.leads.length?(d.leads[0].updated_at||''):'')+'|'+d.leads.length;
-    setInterval(async function(){
-      try{
-        var rr=await fetch('/.netlify/functions/board?client='+encodeURIComponent(q.get('client')||'')+'&token='+encodeURIComponent(q.get('token')||''));
-        if(!rr.ok)return;
-        var dd=await rr.json();
-        var fp2=dd.stats.week+'|'+dd.stats.booked+'|'+dd.stats.active+'|'+(dd.leads.length?(dd.leads[0].updated_at||''):'')+'|'+dd.leads.length;
-        if(fp2!==fp)location.reload();
-      }catch(e){}
-    },25000);
-  }catch(e){
-    list.innerHTML='<p class="empty"><b>Could not load the board.</b><br>Try refreshing — if it persists, text us and we\'ll fix it immediately.</p>';
   }
+  function filtered() {
+    var term = document.getElementById('search').value.trim().toLowerCase();
+    var status = document.getElementById('status').value;
+    var urgency = document.getElementById('urgency').value;
+    var date = document.getElementById('date').value;
+    return state.leads.filter(function(lead) {
+      var haystack = [lead.name, lead.phone, lead.service, lead.address].join(' ').toLowerCase();
+      return (!term || haystack.indexOf(term) >= 0) &&
+        (!status || lead.lead_status === status) &&
+        (!urgency || lead.urgency === urgency) &&
+        (!date || String(lead.created_at || lead.updated_at || '').slice(0,10) === date);
+    });
+  }
+  function renderList() {
+    var leads = filtered();
+    if (!leads.length) { list.innerHTML = '<p class="empty"><b>No matching leads.</b><br>Adjust the search or filters.</p>'; return; }
+    list.innerHTML = leads.map(function(lead, index) {
+      var overdue = lead.follow_up_at && Date.parse(lead.follow_up_at) <= Date.now();
+      var classes = ['lead', lead.urgency, lead.lead_status === 'WON' ? 'won' : '', overdue ? 'overdue' : '', state.selected === index ? 'selected' : ''].join(' ');
+      return '<article class="' + classes + '" data-index="' + index + '" tabindex="0" role="button">' +
+        '<div class="leadtop"><div><h2>' + esc(lead.name || lead.phone) + '</h2><p>' + esc(lead.service || 'Service request') + '</p></div>' +
+        '<span class="pill ' + esc(lead.lead_status) + '">' + esc(lead.lead_status.replace('_',' ')) + '</span></div>' +
+        '<div class="meta"><span>' + esc(lead.phone) + '</span><span>·</span><span>' + esc(relative(lead.updated_at)) + '</span>' +
+        (lead.follow_up_at ? '<span>· Follow-up ' + esc(relative(lead.follow_up_at)) + '</span>' : '') + '</div>' +
+        (lead.summary ? '<p>' + esc(lead.summary) + '</p>' : '') + '</article>';
+    }).join('');
+    list.querySelectorAll('.lead').forEach(function(card) {
+      var select = function() { state.selected = Number(card.dataset.index); renderList(); renderDetail(leads[state.selected]); };
+      card.addEventListener('click', select);
+      card.addEventListener('keydown', function(event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } });
+    });
+  }
+  function renderDetail(lead) {
+    if (!lead) return;
+    var notes = (lead.notes || []).slice().reverse().map(function(note) {
+      return '<div class="note">' + esc(note.text) + '<time>' + esc(relative(note.at)) + '</time></div>';
+    }).join('');
+    var follow = lead.follow_up_at ? new Date(lead.follow_up_at).getTime() - new Date().getTimezoneOffset() * 60000 : '';
+    var localFollow = follow ? new Date(follow).toISOString().slice(0,16) : '';
+    detail.innerHTML = '<h2>' + esc(lead.name || lead.phone) + '</h2><p class="service">' + esc(lead.service || 'Service request') + '</p>' +
+      '<div class="facts"><div class="fact"><b>Phone</b>' + esc(lead.phone) + '</div>' +
+      (lead.address ? '<div class="fact"><b>Service location</b>' + esc(lead.address) + '</div>' : '') +
+      '<div class="fact"><b>Urgency</b>' + esc(lead.urgency || 'routine') + '</div>' +
+      (lead.callback_time ? '<div class="fact"><b>Preferred appointment time</b>' + esc(lead.callback_time) + '</div>' : '') +
+      '<div class="fact"><b>Call summary</b>' + esc(lead.summary || 'No summary available') + '</div></div>' +
+      '<div class="actions"><a class="btn primary" href="tel:' + esc(lead.phone) + '">Call customer</a><button class="btn" id="copy">Copy number</button></div>' +
+      '<div class="formrow"><label for="lead-status">Lead status</label><select class="field" id="lead-status">' +
+      ['NEW','CONTACTED','FOLLOW_UP','WON','LOST'].map(function(status) { return '<option' + (status === lead.lead_status ? ' selected' : '') + '>' + status + '</option>'; }).join('') + '</select></div>' +
+      '<div class="formrow"><label for="follow">Follow-up reminder</label><input class="field" id="follow" type="datetime-local" value="' + esc(localFollow) + '"></div>' +
+      '<button class="btn" id="clear-follow" type="button">Clear reminder</button>' +
+      '<div class="formrow"><label for="note">Add note</label><textarea class="field" id="note" maxlength="1000" placeholder="What happened?"></textarea><button class="btn primary" id="save" type="button">Save updates</button></div>' +
+      '<div class="save" id="save-state" role="status"></div><div class="notes">' + notes + '</div>';
+    document.getElementById('copy').onclick = function() {
+      navigator.clipboard.writeText(lead.phone).then(function(){ document.getElementById('copy').textContent = 'Copied'; });
+    };
+    document.getElementById('clear-follow').onclick = function() { document.getElementById('follow').value = ''; };
+    document.getElementById('save').onclick = function() {
+      var button = document.getElementById('save'), message = document.getElementById('save-state');
+      button.disabled = true; message.textContent = 'Saving…';
+      var reminder = document.getElementById('follow').value;
+      api({client_id:lead.client_id,phone:lead.phone,status:document.getElementById('lead-status').value,
+        follow_up_at:reminder ? new Date(reminder).toISOString() : null,note:document.getElementById('note').value})
+        .then(function() { message.textContent = 'Saved.'; return load(); })
+        .catch(function(error) { message.textContent = error.error || 'Could not save. Try again.'; button.disabled = false; });
+    };
+  }
+  function load() {
+    return fetch(endpoint).then(function(response) {
+      if (!response.ok) throw new Error('link');
+      return response.json();
+    }).then(function(data) {
+      state.leads = data.leads || [];
+      document.getElementById('business').textContent = data.business + ' · Lead Board';
+      document.title = data.business + ' · Lead Board';
+      ['new','attention','follow','won','total'].forEach(function(name) { document.getElementById('s-' + name).textContent = data.stats[name === 'follow' ? 'follow_up' : name] || 0; });
+      document.getElementById('stats').hidden = false;
+      document.getElementById('toolbar').hidden = false;
+      renderList();
+      if (state.leads.length) { state.selected = 0; renderDetail(state.leads[0]); }
+    }).catch(function() { list.innerHTML = '<p class="error"><b>This Lead Board link is invalid.</b><br>Open your newest dashboard link or contact Trade Toolsmith.</p>'; });
+  }
+  ['search','status','urgency','date'].forEach(function(id) { document.getElementById(id).addEventListener('input', renderList); });
+  load();
+  setInterval(function() { if (!document.hidden) load(); }, 30000);
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) load(); });
 })();
 </script>
 </body>

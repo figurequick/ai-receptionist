@@ -89,14 +89,14 @@ async function testSmsStorageFailureIsRetryable() {
     putJsonIfNew: store.putJsonIfNew,
     getClientByNumber: store.getClientByNumber,
     deleteKey: store.deleteKey,
-    validSignature: twilio.validSignature,
+    verifyTwilioRequest: twilio.verifyTwilioRequest,
     think: brain.think
   };
   let markerDeleted = false;
   store.putJsonIfNew = async () => true;
   store.getClientByNumber = async () => { throw new Error('blob unavailable'); };
   store.deleteKey = async () => { markerDeleted = true; };
-  twilio.validSignature = () => true;
+  twilio.verifyTwilioRequest = async () => true;
   clearModule('../netlify/functions/twilio-sms');
   const { handler } = require('../netlify/functions/twilio-sms');
   const body = new URLSearchParams({
@@ -109,7 +109,7 @@ async function testSmsStorageFailureIsRetryable() {
   assert.equal(response.statusCode, 500);
   assert.equal(markerDeleted, true, 'failed unprocessed webhook must release its dedup marker');
   Object.assign(store, originals);
-  twilio.validSignature = originals.validSignature;
+  twilio.verifyTwilioRequest = originals.verifyTwilioRequest;
   brain.think = originals.think;
 }
 

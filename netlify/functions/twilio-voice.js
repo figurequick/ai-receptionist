@@ -6,6 +6,7 @@ const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { observeInbound } = require('../lib/provisioning');
+const { isDemoCheckCall } = require('../lib/demo-check');
 
 exports.handler = async (event) => {
   const params = new URLSearchParams(event.body || '');
@@ -18,6 +19,7 @@ exports.handler = async (event) => {
   const callerTextable = isTextableNumber(caller);
   const toNumber = params.get('To') || params.get('Called') || '';
   const callSid = params.get('CallSid') || '';
+  const demoCheck = isDemoCheckCall(caller, toNumber);
 
   // Dedup retried voice webhooks — a retry must not re-send the opening text or owner alerts.
   if (callSid) {
@@ -51,18 +53,30 @@ exports.handler = async (event) => {
     catch (error) { console.error('forwarding observation failed', error.message); }
   }
 
-  const now = new Date().toISOString();
-  let convo = await getConvo(client.id, caller);
-  if (!convo) {
-    convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
+  if (client.ring_owner_first === true && client.owner_phone) {
+    const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: toNumber }).toString()}`;
+    const callerId = callerTextable ? '' : ` callerId="${xmlEscape(toNumber)}"`;
+    const body = twiml(
+      `<Dial${callerId} timeout="12" action="${xmlEscape(bridgeUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
+    );
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
   }
 
-  convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid, voice_only: true });
-  await saveConvo(client.id, caller, convo);
+  if (!demoCheck) {
+    const now = new Date().toISOString();
+    let convo = await getConvo(client.id, caller);
+    if (!convo) {
+      convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
+    }
+
+    convo.messages.push({ direction: 'in', body: '[missed call]', at: now, call_sid: callSid, voice_only: true });
+    await saveConvo(client.id, caller, convo);
+  }
 
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
-    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: convo.status !== 'closed' && callerTextable, hasCallerId: callerTextable }); }
+    // Customer texting is retired; SMS is only used for owner alerts.
+    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: false, hasCallerId: callerTextable }); }
     catch (error) { console.error('Retell call registration failed', error && error.message); }
     if (retellCallId) {
       const bridgeUrl = step => `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;
@@ -73,6 +87,10 @@ exports.handler = async (event) => {
       );
       return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
     }
+  }
+
+  if (demoCheck) {
+    return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Hangup/>') };
   }
 
   await sendMissedCallAlert(client, toNumber, caller);

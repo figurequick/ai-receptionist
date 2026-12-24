@@ -1,5 +1,5 @@
 const { getClientByNumber } = require('../lib/store');
-const { enabled, twiml, xmlEscape } = require('../lib/twilio');
+const { enabled, twiml, xmlEscape, accountSidForClient } = require('../lib/twilio');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 
@@ -45,14 +45,14 @@ exports.handler = async event => {
 
     const actionUrl = `${workerBaseUrl(event)}/.netlify/functions/voice-ai-bridge?step=transfer-done&to=${encodeURIComponent(toNumber)}`;
     const callTwiml = twiml(
-      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(actionUrl)}" method="POST">${xmlEscape(client.owner_phone)}</Dial>`
+      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(actionUrl)}" method="POST">${xmlEscape(client.transfer_number || client.owner_phone)}</Dial>`
     );
     await new Promise(resolve => setTimeout(resolve, exports.transferDelayMs));
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
       const twilioResponse = await fetch(
-        `https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${callSid}.json`,
+        `https://api.twilio.com/2010-04-01/Accounts/${accountSidForClient(client)}/Calls/${callSid}.json`,
         {
           method: 'POST',
           headers: {

@@ -1,5 +1,5 @@
 // Handles Gather results: emergency connection, explicit press-2 consent, or a voice-only note.
-const { twiml, xmlEscape, validSignature, missedCallSmsEnabled } = require('../lib/twilio');
+const { twiml, xmlEscape, verifyTwilioRequest, accountMatchesClient, missedCallSmsEnabled } = require('../lib/twilio');
 const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
@@ -7,7 +7,7 @@ const { workerBaseUrl } = require('../lib/worker-url');
 const { fetchWithTimeout } = require('../lib/http');
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
+  if (!await verifyTwilioRequest(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
   const caller = params.get('From') || '';
   const toNumber = params.get('To') || params.get('Called') || '';
@@ -18,6 +18,7 @@ exports.handler = async (event) => {
   if (!client) {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Say voice="Google.en-US-Neural2-F">Thanks for calling.</Say><Hangup/>') };
   }
+  if (!accountMatchesClient(client, params.get('AccountSid'))) return { statusCode: 403, body: 'forbidden' };
 
   const missedCallSms = missedCallSmsEnabled(client);
   if (digits === '2') {

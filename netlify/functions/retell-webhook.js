@@ -1,5 +1,5 @@
 const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo, saveLead, putJson, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
@@ -8,6 +8,7 @@ const { isTextableNumber } = require('../lib/twilio');
 const { fetchWithTimeout } = require('../lib/http');
 const { notifyOwner } = require('../lib/notify');
 const { recordTestCall } = require('../lib/provisioning');
+const { isDemoCheckCall } = require('../lib/demo-check');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -58,6 +59,20 @@ exports.handler = async (event) => {
   catch (error) { return response(500, 'dedup unavailable'); }
   if (!isNew) return response(200, 'duplicate');
 
+  if (isDemoCheckCall(caller, toNumber)) {
+    try {
+      await putJson(`demo-line-check-call/${now.slice(0, 10)}`, {
+        call_id: callId,
+        at: now,
+        greeting_ok: /virtual assistant/i.test(call.transcript || '')
+      });
+    } catch (error) {
+      try { await deleteKey(seenKey); } catch (deleteError) {}
+      return response(500, 'demo check save failed');
+    }
+    return response(200, 'demo check');
+  }
+
   const analysis = call.call_analysis || {};
   const fields = analysis.custom_analysis_data || {};
   const name = String(fields.caller_name || '').trim();
@@ -88,6 +103,7 @@ exports.handler = async (event) => {
   if (job) convo.service = job;
   if (address) convo.address = address;
   convo.urgency = urgency;
+  if (callbackTime) convo.callback_time = callbackTime;
   convo.summary = summary;
   convo.messages.push({ direction: 'in', body: '[AI call] ' + summary, at: now, call_sid: callSid, voice_only: true });
 
@@ -101,6 +117,15 @@ exports.handler = async (event) => {
       at: now,
       script_version: 'ai-2026-12-16'
     };
+  }
+
+  if (fields.is_spam !== true && convo.outcome) {
+    convo.outcome_history = Array.isArray(convo.outcome_history) ? convo.outcome_history : [];
+    convo.outcome_history.push({ outcome: convo.outcome, outcome_at: convo.outcome_at });
+    convo.outcome = null;
+    convo.outcome_at = null;
+    convo.lead_status = null;
+    convo.status = 'active';
   }
 
   try {
@@ -117,13 +142,14 @@ exports.handler = async (event) => {
     service: job || null,
     urgency,
     address: address || null,
+    callback_time: callbackTime || null,
     status: convo.status,
     summary: summary || null,
     created_at: convo.created_at,
     channel: 'voice',
     retell_call_id: callId
   };
-  if (client.self_serve && fields.is_spam !== true) {
+  if (fields.is_spam !== true) {
     try { await saveLead(client.id, leadPhone, lead); }
     catch (error) { console.error('AI call lead save failed', client.id, leadPhone, error); }
   }
@@ -137,17 +163,15 @@ exports.handler = async (event) => {
       ? caller
       : (spokenE164 || 'number not given (caller ID hidden)');
     const label = `New lead from AI call: ${name || 'Caller'} — ${job || 'service request'} — ${address || 'not provided'} — ${urgency}. Call back: ${callbackLabel}.`;
-    const alertBody = client.self_serve
-      ? aiCallAlertSms({
-        urgency,
-        name,
-        job,
-        address,
-        callback: callbackLabel,
-        callbackTime,
-        board: boardShortUrl(client).replace(/^https:\/\//, '')
-      })
-      : `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`;
+    const alertBody = aiCallAlertSms({
+      urgency,
+      name,
+      job,
+      address,
+      callback: callbackLabel,
+      callbackTime,
+      board: boardShortUrl(client).replace(/^https:\/\//, '')
+    });
     const emailBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client)}`;
     if (client.owner_phone) {
       try {
@@ -177,7 +201,7 @@ exports.handler = async (event) => {
     }
   }
 
-  if (textConsent && isTextableNumber(caller)) {
+  if (textConsent && isTextableNumber(caller) && client.sms_disabled !== true) {
     try {
       const response = await fetchWithTimeout(workerUrl(event), {
         method: 'POST',

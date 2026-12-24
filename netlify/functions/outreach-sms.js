@@ -1,15 +1,17 @@
 // Inbound texts to the outreach line are warm leads replying to a cold call.
 // The line can't text, so record replies on the board and forward them by email only.
-const { validSignature, twiml } = require('../lib/twilio');
+const { verifyTwilioRequest, twiml } = require('../lib/twilio');
 const mail = require('../lib/mail');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) {
+  if (!await verifyTwilioRequest(event)) {
     console.warn('outreach-sms signature rejected');
     return { statusCode: 403, body: 'forbidden' };
   }
   const params = new URLSearchParams(event.body || '');
+  const accountSid = params.get('AccountSid');
+  if (accountSid && accountSid !== process.env.TWILIO_ACCOUNT_SID) return { statusCode: 403, body: 'forbidden' };
   const from = params.get('From') || 'unknown';
   const body = (params.get('Body') || '').slice(0, 1500);
   const messageSid = params.get('MessageSid');

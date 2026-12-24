@@ -1,7 +1,22 @@
 {
   "generatedAt": "2026-12-24T16:15:00.000Z",
-  "functionCount": 45,
+  "functionCount": 46,
   "functions": [
+    {
+      "file": "lead-followups.js",
+      "name": "lead-followups",
+      "size": 2400,
+      "env": [],
+      "imports": [
+        "../lib/links",
+        "../lib/notify",
+        "../lib/store"
+      ],
+      "methods": [],
+      "scheduled": "*/15 * * * *",
+      "background": false,
+      "exportsHandler": true
+    },
     {
       "file": "account.js",
       "name": "account",
