@@ -77,4 +77,9 @@ function verifyWebhookSignature(rawBody, signatureHeader, apiKey, nowMs = Date.n
   return received.length === expected.length && crypto.timingSafeEqual(received, expected);
 }
 
-module.exports = { registerPhoneCall, verifyWebhookSignature, REGISTER_TIMEOUT_MS };
+function verifyAnyWebhookSignature(rawBody, signatureHeader, keys, nowMs = Date.now()) {
+  return [...new Set((keys || []).filter(Boolean))]
+    .some(key => verifyWebhookSignature(rawBody, signatureHeader, key, nowMs));
+}
+
+module.exports = { registerPhoneCall, verifyWebhookSignature, verifyAnyWebhookSignature, REGISTER_TIMEOUT_MS };
