@@ -175,7 +175,8 @@ async function verifyPage(browser, base) {
   assert.equal(await faq.getAttribute('open'), '');
   pass('FAQ native disclosure interaction works');
 
-  const forms = page.locator('form[data-netlify="true"]');
+  // Netlify strips the build-time data-netlify marker from processed production HTML.
+  const forms = page.locator('form[name="tool-request"]');
   assert.equal(await forms.count(), 2);
   for (let index = 0; index < 2; index++) {
     const form = forms.nth(index);
@@ -197,7 +198,7 @@ async function verifyPage(browser, base) {
     assert.equal(await form.evaluate(element => element.checkValidity()), true);
 
     let submitted;
-    await page.route(`${base}/`, async route => {
+    await page.route(`${base}/**`, async route => {
       if (route.request().method() !== 'POST') return route.continue();
       submitted = new URLSearchParams(route.request().postData() || '');
       await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Captured</title>' });
@@ -225,7 +226,7 @@ async function verifyPage(browser, base) {
     assert.ok(formEvents.includes('form_submit'));
     assert.ok(formEvents.includes('generate_lead'));
     assert.equal(submitted.get('lead_event_id').slice(0, 5), 'lead-');
-    await page.unroute(`${base}/`);
+    await page.unroute(`${base}/**`);
   }
   pass('both forms enforce validation and generate the complete intercepted Netlify payload');
   await page.goto(`${base}/thanks.html?callback=1`, { waitUntil: 'networkidle' });

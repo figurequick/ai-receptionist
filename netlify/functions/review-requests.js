@@ -38,7 +38,10 @@ async function run() {
         ? `Hi ${first} — thanks for choosing ${client.business_name}! If we earned it, a quick Google review means the world to a local business: ${client.google_review_link}`
         : `Thanks for choosing ${client.business_name}! If we earned it, a quick Google review means the world to a local business: ${client.google_review_link}`;
       try {
-        await sendSms(client.twilio_number, convo.customer_phone, body);
+        const result = await sendSms(client.twilio_number, convo.customer_phone, body);
+        if (!result || result.ok !== true) {
+          throw new Error('review-request SMS not accepted');
+        }
         convo.messages.push({ direction: 'out', body, at: new Date().toISOString(), auto: true, review_request: true });
         convo.review_sent_at = new Date().toISOString();
         await saveConvo(client.id, convo.customer_phone, convo);

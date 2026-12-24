@@ -1,5 +1,6 @@
 // Lead enrichment — minimal form, maximal context. Everything here is verified data
 // or explicitly labeled inference; fabrication is the one unforgivable sin.
+const { fetchWithTimeout } = require('./http');
 
 // Twilio Lookup v2: line type + carrier region. Cheap, verified, legitimate.
 async function lookupPhone(phone) {
@@ -8,9 +9,9 @@ async function lookupPhone(phone) {
   const digits = String(phone).replace(/\D/g, '');
   const e164 = digits.length === 10 ? '+1' + digits : '+' + digits;
   try {
-    const r = await fetch(`https://lookups.twilio.com/v2/PhoneNumbers/${encodeURIComponent(e164)}?Fields=line_type_intelligence`, {
+    const r = await fetchWithTimeout(`https://lookups.twilio.com/v2/PhoneNumbers/${encodeURIComponent(e164)}?Fields=line_type_intelligence`, {
       headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + tok).toString('base64') }
-    });
+    }, 5000);
     if (!r.ok) return null;
     const d = await r.json();
     const lti = d.line_type_intelligence || {};
@@ -31,9 +32,9 @@ async function businessContext(business, trade) {
   if (!business) return null;
   try {
     const q = encodeURIComponent(`${business} ${trade || ''} plumbing HVAC`);
-    const r = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
+    const r = await fetchWithTimeout(`https://html.duckduckgo.com/html/?q=${q}`, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; research-bot)' }
-    });
+    }, 5000);
     if (!r.ok) return null;
     const html = await r.text();
     const results = [];

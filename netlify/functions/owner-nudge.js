@@ -5,6 +5,7 @@ const store = require('../lib/store.js');
 const mail = require('../lib/mail.js');
 const twilio = require('../lib/twilio.js');
 const links = require('../lib/links.js');
+const { sendOwnerAlert } = require('../lib/alerts');
 
 const { listClients, listConvos, saveConvo, getJson, putJson } = store;
 const { send, enabled: mailEnabled } = mail;
@@ -41,8 +42,9 @@ async function run() {
       const who = convo.name || convo.customer_phone;
       const what = convo.service || 'new job';
       try {
-        await sendSms(client.twilio_number, client.owner_phone,
-          `Still waiting — ${who} (${what}) reached out ${mins} min ago and hasn't heard back. Every minute costs you the job.\nCustomer: ${convo.customer_phone}\nOn it? Tap: ${ack}`);
+        await sendOwnerAlert(client,
+          `Still waiting — ${who} (${what}) reached out ${mins} min ago and hasn't heard back. Every minute costs you the job.\nCustomer: ${convo.customer_phone}\nOn it? Tap: ${ack}`,
+          { kind: 'owner-nudge', customer_phone: convo.customer_phone });
       } catch (e) { console.error('nudge sms failed', e); }
       if (mailEnabled() && client.owner_email) {
         await send({
@@ -59,9 +61,10 @@ async function run() {
           const warmText = withOptOut(convo,
             `Hi${first ? ' ' + first : ''} — the owner is finishing up on a job right now but you're next in line. He'll call you back within the hour. Sorry for the wait. — ${client.business_name}`,
             client);
-          await sendSms(client.twilio_number, convo.customer_phone,
-            warmText);
-          convo.warm_sent_at = new Date().toISOString();
+          const warmResult = await sendSms(client.twilio_number, convo.customer_phone, warmText);
+          if (warmResult && warmResult.ok === true) {
+            convo.warm_sent_at = new Date().toISOString();
+          }
         } catch (e) { console.error('warm text failed', e); }
       }
       convo.nudge_count = nudges + 1;

@@ -3,6 +3,7 @@
 // then connect the prospect. The prospect sees the local 318 number as caller ID,
 // never Jacob's personal cell.
 // POST { token, to } -> { ok: true } or error
+const { fetchWithTimeout } = require('../lib/http');
 const OWNER_CELL = process.env.PIPELINE_OWNER_CELL || '+13373290173';
 const CALLER_ID = process.env.PIPELINE_CALLER_ID || '+13185158267';
 
@@ -22,7 +23,7 @@ exports.handler = async (event) => {
 
   const connectUrl = 'https://tradetoolsmith.com/.netlify/functions/click-to-call-connect?to=' + encodeURIComponent(to);
   try {
-    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
+    const res = await fetchWithTimeout(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
       method: 'POST',
       headers: {
         'Authorization': 'Basic ' + Buffer.from(sid + ':' + tokenAuth).toString('base64'),
@@ -34,7 +35,7 @@ exports.handler = async (event) => {
         Url: connectUrl,
         Timeout: '20'
       }).toString()
-    });
+    }, 8000);
     const data = await res.json();
     if (!res.ok) {
       console.error('click-to-call twilio error', data);

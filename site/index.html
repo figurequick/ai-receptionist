@@ -460,7 +460,7 @@
     },{threshold:.25}).observe(chat);
   })();
 
-  document.querySelectorAll('form[data-netlify="true"]').forEach(function(form){
+  document.querySelectorAll('form[name="tool-request"]').forEach(function(form){
     var phone=form.querySelector('input[name="phone"]');
     var button=form.querySelector('button[type="submit"], button:not([type])');
     var error=form.querySelector('.form-error');

@@ -1,6 +1,7 @@
 // Background worker for the consented voice-call confirmation text.
 const { sendSms, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
+const { sendOwnerAlert } = require('../lib/alerts');
 
 exports.handler = async (event) => {
   // internal-only: shared secret, since Twilio signature validation can't apply here
@@ -66,7 +67,7 @@ exports.handler = async (event) => {
     console.error('TEXT-BACK FAILED for caller', caller);
     try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
     if (client.owner_phone) {
-      try { await sendSms(toNumber, client.owner_phone, `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`); } catch (e) { console.error('owner escalation also failed', e); }
+      try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`, { kind: 'text-back-failed', customer_phone: caller }); } catch (e) { console.error('owner escalation also failed', e); }
     }
   }
   convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true, ...(callSid ? { call_sid: callSid } : {}), ...(!sent || sent.ok === false ? { failed: true } : {}) });

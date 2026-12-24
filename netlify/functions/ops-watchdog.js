@@ -17,6 +17,27 @@ exports.handler = async () => {
   const t = (await getJson('metrics/' + today, {})) || {};
   const y = (await getJson('metrics/' + yesterday, {})) || {};
   const alerts = [];
+  const heartbeats = (await getJson('system/cron-heartbeats', {})) || {};
+  const now = Date.now();
+  const expectedHeartbeats = {
+    'sms-recovery': 10 * 60e3,
+    'owner-nudge': 30 * 60e3,
+    'followup-sequence': 60 * 60e3,
+    'review-requests': 2 * 3600e3,
+    'weekly-report': 8 * 86400e3,
+    'call-reconcile': 26 * 3600e3,
+    'data-backup': 8 * 86400e3
+  };
+  for (const [name, maxAge] of Object.entries(expectedHeartbeats)) {
+    const at = Date.parse(heartbeats[name] || '');
+    if (!Number.isFinite(at) || now - at > maxAge) {
+      alerts.push(`CRON STALE: ${name} has no recent heartbeat — scheduled recovery/engagement may not be running`);
+    }
+  }
+  const lastBackup = (await getJson('system/backup-last', null));
+  if (lastBackup && Number(lastBackup.errors) > 0) {
+    alerts.push(`BACKUP PARTIAL: last snapshot copied ${lastBackup.copied} keys with ${lastBackup.errors} errors`);
+  }
 
   const smsTotal = (t.sms_sent || 0) + (t.sms_fail || 0);
   if (smsTotal >= 5 && (t.sms_fail || 0) / smsTotal > 0.10) {

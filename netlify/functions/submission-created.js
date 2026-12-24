@@ -1,6 +1,7 @@
 // Netlify runs this on every verified (non-spam) form submission.
 const { enabled, send, first } = require('../lib/mail');
 const { putJsonIfNew } = require('../lib/store');
+const { fetchWithTimeout } = require('../lib/http');
 
 exports.handler = async (event) => {
   const { payload } = JSON.parse(event.body || '{}');
@@ -64,14 +65,15 @@ exports.handler = async (event) => {
   if (d.email) {
     try {
       const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
-      await fetch('https://tradetoolsmith.com/.netlify/functions/plan-draft-background', {
+      const response = await fetchWithTimeout('https://tradetoolsmith.com/.netlify/functions/plan-draft-background', {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           secret, name: d.name || '', business: d.business || '', trade: d.trade || '',
           email: d.email, phone: d.phone || '', current_method: d.current_method || '',
           hours_per_week: d.hours_per_week || '', problem: d.problem || '', intent: d.intent || ''
         }).toString()
-      });
+      }, 8000);
+      if (!response.ok) throw new Error(`plan worker returned ${response.status}`);
     } catch (e) { console.error('plan worker invoke failed', e); }
   }
 
@@ -98,9 +100,9 @@ exports.handler = async (event) => {
           custom_data: { content_name: 'tool-request', currency: 'USD', value: 0 }
         }]
       };
-      const r = await fetch(`https://graph.facebook.com/v21.0/${process.env.META_PIXEL_ID}/events?access_token=${process.env.META_CAPI_TOKEN}`, {
+      const r = await fetchWithTimeout(`https://graph.facebook.com/v21.0/${process.env.META_PIXEL_ID}/events?access_token=${process.env.META_CAPI_TOKEN}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-      });
+      }, 8000);
       if (!r.ok) console.error('capi failed', r.status, (await r.text()).slice(0, 200));
     } catch (e) { console.error('capi error', e); }
   }

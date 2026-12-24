@@ -4,6 +4,7 @@
 // (bad migration, admin error, merge bug) — NOT platform loss (blobs itself is replicated).
 // Self-contained: no external secrets, no manual runs.
 const { getStore } = require('@netlify/blobs');
+const { getJson, putJson } = require('../lib/store');
 
 const primary = () => {
   try { return getStore('lead-response'); }
@@ -18,6 +19,9 @@ exports.handler = async () => {
   const date = new Date().toISOString().slice(0, 10);
   const p = primary(), b = backup();
   let copied = 0, bytes = 0, errors = 0;
+  const beats = (await getJson('system/cron-heartbeats', {})) || {};
+  beats['data-backup'] = new Date().toISOString();
+  await putJson('system/cron-heartbeats', beats);
 
   // snapshot every key
   let cursor;
@@ -51,5 +55,13 @@ exports.handler = async () => {
   } while (bcursor);
 
   console.log(`backup ${date}: ${copied} keys copied (${Math.round(bytes/1024)}KB), ${errors} errors, ${pruned} pruned`);
-  return { statusCode: 200, body: JSON.stringify({ copied, errors, pruned }) };
+  await putJson('system/backup-last', {
+    date,
+    copied,
+    errors,
+    pruned,
+    bytes,
+    at: new Date().toISOString()
+  });
+  return { statusCode: errors ? 500 : 200, body: JSON.stringify({ copied, errors, pruned }) };
 };

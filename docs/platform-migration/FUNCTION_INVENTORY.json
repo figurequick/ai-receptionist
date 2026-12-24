@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-22T22:37:35.553Z",
-  "functionCount": 38,
+  "generatedAt": "2026-12-23T00:55:23.919Z",
+  "functionCount": 41,
   "functions": [
     {
       "file": "activate-customer.js",
@@ -159,6 +159,36 @@
       "exportsHandler": true
     },
     {
+      "file": "demo-line-check.js",
+      "name": "demo-line-check",
+      "size": 12318,
+      "env": [
+        "OWNER_ALERT_EMAIL",
+        "RETELL_AGENT_ID",
+        "RETELL_AGENT_VERSION",
+        "RETELL_API_KEY",
+        "SITE_URL",
+        "TT_DEMO_NUMBER",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN"
+      ],
+      "imports": [
+        "../../retell/agent_config.json",
+        "../../retell/llm_config.json",
+        "../lib/demo-check",
+        "../lib/mail",
+        "../lib/store",
+        "node:util"
+      ],
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "scheduled": "*/10 13 * * *",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
       "file": "followup-partials.js",
       "name": "followup-partials",
       "size": 2078,
@@ -200,6 +230,26 @@
         "../lib/store"
       ],
       "methods": [],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "jobber-oauth.js",
+      "name": "jobber-oauth",
+      "size": 7691,
+      "env": [
+        "OWNER_EMAIL"
+      ],
+      "imports": [
+        "../lib/jobber",
+        "../lib/mail",
+        "../lib/store",
+        "crypto"
+      ],
+      "methods": [
+        "GET"
+      ],
       "scheduled": "",
       "background": false,
       "exportsHandler": true
@@ -538,6 +588,28 @@
       ],
       "methods": [
         "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "terms-accept.js",
+      "name": "terms-accept",
+      "size": 6970,
+      "env": [
+        "OWNER_SMS_EMAIL"
+      ],
+      "imports": [
+        "../lib/alerts",
+        "../lib/mail",
+        "../lib/store",
+        "../lib/terms",
+        "crypto"
+      ],
+      "methods": [
+        "POST",
+        "GET"
       ],
       "scheduled": "",
       "background": false,

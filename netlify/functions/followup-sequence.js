@@ -105,7 +105,10 @@ async function run() {
       // if the customer already booked or the convo naturally closed since, brain would have set status — double-check
       const body = followupText(convo, client, n + 1);
       try {
-        await sendSms(client.twilio_number, convo.customer_phone, body);
+        const result = await sendSms(client.twilio_number, convo.customer_phone, body);
+        if (!result || result.ok !== true) {
+          throw new Error(`follow-up SMS not accepted${result && result.status ? ` (${result.status})` : ''}`);
+        }
         convo.messages.push({ direction: 'out', body, at: new Date().toISOString(), auto: true, followup: n + 1 });
         convo.followup_count = n + 1;
         convo.last_followup_at = new Date().toISOString();

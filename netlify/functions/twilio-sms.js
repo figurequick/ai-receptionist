@@ -2,7 +2,7 @@
 // Receives a customer text, thinks, replies, qualifies, alerts the owner.
 const { sendSms, validSignature, withOptOut } = require('../lib/twilio');
 const { sendOwnerAlert, alertInterrupted } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew } = require('../lib/store');
+const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { think } = require('../lib/brain');
 const { ackUrl, boardShortUrl } = require('../lib/links');
@@ -31,9 +31,12 @@ exports.handler = async (event) => {
   // Without dedup a retry means the customer gets every reply twice.
   if (messageSid) {
     const seenKey = 'sms-seen/' + messageSid;
-    let isNew = true;
+    let isNew;
     try { isNew = await putJsonIfNew(seenKey, { at: new Date().toISOString() }); }
-    catch (e) { console.error('sms dedup store unavailable; processing without dedup', e && e.message); }
+    catch (e) {
+      console.error('sms dedup store unavailable', e && e.message);
+      return { statusCode: 500, body: 'dedup unavailable' };
+    }
     if (!isNew) { console.log('duplicate delivery suppressed', messageSid); return EMPTY(); }
   }
 
@@ -101,7 +104,7 @@ exports.handler = async (event) => {
   // re-opens it manually. We still record the inbound so the owner sees it on the board.
   if (convo.status === 'closed') {
     if (!convo.closed_alerted && client.owner_phone) {
-      try { await sendSms(toNumber, client.owner_phone, `Opted-out customer texted again: ${from} — "${body.slice(0, 120)}". System is staying silent per compliance. Reply manually only if appropriate.`); } catch (e) { console.error(e); }
+      try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `Opted-out customer texted again: ${from} — "${body.slice(0, 120)}". System is staying silent per compliance. Reply manually only if appropriate.`, { kind: 'closed-thread', customer_phone: from }); } catch (e) { console.error(e); }
       convo.closed_alerted = true;
     }
     await saveDone();
@@ -161,7 +164,7 @@ exports.handler = async (event) => {
     try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
     if (client.owner_phone && !convo.degrade_alerted && !replyFailed) {
       convo.degrade_alerted = true;
-      try { await sendSms(toNumber, client.owner_phone, `HEADS UP — the AI assistant hit an error texting ${from}, so it sent a basic reply instead. Worth jumping in personally: ${from}`); } catch (e) { console.error(e); }
+      try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `HEADS UP — the AI assistant hit an error texting ${from}, so it sent a basic reply instead. Worth jumping in personally: ${from}`, { kind: 'ai-degraded', customer_phone: from }); } catch (e) { console.error(e); }
     }
     await saveDone();
     return EMPTY();
@@ -233,6 +236,9 @@ exports.handler = async (event) => {
   return EMPTY();
   } catch (e) {
     console.error('sms processing interrupted', messageSid, e && e.message);
+    if (messageSid && !customerSmsAttempted) {
+      await deleteKey('sms-seen/' + messageSid);
+    }
     const interruptedAt = new Date().toISOString();
     if (!convo && client) {
       try {

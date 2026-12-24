@@ -8,14 +8,15 @@
 const { listClients, listConvos } = require('../lib/store');
 const { sendSms, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
 const { send, enabled: mailEnabled } = require('../lib/mail');
+const { fetchWithTimeout } = require('../lib/http');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
 
 async function twilioGet(path) {
   const auth = Buffer.from(process.env.TWILIO_ACCOUNT_SID + ':' + process.env.TWILIO_AUTH_TOKEN).toString('base64');
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/${path}`, {
+  const r = await fetchWithTimeout(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/${path}`, {
     headers: { Authorization: 'Basic ' + auth }
-  });
+  }, 8000);
   if (!r.ok) throw new Error('twilio api ' + r.status);
   return r.json();
 }
@@ -28,10 +29,17 @@ exports.handler = async () => {
   const clients = await listClients();
   const gaps = [];
   let checked = 0;
+  let eligible = 0;
+
+  const { getJson, putJson } = require('../lib/store');
+  const beats = (await getJson('system/cron-heartbeats', {})) || {};
+  beats['call-reconcile'] = new Date().toISOString();
+  await putJson('system/cron-heartbeats', beats);
 
   for (const client of clients) {
-    const number = client.number;
+    const number = client.twilio_number;
     if (!number) continue;
+    eligible++;
     let calls;
     try {
       const qs = new URLSearchParams({
@@ -113,6 +121,10 @@ exports.handler = async () => {
       subject: `RECONCILE ALERT: ${gaps.length} missed-call event(s) never fired a text-back`,
       text: `The daily reconciliation found inbound calls in the carrier log with no corresponding conversation in the system.\n\nThese are dropped carrier events — the exact failure mode this product sells against. Recover these customers manually NOW:\n\n${lines}\n\nChecked ${checked} inbound calls across ${clients.length} client numbers in the last 24h.`
     });
+  }
+  if (!eligible && clients.length) {
+    console.error('call reconciliation found no clients with twilio_number');
+    return { statusCode: 500, body: JSON.stringify({ checked, gaps: gaps.length, error: 'no eligible client numbers' }) };
   }
 
   console.log(`reconcile complete: ${checked} inbound calls checked, ${gaps.length} gaps`);

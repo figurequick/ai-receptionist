@@ -2,6 +2,7 @@
 // a fixed enterprise template renders it — layout is NEVER model-generated, so every
 // document is consistently branded. The AI writes words, not design.
 const MODEL = 'claude-haiku-5-5';
+const { fetchWithTimeout } = require('./http');
 
 async function draftPlanContent(lead) {
   const key = process.env.ANTHROPIC_API_KEY;
@@ -38,14 +39,14 @@ Return ONLY valid JSON, no markdown fences:
 
 Write the plan JSON for this specific owner. Their verbatim words are the most important material — the opening must show we actually read them.${lead.enrichmentNote || ""}`;
 
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({
       model: MODEL, max_tokens: 4000, system,
       messages: [{ role: 'user', content: user }]
     })
-  });
+  }, 12000);
   if (!r.ok) throw new Error('anthropic ' + r.status);
   const data = await r.json();
   const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();

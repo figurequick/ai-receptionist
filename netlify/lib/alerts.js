@@ -22,6 +22,21 @@ async function sendOwnerAlert(client, body, meta) {
         at: new Date().toISOString()
       });
     } catch (e) { console.error('alert-pending record failed', e); }
+  } else {
+    try {
+    const crypto = require('crypto');
+    const key = 'alert-pending/unsent-' + crypto.randomBytes(8).toString('hex');
+    await putJson(key, {
+      client_id: client.id,
+      owner_phone: client.owner_phone,
+      twilio_number: client.twilio_number,
+      business_name: client.business_name || '',
+      kind: (meta && meta.kind) || 'owner-alert',
+      customer_phone: (meta && meta.customer_phone) || null,
+      at: new Date().toISOString(),
+      send_failed: true
+    });
+    } catch (e) { console.error('failed alert record failed', e); }
   }
   return res;
 }

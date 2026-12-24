@@ -1,6 +1,7 @@
 // The conversation brain: qualifies a lead by SMS in the client's voice.
 // Uses the Anthropic API. Skipped gracefully when no key is configured.
 const enabled = () => !!process.env.ANTHROPIC_API_KEY;
+const { fetchWithTimeout } = require('./http');
 
 function cleanSummary(s) {
   if (typeof s !== 'string') return s;
@@ -100,18 +101,23 @@ async function think(client, convo, inboundBody) {
   // Force strict JSON: prefill the assistant turn with "{" so the model can only continue a JSON object,
   // temperature 0 for determinism, and one retry on any failure before falling back.
   const callOnce = async () => {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 2000, system: systemPrompt(client), messages: merged })
-    });
-    if (!r.ok) {
-      console.error('anthropic error', r.status, await r.text());
+    try {
+      const r = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODEL, max_tokens: 2000, system: systemPrompt(client), messages: merged })
+      }, 6500);
+      if (!r.ok) {
+        console.error('anthropic error', r.status, await r.text());
+        return null;
+      }
+      const data = await r.json();
+      const body = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+      return body || '';
+    } catch (error) {
+      console.error('anthropic request failed', error && error.message);
       return null;
     }
-    const data = await r.json();
-    const body = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-    return body || '';
   };
 
   let text = await callOnce();

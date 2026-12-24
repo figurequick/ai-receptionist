@@ -1,5 +1,6 @@
 // Minimal Twilio REST helper (no SDK dependency).
 const enabled = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+const { fetchWithTimeout } = require('./http');
 const isTextableNumber = number => /^\+1\d{10}$/.test(String(number || ''));
 const OPT_OUT_LINE = 'Reply STOP to opt out.';
 function withOptOut(convo, body, client) {
@@ -28,7 +29,7 @@ async function sendSms(from, to, body) {
   } catch (e) {}
   if (!enabled()) { console.log('twilio not configured; would text', to, body); return { skipped: true }; }
   const auth = Buffer.from(process.env.TWILIO_ACCOUNT_SID + ':' + process.env.TWILIO_AUTH_TOKEN).toString('base64');
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`, {
+  const r = await fetchWithTimeout(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`, {
     method: 'POST',
     headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -36,7 +37,7 @@ async function sendSms(from, to, body) {
       // Carrier delivery truth — Twilio posts queued/sent/delivered/undelivered/failed back to us.
       StatusCallback: 'https://tradetoolsmith.com/.netlify/functions/sms-status'
     }).toString()
-  });
+  }, 8000);
   if (!r.ok) {
     console.error('twilio sms failed', r.status, await r.text());
     try { require('./metrics').smsFailed(); } catch (e) {}

@@ -23,6 +23,10 @@ async function getJson(key, fallback) {
     return fallback ?? null;
   }
 }
+async function getJsonOrThrow(key, fallback) {
+  const v = await store().get(key, { type: 'json' });
+  return v == null ? (fallback ?? null) : v;
+}
 async function putJson(key, value) {
   await store().setJSON(key, value);
 }
@@ -33,13 +37,34 @@ async function putJsonIfNew(key, value) {
 async function deleteKey(key) {
   try { await store().delete(key); } catch (e) { console.error('blob delete failed', key, e); }
 }
+async function withKeyLock(key, work, maxAgeMs = 15000) {
+  const lockKey = `locks/${key}`;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const now = Date.now();
+    const acquired = await putJsonIfNew(lockKey, { at: now });
+    if (acquired) {
+      try { return await work(); }
+      finally {
+        try { await store().delete(lockKey); }
+        catch (error) { console.error('blob lock release failed', key, error); }
+      }
+    }
+    const current = await getJsonOrThrow(lockKey, null);
+    if (current && now - Number(current.at) > maxAgeMs) {
+      await store().delete(lockKey);
+      continue;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error(`lock timeout: ${key}`);
+}
 
 // ---- clients (keyed by their assigned Twilio number, E.164) ----
 async function getClientByNumber(toNumber) {
-  const idx = (await getJson('clients/index', {})) || {};
+  const idx = (await getJsonOrThrow('clients/index', {})) || {};
   const id = idx[toNumber];
   if (!id) return null;
-  return getJson('clients/' + id, null);
+  return getJsonOrThrow('clients/' + id, null);
 }
 async function saveClient(client) {
   await putJson('clients/' + client.id, client);
@@ -49,26 +74,23 @@ async function saveClient(client) {
   if (!all.includes(client.id)) { all.push(client.id); await putJson('clients/ids', all); }
 }
 async function listClients() {
-  const ids = (await getJson('clients/ids', [])) || [];
+  const ids = (await getJsonOrThrow('clients/ids', [])) || [];
   const out = [];
-  for (const id of ids) { const c = await getJson('clients/' + id, null); if (c) out.push(c); }
+  for (const id of ids) { const c = await getJsonOrThrow('clients/' + id, null); if (c) out.push(c); }
   return out;
 }
 
 // ---- conversations (keyed client:phone) ----
 const convoKey = (clientId, phone) => 'convos/' + clientId + '/' + encodeURIComponent(phone);
 async function getConvo(clientId, phone) {
-  return getJson(convoKey(clientId, phone), null);
+  return getJsonOrThrow(convoKey(clientId, phone), null);
 }
-// Merge-on-write: concurrent webhook invocations (a customer double-texting, or voice+SMS
-// arriving together) each read-modify-write the same conversation. A blind last-write-wins PUT
-// loses whichever message the other invocation appended — verified in load testing 2026-12-12.
-// Re-reading immediately before write and unioning messages shrinks the race window from the
-// full AI-think latency (seconds) to the blob roundtrip (~100ms). Message identity is
-// at+body+direction+call_sid+failed; scalar fields prefer the incoming version.
-async function saveConvo(clientId, phone, convo) {
+// Conversation and board writes are serialized with short-lived blob locks. The merge is
+// still retained as a recovery guard if a previous invocation crashed with a stale lock.
+// Message identity is at+body+direction+call_sid+failed; scalar fields prefer incoming data.
+async function saveConvoUnlocked(clientId, phone, convo) {
   convo.updated_at = new Date().toISOString();
-  const existing = await getJson(convoKey(clientId, phone), null);
+  const existing = await getJsonOrThrow(convoKey(clientId, phone), null);
   if (existing && Array.isArray(existing.messages) && Array.isArray(convo.messages)) {
     const seen = new Set();
     const union = [...existing.messages, ...convo.messages].filter(m => {
@@ -102,13 +124,18 @@ async function saveConvo(clientId, phone, convo) {
   }
   await putJson(convoKey(clientId, phone), convo);
   const idxKey = 'convos-index/' + clientId;
-  const idx = (await getJson(idxKey, {})) || {};
+  const idx = (await getJsonOrThrow(idxKey, {})) || {};
   idx[phone] = { updated_at: convo.updated_at, status: convo.status, service: convo.service || '', name: convo.name || '' };
   await putJson(idxKey, idx);
   await mergeBoardEntry(clientId, phone);
 }
+async function saveConvo(clientId, phone, convo) {
+  return withKeyLock(`convo/${clientId}/${encodeURIComponent(phone)}`, () =>
+    saveConvoUnlocked(clientId, phone, convo)
+  );
+}
 async function listConvos(clientId) {
-  const idx = (await getJson('convos-index/' + clientId, {})) || {};
+  const idx = (await getJsonOrThrow('convos-index/' + clientId, {})) || {};
   const convos = await Promise.all(Object.keys(idx).map(phone => getConvo(clientId, phone)));
   return convos.filter(Boolean).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
 }
@@ -156,11 +183,13 @@ async function mergeBoardEntry(clientId, phone) {
       getJson('leads/' + clientId + '/' + encodeURIComponent(phone), null)
     ]);
     if (!convo) return;
-    const key = 'board/' + clientId;
-    const snap = (await getJson(key, null)) || { v: 1, entries: {} };
-    snap.entries[phone] = convoToEntry(phone, convo, lead);
-    snap.updated_at = new Date().toISOString();
-    await putJson(key, snap);
+    await withKeyLock(`board/${clientId}`, async () => {
+      const key = 'board/' + clientId;
+      const snap = (await getJsonOrThrow(key, null)) || { v: 1, entries: {} };
+      snap.entries[phone] = convoToEntry(phone, convo, lead);
+      snap.updated_at = new Date().toISOString();
+      await putJson(key, snap);
+    });
   } catch (e) { console.error('board snapshot merge failed', clientId, phone, e); }
 }
 async function readBoardSnapshot(clientId) {
@@ -185,4 +214,4 @@ async function loadBoardEntries(clientId, dependencies = {}) {
   return mapped;
 }
 
-module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot, loadBoardEntries };
+module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, getJsonOrThrow, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot, loadBoardEntries };

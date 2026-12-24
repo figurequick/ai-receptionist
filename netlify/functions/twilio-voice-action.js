@@ -4,6 +4,7 @@ const { sendOwnerAlert } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { workerBaseUrl } = require('../lib/worker-url');
+const { fetchWithTimeout } = require('../lib/http');
 
 exports.handler = async (event) => {
   if (!validSignature(event)) { console.warn('twilio signature rejected'); return { statusCode: 403, body: 'forbidden' }; }
@@ -53,11 +54,12 @@ exports.handler = async (event) => {
       const secret = process.env.INTERNAL_WEBHOOK_SECRET || '';
       const workerUrl = `${workerBaseUrl(event)}/.netlify/functions/voice-texter-background`;
       try {
-        await fetch(workerUrl, {
+        const response = await fetchWithTimeout(workerUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({ secret, caller, toNumber, clientId: client.id, callSid }).toString()
-        });
+        }, 8000);
+        if (!response.ok) throw new Error(`voice text worker returned ${response.status}`);
       } catch (e) { console.error('background worker invoke failed', e); }
     }
     return {

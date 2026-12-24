@@ -4,6 +4,7 @@
 // single customer is affected; one filtered alert on a hot lead reads as product failure.
 const { getJson, putJson, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
+const { fetchWithTimeout } = require('../lib/http');
 
 const MAX_AGE_MS = 5 * 60e3;
 const EXPIRE_MS = 24 * 3600e3; // pending records older than a day are carrier-lost; stop watching them
@@ -16,11 +17,11 @@ async function placeEscalationCall(fromNumber, toNumber, businessName) {
   const auth = Buffer.from(sid + ':' + token).toString('base64');
   const say = `This is Trade Toolsmith with an urgent delivery alert. A lead alert text message for ${businessName || 'your business'} did not reach your phone — your carrier may be filtering messages. Check your lead board and email right now. A customer may be waiting.`;
   const twimlBody = `<Response><Say voice="alice">${say.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</Say></Response>`;
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
+  const r = await fetchWithTimeout(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
     method: 'POST',
     headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ From: fromNumber, To: toNumber, Twiml: twimlBody }).toString()
-  });
+  }, 8000);
   return { ok: r.ok };
 }
 

@@ -5,6 +5,7 @@ const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
+const { fetchWithTimeout } = require('../lib/http');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -136,7 +137,7 @@ exports.handler = async (event) => {
 
   if (textConsent && isTextableNumber(caller)) {
     try {
-      await fetch(workerUrl(event), {
+      const response = await fetchWithTimeout(workerUrl(event), {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -146,7 +147,8 @@ exports.handler = async (event) => {
           clientId: client.id,
           callSid
         }).toString()
-      });
+      }, 8000);
+      if (!response.ok) throw new Error(`voice text worker returned ${response.status}`);
     } catch (error) { console.error('AI call text worker invoke failed', error); }
   }
 

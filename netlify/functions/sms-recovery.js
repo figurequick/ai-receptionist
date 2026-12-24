@@ -1,6 +1,7 @@
 const { enabled: twilioEnabled } = require('../lib/twilio');
 const { getJson, putJson, getConvo, saveConvo } = require('../lib/store');
 const { alertInterrupted } = require('../lib/alerts');
+const { fetchWithTimeout } = require('../lib/http');
 
 const HOURS_2 = 2 * 60 * 60e3;
 const MINUTES_5 = 5 * 60e3;
@@ -30,7 +31,7 @@ async function fetchMessages(number, date) {
   const token = process.env.TWILIO_AUTH_TOKEN;
   const auth = Buffer.from(`${sid}:${token}`).toString('base64');
   const url = `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json?To=${encodeURIComponent(number)}&DateSent%3E=${encodeURIComponent(date)}&PageSize=100`;
-  const result = await fetch(url, { headers: { Authorization: 'Basic ' + auth } });
+  const result = await fetchWithTimeout(url, { headers: { Authorization: 'Basic ' + auth } }, 8000);
   if (!result.ok) throw new Error(`Twilio messages fetch failed: ${result.status}`);
   const data = await result.json();
   return Array.isArray(data.messages) ? data.messages : [];

@@ -31,6 +31,9 @@
 [functions."sms-recovery"]
   schedule = "*/5 * * * *"
 
+[functions."alert-escalation"]
+  schedule = "*/5 * * * *"
+
 [functions."ops-watchdog"]
   schedule = "@hourly"
 
