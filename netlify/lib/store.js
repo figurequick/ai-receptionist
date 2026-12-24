@@ -37,6 +37,36 @@ async function putJsonIfNew(key, value) {
 async function deleteKey(key) {
   try { await store().delete(key); } catch (e) { console.error('blob delete failed', key, e); }
 }
+
+const casStore = () => {
+  const siteID = process.env.NETLIFY_SITE_ID;
+  const token = process.env.NETLIFY_API_TOKEN;
+  if (siteID && token) return getStore({ name: 'lead-response', siteID, token });
+  return getStore({ name: 'lead-response', consistency: 'strong' });
+};
+
+async function readStrict(key) {
+  const found = await casStore().getWithMetadata(key, { type: 'json' });
+  return found ? { data: found.data, etag: found.etag } : null;
+}
+
+async function updateJson(key, mutate) {
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const current = await readStrict(key);
+    const next = await mutate(current ? current.data : null);
+    if (next === undefined) return current ? current.data : null;
+    const condition = current ? { onlyIfMatch: current.etag } : { onlyIfNew: true };
+    if (current && !current.etag) throw new Error(`no etag for ${key}; refusing unsafe write`);
+    const result = await casStore().setJSON(key, next, condition);
+    if (result && result.modified) {
+      if (!result.etag) throw new Error(`write failed for ${key}`);
+      return next;
+    }
+    await new Promise(resolve => setTimeout(resolve, Math.random() * Math.min(20 * (attempt + 1), 250)));
+  }
+  throw new Error(`too much write contention on ${key}`);
+}
+
 async function withKeyLock(key, work, maxAgeMs = 15000) {
   const lockKey = `locks/${key}`;
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -60,7 +90,14 @@ async function withKeyLock(key, work, maxAgeMs = 15000) {
 }
 
 // ---- clients (keyed by their assigned Twilio number, E.164) ----
+const numberKey = number => 'numbers/' + encodeURIComponent(number);
+
 async function getClientByNumber(toNumber) {
+  const ref = await getJson(numberKey(toNumber), null);
+  if (ref && ref.client_id) {
+    const client = await getJsonOrThrow('clients/' + ref.client_id, null);
+    if (client && client.twilio_number === toNumber) return client;
+  }
   const idx = (await getJsonOrThrow('clients/index', {})) || {};
   const id = idx[toNumber];
   if (!id) return null;
@@ -68,10 +105,30 @@ async function getClientByNumber(toNumber) {
 }
 async function saveClient(client) {
   await putJson('clients/' + client.id, client);
-  const idx = (await getJson('clients/index', {})) || {};
-  if (client.twilio_number) { idx[client.twilio_number] = client.id; await putJson('clients/index', idx); }
-  const all = (await getJson('clients/ids', [])) || [];
-  if (!all.includes(client.id)) { all.push(client.id); await putJson('clients/ids', all); }
+  if (client.twilio_number) {
+    await putJson(numberKey(client.twilio_number), { client_id: client.id });
+    await updateJson('clients/index', idx =>
+      idx && idx[client.twilio_number] === client.id
+        ? undefined
+        : { ...(idx || {}), [client.twilio_number]: client.id });
+  }
+  await updateJson('clients/ids', ids =>
+    (ids || []).includes(client.id) ? undefined : [...(ids || []), client.id]);
+}
+async function removeClient(id) {
+  const client = await getJson('clients/' + id, null);
+  await updateJson('clients/index', idx => {
+    if (!idx) return undefined;
+    const kept = Object.entries(idx).filter(([, owner]) => owner !== id);
+    return kept.length === Object.keys(idx).length ? undefined : Object.fromEntries(kept);
+  });
+  await updateJson('clients/ids', ids =>
+    ids && ids.includes(id) ? ids.filter(other => other !== id) : undefined);
+  if (client && client.twilio_number) {
+    const ref = await getJson(numberKey(client.twilio_number), null);
+    if (ref && ref.client_id === id) await deleteKey(numberKey(client.twilio_number));
+  }
+  await deleteKey('clients/' + id);
 }
 async function listClients() {
   const ids = (await getJsonOrThrow('clients/ids', [])) || [];
@@ -214,4 +271,4 @@ async function loadBoardEntries(clientId, dependencies = {}) {
   return mapped;
 }
 
-module.exports = { getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, getJsonOrThrow, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot, loadBoardEntries };
+module.exports = { readStrict, updateJson, removeClient, getClientByNumber, saveClient, listClients, getConvo, saveConvo, listConvos, saveLead, listLeads, getJson, getJsonOrThrow, putJson, putJsonIfNew, deleteKey, mergeBoardEntry, readBoardSnapshot, loadBoardEntries };

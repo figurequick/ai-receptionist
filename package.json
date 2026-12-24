@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build:home-css": "tailwindcss -c tailwind.home.config.js -i tools/home-tailwind.input.css -o site/assets/home-tailwind.css --minify",
+    "test:activation": "node --test tools/activation/*.test.js",
     "test:functions-modern": "node tests/modern-functions-compatibility.test.mjs",
     "test:redesign": "node tests/submission-created-certification.test.js && node tests/redesign-certification.test.js",
     "test:redesign:preview": "node tests/redesign-certification.test.js --require-redesign --url=$PREVIEW_URL",

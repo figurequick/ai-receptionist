@@ -1,7 +1,31 @@
 {
-  "generatedAt": "2026-12-23T00:55:23.919Z",
-  "functionCount": 41,
+  "generatedAt": "2026-12-24T16:15:00.000Z",
+  "functionCount": 45,
   "functions": [
+    {
+      "file": "account.js",
+      "name": "account",
+      "size": 8251,
+      "env": [],
+      "imports": [
+        "../lib/billing",
+        "../lib/http",
+        "../lib/offer",
+        "../lib/provisioning",
+        "../lib/session",
+        "../lib/setup",
+        "../lib/store",
+        "../lib/tenants",
+        "../lib/terms"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
     {
       "file": "activate-customer.js",
       "name": "activate-customer",
@@ -37,6 +61,28 @@
         "@netlify/blobs"
       ],
       "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "auth.js",
+      "name": "auth",
+      "size": 2257,
+      "env": [
+        "LEAD_FROM",
+        "RESEND_API_KEY"
+      ],
+      "imports": [
+        "../lib/http",
+        "../lib/mail",
+        "../lib/session",
+        "../lib/tenants"
+      ],
+      "methods": [
+        "GET",
         "POST"
       ],
       "scheduled": "",
@@ -440,6 +486,38 @@
       ],
       "methods": [],
       "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "provision-background.js",
+      "name": "provision-background",
+      "size": 665,
+      "env": [
+        "INTERNAL_WEBHOOK_SECRET"
+      ],
+      "imports": [
+        "../lib/http",
+        "../lib/provisioning"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
+      "exportsHandler": true
+    },
+    {
+      "file": "provision-sweep.js",
+      "name": "provision-sweep",
+      "size": 379,
+      "env": [],
+      "imports": [
+        "../lib/http",
+        "../lib/provisioning"
+      ],
+      "methods": [],
+      "scheduled": "*/5 * * * *",
       "background": false,
       "exportsHandler": true
     },

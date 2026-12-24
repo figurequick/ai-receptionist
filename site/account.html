@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Your account | Trade Toolsmith</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><span class="mark"><span class="lo">T</span></span><span>Trade<span class="lo">Toolsmith</span></span></a>
+  <nav class="main"><a href="#status">Status</a><a href="#leads">Leads</a><a href="/setup.html">Business setup</a></nav>
+  <button class="btn btn-sm btn-g" id="logout" type="button">Sign out</button>
+</div></header>
+<main>
+  <section class="hero" style="padding:48px 0"><div class="wrap">
+    <div>
+      <p class="eyebrow">Trade Toolsmith account</p>
+      <h1 id="title">Loading your account…</h1>
+      <p class="lead" id="summary">Checking your subscription and receptionist.</p>
+    </div>
+    <div class="mock"><div class="body" id="status">
+      <h3>Activation status</h3><p class="sub" id="state">Loading</p>
+      <div class="mrow"><div class="mf">Subscription<b id="billing">—</b></div><div class="mf">Receptionist<b id="number">—</b></div></div>
+      <div class="mrow"><div class="mf">Test call<b id="test">—</b></div></div>
+      <p id="blockers"></p>
+    </div></div>
+  </div></section>
+
+  <section id="checkout"><div class="wrap" style="max-width:900px">
+    <p class="kicker">Subscription</p><h2>Start with a verified subscription</h2>
+    <div class="price">
+      <div class="plan"><span class="badge">Founding member</span><div class="zero-first" id="slots">Checking founding spots…</div><div class="amt">$197 <span>/month</span></div><p>$0 for your first 30 days. The trial starts only after activation.</p><p class="fine">No setup fee. Founding rate retained. Payment method collected now; no charge today.</p></div>
+      <form class="form" id="checkout-form"><fieldset><legend>Terms and checkout</legend><label class="check"><input type="checkbox" id="terms-check" required><span>I agree to the Terms of Use and the approved founding-member price.</span></label><div class="formerr" id="checkout-error" role="alert"></div><div class="nav"><button class="btn btn-p" id="checkout-button" type="submit">Secure checkout</button></div></fieldset></form>
+    </div>
+  </section>
+
+  <section id="setup-action" class="alt" hidden><div class="wrap"><p class="kicker">Next step</p><h2 id="next-heading">Configure your business</h2><p class="intro" id="next-copy"></p><a class="btn btn-p" id="next-link" href="/setup.html">Continue</a></div></section>
+  <section id="activation" hidden><div class="wrap" style="max-width:900px">
+    <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
+    <div class="steps">
+      <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p></div>
+      <div class="step"><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p><button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div>
+      <div class="step"><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
+      <div class="step"><h3>Activate</h3><p>The 30-day trial starts now.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
+    </div><div class="formerr" id="action-error" role="alert"></div>
+  </div></section>
+
+  <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list">No leads yet.</div></div></section>
+  <section id="billing-tools" class="alt"><div class="wrap"><button class="btn btn-g" id="portal" type="button">Manage billing</button></div></section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var data;
+  var checkout = document.getElementById('checkout');
+  var actionError = document.getElementById('action-error');
+  function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
+  function request(action, extra) {
+    return fetch('/.netlify/functions/account', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},extra||{}))})
+      .then(function (r) { return r.json().then(function (body) { return {ok:r.ok,code:r.status,body:body}; }); });
+  }
+  function setActionError(body) { actionError.textContent = body.message || body.error || 'This action could not be completed.'; actionError.classList.add('show'); }
+  function load() {
+    return fetch('/.netlify/functions/account').then(function (r) {
+      if (r.status === 404) { location.replace('/'); throw new Error('disabled'); }
+      if (r.status === 401) { location.replace('/signup.html'); throw new Error('signed out'); }
+      if (!r.ok) throw new Error('load');
+      return r.json();
+    }).then(render).catch(function (e) {
+      if (e.message !== 'signed out' && e.message !== 'disabled') setActionError({error:'Could not load account.'});
+    });
+  }
+  function render(value) {
+    data = value;
+    document.getElementById('state').textContent = value.state.replace(/_/g,' ');
+    document.getElementById('title').textContent = value.setup.data.business_name || 'Your Trade Toolsmith account';
+    document.getElementById('summary').textContent = value.email;
+    document.getElementById('billing').textContent = value.billing.plan ? value.billing.plan + ' · ' + value.billing.status : value.billing.status;
+    document.getElementById('number').textContent = value.number || 'Not assigned';
+    document.getElementById('test').textContent = value.activation.test_passed_at ? 'Passed' : 'Not passed';
+    document.getElementById('blockers').textContent = value.blockers.length ? 'Waiting for: ' + value.blockers.join(', ').replace(/_/g,' ') : 'Ready';
+    checkout.hidden = value.billing.status !== 'none';
+    document.getElementById('slots').textContent = value.offer.founding_remaining + ' founding spots remain';
+    if (value.offer.founding_remaining === 0) {
+      document.getElementById('checkout-button').textContent = 'Choose standard plan ($297 + $499 setup)';
+    }
+
+    var action = document.getElementById('setup-action'), heading = document.getElementById('next-heading'), copy = document.getElementById('next-copy'), link = document.getElementById('next-link');
+    action.hidden = true; document.getElementById('activation').hidden = true;
+    if (value.billing.status === 'none') return;
+    if (!value.setup.completed) {
+      action.hidden = false; heading.textContent = 'Configure your business'; copy.textContent = 'Enter your services, hours, service area and transfer rules.';
+    } else if (value.state === 'NEEDS_INPUT' || value.state === 'FAILED_NEEDS_ADMIN') {
+      action.hidden = false; heading.textContent = 'Provisioning needs attention'; copy.textContent = 'Open setup to verify the service area code and business information. Trade Toolsmith has also received the failure.'; link.textContent = 'Review setup';
+    } else if (value.number) {
+      document.getElementById('activation').hidden = false;
+      document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(value.number) + '</a> and complete a service request.';
+    } else {
+      action.hidden = false; heading.textContent = 'Receptionist provisioning'; copy.textContent = 'Your setup is complete. Number assignment and readiness checks are running.'; link.hidden = true;
+    }
+    document.getElementById('lead-list').innerHTML = value.leads.length ? value.leads.map(function (lead) {
+      return '<p><b>' + esc(lead.name || lead.phone) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(lead.urgency) + ' · ' + esc(lead.updated_at) + '</small></p>';
+    }).join('') : 'No leads yet.';
+  }
+  document.getElementById('checkout-form').addEventListener('submit', function (event) {
+    event.preventDefault(); var error = document.getElementById('checkout-error'); error.classList.remove('show');
+    var plan = data && data.offer.founding_remaining ? 'founding' : 'standard';
+    request('checkout', {plan:plan, accept_terms:document.getElementById('terms-check').checked ? data.terms.version : ''}).then(function (r) {
+      if (!r.ok) throw r.body; location.assign(r.body.url);
+    }).catch(function (r) { error.textContent = r.error || 'Checkout is temporarily unavailable.'; error.classList.add('show'); });
+  });
+  ['forward-start','forward-confirm','activate'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function () {
+      actionError.classList.remove('show');
+      request({ 'forward-start':'verify_forwarding', 'forward-confirm':'confirm_forwarding', activate:'activate' }[id]).then(function (r) {
+        if (!r.ok) throw r.body; load();
+      }).catch(setActionError);
+    });
+  });
+  document.getElementById('logout').addEventListener('click', function () {
+    fetch('/.netlify/functions/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})}).then(function () { location.assign('/'); });
+  });
+  document.getElementById('portal').addEventListener('click', function () {
+    request('portal').then(function (r) { if (r.ok) location.assign(r.body.url); else setActionError(r.body); });
+  });
+  load();
+})();
+</script>
+</body>
+</html>

@@ -7,6 +7,11 @@
   to = "/.netlify/functions/board-link?slug=:splat"
   status = 200
 
+[[redirects]]
+  from = "/accept"
+  to = "/.netlify/functions/terms-accept"
+  status = 200
+
 # Scheduled functions — declared here because CLI-deployed functions in streaming
 # mode do not execute on schedule; classic handlers + toml declarations are the
 # documented reliable path.
@@ -39,3 +44,7 @@
 
 [functions."data-backup"]
   schedule = "0 13 * * 0"
+
+# Inert unless SELF_SERVE_ENABLED=true.
+[functions."provision-sweep"]
+  schedule = "*/5 * * * *"

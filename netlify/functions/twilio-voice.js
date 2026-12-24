@@ -1,14 +1,19 @@
 // Twilio voice webhook: fires when a missed call is forwarded to the system's number.
 // Plays a brief natural greeting and offers explicit keypad consent for a text.
-const { twiml, xmlEscape, validSignature, isTextableNumber } = require('../lib/twilio');
+const { twiml, xmlEscape, validSignature, verifyTwilioRequest, accountMatchesClient, isTextableNumber } = require('../lib/twilio');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
+const { observeInbound } = require('../lib/provisioning');
 
 exports.handler = async (event) => {
-  if (!validSignature(event)) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
   const params = new URLSearchParams(event.body || '');
+  const accountSid = params.get('AccountSid');
+  const verified = accountSid && accountSid !== process.env.TWILIO_ACCOUNT_SID
+    ? await verifyTwilioRequest(event)
+    : validSignature(event);
+  if (!verified) { console.warn('twilio signature rejected'); try { require('../lib/metrics').webhookRejected(); } catch (e) {} return { statusCode: 403, body: 'forbidden' }; }
   const caller = params.get('From') || '';
   const callerTextable = isTextableNumber(caller);
   const toNumber = params.get('To') || params.get('Called') || '';
@@ -31,6 +36,19 @@ exports.handler = async (event) => {
   if (!client) {
     console.error('no client for number', toNumber);
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(`<Say voice="Google.en-US-Neural2-F">Thanks for calling. Please try again in a moment.</Say><Hangup/>`) };
+  }
+  if (!accountMatchesClient(client, accountSid)) return { statusCode: 403, body: 'forbidden' };
+
+  if (client.self_serve) {
+    const destination = client.transfer_number || client.owner_phone;
+    if (client.service_suspended) {
+      const body = destination && params.get('ForwardedFrom') !== destination
+        ? `<Dial timeout="25">${xmlEscape(destination)}</Dial>`
+        : '<Say>Sorry, we cannot take your call right now.</Say><Hangup/>';
+      return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(body) };
+    }
+    try { await observeInbound(client, params); }
+    catch (error) { console.error('forwarding observation failed', error.message); }
   }
 
   const now = new Date().toISOString();

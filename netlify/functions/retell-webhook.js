@@ -1,11 +1,13 @@
-const { sendOwnerAlert } = require('../lib/alerts');
-const { getClientByNumber, getConvo, saveConvo, putJsonIfNew, deleteKey } = require('../lib/store');
+const { sendOwnerAlert, aiCallAlertSms } = require('../lib/alerts');
+const { getClientByNumber, getConvo, saveConvo, saveLead, putJsonIfNew, deleteKey } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { boardShortUrl } = require('../lib/links');
 const { verifyWebhookSignature } = require('../lib/retell');
 const { workerBaseUrl } = require('../lib/worker-url');
 const { isTextableNumber } = require('../lib/twilio');
 const { fetchWithTimeout } = require('../lib/http');
+const { notifyOwner } = require('../lib/notify');
+const { recordTestCall } = require('../lib/provisioning');
 
 const response = (statusCode, body) => ({ statusCode, body });
 
@@ -108,12 +110,44 @@ exports.handler = async (event) => {
     return response(500, 'save failed');
   }
 
+  const lead = {
+    client_id: client.id,
+    customer_phone: leadPhone,
+    name: name || null,
+    service: job || null,
+    urgency,
+    address: address || null,
+    status: convo.status,
+    summary: summary || null,
+    created_at: convo.created_at,
+    channel: 'voice',
+    retell_call_id: callId
+  };
+  if (client.self_serve && fields.is_spam !== true) {
+    try { await saveLead(client.id, leadPhone, lead); }
+    catch (error) { console.error('AI call lead save failed', client.id, leadPhone, error); }
+  }
+  if (client.self_serve && fields.is_spam !== true) {
+    try { await recordTestCall(client); }
+    catch (error) { console.error('test call record failed', client.id, error.message); }
+  }
+
   if (fields.is_spam !== true) {
     const callbackLabel = isTextableNumber(caller)
       ? caller
       : (spokenE164 || 'number not given (caller ID hidden)');
     const label = `New lead from AI call: ${name || 'Caller'} — ${job || 'service request'} — ${address || 'not provided'} — ${urgency}. Call back: ${callbackLabel}.`;
-    const alertBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`;
+    const alertBody = client.self_serve
+      ? aiCallAlertSms({
+        urgency,
+        name,
+        job,
+        address,
+        callback: callbackLabel,
+        callbackTime,
+        board: boardShortUrl(client).replace(/^https:\/\//, '')
+      })
+      : `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client).replace(/^https:\/\//, '')}`;
     const emailBody = `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}${label}${callbackTime ? ` Best callback time: ${callbackTime}.` : ''} Board: ${boardShortUrl(client)}`;
     if (client.owner_phone) {
       try {
@@ -126,11 +160,19 @@ exports.handler = async (event) => {
     }
     if (mailEnabled() && client.owner_email) {
       try {
-        await send({
-          to: client.owner_email,
-          subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
-          text: emailBody
-        });
+        if (client.self_serve) {
+          await notifyOwner(client, {
+            subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
+            kind: 'ai-call',
+            text: emailBody
+          });
+        } else {
+          await send({
+            to: client.owner_email,
+            subject: `${urgency === 'emergency' ? 'EMERGENCY: ' : ''}New lead from AI call — ${name || leadPhone}`,
+            text: emailBody
+          });
+        }
       } catch (error) { console.error('AI call email failed', error); }
     }
   }

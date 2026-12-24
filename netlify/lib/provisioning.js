@@ -1,0 +1,302 @@
+// Automated activation: provisioning job, test call, forwarding check, activation and suspension.
+// The lifecycle shown to customers is derived from recorded facts so it cannot drift from them.
+const store = require('./store');
+const tenants = require('./tenants');
+const billing = require('./billing');
+const provision = require('./provision');
+const mail = require('./mail');
+const setup = require('./setup');
+const { siteUrl } = require('./http');
+
+const LEASE_MS = 5 * 60e3;
+const MAX_ATTEMPTS = 5;
+const FORWARDING_WINDOW_MS = 10 * 60e3;
+
+const iso = now => new Date(now).toISOString();
+const ready = t => tenants.entitled(t) && !!t.setup.completed_at && !t.activation.suspended;
+
+function lifecycle(t) {
+  const { provisioning: p, activation: a, billing: b } = t;
+  if (a.suspended) return 'SUSPENDED';
+  if (a.activated_at) return b.status === 'past_due' ? 'PAST_DUE' : 'ACTIVE';
+  if (!tenants.entitled(t)) return b.checkout_session_id ? 'PAYMENT_PENDING' : 'ACCOUNT_CREATED';
+  if (!t.setup.completed_at) return Object.keys(t.setup.data).length ? 'SETUP_IN_PROGRESS' : 'PAYMENT_VERIFIED';
+  if (p.status === 'failed') return 'FAILED_NEEDS_ADMIN';
+  if (p.status === 'needs_input') return 'NEEDS_INPUT';
+  if (p.status === 'running') return 'PROVISIONING_RUNNING';
+  if (p.status !== 'provisioned') return p.status ? 'PROVISIONING_QUEUED' : 'SETUP_COMPLETE';
+  if (!a.test_passed_at) return 'TEST_READY';
+  return 'ACTIVATION_READY';
+}
+
+async function alertAdmin(subject, text) {
+  if (!process.env.OWNER_EMAIL) return;
+  try { await mail.send({ to: process.env.OWNER_EMAIL, subject, text }); }
+  catch (error) { console.error('admin alert failed', error.message); }
+}
+
+function clientRecord(tenant, existing = {}, number) {
+  const d = tenant.setup.data;
+  return {
+    ...existing,
+    id: tenant.id,
+    self_serve: true,
+    business_name: d.business_name,
+    trade: d.industry,
+    city: d.city,
+    owner_first_name: d.owner_first_name,
+    owner_phone: d.owner_phone,
+    owner_email: d.owner_email,
+    transfer_number: d.transfer_number,
+    business_phone: d.business_phone,
+    // Not "founding": that value drives the older first-booked-job billing trigger.
+    terms: `self_serve_${tenant.billing.plan}`,
+    voice_profile: {
+      services: d.services, service_area: d.service_area, business_hours: d.business_hours,
+      timezone: d.timezone,
+      emergency_instructions: d.emergency_instructions, faqs: d.faqs || ''
+    },
+    booking_enabled: false,
+    sms_disabled: true,
+    missed_call_sms: false,
+    ai_receptionist: true,
+    active: true,
+    board_token: existing.board_token || require('crypto').randomBytes(16).toString('hex'),
+    created_at: existing.created_at || new Date().toISOString(),
+    ...(number && {
+      twilio_number: number.number,
+      twilio_number_sid: number.numberSid,
+      twilio_subaccount_sid: number.subaccountSid
+    })
+  };
+}
+
+const readClient = async id => {
+  const found = await store.readStrict(`clients/${id}`);
+  return found ? found.data : null;
+};
+
+// Re-applies setup changes to an already provisioned receptionist.
+async function syncClient(tenantId) {
+  const tenant = await tenants.get(tenantId);
+  const existing = await readClient(tenantId);
+  if (!tenant.setup.completed_at) return;
+  if (!existing) {
+    await store.saveClient({
+      ...clientRecord(tenant, {}),
+      active: false,
+      ai_receptionist: false
+    });
+    return;
+  }
+  await store.saveClient({
+    ...clientRecord(tenant, existing),
+    active: !!existing.twilio_number && !tenant.activation.suspended,
+    ai_receptionist: !!existing.twilio_number,
+    service_suspended: !!existing.service_suspended
+  });
+}
+
+async function maybeQueue(tenantId, now = Date.now()) {
+  let queued = false;
+  await tenants.update(tenantId, t => {
+    queued = false;
+    if (!ready(t) || ['queued', 'running', 'retry_wait', 'provisioned', 'failed'].includes(t.provisioning.status)) return undefined;
+    t.provisioning = { ...t.provisioning, status: 'queued', attempts: 0, queued_at: iso(now) };
+    queued = true;
+    return t;
+  });
+  return queued;
+}
+
+// Fire and forget: the scheduled sweep picks up anything this misses.
+async function invoke(tenantId) {
+  try {
+    await fetch(`${siteUrl()}/.netlify/functions/provision-background`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret: process.env.INTERNAL_WEBHOOK_SECRET || '', tenant_id: tenantId })
+    });
+  } catch (error) { console.error('provision invoke failed', tenantId, error.message); }
+}
+
+const webhooks = () => ({
+  voiceUrl: `${siteUrl()}/.netlify/functions/twilio-voice`,
+  smsUrl: `${siteUrl()}/.netlify/functions/twilio-sms`
+});
+
+async function run(tenantId, { now = Date.now() } = {}) {
+  let claimed = false;
+  await tenants.update(tenantId, t => {
+    claimed = false;
+    const p = t.provisioning;
+    const due = p.status === 'queued' || (p.status === 'retry_wait' && p.next_attempt_at <= now) ||
+      (p.status === 'running' && p.lease_until <= now);
+    if (!due || !ready(t)) return undefined;
+    t.provisioning = { ...p, status: 'running', lease_until: now + LEASE_MS, attempts: (p.attempts || 0) + 1 };
+    claimed = true;
+    return t;
+  });
+  if (!claimed) return 'skipped';
+
+  try {
+    if (!process.env.RETELL_API_KEY || !process.env.RETELL_AGENT_ID) throw new Error('voice agent is not configured');
+    const tenant = await tenants.get(tenantId);
+    const existing = await readClient(tenantId) || {};
+    const data = tenant.setup.data;
+    const number = await provision.provisionContractor({
+      clientId: tenantId,
+      areaCode: data.area_code,
+      nearNumber: data.owner_phone,
+      existing,
+      onSubaccount: sid => store.saveClient({
+        ...clientRecord(tenant, existing), twilio_subaccount_sid: sid, active: false, ai_receptionist: false
+      })
+    }, webhooks());
+    await store.saveClient(clientRecord(tenant, await readClient(tenantId) || existing, number));
+    await provision.verifyNumber(number.subaccountSid, number.numberSid, webhooks());
+    await tenants.update(tenantId, t => {
+      t.provisioning = {
+        ...t.provisioning, status: 'provisioned', error: null, lease_until: 0, number: number.number,
+        phone_assigned_at: iso(now), agent_configured_at: iso(now)
+      };
+      return t;
+    });
+    return 'provisioned';
+  } catch (error) {
+    const message = String(error && error.message || error).slice(0, 500);
+    console.error('provisioning failed', tenantId, message);
+    let status;
+    await tenants.update(tenantId, t => {
+      const attempts = t.provisioning.attempts;
+      status = message.startsWith('no local numbers available') ? 'needs_input'
+        : attempts >= MAX_ATTEMPTS ? 'failed' : 'retry_wait';
+      t.provisioning = {
+        ...t.provisioning, status, error: message, lease_until: 0,
+        next_attempt_at: now + 60e3 * 2 ** (attempts - 1)
+      };
+      return t;
+    });
+    if (status === 'failed') await alertAdmin(`Provisioning FAILED: ${tenantId}`, `Attempts exhausted.\nLast error: ${message}`);
+    return status;
+  }
+}
+
+async function sweep({ now = Date.now(), dispatch = invoke } = {}) {
+  const dispatched = [];
+  for (const id of await tenants.listIds()) {
+    try {
+      const t = await tenants.get(id);
+      const p = t.provisioning;
+      const due = p.status === 'queued' || (p.status === 'retry_wait' && p.next_attempt_at <= now) ||
+        (p.status === 'running' && p.lease_until <= now);
+      if ((ready(t) && !p.status && await maybeQueue(id, now)) || (ready(t) && due)) {
+        await dispatch(id);
+        dispatched.push(id);
+      }
+      if (p.status === 'provisioned' && !t.activation.activated_at && !t.activation.stale_alerted &&
+          now - Date.parse(p.phone_assigned_at) > 7 * 24 * 3600e3) {
+        await alertAdmin(`Not activated after 7 days: ${id}`, `${t.account_email} has a number but has not activated, so no trial or billing has started.`);
+        await tenants.update(id, x => { x.activation.stale_alerted = true; return x; });
+      }
+    } catch (error) { console.error('sweep failed', id, error.message); }
+  }
+  return dispatched;
+}
+
+async function recordTestCall(client, now = Date.now()) {
+  await tenants.update(client.id, t => {
+    if (t.provisioning.status !== 'provisioned' || t.activation.test_passed_at) return undefined;
+    t.activation.test_passed_at = iso(now);
+    return t;
+  });
+}
+
+async function startForwardingCheck(tenantId, now = Date.now()) {
+  await tenants.update(tenantId, t => {
+    t.activation.forwarding_window_until = now + FORWARDING_WINDOW_MS;
+    t.activation.forwarding_call_at = null;
+    return t;
+  });
+}
+
+async function observeInbound(client, params, now = Date.now()) {
+  await tenants.update(client.id, t => {
+    if (!(t.activation.forwarding_window_until > now) || t.activation.forwarding_verified_at) return undefined;
+    t.activation.forwarding_call_at = iso(now);
+    if (setup.usPhone(params.get('ForwardedFrom')) === client.business_phone) {
+      t.activation.forwarding_verified_at = iso(now);
+      t.activation.forwarding_method = 'carrier';
+    }
+    return t;
+  });
+}
+
+// Some carriers omit ForwardedFrom. A call must still have arrived during the check window.
+async function confirmForwarding(tenantId, now = Date.now()) {
+  let ok = false;
+  await tenants.update(tenantId, t => {
+    ok = false;
+    ok = !!t.activation.forwarding_verified_at;
+    if (ok || !t.activation.forwarding_call_at || !(t.activation.forwarding_window_until > now)) return undefined;
+    t.activation.forwarding_verified_at = iso(now);
+    t.activation.forwarding_method = 'customer_confirmed';
+    ok = true;
+    return t;
+  });
+  return ok;
+}
+
+function blockers(t) {
+  return [
+    !tenants.entitled(t) && 'billing',
+    t.provisioning.status !== 'provisioned' && 'number',
+    !t.activation.test_passed_at && 'test_call',
+    !t.activation.forwarding_verified_at && 'forwarding'
+  ].filter(Boolean);
+}
+
+async function activate(tenantId, { stripe, now = Date.now() } = {}) {
+  const tenant = await tenants.get(tenantId);
+  if (tenant.activation.activated_at) return { ok: true };
+  const open = blockers(tenant);
+  if (tenant.activation.suspended || open.length) return { ok: false, blockers: open };
+  if (tenant.billing.plan === 'founding') await billing.startFoundingSubscription(tenantId, stripe ? { stripe } : {});
+  await tenants.update(tenantId, t => {
+    if (t.activation.activated_at) return undefined;
+    t.activation.activated_at = iso(now);
+    return t;
+  });
+  await syncClient(tenantId);
+  return { ok: true };
+}
+
+// A suspended number keeps forwarding callers to the business, so cancellation never loses calls.
+async function setSuspended(tenantId, suspended) {
+  let changed = false;
+  await tenants.update(tenantId, t => {
+    changed = false;
+    changed = !!t.activation.suspended !== suspended;
+    if (!changed) return undefined;
+    t.activation.suspended = suspended;
+    return t;
+  });
+  const client = await readClient(tenantId);
+  if (client && !!client.service_suspended !== suspended) await store.saveClient({ ...client, service_suspended: suspended });
+  return changed;
+}
+
+// Called after any billing change.
+async function onBillingChange(tenantId, { dispatch = invoke } = {}) {
+  const tenant = await tenants.get(tenantId);
+  if (!tenant) return;
+  if (tenant.billing.status === 'canceled') { await setSuspended(tenantId, true); return; }
+  if (!tenants.entitled(tenant)) return;
+  await setSuspended(tenantId, false);
+  if (await maybeQueue(tenantId)) await dispatch(tenantId);
+}
+
+module.exports = {
+  lifecycle, blockers, maybeQueue, invoke, run, sweep, syncClient, recordTestCall,
+  startForwardingCheck, observeInbound, confirmForwarding, activate, setSuspended, onBillingChange
+};

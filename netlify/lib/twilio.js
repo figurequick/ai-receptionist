@@ -3,6 +3,9 @@ const enabled = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AU
 const { fetchWithTimeout } = require('./http');
 const isTextableNumber = number => /^\+1\d{10}$/.test(String(number || ''));
 const OPT_OUT_LINE = 'Reply STOP to opt out.';
+const SUBACCOUNT_TOKEN_TTL_MS = 10 * 60 * 1000;
+const subaccountTokenCache = new Map();
+
 function withOptOut(convo, body, client) {
   const priorOut = ((convo && convo.messages) || []).some(m => m.direction === 'out' && !m.failed);
   if (priorOut || !body) return body;
@@ -55,7 +58,7 @@ const xmlEscape = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&
 
 // Verify X-Twilio-Signature so only Twilio can invoke the webhooks.
 // Spec: HMAC-SHA1 of (url + sorted POST params concatenated) keyed with the auth token, base64.
-function validSignature(event) {
+function validSignature(event, authToken = process.env.TWILIO_AUTH_TOKEN) {
   if (!enabled()) return true; // local/dev only; production always has the token
   const crypto = require('crypto');
   const headers = event.headers || {};
@@ -88,10 +91,97 @@ function validSignature(event) {
   for (const url of candidates) {
     let data = url;
     for (const k of keys) data += k + params.get(k);
-    const expected = crypto.createHmac('sha1', process.env.TWILIO_AUTH_TOKEN).update(data).digest('base64');
+    const expected = crypto.createHmac('sha1', authToken).update(data).digest('base64');
     if (expected === sig) return true;
   }
   return false;
 }
 
-module.exports = { enabled, isTextableNumber, sendSms, twiml, xmlEscape, validSignature, withOptOut, missedCallSmsEnabled };
+function accountSidForClient(client) {
+  return (client && client.twilio_subaccount_sid) || process.env.TWILIO_ACCOUNT_SID;
+}
+
+function accountMatchesClient(client, accountSid) {
+  const expected = (client && client.twilio_subaccount_sid) || null;
+  const got = accountSid && accountSid !== process.env.TWILIO_ACCOUNT_SID ? accountSid : null;
+  return expected === got;
+}
+
+async function subaccountAuthToken(accountSid, { fresh = false } = {}) {
+  if (!accountSid || !enabled() || typeof fetch !== 'function') return null;
+  const cached = subaccountTokenCache.get(accountSid);
+  if (!fresh && cached && Date.now() - cached.at < SUBACCOUNT_TOKEN_TTL_MS) return cached.token;
+  if (fresh || cached) subaccountTokenCache.delete(accountSid);
+
+  try {
+    const auth = Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
+    const response = await fetchWithTimeout(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}.json`, {
+      headers: { Authorization: 'Basic ' + auth }
+    }, 8000);
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (data.owner_account_sid !== process.env.TWILIO_ACCOUNT_SID || data.status !== 'active' || !data.auth_token) return null;
+    subaccountTokenCache.set(accountSid, { token: data.auth_token, at: Date.now() });
+    return data.auth_token;
+  } catch (error) {
+    return null;
+  }
+}
+
+async function verifyTwilioRequest(event) {
+  if (!enabled()) return true;
+  const body = event && event.isBase64Encoded
+    ? Buffer.from(event.body || '', 'base64').toString('utf8')
+    : (event && event.body) || '';
+  const accountSid = new URLSearchParams(body).get('AccountSid');
+  if (!accountSid || accountSid === process.env.TWILIO_ACCOUNT_SID) return validSignature(event);
+
+  let client;
+  try {
+    const clients = await require('./store').listClients();
+    client = (clients || []).find(candidate => candidate.twilio_subaccount_sid === accountSid);
+  } catch (error) {
+    return false;
+  }
+  if (!client) return false;
+
+  const token = await subaccountAuthToken(accountSid);
+  if (!token) return false;
+  if (validSignature(event, token)) return true;
+
+  const freshToken = await subaccountAuthToken(accountSid, { fresh: true });
+  return !!freshToken && validSignature(event, freshToken);
+}
+
+function toGsm(text) {
+  return String(text == null ? '' : text)
+    .replace(/[—–]/g, '-')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/…/g, '...')
+    .replace(/\u00a0/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E\n]/g, '');
+}
+
+function _resetSubaccountTokenCache() {
+  subaccountTokenCache.clear();
+}
+
+module.exports = {
+  enabled,
+  isTextableNumber,
+  sendSms,
+  twiml,
+  xmlEscape,
+  validSignature,
+  verifyTwilioRequest,
+  accountSidForClient,
+  accountMatchesClient,
+  subaccountAuthToken,
+  _resetSubaccountTokenCache,
+  toGsm,
+  withOptOut,
+  missedCallSmsEnabled
+};

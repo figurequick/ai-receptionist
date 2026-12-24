@@ -2,6 +2,11 @@
 const Stripe = require('stripe');
 const { getStore, connectLambda } = require('@netlify/blobs');
 const { send } = require('../lib/mail');
+const { sendFounderText } = require('../lib/alerts');
+const selfServe = require('../lib/http');
+const billing = require('../lib/billing');
+const provisioning = require('../lib/provisioning');
+const { putJsonIfNew, deleteKey } = require('../lib/store');
 
 const usd = (c) => `$${((c || 0) / 100).toFixed(2)}`;
 
@@ -18,6 +23,10 @@ async function describe(stripe, event) {
     case 'checkout.session.async_payment_succeeded': {
       const s = await stripe.checkout.sessions.retrieve(o.id, { expand: ['line_items'] });
       if (s.payment_status === 'unpaid') return null;
+      if (s.mode === 'setup') {
+        const who = s.customer_details || {};
+        return { subject: 'Card saved at signup (no charge)', text: `Founding signup saved a card. Nothing was charged.\n${who.name || ''} ${who.email || ''}` };
+      }
       const item = s.line_items?.data?.[0]?.description || 'Checkout';
       const who = s.customer_details || {};
       return { subject: `Paid: ${item} ${usd(s.amount_total)}`, text: `${item} paid: ${usd(s.amount_total)}\n${who.name || ''} ${who.email || ''} ${who.phone || ''}\nMode: ${s.mode}\nhttps://dashboard.stripe.com/payments/${s.payment_intent || ''}` };
@@ -62,19 +71,37 @@ exports.handler = async (event) => {
   }
 
   connectLambda(event);
-  const store = getStore('stripe-events');
-  if (await store.get(evt.id)) return { statusCode: 200, body: 'duplicate' };
+  // Keep recognizing events written by the pre-self-service handler while new events use an
+  // atomic claim. A get-then-set marker is unsafe when Stripe retries concurrently.
+  const oldStore = getStore('stripe-events');
+  if (await oldStore.get(evt.id)) return { statusCode: 200, body: 'duplicate' };
+  const claimKey = `stripe-event-seen/${evt.id}`;
+  if (!await putJsonIfNew(claimKey, {
+    status: 'processing',
+    started_at: new Date().toISOString()
+  })) return { statusCode: 200, body: 'duplicate' };
 
   try {
+    if (selfServe.enabled()) {
+      const tenantId = await billing.handleStripeEvent(evt);
+      if (tenantId) await provisioning.onBillingChange(tenantId);
+    }
     const msg = await describe(stripe, evt);
-    if (msg && process.env.OWNER_EMAIL) {
-      const r = await send({ to: process.env.OWNER_EMAIL, subject: `[Stripe] ${msg.subject}`, text: msg.text });
-      if (r && r.ok === false) return { statusCode: 500, body: 'email failed' };
+    if (msg) {
+      try {
+        await sendFounderText(`[Stripe] ${msg.subject}`);
+      } catch (error) {
+        console.error('stripe founder text failed', error);
+      }
+      if (process.env.OWNER_EMAIL) {
+        const r = await send({ to: process.env.OWNER_EMAIL, subject: `[Stripe] ${msg.subject}`, text: msg.text });
+        if (r && r.ok === false) return { statusCode: 500, body: 'email failed' };
+      }
     }
   } catch (e) {
+    await deleteKey(claimKey);
     console.error('stripe webhook failed', evt.type, e.message);
     return { statusCode: 500, body: 'error' };
   }
-  await store.set(evt.id, evt.type);
   return { statusCode: 200, body: 'ok' };
 };
