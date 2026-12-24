@@ -11,6 +11,7 @@ const store = require('../lib/store');
 const { TERMS_VERSION } = require('../lib/terms');
 
 async function status(tenant) {
+  tenant = await billing.reconcileEntitlement(tenant);
   const client = await store.getJson(`clients/${tenant.id}`, null);
   const entries = client ? await store.loadBoardEntries(tenant.id) : [];
   const failures = ((await store.getJson('notify-failures', [])) || []).filter(f => f.client_id === tenant.id);
@@ -96,6 +97,7 @@ const ACTIONS = {
       ? { code: 200, body: { ok: true } } : { code: 409, body: { error: 'no_call_received_yet' } };
   },
   async activate(tenant) {
+    tenant = await billing.reconcileEntitlement(tenant);
     const result = await provisioning.activate(tenant.id);
     return { code: result.ok ? 200 : 409, body: result };
   }

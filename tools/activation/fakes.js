@@ -202,4 +202,4 @@ const SETUP = {
   emergency_instructions: 'Burst pipes and gas smell'
 };
 
-module.exports = { h, world, reset, fn, post, get, signIn, act, view, stripeEvent, completeCheckout, retellSigned, twilioSigned, SETUP };
+module.exports = { h, world, reset, fn, post, get, signIn, act, view, stripeEvent, completeCheckout, retellSigned, twilioSigned, SETUP, FakeStripe };

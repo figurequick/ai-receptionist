@@ -167,6 +167,51 @@ const statusFromSubscription = status =>
 
 const idOf = value => value && typeof value === 'object' ? value.id : value;
 
+async function reconcileEntitlement(tenant, { stripe = stripeClient() } = {}) {
+  if (!tenants.entitled(tenant)) return tenant;
+  let valid = false;
+  let verificationUnavailable = false;
+  try {
+    if (tenant.billing.status === 'card_on_file' && tenant.billing.checkout_session_id &&
+        tenant.billing.payment_method_id) {
+      const session = await stripe.checkout.sessions.retrieve(tenant.billing.checkout_session_id, {
+        expand: ['setup_intent']
+      });
+      const intent = session.setup_intent;
+      valid = session.status === 'complete' &&
+        session.mode === 'setup' &&
+        ((session.metadata && session.metadata.tenant_id) === tenant.id ||
+          session.client_reference_id === tenant.id) &&
+        tenant.billing.customer_id === idOf(session.customer) &&
+        intent && intent.status === 'succeeded' &&
+        tenant.billing.payment_method_id === idOf(intent.payment_method);
+    } else if (tenant.billing.subscription_id) {
+      const subscription = await stripe.subscriptions.retrieve(tenant.billing.subscription_id);
+      valid = subscription.metadata && subscription.metadata.tenant_id === tenant.id &&
+        tenant.billing.customer_id === idOf(subscription.customer) &&
+        ['trialing', 'active', 'past_due'].includes(subscription.status);
+    }
+  } catch (error) {
+    console.error('billing entitlement reconciliation failed', tenant.id, error.message);
+    verificationUnavailable = true;
+  }
+  if (valid) return tenant;
+  // Existing active subscriptions remain safe during a transient Stripe outage.
+  if (verificationUnavailable && tenant.billing.subscription_id &&
+      ['trialing', 'active', 'past_due'].includes(tenant.billing.status)) {
+    return tenant;
+  }
+  await tenants.update(tenant.id, current => {
+    current.billing.status = 'payment_pending';
+    current.billing.plan = null;
+    current.billing.payment_method_id = null;
+    current.billing.subscription_id = null;
+    current.billing.trial_ends_at = null;
+    return current;
+  });
+  return tenants.get(tenant.id);
+}
+
 async function applySubscription(subscription) {
   const tenantId = subscription.metadata && subscription.metadata.tenant_id;
   if (!tenantId) return null;
@@ -269,4 +314,4 @@ async function portalUrl(tenantId, { stripe = stripeClient() } = {}) {
   return session.url;
 }
 
-module.exports = { stripeClient, startCheckout, handleStripeEvent, startFoundingSubscription, cancel, portalUrl };
+module.exports = { stripeClient, reconcileEntitlement, startCheckout, handleStripeEvent, startFoundingSubscription, cancel, portalUrl };

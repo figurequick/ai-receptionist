@@ -99,6 +99,7 @@ async function syncClient(tenantId) {
 
 async function maybeQueue(tenantId, now = Date.now()) {
   let queued = false;
+  await billing.reconcileEntitlement(await tenants.get(tenantId));
   await tenants.update(tenantId, t => {
     queued = false;
     if (!ready(t) || ['queued', 'running', 'retry_wait', 'provisioned', 'failed'].includes(t.provisioning.status)) return undefined;
@@ -257,7 +258,8 @@ function blockers(t) {
 }
 
 async function activate(tenantId, { stripe, now = Date.now() } = {}) {
-  const tenant = await tenants.get(tenantId);
+  let tenant = await tenants.get(tenantId);
+  tenant = await billing.reconcileEntitlement(tenant, stripe ? { stripe } : {});
   if (tenant.activation.activated_at) return { ok: true };
   const open = blockers(tenant);
   if (tenant.activation.suspended || open.length) return { ok: false, blockers: open };
