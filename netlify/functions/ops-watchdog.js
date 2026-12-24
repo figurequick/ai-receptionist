@@ -84,6 +84,18 @@ exports.handler = async () => {
   if ((t.webhook_rejected || 0) > 5) {
     alerts.push(`${t.webhook_rejected} bad-signature webhook hits today — misconfiguration or probing; verify nothing legitimate is being rejected`);
   }
+  if ((t.provisioning_failures || 0) > 0) {
+    alerts.push(`${t.provisioning_failures} provisioning failure(s) today — inspect the affected tenant before it retries`);
+  }
+  if ((t.lead_persistence_failures || 0) > 0) {
+    alerts.push(`${t.lead_persistence_failures} lead persistence failure(s) today — Retell should retry, but confirm no caller opportunity was lost`);
+  }
+  if ((t.notification_failures || 0) > 0) {
+    alerts.push(`${t.notification_failures} owner notification failure(s) today — check delivery channels and retry state`);
+  }
+  if ((t.transfer_failures || 0) > 0) {
+    alerts.push(`${t.transfer_failures} emergency transfer failure(s) today — verify the configured destination and fallback evidence`);
+  }
 
   const todayStartMs = Date.parse(`${today}T00:00:00.000Z`);
   const spendWindows = [

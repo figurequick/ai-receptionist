@@ -167,6 +167,7 @@ async function run(tenantId, { now = Date.now() } = {}) {
   } catch (error) {
     const message = String(error && error.message || error).slice(0, 500);
     console.error('provisioning failed', tenantId, message);
+    try { await require('./metrics').incr({ provisioning_failures: 1 }); } catch (metricError) {}
     let status;
     await tenants.update(tenantId, t => {
       const attempts = t.provisioning.attempts;

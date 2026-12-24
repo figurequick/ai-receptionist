@@ -40,6 +40,7 @@ async function notifyOwner(client, { subject, text, kind }) {
     reason = 'provider rejected the message twice';
   }
   await recordFailure(client, kind, reason);
+  try { await require('./metrics').incr({ notification_failures: 1 }); } catch (metricError) {}
   return { ok: false, reason };
 }
 

@@ -1987,6 +1987,50 @@ async function main() {
     return requests === 20 && result.totalCents === 20;
   });
 
+  await test('T-OPS-WATCHDOG-P0-FAILURES', 'watchdog records provisioning, persistence, notification and transfer failures', async () => {
+    resetState();
+    freshCronHeartbeats();
+    const today = new Date().toISOString().slice(0, 10);
+    state.kv.set('metrics/' + today, {
+      provisioning_failures: 1,
+      lead_persistence_failures: 2,
+      notification_failures: 3,
+      transfer_failures: 1
+    });
+    const oldMailEnabled = mail.enabled;
+    mail.enabled = () => false;
+    try {
+      const result = await fresh('../../netlify/functions/ops-watchdog.js').handler();
+      const alerts = state.kv.get('alerts/' + today) || [];
+      return result.statusCode === 200 &&
+        JSON.parse(result.body).alerts === 4 &&
+        alerts.some(item => item.message.includes('provisioning failure')) &&
+        alerts.some(item => item.message.includes('lead persistence failure')) &&
+        alerts.some(item => item.message.includes('owner notification failure')) &&
+        alerts.some(item => item.message.includes('emergency transfer failure'));
+    } finally {
+      mail.enabled = oldMailEnabled;
+    }
+  });
+
+  await test('T-OPS-MONITOR-P0-FAILURES', 'monitor exposes provisioning, persistence, notification and transfer counts', async () => {
+    resetState();
+    const today = new Date().toISOString().slice(0, 10);
+    state.kv.set('metrics/' + today, {
+      provisioning_failures: 1,
+      lead_persistence_failures: 2,
+      notification_failures: 3,
+      transfer_failures: 4
+    });
+    const response = await fresh('../../netlify/functions/monitor.js').handler();
+    return response.statusCode === 200 &&
+      response.body.includes('provision fail') &&
+      response.body.includes('lead save fail') &&
+      response.body.includes('notify fail') &&
+      response.body.includes('transfer fail') &&
+      response.body.includes('<td>1</td><td>2</td><td>3</td><td>4</td>');
+  });
+
   await test('T-OPS-WATCHDOG-RETELL-SPEND', 'watchdog emails an over-threshold Retell daily total once per UTC day', async () => {
     resetState();
     freshCronHeartbeats();
@@ -3452,8 +3496,9 @@ async function main() {
     const { result, requests } = await runTransfer(transferPayload(), {
       fetchImpl: async () => ({ ok: false, status: 400 })
     });
+    const metric = state.kv.get(`metrics/${new Date().toISOString().slice(0, 10)}`) || {};
     return result.statusCode === 200 && JSON.parse(result.body).result === 'transfer_failed' &&
-      requests.length === 1;
+      requests.length === 1 && metric.transfer_failures === 1;
   });
 
   await test('T-RETELL-TRANSFER-BASE64', 'base64 encoded Retell request verifies and initiates transfer', async () => {

@@ -160,6 +160,7 @@ exports.handler = async (event) => {
     } catch (error) {
       console.error('AI call lead save failed', client.id, leadPhone, error);
       try { await deleteKey(seenKey); } catch (deleteError) {}
+      try { await require('../lib/metrics').incr({ lead_persistence_failures: 1 }); } catch (metricError) {}
       return response(500, 'lead save failed');
     }
   }

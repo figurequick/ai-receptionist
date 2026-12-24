@@ -40,6 +40,7 @@ exports.handler = async event => {
     const client = await getClientByNumber(toNumber);
     if (!client || client.id !== clientId || !client.owner_phone ||
       !String(client.owner_phone).trim()) {
+      try { await require('../lib/metrics').incr({ transfer_failures: 1 }); } catch (metricError) {}
       return response('transfer_failed');
     }
 
@@ -63,11 +64,16 @@ exports.handler = async event => {
           signal: controller.signal
         }
       );
-      return response(twilioResponse && twilioResponse.ok ? 'transferring' : 'transfer_failed');
+      const ok = !!(twilioResponse && twilioResponse.ok);
+      if (!ok) {
+        try { await require('../lib/metrics').incr({ transfer_failures: 1 }); } catch (metricError) {}
+      }
+      return response(ok ? 'transferring' : 'transfer_failed');
     } finally {
       clearTimeout(timeout);
     }
   } catch (error) {
+    try { await require('../lib/metrics').incr({ transfer_failures: 1 }); } catch (metricError) {}
     return response('transfer_failed');
   }
 };
