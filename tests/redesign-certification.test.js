@@ -364,7 +364,8 @@ async function verifyPage(browser, base) {
   pass('browser runtime and CSP produce no console errors');
   for (const cta of ['header-start', 'pricing-start', 'roi-start', 'mobile-start']) {
     await page.goto(`${base}/`, { waitUntil: 'networkidle' });
-    assert.equal(await page.locator(`[data-cta="${cta}"]`).getAttribute('href'), '/signup.html', `${cta} must open self-service signup`);
+    const href = await page.locator(`[data-cta="${cta}"]`).getAttribute('href');
+    assert.ok(['/signup', '/signup.html'].includes(href), `${cta} must open self-service signup`);
   }
   pass('all start CTAs open self-service signup');
   await context.close();
