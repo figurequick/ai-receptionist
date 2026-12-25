@@ -143,7 +143,7 @@ async function verifyPage(browser, base) {
     'call-header', 'header-start', 'hero-form-submit', 'demo-chat', 'how-start',
     'roi-start', 'demo-line', 'call-founder-card', 'pricing-start',
     'call-jacob-final', 'demo-line-final', 'final-form-submit',
-    'footer-privacy', 'footer-terms', 'footer-contact', 'mobile-demo-call', 'mobile-start'
+    'footer-privacy', 'footer-terms', 'footer-contact', 'mobile-login', 'mobile-start'
   ]) assert.ok(trackedActions.includes(required), `missing analytics CTA: ${required}`);
   await page.locator('[data-cta="nav-calculator"]').click();
   assert.ok((await page.evaluate(() => window.dataLayer.some(event => event.event === 'cta_click' && event.cta === 'nav-calculator'))));
@@ -367,6 +367,16 @@ async function verifyPage(browser, base) {
     const href = await page.locator(`[data-cta="${cta}"]`).getAttribute('href');
     assert.ok(['/signup', '/signup.html'].includes(href), `${cta} must open self-service signup`);
   }
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+    assert.equal(await page.locator('[data-cta="mobile-login"]').isVisible(), true,
+      `mobile login must be visible at ${width}px`);
+  }
+  await page.setViewportSize({ width: 768, height: 844 });
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('[data-cta="tablet-login"]').isVisible(), true,
+    'tablet login must be visible at 768px');
   pass('all start CTAs open self-service signup');
   await context.close();
 }

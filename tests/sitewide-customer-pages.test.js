@@ -27,7 +27,10 @@ async function ready() {
   await ready();
   const browser = await chromium.launch({ headless: true });
   try {
-    for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    for (const viewport of [
+      { width: 320, height: 844 }, { width: 360, height: 844 }, { width: 375, height: 844 },
+      { width: 390, height: 844 }, { width: 768, height: 900 }, { width: 1440, height: 900 }
+    ]) {
       const page = await browser.newPage({ viewport });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
