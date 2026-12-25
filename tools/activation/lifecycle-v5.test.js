@@ -532,3 +532,11 @@ function inboundPayload(client, params = {}) {
     client.twilio_subaccount_sid
   );
 }
+
+test('a partial setup draft survives sign-out and the next sign-in', async () => {
+  const first = await w.signIn('returning@x.test');
+  assert.strictEqual((await w.act(first.cookie, 'save_setup', { data: { business_name: 'Draft Plumbing' } })).code, 200);
+  await w.fn('auth')(w.post({ action: 'logout' }, { cookie: first.cookie }));
+  const second = await w.signIn('returning@x.test');
+  assert.strictEqual((await w.view(second.cookie)).setup.data.business_name, 'Draft Plumbing');
+});

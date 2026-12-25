@@ -17,11 +17,11 @@
   <section class="hero" style="padding:48px 0"><div class="wrap">
     <div>
       <p class="eyebrow">Trade Toolsmith account</p>
-      <h1 id="title">Loading your account…</h1>
-      <p class="lead" id="summary">Checking your subscription and receptionist.</p>
+      <h1 id="title">Let's get your receptionist ready.</h1>
+      <p class="lead" id="summary">You're a few steps away from having your AI receptionist answer calls and capture leads for your business.</p>
     </div>
     <div class="mock"><div class="body" id="status">
-      <h3>Activation status</h3><p class="sub" id="state">Loading</p>
+      <h3 aria-level="2">Activation status</h3><p class="sub" id="state">Loading</p>
       <div class="mrow"><div class="mf">Subscription<b id="billing">—</b></div><div class="mf">Receptionist<b id="number">—</b></div></div>
       <div class="mrow"><div class="mf">Test call<b id="test">—</b></div></div>
       <p id="blockers"></p>
@@ -29,10 +29,10 @@
   </div></section>
 
   <section id="checkout"><div class="wrap" style="max-width:900px">
-    <p class="kicker">Subscription</p><h2>Start with a verified subscription</h2>
+    <p class="kicker">Subscription</p><h2 id="checkout-heading">Checking your subscription options</h2>
     <div class="price">
-      <div class="plan"><span class="badge">Founding member</span><div class="zero-first" id="slots">Checking founding spots…</div><div class="amt">$197 <span>/month</span></div><p>$0 for your first 30 days. The trial starts only after activation.</p><p class="fine">No setup fee. Founding rate retained. Payment method collected now; no charge today.</p></div>
-      <form class="form" id="checkout-form"><fieldset><legend>Terms and checkout</legend><label class="check"><input type="checkbox" id="terms-check" required><span>I agree to the Terms of Use and the approved founding-member price.</span></label><div class="formerr" id="checkout-error" role="alert"></div><div class="nav"><button class="btn btn-p" id="checkout-button" type="submit">Secure checkout</button></div></fieldset></form>
+      <div class="plan"><span class="badge" id="plan-badge">Plan options</span><div class="zero-first" id="slots">Checking availability…</div><div class="amt" id="plan-amount">—</div><p id="plan-copy">Your secure checkout options are loading.</p><p class="fine" id="plan-fine">Final pricing is shown before checkout.</p></div>
+      <form class="form" id="checkout-form"><fieldset><legend id="checkout-legend">Terms and checkout</legend><label class="check"><input type="checkbox" id="terms-check" required><span id="terms-copy">I agree to the Terms of Use and the approved price.</span></label><div class="formerr" id="checkout-error" role="alert"></div><div class="nav"><button class="btn btn-p" id="checkout-button" type="submit">Continue securely</button></div></fieldset></form>
     </div>
   </section>
 
@@ -43,11 +43,11 @@
       <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p></div>
       <div class="step"><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p><button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div>
       <div class="step"><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
-      <div class="step"><h3>Activate</h3><p>The 30-day trial starts now.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
+      <div class="step"><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
     </div><div class="formerr" id="action-error" role="alert"></div>
   </div></section>
 
-  <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list">No leads yet.</div></div></section>
+  <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list"><p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you'll see caller details, service requests, and follow-up information here.</p></div></div></section>
   <section id="billing-tools" class="alt"><div class="wrap"><button class="btn btn-g" id="portal" type="button">Manage billing</button></div></section>
 </main>
 <script>
@@ -77,18 +77,53 @@
   }
   function render(value) {
     data = value;
-    document.getElementById('state').textContent = value.state.replace(/_/g,' ');
-    document.getElementById('title').textContent = value.setup.data.business_name || 'Your Trade Toolsmith account';
-    document.getElementById('summary').textContent = value.email;
+    document.getElementById('state').textContent = ({
+      ACCOUNT_CREATED: 'CURRENT — Secure your offer',
+      PAYMENT_PENDING: 'CURRENT — Secure your offer',
+      PAYMENT_VERIFIED: 'CURRENT — Tell us about your business',
+      SETUP_IN_PROGRESS: 'CURRENT — Tell us about your business',
+      SETUP_COMPLETE: 'WAITING — We\'re preparing your receptionist',
+      PROVISIONING_QUEUED: 'WAITING — We\'re preparing your receptionist',
+      PROVISIONING_RUNNING: 'WAITING — We\'re preparing your receptionist',
+      TEST_READY: 'CURRENT — Test your receptionist',
+      ACTIVATION_READY: 'CURRENT — Connect your business calls',
+      ACTIVE: 'COMPLETE — Your receptionist is active',
+      NEEDS_INPUT: 'NEEDS ATTENTION — Setup needs review',
+      FAILED_NEEDS_ADMIN: 'NEEDS ATTENTION — Provisioning needs review',
+      PAST_DUE: 'NEEDS ATTENTION — Payment is past due',
+      SUSPENDED: 'NEEDS ATTENTION — Service is suspended'
+    })[value.state] || ('WAITING — ' + value.state.replace(/_/g,' '));
+    var business = value.setup.data.business_name || 'your business';
+    var active = value.state === 'ACTIVE';
+    document.getElementById('title').textContent = active
+      ? (value.setup.data.business_name ? business + ' is active' : 'Your receptionist is active')
+      : 'Let\'s get your receptionist ready.';
+    document.getElementById('summary').textContent = active
+      ? 'Your AI receptionist is answering calls and capturing leads. Signed in as ' + value.email + '.'
+      : 'You\'re a few steps away from having your AI receptionist answer calls and capture leads for ' + business + '. Signed in as ' + value.email + '.';
     document.getElementById('billing').textContent = value.billing.plan ? value.billing.plan + ' · ' + value.billing.status : value.billing.status;
     document.getElementById('number').textContent = value.number || 'Not assigned';
     document.getElementById('test').textContent = value.activation.test_passed_at ? 'Passed' : 'Not passed';
+    document.getElementById('activate-copy').textContent = value.billing.plan === 'founding'
+      ? 'The 30-day trial starts now.'
+      : 'Activation starts your receptionist service.';
     document.getElementById('blockers').textContent = value.blockers.length ? 'Waiting for: ' + value.blockers.join(', ').replace(/_/g,' ') : 'Ready';
-    checkout.hidden = value.billing.status !== 'none';
-    document.getElementById('slots').textContent = value.offer.founding_remaining + ' founding spots remain';
-    if (value.offer.founding_remaining === 0) {
-      document.getElementById('checkout-button').textContent = 'Choose standard plan ($297 + $499 setup)';
-    }
+    checkout.hidden = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
+    var founding = value.offer.founding_remaining > 0;
+    document.getElementById('checkout-heading').textContent = founding ? 'Activate your 30-day free trial.' : 'Secure your standard plan.';
+    document.getElementById('plan-badge').textContent = founding ? 'Founding member' : 'Standard plan';
+    document.getElementById('slots').textContent = founding ? value.offer.founding_remaining + ' founding spots remain' : 'Founding spots are filled';
+    document.getElementById('plan-amount').innerHTML = (founding ? '$197' : '$297') + ' <span>/month</span>';
+    document.getElementById('plan-copy').textContent = founding
+      ? 'Securely save your payment method today. Your 30 free days begin only after your receptionist is activated.'
+      : '$499 one-time setup fee. No trial.';
+    document.getElementById('plan-fine').textContent = founding
+      ? 'No setup fee. Founding rate retained. No charge today.'
+      : 'Your first month and one-time setup fee are collected now.';
+    document.getElementById('checkout-legend').textContent = founding ? 'Secure your founding-member offer.' : 'Terms and checkout';
+    document.getElementById('terms-copy').textContent = founding
+      ? 'I agree to the Terms of Use and the approved founding-member price.'
+      : 'I agree to the Terms of Use and the approved standard price.';
     var forwardStart = document.getElementById('forward-start');
     var forwardConfirm = document.getElementById('forward-confirm');
     var activate = document.getElementById('activate');
@@ -100,20 +135,27 @@
 
     var action = document.getElementById('setup-action'), heading = document.getElementById('next-heading'), copy = document.getElementById('next-copy'), link = document.getElementById('next-link');
     action.hidden = true; document.getElementById('activation').hidden = true;
-    if (value.billing.status === 'none') return;
-    if (!value.setup.completed) {
-      action.hidden = false; heading.textContent = 'Configure your business'; copy.textContent = 'Enter your services, hours, service area and transfer rules.';
+    link.hidden = false; link.textContent = 'Continue'; link.href = '/setup.html';
+    if (value.state === 'ACCOUNT_CREATED' || value.state === 'PAYMENT_PENDING') return;
+    if (value.state === 'ACTIVE') {
+      action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Your captured leads are below.'; link.textContent = 'View your leads'; link.href = '#leads';
+    } else if (value.state === 'PAST_DUE') {
+      action.hidden = false; heading.textContent = 'Payment needs attention'; copy.textContent = 'Your receptionist is still active. Open billing to update payment.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
+    } else if (value.state === 'SUSPENDED') {
+      action.hidden = false; heading.textContent = 'Service is suspended'; copy.textContent = 'Your receptionist is not answering calls because billing is canceled. Open billing to restart service.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
+    } else if (!value.setup.completed) {
+      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your services, hours, service area and transfer rules.';
     } else if (value.state === 'NEEDS_INPUT' || value.state === 'FAILED_NEEDS_ADMIN') {
       action.hidden = false; heading.textContent = 'Provisioning needs attention'; copy.textContent = 'Open setup to verify the service area code and business information. Trade Toolsmith has also received the failure.'; link.textContent = 'Review setup';
     } else if (value.number) {
       document.getElementById('activation').hidden = false;
       document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(value.number) + '</a> and complete a service request.';
     } else {
-      action.hidden = false; heading.textContent = 'Receptionist provisioning'; copy.textContent = 'Your setup is complete. Number assignment and readiness checks are running.'; link.hidden = true;
+      action.hidden = false; heading.textContent = 'We\'re preparing your receptionist.'; copy.textContent = 'Your setup is complete. Number assignment and readiness checks are running.'; link.hidden = true;
     }
     document.getElementById('lead-list').innerHTML = value.leads.length ? value.leads.map(function (lead) {
       return '<p><b>' + esc(lead.name || lead.phone) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(lead.urgency) + ' · ' + esc(lead.updated_at) + '</small></p>';
-    }).join('') : 'No leads yet.';
+    }).join('') : '<p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you\'ll see caller details, service requests, and follow-up information here.</p>';
     clearTimeout(statusTimer);
     if (['PAYMENT_VERIFIED','SETUP_IN_PROGRESS','SETUP_COMPLETE','PROVISIONING_QUEUED','PROVISIONING_RUNNING','TEST_READY','ACTIVATION_READY'].indexOf(value.state) !== -1) {
       statusTimer = setTimeout(load, 5000);
@@ -121,7 +163,10 @@
   }
   document.getElementById('checkout-form').addEventListener('submit', function (event) {
     event.preventDefault(); var error = document.getElementById('checkout-error'); error.classList.remove('show');
-    var plan = data && data.offer.founding_remaining ? 'founding' : 'standard';
+    if (!data) {
+      error.textContent = 'Your account is still loading. Try again in a moment.'; error.classList.add('show'); return;
+    }
+    var plan = data.offer.founding_remaining ? 'founding' : 'standard';
     request('checkout', {plan:plan, accept_terms:document.getElementById('terms-check').checked ? data.terms.version : ''}).then(function (r) {
       if (!r.ok) throw r.body; location.assign(r.body.url);
     }).catch(function (r) { error.textContent = r.error || 'Checkout is temporarily unavailable.'; error.classList.add('show'); });

@@ -11,7 +11,7 @@ Object.assign(process.env, {
   STRIPE_PRICE_FOUNDING_MONTHLY: 'price_founding', STRIPE_PRICE_STANDARD_MONTHLY: 'price_standard',
   STRIPE_PRICE_STANDARD_SETUP: 'price_setup',
   TWILIO_ACCOUNT_SID: 'ACmain', TWILIO_AUTH_TOKEN: 'maintoken',
-  RETELL_API_KEY: 'retell_fake', RETELL_AGENT_ID: 'agent_fake'
+  RETELL_API_KEY: 'retell_fake', RETELL_WEBHOOK_KEY: 'retell_fake', RETELL_AGENT_ID: 'agent_fake'
 });
 
 const fresh = () => ({

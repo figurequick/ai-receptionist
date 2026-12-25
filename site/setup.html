@@ -16,29 +16,29 @@
   <section class="alt"><div class="wrap" style="max-width:900px">
     <p class="kicker">Business setup</p>
     <h1>Configure your receptionist</h1>
-    <p class="intro">These facts are used on every call and kept isolated to your business.</p>
+    <p class="intro">These facts are used on every call and kept isolated to your business. Save progress if you need to finish later.</p>
     <form class="form" id="setup-form" novalidate>
       <div class="formerr" id="setup-error" role="alert"></div>
       <div class="two">
-        <div class="f"><label for="business_name">Business name</label><input id="business_name" name="business_name" required maxlength="80"></div>
+        <div class="f"><label for="business_name">Business name</label><input id="business_name" name="business_name" type="text" autocomplete="organization" required maxlength="80"></div>
         <div class="f"><label for="industry">Industry</label><select id="industry" name="industry" required><option value="">Choose</option><option>plumbing</option><option>hvac</option><option>plumbing and hvac</option></select></div>
       </div>
       <div class="two">
-        <div class="f"><label for="city">Business city</label><input id="city" name="city" required maxlength="60"></div>
-        <div class="f"><label for="owner_first_name">Your first name</label><input id="owner_first_name" name="owner_first_name" required maxlength="40"></div>
+        <div class="f"><label for="city">Business city</label><input id="city" name="city" type="text" autocomplete="address-level2" required maxlength="60"></div>
+        <div class="f"><label for="owner_first_name">Your first name</label><input id="owner_first_name" name="owner_first_name" type="text" autocomplete="given-name" required maxlength="40"></div>
       </div>
       <div class="two">
-        <div class="f"><label for="owner_email">Notification email</label><input id="owner_email" name="owner_email" type="email" required maxlength="254"></div>
-        <div class="f"><label for="owner_phone">Your mobile number</label><input id="owner_phone" name="owner_phone" type="tel" required maxlength="30"></div>
+        <div class="f"><label for="owner_email">Notification email</label><input id="owner_email" name="owner_email" type="email" autocomplete="email" required maxlength="254" aria-describedby="owner-email-help"><p class="help" id="owner-email-help">Lead alerts go here. You can use a different business email.</p></div>
+        <div class="f"><label for="owner_phone">Your mobile number</label><input id="owner_phone" name="owner_phone" type="tel" autocomplete="tel" required maxlength="30"></div>
       </div>
       <div class="two">
-        <div class="f"><label for="business_phone">Business line to forward</label><input id="business_phone" name="business_phone" type="tel" required maxlength="30"></div>
-        <div class="f"><label for="area_code">Receptionist area code</label><input id="area_code" name="area_code" inputmode="numeric" pattern="[2-9][0-9]{2}" required maxlength="3"></div>
+        <div class="f"><label for="business_phone">Business line to forward</label><input id="business_phone" name="business_phone" type="tel" required maxlength="30" aria-describedby="business-phone-help"><p class="help" id="business-phone-help">Enter the number customers call now. You will forward it only when busy or unanswered.</p></div>
+        <div class="f"><label for="area_code">Receptionist area code</label><input id="area_code" name="area_code" type="text" inputmode="numeric" pattern="[2-9][0-9]{2}" required maxlength="3"></div>
       </div>
-      <div class="f"><label for="transfer_number">Emergency transfer number</label><input id="transfer_number" name="transfer_number" type="tel" required maxlength="30"><p class="help">Use a different answered number, so forwarded emergencies do not loop.</p></div>
-      <div class="f"><label for="services">Services offered</label><textarea id="services" name="services" required maxlength="600"></textarea></div>
-      <div class="f"><label for="service_area">Service territory</label><textarea id="service_area" name="service_area" required maxlength="300" placeholder="Cities, counties, or ZIP codes you serve"></textarea></div>
-      <div class="f"><label for="business_hours">Business hours and after-hours rules</label><textarea id="business_hours" name="business_hours" required maxlength="300"></textarea></div>
+      <div class="f"><label for="transfer_number">Emergency transfer number</label><input id="transfer_number" name="transfer_number" type="tel" required maxlength="30" aria-describedby="transfer-number-help"><p class="help" id="transfer-number-help">Enter a different number that someone can answer for urgent calls. Do not use the same number being forwarded.</p></div>
+      <div class="f"><label for="services">Services offered</label><textarea id="services" name="services" required maxlength="600" aria-describedby="services-help"></textarea><p class="help" id="services-help">Examples only: drain cleaning, leak repair, AC repair, heating repair, or maintenance. Use or adapt any examples that apply.</p></div>
+      <div class="f"><label for="service_area">Service territory</label><textarea id="service_area" name="service_area" required maxlength="300" placeholder="Cities, counties, or ZIP codes you serve" aria-describedby="service-area-help"></textarea><p class="help" id="service-area-help">Enter the cities, counties, or ZIP codes where your business provides service.</p></div>
+      <div class="f"><label for="business_hours">Business hours and after-hours rules</label><textarea id="business_hours" name="business_hours" required maxlength="300" aria-describedby="business-hours-help"></textarea><p class="help" id="business-hours-help">Enter your normal business hours and explain how after-hours calls should be handled.</p></div>
       <div class="f"><label for="timezone">Time zone</label><select id="timezone" name="timezone" required>
           <option>America/New_York</option><option>America/Chicago</option><option>America/Denver</option>
           <option>America/Phoenix</option><option>America/Los_Angeles</option><option>America/Anchorage</option><option>Pacific/Honolulu</option>
@@ -56,15 +56,43 @@
   var error = document.getElementById('setup-error');
   var account;
   var saveTimer;
+  var edited = {};
+  function rememberEdit(event) {
+    if (event.target.name) edited[event.target.name] = true;
+  }
+  form.addEventListener('input', rememberEdit);
+  form.addEventListener('change', rememberEdit);
   function request(action, extra) {
     return fetch('/.netlify/functions/account', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify(Object.assign({action:action}, extra || {}))
     }).then(function (r) { return r.json().then(function (body) { return {ok:r.ok,code:r.status,body:body}; }); });
   }
+  function fieldLabel(name) {
+    var field = form.elements[name];
+    var label = field && field.id ? form.querySelector('label[for="' + field.id + '"]') : null;
+    return label ? label.textContent.replace(' (optional)', '').trim() : name.replace(/_/g, ' ');
+  }
   function showError(body) {
-    error.textContent = body && body.missing ? 'Complete: ' + body.missing.join(', ') : (body && body.error) || 'Something could not be saved.';
+    var missing = body && body.missing || [];
+    var invalid = body && body.fields ? Object.keys(body.fields) : [];
+    var names = missing.length ? missing : invalid;
+    if (names.length) {
+      error.textContent = (missing.length ? 'Complete: ' : 'Check: ') + names.map(fieldLabel).join(', ') + '.';
+      if (form.elements[names[0]]) form.elements[names[0]].focus();
+    } else {
+      error.textContent = (body && body.error) || 'Something could not be saved.';
+    }
     error.classList.add('show');
+  }
+  function updateServiceHelp() {
+    var industry = form.elements.industry.value;
+    var examples = industry === 'plumbing'
+      ? 'drain cleaning, leak repair, water heater service, sewer service, or general plumbing'
+      : industry === 'hvac'
+        ? 'AC repair, heating repair, maintenance, installation, or general HVAC service'
+        : 'drain cleaning, leak repair, AC repair, heating repair, or maintenance';
+    document.getElementById('services-help').textContent = 'Examples only: ' + examples + '. Use or adapt any examples that apply.';
   }
   function data() {
     var out = {};
@@ -82,12 +110,13 @@
   }).then(function (value) {
     account = value;
     Object.keys(value.setup.data).forEach(function (name) {
-      if (form.elements[name]) form.elements[name].value = value.setup.data[name];
+      if (form.elements[name] && !edited[name]) form.elements[name].value = value.setup.data[name];
     });
-    form.elements.owner_email.value = value.setup.data.owner_email || value.email;
-    if (!form.elements.business_name.value) {
-      try { form.elements.business_name.value = sessionStorage.getItem('tt_business') || ''; } catch (e) {}
+    if (!value.setup.data.owner_email && !edited.owner_email && !form.elements.owner_email.value) {
+      form.elements.owner_email.value = value.email;
     }
+    updateServiceHelp();
+    if (Object.keys(edited).length) queueSave();
   }).catch(function (e) {
     location.replace(e.message === 'disabled' ? '/' : (e.message === 'sign_in' ? '/signup.html' : '/account.html?setup=error'));
   });
@@ -96,13 +125,18 @@
     error.classList.remove('show');
     request('save_setup', {data:data()}).then(function (r) { if (!r.ok) showError(r.body); });
   });
-  form.addEventListener('change', function () {
+  function queueSave() {
+    if (!account) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
       request('save_setup', {data:data()}).then(function (saved) {
         if (!saved.ok) showError(saved.body);
       });
     }, 650);
+  }
+  form.addEventListener('change', function (event) {
+    if (event.target.name === 'industry') updateServiceHelp();
+    queueSave();
   });
   form.addEventListener('submit', function (event) {
     event.preventDefault();
