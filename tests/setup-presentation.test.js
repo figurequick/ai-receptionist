@@ -74,7 +74,7 @@ async function openSetup(data = fixture(), options = {}) {
     const body = JSON.parse(request.postData() || '{}');
     posts.push(body);
     if (options.post) {
-      const result = options.post(body, posts.length);
+      const result = await options.post(body, posts.length);
       route.fulfill({ contentType: 'application/json', body: JSON.stringify(result.body || { ok: true }), status: result.status || 200 });
       return;
     }
@@ -246,6 +246,44 @@ test('manual save preserves partial setup across reload using the existing paylo
   await page.waitForFunction(() => document.querySelector('#owner_email').value !== '');
   assert.equal(await page.inputValue('#business_name'), 'Partial Plumbing');
   assert.equal(await page.inputValue('#owner_first_name'), 'Pat');
+  await closeOpened(opened);
+});
+
+test('delayed autosave responses cannot overwrite newer customer edits', async () => {
+  let saved = {
+    business_name: 'Original Plumbing', owner_email: 'owner@example.com', city: 'Monroe'
+  };
+  let releaseFirstSave;
+  const opened = await openSetup(() => fixture({
+    setup: { data: saved, completed: false, missing: [] }
+  }), {
+    async post(body, count) {
+      if (body.action !== 'save_setup') return { body: { ok: true, missing: [] } };
+      if (count === 1) await new Promise(resolve => { releaseFirstSave = resolve; });
+      saved = { ...saved, ...body.data };
+      return { body: { ok: true, missing: [] } };
+    }
+  });
+  const { page, posts } = opened;
+  await page.fill('#business_name', 'First Typed Plumbing');
+  await page.locator('#business_name').press('Tab');
+  for (let attempt = 0; attempt < 20 && posts.length < 1; attempt++) await page.waitForTimeout(100);
+  assert.equal(posts.length, 1, 'first autosave did not start');
+
+  await page.fill('#business_name', 'Newest Typed Plumbing');
+  await page.locator('#business_name').press('Tab');
+  await page.waitForTimeout(800);
+  assert.equal(posts.length, 1, 'newer autosave overlapped the delayed save');
+  releaseFirstSave();
+  for (let attempt = 0; attempt < 20 && posts.length < 2; attempt++) await page.waitForTimeout(100);
+  assert.equal(posts.length, 2, 'queued newer autosave did not start after the delayed save finished');
+  for (let attempt = 0; attempt < 20 && saved.business_name !== 'Newest Typed Plumbing'; attempt++) await page.waitForTimeout(100);
+  assert.equal(saved.business_name, 'Newest Typed Plumbing', 'newer save did not persist last');
+  await page.waitForTimeout(100);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelector('#owner_email').value !== '');
+  assert.equal(await page.inputValue('#business_name'), 'Newest Typed Plumbing');
   await closeOpened(opened);
 });
 

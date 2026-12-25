@@ -244,6 +244,34 @@ test('clicking checkout twice resumes one open Stripe session', async () => {
   assert.strictEqual(w.world.stripe.sessions.size, 1);
 });
 
+test('payment-pending and concurrent checkout requests reuse one open Stripe session', async () => {
+  const { cookie } = await w.signIn('pending-checkout@x.test');
+  const [one, two] = await Promise.all([
+    w.act(cookie, 'checkout', { plan: 'founding', accept_terms: TERMS_VERSION }),
+    w.act(cookie, 'checkout', { plan: 'founding', accept_terms: TERMS_VERSION })
+  ]);
+  assert.strictEqual(one.code, 200, JSON.stringify(one.body));
+  assert.strictEqual(two.code, 200, JSON.stringify(two.body));
+  assert.strictEqual(one.body.url, two.body.url);
+  assert.strictEqual(w.world.stripe.sessions.size, 1);
+
+  const tenant = await tenantOf(cookie);
+  await tenants.update(tenant.id, value => {
+    value.billing.status = 'payment_pending';
+    value.billing.plan = null;
+    return value;
+  });
+  const [three, four] = await Promise.all([
+    w.act(cookie, 'checkout', { plan: 'founding', accept_terms: TERMS_VERSION }),
+    w.act(cookie, 'checkout', { plan: 'founding', accept_terms: TERMS_VERSION })
+  ]);
+  assert.strictEqual(three.code, 200, JSON.stringify(three.body));
+  assert.strictEqual(four.code, 200, JSON.stringify(four.body));
+  assert.strictEqual(three.body.url, one.body.url);
+  assert.strictEqual(four.body.url, one.body.url);
+  assert.strictEqual(w.world.stripe.sessions.size, 1);
+});
+
 test('checkout return reconciles only a verified completed Stripe session', async () => {
   const { cookie } = await w.signIn('return@x.test');
   const checkout = await w.act(cookie, 'checkout', { plan: 'founding', accept_terms: TERMS_VERSION });

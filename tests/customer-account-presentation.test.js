@@ -293,7 +293,7 @@ test('active customer is guided to leads instead of activation steps', async () 
   await closeOpened(opened);
 });
 
-test('canceled customer sees suspension guidance instead of misleading activation controls', async () => {
+test('suspended customer sees neutral recovery guidance instead of misleading activation controls', async () => {
   const opened = await openAccount(fixture({
     state: 'SUSPENDED', billing: { status: 'canceled', plan: 'standard' }, number: '+13185550123',
     setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
@@ -303,6 +303,25 @@ test('canceled customer sees suspension guidance instead of misleading activatio
   assert.equal(await page.locator('#state').textContent(), 'NEEDS ATTENTION — Service is suspended');
   assert.equal(await page.locator('#activation').isVisible(), false);
   assert.equal(await page.locator('#next-heading').textContent(), 'Service is suspended');
+  assert.equal(await page.locator('#next-copy').textContent(), 'Open billing to review recovery options.');
+  assert.doesNotMatch(await page.locator('#next-copy').textContent(), /canceled|not answering calls/);
+  assert.equal(await page.locator('#next-link').textContent(), 'Manage billing');
+  assert.equal(await page.locator('#next-link').getAttribute('href'), '#billing-tools');
+  await closeOpened(opened);
+});
+
+test('past-due customer sees neutral payment recovery guidance without unsupported service claims', async () => {
+  const opened = await openAccount(fixture({
+    state: 'PAST_DUE', billing: { status: 'past_due', plan: 'standard' }, number: '+13185550123',
+    setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
+    activation: { test_passed_at: 't', forwarding_verified_at: 'f', activated_at: 'a' }
+  }));
+  const { page } = opened;
+  assert.equal(await page.locator('#state').textContent(), 'NEEDS ATTENTION — Payment is past due');
+  assert.equal(await page.locator('#activation').isVisible(), false);
+  assert.equal(await page.locator('#next-heading').textContent(), 'Payment needs attention');
+  assert.equal(await page.locator('#next-copy').textContent(), 'Open billing to review and update payment.');
+  assert.doesNotMatch(await page.locator('#next-copy').textContent(), /still active|receptionist is active/);
   assert.equal(await page.locator('#next-link').textContent(), 'Manage billing');
   assert.equal(await page.locator('#next-link').getAttribute('href'), '#billing-tools');
   await closeOpened(opened);

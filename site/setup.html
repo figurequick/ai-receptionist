@@ -56,6 +56,7 @@
   var error = document.getElementById('setup-error');
   var account;
   var saveTimer;
+  var saveChain = Promise.resolve();
   var edited = {};
   function rememberEdit(event) {
     if (event.target.name) edited[event.target.name] = true;
@@ -121,17 +122,27 @@
     location.replace(e.message === 'disabled' ? '/' : (e.message === 'sign_in' ? '/signup.html' : '/account.html?setup=error'));
   });
 
+  function saveDraft() {
+    saveChain = saveChain.catch(function () {}).then(function () {
+      return request('save_setup', {data:data()}).then(function (saved) {
+        if (!saved.ok) showError(saved.body);
+      }).catch(function () {
+        error.textContent = 'Something could not be saved.';
+        error.classList.add('show');
+      });
+    });
+    return saveChain;
+  }
   document.getElementById('save').addEventListener('click', function () {
     error.classList.remove('show');
-    request('save_setup', {data:data()}).then(function (r) { if (!r.ok) showError(r.body); });
+    clearTimeout(saveTimer);
+    saveDraft();
   });
   function queueSave() {
     if (!account) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
-      request('save_setup', {data:data()}).then(function (saved) {
-        if (!saved.ok) showError(saved.body);
-      });
+      saveDraft();
     }, 650);
   }
   form.addEventListener('change', function (event) {
@@ -141,7 +152,10 @@
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     error.classList.remove('show');
-    request('submit_setup', {data:data()}).then(function (saved) {
+    clearTimeout(saveTimer);
+    saveChain.catch(function () {}).then(function () {
+      return request('submit_setup', {data:data()});
+    }).then(function (saved) {
       if (!saved.ok) throw saved.body;
       location.assign('/account.html?setup=complete');
     }).catch(function (failure) { showError(failure); });

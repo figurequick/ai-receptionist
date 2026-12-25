@@ -140,9 +140,9 @@
     if (value.state === 'ACTIVE') {
       action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Your captured leads are below.'; link.textContent = 'View your leads'; link.href = '#leads';
     } else if (value.state === 'PAST_DUE') {
-      action.hidden = false; heading.textContent = 'Payment needs attention'; copy.textContent = 'Your receptionist is still active. Open billing to update payment.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
+      action.hidden = false; heading.textContent = 'Payment needs attention'; copy.textContent = 'Open billing to review and update payment.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (value.state === 'SUSPENDED') {
-      action.hidden = false; heading.textContent = 'Service is suspended'; copy.textContent = 'Your receptionist is not answering calls because billing is canceled. Open billing to restart service.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
+      action.hidden = false; heading.textContent = 'Service is suspended'; copy.textContent = 'Open billing to review recovery options.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (!value.setup.completed) {
       action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your services, hours, service area and transfer rules.';
     } else if (value.state === 'NEEDS_INPUT' || value.state === 'FAILED_NEEDS_ADMIN') {
