@@ -307,6 +307,45 @@ test('complete setup submission succeeds through the existing lead-board path', 
   await closeOpened(opened);
 });
 
+test('background autosave errors are shown without moving customer focus', async () => {
+  const opened = await openSetup(fixture(), {
+    post(body) {
+      if (body.action === 'save_setup') {
+        return { status: 400, body: { error: 'invalid', fields: { owner_email: 'Please check this field.' } } };
+      }
+      return { body: { ok: true, missing: [] } };
+    }
+  });
+  const { page } = opened;
+  await page.fill('#business_name', 'Focus Preserve Plumbing');
+  await page.locator('#business_name').press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'industry');
+  await page.waitForFunction(() => document.getElementById('setup-error').classList.contains('show'));
+  assert.equal(await page.locator('#setup-error').textContent(), 'Check: Notification email.');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'industry');
+  assert.equal(await page.inputValue('#business_name'), 'Focus Preserve Plumbing');
+  await closeOpened(opened);
+});
+
+test('manual save errors are shown without moving focus from Save progress', async () => {
+  const opened = await openSetup(fixture(), {
+    post(body) {
+      if (body.action === 'save_setup') {
+        return { status: 400, body: { error: 'invalid', fields: { owner_email: 'Please check this field.' } } };
+      }
+      return { body: { ok: true, missing: [] } };
+    }
+  });
+  const { page } = opened;
+  await page.fill('#owner_email', 'owner@example.com');
+  await page.locator('#save').click();
+  await page.waitForFunction(() => document.getElementById('setup-error').classList.contains('show'));
+  assert.equal(await page.locator('#setup-error').textContent(), 'Check: Notification email.');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'save');
+  assert.equal(await page.inputValue('#owner_email'), 'owner@example.com');
+  await closeOpened(opened);
+});
+
 test('missing and invalid field errors use customer-readable labels and focus the first field', async () => {
   const missingOpened = await openSetup(fixture(), {
     post() {
@@ -390,4 +429,5 @@ test('static setup HTML does not invent hours, territory, services, or emergency
   assert.equal((html.match(/<textarea id="service_area"[^>]*><\/textarea>/) || []).length, 1);
   assert.equal((html.match(/<textarea id="business_hours"[^>]*><\/textarea>/) || []).length, 1);
   assert.equal((html.match(/<textarea id="emergency_instructions"[^>]*><\/textarea>/) || []).length, 1);
+  assert.match(html, /\}, 650\);/);
 });

@@ -74,13 +74,14 @@
     var label = field && field.id ? form.querySelector('label[for="' + field.id + '"]') : null;
     return label ? label.textContent.replace(' (optional)', '').trim() : name.replace(/_/g, ' ');
   }
-  function showError(body) {
+  function showError(body, options) {
     var missing = body && body.missing || [];
     var invalid = body && body.fields ? Object.keys(body.fields) : [];
     var names = missing.length ? missing : invalid;
+    var moveFocus = !!(options && options.focus);
     if (names.length) {
       error.textContent = (missing.length ? 'Complete: ' : 'Check: ') + names.map(fieldLabel).join(', ') + '.';
-      if (form.elements[names[0]]) form.elements[names[0]].focus();
+      if (moveFocus && form.elements[names[0]]) form.elements[names[0]].focus();
     } else {
       error.textContent = (body && body.error) || 'Something could not be saved.';
     }
@@ -158,7 +159,7 @@
     }).then(function (saved) {
       if (!saved.ok) throw saved.body;
       location.assign('/account.html?setup=complete');
-    }).catch(function (failure) { showError(failure); });
+    }).catch(function (failure) { showError(failure, {focus:true}); });
   });
 })();
 </script>
