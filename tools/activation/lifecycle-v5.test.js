@@ -136,6 +136,76 @@ test('signup to active without booking integrations, then suspend safely', async
   assert.match(passthrough.body, /<Dial timeout="25">\+13182220001<\/Dial>/);
 });
 
+test('minimal setup provisions once for each industry and activates only after the existing gates', async () => {
+  const optionalFields = ['services', 'service_area', 'business_hours', 'faqs'];
+  const industries = ['plumbing', 'hvac', 'plumbing and hvac'];
+  for (const [index, industry] of industries.entries()) {
+    const email = `minimal-${index}@x.test`;
+    const { cookie } = await w.signIn(email);
+    await subscribe(cookie);
+    const data = { ...w.SETUP, industry, owner_email: email };
+    for (const name of optionalFields) delete data[name];
+
+    const submitted = await w.act(cookie, 'submit_setup', { data });
+    assert.strictEqual(submitted.code, 200, JSON.stringify(submitted.body));
+    const tenant = await tenantOf(cookie);
+    assert.ok(tenant.setup.completed_at);
+    for (const name of optionalFields) assert.strictEqual(Object.hasOwn(tenant.setup.data, name), false);
+    assert.strictEqual(w.world.dispatched.filter(id => id === tenant.id).length, 1);
+    assert.notStrictEqual((await w.view(cookie)).state, 'ACTIVE');
+
+    const repeated = await w.act(cookie, 'submit_setup', { data });
+    assert.strictEqual(repeated.code, 200, JSON.stringify(repeated.body));
+    assert.strictEqual(w.world.dispatched.filter(id => id === tenant.id).length, 1);
+    assert.strictEqual(await provisioning.run(tenant.id), 'provisioned');
+    assert.strictEqual((await w.view(cookie)).state, 'TEST_READY');
+    assert.notStrictEqual((await w.view(cookie)).state, 'ACTIVE');
+
+    const client = w.h.peek(`clients/${tenant.id}`);
+    assert.strictEqual((await w.act(cookie, 'activate')).code, 409);
+    assert.strictEqual((await testCall(client, `minimal_call_${index}`)).statusCode, 200);
+    assert.strictEqual((await deliverOwnerSms(client)).statusCode, 200);
+    assert.strictEqual((await w.view(cookie)).state, 'ACTIVATION_READY');
+    assert.deepStrictEqual((await w.act(cookie, 'activate')).body.blockers, ['forwarding']);
+
+    await w.act(cookie, 'verify_forwarding');
+    const callSid = `CA${String(index + 1).padStart(32, '0')}`;
+    assert.strictEqual((await inbound(client, {
+      ForwardedFrom: client.business_phone,
+      CallSid: callSid
+    })).statusCode, 200);
+    assert.notStrictEqual((await w.view(cookie)).state, 'ACTIVE');
+    assert.strictEqual((await w.act(cookie, 'activate')).code, 200);
+    assert.strictEqual((await w.view(cookie)).state, 'ACTIVE');
+  }
+});
+
+test('saving an existing customer preserves optional setup data and client voice profile', async () => {
+  const extra = {
+    services: 'Drain cleaning and leak repair',
+    service_area: 'Monroe and West Monroe',
+    business_hours: 'Mon-Fri 8-5; after hours urgent calls transfer',
+    faqs: 'Do you offer maintenance?'
+  };
+  const { cookie, id } = await provisionedTenant('legacy-data@x.test', extra);
+  const original = await tenants.get(id);
+  const originalClient = w.h.peek(`clients/${id}`);
+  for (const name of Object.keys(extra)) {
+    assert.strictEqual(original.setup.data[name], extra[name]);
+    assert.strictEqual(originalClient.voice_profile[name], extra[name]);
+  }
+
+  const saved = await w.act(cookie, 'save_setup', { data: { city: 'West Monroe' } });
+  assert.strictEqual(saved.code, 200, JSON.stringify(saved.body));
+  const updated = await tenants.get(id);
+  const updatedClient = w.h.peek(`clients/${id}`);
+  assert.strictEqual(updated.setup.data.city, 'West Monroe');
+  for (const name of Object.keys(extra)) {
+    assert.strictEqual(updated.setup.data[name], extra[name]);
+    assert.strictEqual(updatedClient.voice_profile[name], originalClient.voice_profile[name]);
+  }
+});
+
 test('HVAC and plumbing tenants provision independently with distinct resources', async () => {
   const plumbing = await provisionedTenant('plumbing-independent@x.test', { industry: 'plumbing' });
   const hvac = await provisionedTenant('hvac-independent@x.test', {
@@ -304,6 +374,45 @@ test('transfer number cannot equal the forwarded business line', async () => {
   });
   assert.strictEqual(result.code, 400);
   assert.strictEqual(result.body.fields.transfer_number, 'Use a different number from your business line, or transferred calls would loop.');
+});
+
+test('transfer number cannot equal the provisioned receptionist number', async () => {
+  const { cookie, id } = await provisionedTenant('receptionist-loop@x.test');
+  const client = w.h.peek(`clients/${id}`);
+  const originalTransferNumber = (await tenants.get(id)).setup.data.transfer_number;
+  const result = await w.act(cookie, 'save_setup', {
+    data: { transfer_number: client.twilio_number }
+  });
+  assert.strictEqual(result.code, 400);
+  assert.strictEqual(result.body.fields.transfer_number, 'Use a phone you answer, not your receptionist number.');
+  assert.strictEqual((await tenants.get(id)).setup.data.transfer_number, originalTransferNumber);
+});
+
+test('supplied optional setup values still pass their validators', async () => {
+  const { cookie } = await w.signIn('invalid-optional@x.test');
+  const result = await w.act(cookie, 'save_setup', { data: { services: 'x' } });
+  assert.strictEqual(result.code, 400);
+  assert.ok(result.body.fields.services);
+});
+
+test('saving one tenant never changes another tenant setup', async () => {
+  const a = await w.signIn('tenant-a@x.test');
+  const b = await w.signIn('tenant-b@x.test');
+  assert.strictEqual((await w.act(a.cookie, 'save_setup', {
+    data: { business_name: 'Alpha Plumbing', city: 'Shreveport' }
+  })).code, 200);
+  assert.strictEqual((await w.act(b.cookie, 'save_setup', {
+    data: { business_name: 'Bravo Plumbing', city: 'Monroe' }
+  })).code, 200);
+
+  assert.strictEqual((await w.act(a.cookie, 'save_setup', {
+    data: { city: 'West Monroe' }
+  })).code, 200);
+  const tenantA = await tenantOf(a.cookie);
+  const tenantB = await tenantOf(b.cookie);
+  assert.strictEqual(tenantA.setup.data.city, 'West Monroe');
+  assert.strictEqual(tenantB.setup.data.business_name, 'Bravo Plumbing');
+  assert.strictEqual(tenantB.setup.data.city, 'Monroe');
 });
 
 test('provisioning retries and never buys a second number', async () => {

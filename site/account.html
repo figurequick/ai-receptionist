@@ -144,7 +144,7 @@
     } else if (value.state === 'SUSPENDED') {
       action.hidden = false; heading.textContent = 'Service is suspended'; copy.textContent = 'Open billing to review recovery options.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (!value.setup.completed) {
-      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your services, hours, service area and transfer rules.';
+      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your business details, phone numbers and emergency rules.';
     } else if (value.state === 'NEEDS_INPUT' || value.state === 'FAILED_NEEDS_ADMIN') {
       action.hidden = false; heading.textContent = 'Provisioning needs attention'; copy.textContent = 'Open setup to verify the service area code and business information. Trade Toolsmith has also received the failure.'; link.textContent = 'Review setup';
     } else if (value.number) {
