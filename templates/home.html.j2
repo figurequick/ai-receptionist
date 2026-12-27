@@ -43,6 +43,9 @@
   #chat.reenacting>*{opacity:0;transform:translateY(6px);transition:opacity .24s ease,transform .24s ease}
   #chat.reenacting>*.show{opacity:1;transform:translateY(0)}
   @media (prefers-reduced-motion: reduce){#chat.reenacting>*{opacity:1;transform:none;transition:none}}
+  .demo-trades{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:12px 12px 0}
+  .demo-trades button{min-height:36px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#0B1B2B;font:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;cursor:pointer}
+  .demo-trades button[aria-pressed="true"]{background:#0B1B2B;border-color:#0B1B2B;color:#fff}
 </style>
 </head>
 <body class="font-sans text-navy bg-white antialiased">
@@ -145,20 +148,26 @@
       <div class="absolute -top-4 -right-2 z-10 bg-white text-navy rounded-xl shadow-xl px-3.5 py-2 text-[13px] font-bold flex items-center gap-2"><i class="fa-solid fa-message-sms text-brandd"></i> Lead texted to you</div>
       <div class="bg-slate-50 text-navy rounded-[34px] shadow-[0_30px_80px_rgba(0,0,0,.45)] overflow-hidden border border-slate-200">
         <div class="bg-white border-b border-slate-200 py-4 text-center">
-          <div class="font-extrabold text-[15px]">Acadiana Plumbing &amp; HVAC</div>
-          <div class="text-[11.5px] text-slate-500 flex items-center justify-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live demo call</div>
+          <div id="demo-business" class="font-extrabold text-[15px]">Acadiana Plumbing &amp; HVAC</div>
+          <div class="text-[11.5px] text-slate-500 flex items-center justify-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> DEMO preview · Illustrative example</div>
+          <div class="demo-trades" role="group" aria-label="Choose your trade for this demo">
+            <button type="button" data-demo-trade="plumbing" aria-pressed="false">Plumbing</button>
+            <button type="button" data-demo-trade="hvac" aria-pressed="false">HVAC</button>
+            <button type="button" data-demo-trade="both" aria-pressed="true">Plumbing + HVAC</button>
+          </div>
         </div>
         <div id="chat" class="p-4 flex flex-col gap-2.5 text-[14px] leading-snug min-h-[400px]">
           <div class="self-center bg-orange-50 text-brandd text-xs font-bold rounded-full px-3 py-1.5"><i class="fa-solid fa-phone-slash mr-1"></i>Unanswered call · 2:47 PM</div>
-          <div class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Thanks for calling Acadiana Plumbing &amp; HVAC. How can we help you today?</div>
-          <div class="self-start bg-slate-200 rounded-[18px] rounded-bl-md px-3.5 py-2.5">My AC went out. It's blowing hot air.</div>
+          <div id="demo-greeting" class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Thanks for calling Acadiana Plumbing &amp; HVAC. How can we help you today?</div>
+          <div id="demo-inquiry" class="self-start bg-slate-200 rounded-[18px] rounded-bl-md px-3.5 py-2.5">My AC went out. It's blowing hot air.</div>
           <div class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Got it. What's your name and the address?</div>
           <div class="self-start bg-slate-200 rounded-[18px] rounded-bl-md px-3.5 py-2.5">Mike Daigle, 412 Oak Street. Today please.</div>
           <div class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Flagged as urgent. The team will call you back right away.</div>
-          <div class="self-center mt-1 w-full bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-3 text-[13px]"><b><i class="fa-solid fa-circle-check mr-1"></i>Lead captured.</b> Emergency · Mike Daigle · 412 Oak St</div>
+          <div class="self-center mt-1 w-full bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-3 text-[13px]" aria-live="polite"><b><i class="fa-solid fa-circle-check mr-1"></i>DEMO lead captured.</b> <span id="demo-lead-text">Emergency · Mike Daigle · 412 Oak St</span></div>
         </div>
+        <div class="px-4 py-2"><a href="/signup.html" data-cta="demo-preview-signup" class="block text-center font-bold text-brandd text-sm py-2 underline">Continue to signup →</a></div>
         <div class="bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-500">
-          <span>Condensed from a real demo call</span>
+          <span>DEMO · Condensed from a real demo call</span>
           <a href="tel:3185158267" class="font-bold text-brandd" data-cta="demo-chat"><i class="fa-solid fa-phone mr-1"></i>Try it live</a>
         </div>
       </div>
@@ -439,6 +448,31 @@
       if(detail.open&&window.ttTrack)ttTrack('faq_open',{question:index+1});
     });
   });
+
+  (function(){
+    var scenarios={
+      plumbing:{business:'Acadiana Plumbing',inquiry:'Water is pouring from under my kitchen sink. Can someone come today?',lead:'Emergency · Mike Daigle · 412 Oak St · Burst pipe'},
+      hvac:{business:'Acadiana HVAC',inquiry:"My AC went out. It's blowing hot air.",lead:'Emergency · Mike Daigle · 412 Oak St · AC out'},
+      both:{business:'Acadiana Plumbing & HVAC',inquiry:"My AC went out. It's blowing hot air.",lead:'Emergency · Mike Daigle · 412 Oak St'}
+    };
+    var buttons=document.querySelectorAll('[data-demo-trade]');
+    var business=document.getElementById('demo-business'),greeting=document.getElementById('demo-greeting'),
+        inquiry=document.getElementById('demo-inquiry'),lead=document.getElementById('demo-lead-text'),chat=document.getElementById('chat');
+    if(!buttons.length||!business||!greeting||!inquiry||!lead)return;
+    buttons.forEach(function(button){
+      button.addEventListener('click',function(){
+        var scenario=scenarios[button.getAttribute('data-demo-trade')];
+        if(!scenario)return;
+        buttons.forEach(function(other){other.setAttribute('aria-pressed',other===button?'true':'false');});
+        business.textContent=scenario.business;
+        greeting.textContent='Thanks for calling '+scenario.business+'. How can we help you today?';
+        inquiry.textContent=scenario.inquiry;
+        lead.textContent=scenario.lead;
+        if(chat)Array.prototype.forEach.call(chat.children,function(message){message.classList.add('show');});
+        if(window.ttTrack)window.ttTrack('demo_trade_pick',{trade:button.getAttribute('data-demo-trade')});
+      });
+    });
+  })();
 
   (function(){
     var chat=document.getElementById('chat');
