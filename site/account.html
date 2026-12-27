@@ -86,6 +86,9 @@
   var checkout = document.getElementById('checkout');
   var actionError = document.getElementById('action-error');
   function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
+  function moneyFromCents(cents) {
+    return '$' + (Number(cents) / 100).toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:2});
+  }
   function forwardDialNumber(number) {
     var digits = String(number || '').replace(/\D/g, '');
     return digits.length === 11 && digits.charAt(0) === '1' ? digits.slice(1) : digits;
@@ -147,20 +150,27 @@
     setForwardNumbers(value.number);
     document.getElementById('test').textContent = value.activation.test_passed_at ? 'Passed' : 'Not passed';
     document.getElementById('activate-copy').textContent = value.billing.plan === 'founding'
-      ? 'The 30-day trial starts now.'
+      ? 'The ' + value.offer.offers.founding.trial_days + '-day trial starts now.'
       : 'Activation starts your receptionist service.';
     document.getElementById('blockers').textContent = value.blockers.length ? 'Waiting for: ' + value.blockers.join(', ').replace(/_/g,' ') : 'Ready';
     checkout.hidden = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
     var founding = value.offer.founding_remaining > 0;
-    document.getElementById('checkout-heading').textContent = founding ? 'Activate your 30-day free trial.' : 'Secure your standard plan.';
+    var foundingOffer = value.offer.offers.founding;
+    var standardOffer = value.offer.offers.standard;
+    document.getElementById('checkout-heading').textContent = founding
+      ? 'Activate your ' + foundingOffer.trial_days + '-day free trial.'
+      : 'Secure your standard plan.';
     document.getElementById('plan-badge').textContent = founding ? 'Founding member' : 'Standard plan';
     document.getElementById('slots').textContent = founding ? value.offer.founding_remaining + ' founding spots remain' : 'Founding spots are filled';
-    document.getElementById('plan-amount').innerHTML = (founding ? '$197' : '$297') + ' <span>/month</span>';
+    document.getElementById('plan-amount').innerHTML = moneyFromCents(
+      founding ? foundingOffer.monthly_cents : standardOffer.monthly_cents
+    ) + ' <span>/month</span>';
     document.getElementById('plan-copy').textContent = founding
-      ? 'Securely save your payment method today. Your 30 free days begin only after your receptionist is activated.'
-      : '$499 one-time setup fee. No trial.';
+      ? 'Securely save your payment method today. Your ' + foundingOffer.trial_days + ' free days begin only after your receptionist is activated.'
+      : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.';
     document.getElementById('plan-fine').textContent = founding
-      ? 'No setup fee. Founding rate retained. No charge today.'
+      ? (foundingOffer.setup_cents === 0 ? 'No setup fee.' : moneyFromCents(foundingOffer.setup_cents) + ' one-time setup fee.') +
+        ' Founding rate retained. No charge today.'
       : 'Your first month and one-time setup fee are collected now.';
     document.getElementById('checkout-legend').textContent = founding ? 'Secure your founding-member offer.' : 'Terms and checkout';
     document.getElementById('terms-copy').textContent = founding

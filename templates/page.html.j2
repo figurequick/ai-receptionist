@@ -105,18 +105,18 @@
 <section id="pricing" class="alt" aria-labelledby="price-h"><div class="wrap">
   <p class="kicker">Pricing</p>
   <h2 id="price-h">One system. Every lead answered.</h2>
-  <p class="intro">The {{ demo.d.title|lower }} on this page is one part of it. The full system makes sure no lead — call, form or quote request — ever waits on you again. Founding members pay $0 for 30 days after activation.</p>
+  <p class="intro">The {{ demo.d.title|lower }} on this page is one part of it. The full system makes sure no lead — call, form or quote request — ever waits on you again. Founding members pay <bdi data-price="founding_setup">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation.</p>
   <div class="price">
     <div class="plan"><span class="badge">Founding member</span>
-      <div class="amt">$297<span> /month</span></div>
-      <div class="setup-line">+ $0 setup for founding members <span class="strike">$499</span> — <b>$0 for 30 days after activation</b></div>
+      <div class="amt"><bdi data-price="standard_monthly">$297</bdi><span> /month</span></div>
+      <div class="setup-line">+ <bdi data-price="founding_setup">$0</bdi> setup for founding members <span class="strike"><bdi data-price="standard_setup">$499</bdi></span> — <b><bdi data-price="founding_setup">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation</b></div>
       <ul>
         <li>{{ otick|safe }}{{ demo.d.title }} built on your prices</li>
         <li>{{ otick|safe }}AI call answering, in your company's voice</li>
         <li>{{ otick|safe }}Owner alerts and a secure Lead Board</li>
         <li>{{ otick|safe }}Lead Board with statuses, notes and reminders</li>
         <li>{{ otick|safe }}Configured emergency transfer to your cell</li>
-        <li>{{ otick|safe }}30 days free after activation for founding members</li>
+        <li>{{ otick|safe }}<bdi data-price="founding_trial_days">30</bdi> days free after activation for founding members</li>
       </ul>
       <a class="btn btn-p" href="#start" data-cta="pricing">Claim a founding spot</a>
       <p class="fine">Compare: one missed job is usually worth more than a year of the system.</p>
@@ -124,7 +124,7 @@
     <div class="guar">
       <h3>Our promises</h3>
       <div class="row">{{ gtick|safe }}<div><b>The plan is free.</b><p>You see exactly what we'd build before you spend a dollar. <a href="/assets/sample-plan.pdf" target="_blank" rel="noopener" data-cta="sample-pricing">See a sample plan</a>.</p></div></div>
-      <div class="row">{{ gtick|safe }}<div><b>Founding members start free.</b><p>The first 10 eligible founding members pay $0 for 30 days after activation, then $197/month with no setup fee. Standard pricing is $297/month plus a $499 one-time setup fee.</p></div></div>
+      <div class="row">{{ gtick|safe }}<div><b>Founding members start free.</b><p>The first 10 eligible founding members pay <bdi data-price="founding_setup">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation, then <bdi data-price="founding_monthly">$197</bdi>/month with no setup fee. Standard pricing is <bdi data-price="standard_monthly">$297</bdi>/month plus a <bdi data-price="standard_setup">$499</bdi> one-time setup fee.</p></div></div>
       <div class="row">{{ gtick|safe }}<div><b>If it's not a fit, we say so.</b><p>If your call volume doesn't justify it, we'll tell you honestly in the free plan and you pay nothing.</p></div></div>
       <div class="row">{{ gtick|safe }}<div><b>No contract. Your data stays yours.</b><p>Cancel anytime. We never sell your data or share it with lead marketplaces.</p></div></div>
     </div>
@@ -187,7 +187,7 @@
     <fieldset data-step="3" hidden>
       <legend>Last step</legend>
       <p class="help">No commitment. Honest answers help us prioritize.</p>
-      <div class="f" role="radiogroup" aria-labelledby="intent-l" aria-describedby="intent-e"><span class="lbl" id="intent-l">If it answers your calls for $197/month (founding rate) with $0 setup — you'd…</span>
+      <div class="f" role="radiogroup" aria-labelledby="intent-l" aria-describedby="intent-e"><span class="lbl" id="intent-l">If it answers your calls for <bdi data-price="founding_monthly">$197</bdi>/month (founding rate) with <bdi data-price="founding_setup">$0</bdi> setup — you'd…</span>
         <div class="chips">
           <label class="chip"><input type="radio" name="intent" value="Start right away" required><span>Start right away</span></label>
           <label class="chip"><input type="radio" name="intent" value="Probably start"><span>Probably start</span></label>

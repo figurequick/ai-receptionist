@@ -4,7 +4,8 @@ const path = require('node:path');
 const test = require('node:test');
 
 const root = path.join(__dirname, '..');
-const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8')
+  .replace(/<bdi data-price="[^"]+">([\s\S]*?)<\/bdi>/gi, '$1');
 const tradePages = require('../content/trades.json').trades.map(item => `site/${item.slug}.html`);
 
 test('customer-facing copy uses approved pricing and no legacy payment link', () => {
