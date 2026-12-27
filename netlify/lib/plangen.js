@@ -3,6 +3,24 @@
 // document is consistently branded. The AI writes words, not design.
 const MODEL = 'claude-haiku-5-5';
 const { fetchWithTimeout } = require('./http');
+const { FOUNDING_CAP, OFFERS } = require('./offer');
+
+function formatMoney(cents) {
+  return `$${(Number(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+}
+
+function recoveryPricing() {
+  return `against ${formatMoney(OFFERS.standard.monthly_cents)}/mo`;
+}
+
+function termsPricing() {
+  const founding = OFFERS.founding;
+  const standard = OFFERS.standard;
+  const setup = founding.setup_cents === 0
+    ? 'with no setup fee'
+    : `plus a ${formatMoney(founding.setup_cents)} one-time setup fee`;
+  return `First ${FOUNDING_CAP} founding members: ${formatMoney(founding.trial_price_cents)} for ${founding.trial_days} days after activation, then ${formatMoney(founding.monthly_cents)}/month ${setup}. After that, ${formatMoney(standard.monthly_cents)}/month plus a ${formatMoney(standard.setup_cents)} one-time setup fee.`;
+}
 
 async function draftPlanContent(lead) {
   const key = process.env.ANTHROPIC_API_KEY;
@@ -25,7 +43,7 @@ Return ONLY valid JSON, no markdown fences:
   "sample_scenario_2": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
   "sample_scenario_3": {"title": "...", "customer": "...", "reply": "...", "outcome": "..."},
   "owner_experience": "2-3 sentences on what they personally see and do — alerts, board, staying in control",
-  "recovery_math": "3-4 sentences: conservative payback framing against $297/mo — jobs recovered to break even, then upside",
+  "recovery_math": "3-4 sentences: conservative payback framing ${recoveryPricing()} — jobs recovered to break even, then upside",
   "close": "2-3 sentences: the single next step, self-service signup or a callback — confident, not pushy. Do not state prices, guarantees or payment terms"
 }`;
   const user = `Their form submission:
@@ -129,7 +147,7 @@ p{margin-bottom:12px;font-size:15.5px;color:#2c3d4f}
   <h2>Terms</h2>
   <div class="terms">
     <p style="margin-bottom:8px">${esc(c.close)}</p>
-    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> First 10 founding members: $0 for 30 days after activation, then $197/month with no setup fee. After that, $297/month plus a $499 one-time setup fee. Start at <a href="https://tradetoolsmith.com/signup.html">tradetoolsmith.com/signup.html</a>.</p>
+    <p style="font-size:13.5px;color:#4a5c6e;margin-bottom:0"><b>In writing:</b> ${esc(termsPricing())} Start at <a href="https://tradetoolsmith.com/signup.html">tradetoolsmith.com/signup.html</a>.</p>
   </div>
 </div>
 <div class="foot">Trade Toolsmith · Monroe, Louisiana · tradetoolsmith.com · (318) 374-6366<br>Questions? Just reply to the email this came in — a person reads everything.</div>

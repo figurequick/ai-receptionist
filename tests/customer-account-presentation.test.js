@@ -7,6 +7,10 @@ const { chromium } = require('playwright');
 const AxeBuilder = require('@axe-core/playwright').default;
 
 const root = path.resolve(__dirname, '..');
+const approvedOffers = {
+  founding: { monthly_cents: 19700, setup_cents: 0, trial_days: 30 },
+  standard: { monthly_cents: 29700, setup_cents: 49900, trial_days: 0 }
+};
 const port = 4199;
 const base = `http://127.0.0.1:${port}`;
 let server;
@@ -37,7 +41,7 @@ function fixture(overrides = {}) {
     state: 'ACCOUNT_CREATED',
     blockers: ['billing'],
     terms: { version: '2026-12-23', accepted: false },
-    offer: { founding_remaining: 3, offers: {} },
+    offer: { founding_remaining: 3, offers: approvedOffers },
     billing: { plan: null, status: 'none' },
     setup: { data: { business_name: 'Bayou Plumbing' }, completed: false, missing: [] },
     number: null,
@@ -55,7 +59,7 @@ function fixture(overrides = {}) {
   return value;
 }
 
-async function openAccount(data, viewport = { width: 390, height: 844 }) {
+async function openAccount(data, viewport = { width: 390, height: 844 }, beforeNavigate) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   const errors = [];
@@ -64,9 +68,12 @@ async function openAccount(data, viewport = { width: 390, height: 844 }) {
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.route('**/.netlify/functions/account', route => {
-    const body = route.request().method() === 'GET' ? data : { ok: true };
+    const body = route.request().method() === 'GET'
+      ? (typeof data === 'function' ? data() : data)
+      : { ok: true };
     route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
   });
+  if (beforeNavigate) beforeNavigate(page);
   const response = await page.goto(`${base}/account.html`, { waitUntil: 'domcontentloaded' });
   assert.equal(response.status(), 200);
   await page.waitForFunction(() => document.getElementById('state').textContent !== 'Loading');
@@ -106,8 +113,9 @@ test('initial checkout presentation does not promise founding pricing before eli
 
 test('signup presents both approved plan paths without claiming founding availability', () => {
   const staticHtml = fs.readFileSync(path.join(root, 'site/signup.html'), 'utf8');
-  assert.match(staticHtml, /Eligible founding members: \$0 for 30 days after activation, then \$197\/month with no setup fee\./);
-  assert.match(staticHtml, /Standard plan: \$297\/month plus a one-time \$499 setup fee; no trial\./);
+  const visibleHtml = staticHtml.replace(/<bdi data-price="[^"]+">([\s\S]*?)<\/bdi>/gi, '$1');
+  assert.match(visibleHtml, /Eligible founding members: \$0 for 30 days after activation, then \$197\/month with no setup fee\./);
+  assert.match(visibleHtml, /Standard plan: \$297\/month plus a one-time \$499 setup fee; no trial\./);
   assert.match(staticHtml, /Your exact offer is confirmed before secure checkout\./);
   assert.doesNotMatch(staticHtml, /first 10 founding members/);
 });
@@ -138,7 +146,7 @@ test('eligible founding customer sees customer-first copy and accurate founding 
 });
 
 test('standard customer sees only standard pricing and no founding-trial promise', async () => {
-  const opened = await openAccount(fixture({ offer: { founding_remaining: 0, offers: {} } }));
+  const opened = await openAccount(fixture({ offer: { founding_remaining: 0, offers: approvedOffers } }));
   const { page } = opened;
   const checkoutText = await page.locator('#checkout').innerText();
   assert.equal(await page.locator('#checkout-heading').textContent(), 'Secure your standard plan.');
@@ -154,11 +162,28 @@ test('standard customer sees only standard pricing and no founding-trial promise
   await closeOpened(opened);
 });
 
+test('checkout amounts and trial duration use the API offer values', async () => {
+  const offers = {
+    founding: { monthly_cents: 21123, setup_cents: 5000, trial_days: 21 },
+    standard: { monthly_cents: 32145, setup_cents: 45678, trial_days: 0 }
+  };
+  const founding = await openAccount(fixture({ offer: { founding_remaining: 1, offers } }));
+  assert.equal(await founding.page.locator('#checkout-heading').textContent(), 'Activate your 21-day free trial.');
+  assert.equal((await founding.page.locator('#plan-amount').textContent()).trim(), '$211.23 /month');
+  assert.equal(await founding.page.locator('#plan-fine').textContent(), '$50 one-time setup fee. Founding rate retained. No charge today.');
+  await closeOpened(founding);
+
+  const standard = await openAccount(fixture({ offer: { founding_remaining: 0, offers } }));
+  assert.equal((await standard.page.locator('#plan-amount').textContent()).trim(), '$321.45 /month');
+  assert.match(await standard.page.locator('#plan-copy').textContent(), /^\$456\.78 one-time setup fee/);
+  await closeOpened(standard);
+});
+
 test('a founding-unavailable customer can still reach the verified standard checkout presentation', async () => {
   const opened = await openAccount(fixture({
     state: 'PAYMENT_PENDING',
     billing: { status: 'founding_unavailable', plan: null },
-    offer: { founding_remaining: 0, offers: {} }
+    offer: { founding_remaining: 0, offers: approvedOffers }
   }));
   const { page } = opened;
   assert.equal(await page.locator('#checkout').isVisible(), true);
@@ -290,6 +315,77 @@ test('active customer is guided to leads instead of activation steps', async () 
   assert.match(await page.locator('#lead-list').textContent(), /Pat/);
   assert.match(await page.locator('#lead-list').textContent(), /Water heater leak/);
   assert.equal(await page.locator('#portal').isVisible(), true);
+  await closeOpened(opened);
+});
+
+test('active override without a test call shows the pending test-call instructions', async () => {
+  const opened = await openAccount(fixture({
+    state: 'ACTIVE', billing: { status: 'trialing', plan: 'founding' }, number: '+13185550123',
+    setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
+    activation: { activated_at: 'a' }
+  }));
+  const { page } = opened;
+  assert.equal(await page.locator('#activation').isVisible(), true);
+  assert.equal(await page.locator('#forwarding-guides').isVisible(), true);
+  assert.equal(await page.locator('#dial-copy').textContent(), 'Call +13185550123 and complete a service request.');
+  assert.equal(await page.locator('#dial-copy a').getAttribute('href'), 'tel:+13185550123');
+  assert.equal(await page.locator('#forward-start').isDisabled(), true);
+  assert.equal(await page.locator('#forward-confirm').isDisabled(), true);
+  assert.deepEqual(
+    await page.locator('#activation .step').evaluateAll(steps => steps.map(step => step.hidden)),
+    [false, false, false, true]
+  );
+  await closeOpened(opened);
+});
+
+test('active override with a passed test call enables forwarding verification', async () => {
+  const opened = await openAccount(fixture({
+    state: 'ACTIVE', billing: { status: 'trialing', plan: 'founding' }, number: '+13185550123',
+    setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
+    activation: { test_passed_at: 't', activated_at: 'a' }
+  }));
+  const { page } = opened;
+  assert.equal(await page.locator('#activation').isVisible(), true);
+  assert.equal(await page.locator('#forward-start').isEnabled(), true);
+  assert.equal(await page.locator('#forward-confirm').isDisabled(), true);
+  assert.deepEqual(
+    await page.locator('#activation .step').evaluateAll(steps => steps.map(step => step.hidden)),
+    [false, false, false, true]
+  );
+  await closeOpened(opened);
+});
+
+test('active override polls an active forwarding check until confirm enables without reload', async () => {
+  let getCount = 0;
+  let navigations = 0;
+  const opened = await openAccount(() => {
+    getCount += 1;
+    return fixture({
+      state: 'ACTIVE', billing: { status: 'trialing', plan: 'founding' }, number: '+13185550123',
+      setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
+      activation: {
+        test_passed_at: 't',
+        forwarding_check_active: true,
+        forwarding_call_seen: getCount > 1,
+        activated_at: 'a'
+      }
+    });
+  }, { width: 390, height: 844 }, page => {
+    page.on('framenavigated', frame => {
+      if (frame === page.mainFrame()) navigations += 1;
+    });
+  });
+  const { page } = opened;
+  assert.equal(await page.locator('#activation').isVisible(), true);
+  assert.equal(await page.locator('#forward-start').isDisabled(), true);
+  assert.equal(await page.locator('#forward-confirm').isDisabled(), true);
+  assert.deepEqual(
+    await page.locator('#activation .step').evaluateAll(steps => steps.map(step => step.hidden)),
+    [false, false, false, true]
+  );
+  await page.waitForFunction(() => !document.getElementById('forward-confirm').disabled, { timeout: 8000 });
+  assert.ok(getCount >= 2, `expected status polling, got ${getCount} GET request(s)`);
+  assert.equal(navigations, 1, 'status polling should not reload the page');
   await closeOpened(opened);
 });
 
@@ -441,6 +537,37 @@ test('account page remains usable without horizontal overflow at required viewpo
     assert.equal(metrics.statusVisible, true, `${width}px status hidden`);
     await closeOpened(opened);
   }
+});
+
+test('provider forwarding instructions use the receptionist number and fit at 320px', async () => {
+  const opened = await openAccount(fixture({
+    state: 'ACTIVATION_READY',
+    blockers: [],
+    setup: { completed: true },
+    number: '+15555550123',
+    activation: { test_passed_at: '2026-12-27T00:00:00.000Z' }
+  }), { width: 320, height: 844 });
+  const { page } = opened;
+  const guides = page.locator('#forwarding-guides');
+  assert.equal(await guides.isVisible(), true);
+  const instructions = await guides.textContent();
+  for (const provider of ['AT&T Phone / Phone Advanced', 'Verizon Wireless', 'T-Mobile', 'RingCentral call queues', 'Grasshopper extensions', 'Vonage Enterprise']) {
+    assert.ok(instructions.includes(provider), `${provider} instructions missing`);
+  }
+  assert.ok(instructions.includes('**61*15555550123#'), 'T-Mobile no-reply code does not match its official format');
+  assert.ok(instructions.includes('**67*15555550123#'), 'T-Mobile busy code does not match its official format');
+  assert.doesNotMatch(instructions, /Google Voice|Ooma/);
+  const numbers = await page.locator('[data-forward-number]').allTextContents();
+  assert.ok(numbers.length > 0);
+  assert.ok(numbers.every(number => number === '5555550123'), JSON.stringify(numbers));
+  await guides.locator('summary').first().click();
+  await guides.locator('details').evaluateAll(details => details.forEach(detail => { detail.open = true; }));
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth
+  }));
+  assert.ok(metrics.scrollWidth <= metrics.clientWidth + 1, `320px overflowed: ${JSON.stringify(metrics)}`);
+  await closeOpened(opened);
 });
 
 test('signup and setup remain usable without horizontal overflow at required viewport widths', async () => {

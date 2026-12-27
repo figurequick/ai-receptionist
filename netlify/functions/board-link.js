@@ -38,6 +38,8 @@ exports.handler = async (event) => {
     statusCode: 302,
     headers: {
       'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex, nofollow',
       Location: boardUrl(client)
     },
     body: ''

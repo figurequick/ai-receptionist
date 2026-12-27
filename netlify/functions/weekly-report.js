@@ -30,7 +30,16 @@ async function run() {
     const convos = await listConvos(client.id);
     const since = Date.now() - WEEK;
     const active = convos.filter(c => Date.parse(c.updated_at || 0) >= since);
-    if (!active.length) continue;
+    if (!active.length) {
+      const quietName = (client.business_name || 'your shop').trim();
+      await send({
+        to: client.owner_email,
+        subject: `All quiet for ${quietName} — your receptionist stood watch`,
+        text: `Good news from Trade Toolsmith.\n\nNo missed calls came through for ${quietName} over the past 7 days. Your receptionist stayed online 24/7 and is ready whenever a call slips past you.\n\nLead Board: ${links.boardShortUrl(client)}`
+      });
+      sent++;
+      continue;
+    }
 
     const leads = [];
     for (const c of active) {
@@ -60,7 +69,10 @@ async function run() {
     lines.push('');
     lines.push(`People who reached out: ${leads.length}`);
     lines.push(`Ready-to-close leads handed to you: ${qualified.length}`);
+    const loggedRevenue = Math.round(leads.filter(l => l.convo.outcome === 'booked' && typeof l.convo.won_amount === 'number' && isFinite(l.convo.won_amount) && l.convo.won_amount > 0)
+      .reduce((sum, l) => sum + l.convo.won_amount, 0) * 100) / 100;
     if (urgent) lines.push(`Emergencies caught: ${urgent}`);
+    if (loggedRevenue > 0) lines.push(`Job value you logged: $${loggedRevenue.toLocaleString('en-US')}`);
     if (followupsSent) lines.push(`Follow-up texts sent to quiet leads: ${followupsSent}`);
     if (reengaged) lines.push(`Quiet leads who came back after a follow-up: ${reengaged}`);
     if (booked) lines.push(`Marked as booked jobs: ${booked}`);

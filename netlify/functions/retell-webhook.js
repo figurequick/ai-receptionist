@@ -51,6 +51,8 @@ exports.handler = async (event) => {
 
   const client = await getClientByNumber(toNumber);
   if (!client || client.id !== clientId) return response(404, 'no client');
+  const demoCheck = isDemoCheckCall(caller, toNumber);
+  const personalDemo = metadata.personal_demo === true;
 
   const now = new Date().toISOString();
   const seenKey = `retell-seen/${callId}`;
@@ -59,18 +61,20 @@ exports.handler = async (event) => {
   catch (error) { return response(500, 'dedup unavailable'); }
   if (!isNew) return response(200, 'duplicate');
 
-  if (isDemoCheckCall(caller, toNumber)) {
-    try {
-      await putJson(`demo-line-check-call/${now.slice(0, 10)}`, {
-        call_id: callId,
-        at: now,
-        greeting_ok: /virtual assistant/i.test(call.transcript || '')
-      });
-    } catch (error) {
-      try { await deleteKey(seenKey); } catch (deleteError) {}
-      return response(500, 'demo check save failed');
+  if (demoCheck || personalDemo) {
+    if (demoCheck) {
+      try {
+        await putJson(`demo-line-check-call/${now.slice(0, 10)}`, {
+          call_id: callId,
+          at: now,
+          greeting_ok: /virtual assistant/i.test(call.transcript || '')
+        });
+      } catch (error) {
+        try { await deleteKey(seenKey); } catch (deleteError) {}
+        return response(500, 'demo check save failed');
+      }
     }
-    return response(200, 'demo check');
+    return response(200, demoCheck ? 'demo check' : 'personal demo');
   }
 
   const analysis = call.call_analysis || {};

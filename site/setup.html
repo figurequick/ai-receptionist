@@ -36,16 +36,21 @@
         <div class="f"><label for="area_code">Receptionist area code</label><input id="area_code" name="area_code" type="text" inputmode="numeric" pattern="[2-9][0-9]{2}" required maxlength="3"></div>
       </div>
       <div class="f"><label for="transfer_number">Emergency transfer number</label><input id="transfer_number" name="transfer_number" type="tel" required maxlength="30" aria-describedby="transfer-number-help"><p class="help" id="transfer-number-help">Enter a different number that someone can answer for urgent calls. Do not use the same number being forwarded.</p></div>
-      <div class="f"><label for="services">Services offered</label><textarea id="services" name="services" required maxlength="600" aria-describedby="services-help"></textarea><p class="help" id="services-help">Examples only: drain cleaning, leak repair, AC repair, heating repair, or maintenance. Use or adapt any examples that apply.</p></div>
-      <div class="f"><label for="service_area">Service territory</label><textarea id="service_area" name="service_area" required maxlength="300" placeholder="Cities, counties, or ZIP codes you serve" aria-describedby="service-area-help"></textarea><p class="help" id="service-area-help">Enter the cities, counties, or ZIP codes where your business provides service.</p></div>
-      <div class="f"><label for="business_hours">Business hours and after-hours rules</label><textarea id="business_hours" name="business_hours" required maxlength="300" aria-describedby="business-hours-help"></textarea><p class="help" id="business-hours-help">Enter your normal business hours and explain how after-hours calls should be handled.</p></div>
       <div class="f"><label for="timezone">Time zone</label><select id="timezone" name="timezone" required>
           <option>America/New_York</option><option>America/Chicago</option><option>America/Denver</option>
           <option>America/Phoenix</option><option>America/Los_Angeles</option><option>America/Anchorage</option><option>Pacific/Honolulu</option>
         </select></div>
-      <div class="f"><label for="emergency_instructions">Emergency and escalation rules</label><textarea id="emergency_instructions" name="emergency_instructions" required maxlength="600"></textarea></div>
-      <div class="f"><label for="faqs">Frequently asked questions <span class="opt">(optional)</span></label><textarea id="faqs" name="faqs" maxlength="1500"></textarea></div>
+      <div class="f">
+        <label for="emergency_instructions">Emergency and escalation rules</label>
+        <div role="group" aria-label="Common emergency rule presets" style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px">
+          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Always transfer active leaks, gas smell, no heat, or no cooling right away. Capture name, address, issue, and callback preference for all other calls.">Transfer emergencies</button>
+          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Do not transfer calls live. Flag active leaks, gas smell, no heat, or no cooling as urgent so I see them immediately.">Urgent alert only</button>
+          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Only transfer if the caller has an active flooding or no-heat emergency; otherwise capture job details for a same-day callback.">After-hours urgent only</button>
+        </div>
+        <textarea id="emergency_instructions" name="emergency_instructions" required maxlength="600"></textarea>
+      </div>
       <div class="nav"><button type="button" id="save" class="btn btn-g">Save progress</button><button type="submit" id="complete" class="btn btn-p">Continue</button></div>
+      <p id="save-status" class="help" role="status" aria-live="polite" style="margin-top:8px;min-height:1.25em"></p>
     </form>
   </div></section>
 </main>
@@ -54,15 +59,26 @@
   'use strict';
   var form = document.getElementById('setup-form');
   var error = document.getElementById('setup-error');
+  var saveStatus = document.getElementById('save-status');
   var account;
   var saveTimer;
   var saveChain = Promise.resolve();
+  var saveSeq = 0;
   var edited = {};
   function rememberEdit(event) {
-    if (event.target.name) edited[event.target.name] = true;
+    if (event.target && event.target.name) edited[event.target.name] = true;
   }
   form.addEventListener('input', rememberEdit);
   form.addEventListener('change', rememberEdit);
+  document.querySelectorAll('[data-rule-preset]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var box = document.getElementById('emergency_instructions');
+      box.value = button.getAttribute('data-rule-preset') || '';
+      edited.emergency_instructions = true;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      queueSave();
+    });
+  });
   function request(action, extra) {
     return fetch('/.netlify/functions/account', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -87,15 +103,6 @@
     }
     error.classList.add('show');
   }
-  function updateServiceHelp() {
-    var industry = form.elements.industry.value;
-    var examples = industry === 'plumbing'
-      ? 'drain cleaning, leak repair, water heater service, sewer service, or general plumbing'
-      : industry === 'hvac'
-        ? 'AC repair, heating repair, maintenance, installation, or general HVAC service'
-        : 'drain cleaning, leak repair, AC repair, heating repair, or maintenance';
-    document.getElementById('services-help').textContent = 'Examples only: ' + examples + '. Use or adapt any examples that apply.';
-  }
   function data() {
     var out = {};
     Array.from(form.elements).forEach(function (field) {
@@ -117,17 +124,25 @@
     if (!value.setup.data.owner_email && !edited.owner_email && !form.elements.owner_email.value) {
       form.elements.owner_email.value = value.email;
     }
-    updateServiceHelp();
     if (Object.keys(edited).length) queueSave();
   }).catch(function (e) {
     location.replace(e.message === 'disabled' ? '/' : (e.message === 'sign_in' ? '/signup.html' : '/account.html?setup=error'));
   });
 
   function saveDraft() {
+    var seq = ++saveSeq;
+    saveStatus.textContent = 'Saving…';
     saveChain = saveChain.catch(function () {}).then(function () {
       return request('save_setup', {data:data()}).then(function (saved) {
-        if (!saved.ok) showError(saved.body);
+        if (!saved.ok) {
+          if (seq === saveSeq) saveStatus.textContent = '';
+          showError(saved.body);
+        } else if (seq === saveSeq) {
+          error.classList.remove('show');
+          saveStatus.textContent = 'Progress saved';
+        }
       }).catch(function () {
+        if (seq === saveSeq) saveStatus.textContent = '';
         error.textContent = 'Something could not be saved.';
         error.classList.add('show');
       });
@@ -146,8 +161,7 @@
       saveDraft();
     }, 650);
   }
-  form.addEventListener('change', function (event) {
-    if (event.target.name === 'industry') updateServiceHelp();
+  form.addEventListener('change', function () {
     queueSave();
   });
   form.addEventListener('submit', function (event) {

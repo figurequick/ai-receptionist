@@ -186,35 +186,26 @@ test('customer edits made before account data finishes loading are never overwri
   await closeOpened(opened);
 });
 
-test('industry service examples are editable suggestions and never replace custom services', async () => {
+test('service details fields are absent and the industry selector offers the supported industries', async () => {
   const opened = await openSetup(fixture());
   const { page } = opened;
-  assert.match(await page.locator('#services-help').textContent(), /drain cleaning/);
-  await page.selectOption('#industry', 'plumbing');
-  const plumbing = await page.locator('#services-help').textContent();
-  assert.match(plumbing, /water heater service/);
-  assert.match(plumbing, /sewer service/);
-  assert.doesNotMatch(plumbing, /AC repair/);
-  await page.selectOption('#industry', 'hvac');
-  const hvac = await page.locator('#services-help').textContent();
-  assert.match(hvac, /AC repair/);
-  assert.match(hvac, /heating repair/);
-  assert.doesNotMatch(hvac, /water heater service/);
-  await page.fill('#services', 'Custom gas line service');
-  await page.selectOption('#industry', 'plumbing and hvac');
-  assert.equal(await page.inputValue('#services'), 'Custom gas line service');
+  for (const id of ['services', 'service_area', 'business_hours', 'faqs']) {
+    assert.equal(await page.locator(`#${id}`).count(), 0, `#${id} should be absent`);
+  }
+  const industries = await page.locator('#industry option').evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean));
+  assert.deepEqual(industries, ['plumbing', 'hvac', 'plumbing and hvac']);
   await closeOpened(opened);
 });
 
-test('territory, hours, and emergency guidance use the approved safety copy', async () => {
+test('removed service details stay absent and emergency guidance keeps the approved safety copy', async () => {
   const opened = await openSetup(fixture());
   const text = await opened.page.locator('#setup-form').innerText();
-  assert.match(text, /Enter the cities, counties, or ZIP codes where your business provides service\./);
-  assert.match(text, /Enter your normal business hours and explain how after-hours calls should be handled\./);
   assert.match(text, /Enter a different number that someone can answer for urgent calls\. Do not use the same number being forwarded\./);
   assert.equal(await opened.page.locator('#transfer_number').evaluate(input => input.required), true);
-  assert.equal(await opened.page.inputValue('#business_hours'), '');
-  assert.equal(await opened.page.inputValue('#service_area'), '');
+  for (const id of ['services', 'service_area', 'business_hours', 'faqs']) {
+    assert.equal(await opened.page.locator(`#${id}`).count(), 0, `#${id} should be absent`);
+  }
   await closeOpened(opened);
 });
 
@@ -238,7 +229,7 @@ test('manual save preserves partial setup across reload using the existing paylo
   await page.locator('#save').click();
   await savedResponse;
   assert.equal(posts[0].action, 'save_setup');
-  for (const name of ['business_name', 'industry', 'city', 'owner_first_name', 'owner_email', 'owner_phone', 'business_phone', 'area_code', 'transfer_number', 'services', 'service_area', 'business_hours', 'timezone', 'emergency_instructions', 'faqs']) {
+  for (const name of ['business_name', 'industry', 'city', 'owner_first_name', 'owner_email', 'owner_phone', 'business_phone', 'area_code', 'transfer_number', 'timezone', 'emergency_instructions']) {
     assert.ok(Object.hasOwn(posts[0].data, name), `${name} missing from payload`);
   }
   assert.equal(saved.business_name, 'Partial Plumbing');
@@ -246,6 +237,36 @@ test('manual save preserves partial setup across reload using the existing paylo
   await page.waitForFunction(() => document.querySelector('#owner_email').value !== '');
   assert.equal(await page.inputValue('#business_name'), 'Partial Plumbing');
   assert.equal(await page.inputValue('#owner_first_name'), 'Pat');
+  await closeOpened(opened);
+});
+
+test('existing optional setup values are ignored by the form and omitted from autosaves', async () => {
+  const setupData = {
+    business_name: 'Saved Plumbing', industry: 'plumbing', city: 'Monroe',
+    owner_first_name: 'Sam', owner_email: 'owner@example.com', owner_phone: '+13185550101',
+    business_phone: '+13185550102', area_code: '318', transfer_number: '+13185550103',
+    services: 'Drain cleaning and leak repair', service_area: 'Ouachita Parish',
+    business_hours: 'Mon-Fri 8-5', timezone: 'America/Chicago',
+    emergency_instructions: 'Transfer urgent no-heat and flooding calls.',
+    faqs: 'Do you offer maintenance?'
+  };
+  const opened = await openSetup(fixture({
+    setup: { data: setupData, completed: false, missing: [] }
+  }));
+  const { page, posts } = opened;
+  assert.equal(await page.inputValue('#business_name'), setupData.business_name);
+  assert.equal(await page.inputValue('#city'), setupData.city);
+  await page.fill('#city', 'West Monroe');
+  await page.locator('#city').press('Tab');
+  for (let attempt = 0; attempt < 30 && !posts.some(post => post.action === 'save_setup'); attempt++) {
+    await page.waitForTimeout(100);
+  }
+  const save = posts.find(post => post.action === 'save_setup');
+  assert.ok(save, 'existing customer city edit was not autosaved');
+  assert.equal(save.data.city, 'West Monroe');
+  for (const name of ['services', 'service_area', 'business_hours', 'faqs']) {
+    assert.equal(Object.hasOwn(save.data, name), false, `${name} should not be sent by the form`);
+  }
   await closeOpened(opened);
 });
 
@@ -376,7 +397,7 @@ test('required fields, autocomplete attributes, and notification editability rem
   const opened = await openSetup(fixture());
   const { page } = opened;
   const required = await page.evaluate(() => [...document.querySelectorAll('#setup-form [required]')].map(field => field.name || field.value));
-  for (const name of ['business_name', 'industry', 'city', 'owner_first_name', 'owner_email', 'owner_phone', 'business_phone', 'area_code', 'transfer_number', 'services', 'service_area', 'business_hours', 'timezone', 'emergency_instructions']) {
+  for (const name of ['business_name', 'industry', 'city', 'owner_first_name', 'owner_email', 'owner_phone', 'business_phone', 'area_code', 'transfer_number', 'timezone', 'emergency_instructions']) {
     assert.ok(required.includes(name), `${name} no longer required`);
   }
   assert.equal(await page.locator('#business_name').getAttribute('autocomplete'), 'organization');
@@ -424,10 +445,33 @@ test('setup form remains usable without horizontal overflow at required viewport
 test('static setup HTML does not invent hours, territory, services, or emergency policy', () => {
   const html = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8');
   assert.doesNotMatch(html, /24\/7/);
-  assert.doesNotMatch(html, /value="[^"]*"[^>]*id="services"|id="services"[^>]*value=/);
-  assert.equal((html.match(/<textarea id="services"[^>]*><\/textarea>/) || []).length, 1);
-  assert.equal((html.match(/<textarea id="service_area"[^>]*><\/textarea>/) || []).length, 1);
-  assert.equal((html.match(/<textarea id="business_hours"[^>]*><\/textarea>/) || []).length, 1);
+  assert.equal((html.match(/<textarea id="services"[^>]*><\/textarea>/) || []).length, 0);
+  assert.equal((html.match(/<textarea id="service_area"[^>]*><\/textarea>/) || []).length, 0);
+  assert.equal((html.match(/<textarea id="business_hours"[^>]*><\/textarea>/) || []).length, 0);
   assert.equal((html.match(/<textarea id="emergency_instructions"[^>]*><\/textarea>/) || []).length, 1);
   assert.match(html, /\}, 650\);/);
 });
+
+if (process.env.SETUP_SCREENSHOT_DIR) {
+  test('captures full-page existing-customer setup screenshots at the requested mobile widths', async () => {
+    const setupData = {
+      business_name: 'Bayou Plumbing Co.', industry: 'plumbing', city: 'Monroe',
+      owner_first_name: 'Sam', owner_email: 'sam@example.test', owner_phone: '+13185550101',
+      business_phone: '+13185550102', area_code: '318', transfer_number: '+13185550103',
+      services: 'Drain cleaning and leak repair', service_area: 'Ouachita Parish',
+      business_hours: 'Mon-Fri 8-5', timezone: 'America/Chicago',
+      emergency_instructions: 'Transfer urgent calls to the owner.',
+      faqs: 'Do you offer maintenance?'
+    };
+    for (const [width, name] of [[390, 'setup-390.png'], [320, 'setup-320.png']]) {
+      const opened = await openSetup(fixture({
+        setup: { data: setupData, completed: false, missing: [] }
+      }), { viewport: { width, height: 844 } });
+      await opened.page.screenshot({
+        path: path.join(process.env.SETUP_SCREENSHOT_DIR, name),
+        fullPage: true
+      });
+      await closeOpened(opened);
+    }
+  });
+}

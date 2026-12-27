@@ -28,7 +28,8 @@ async function run({ now = Date.now() } = {}) {
           `${convo.name || 'A caller'} is due for follow-up.`,
           `Phone: ${convo.customer_phone}`,
           `Service: ${convo.service || 'Not provided'}`,
-          `Preferred time: ${convo.callback_time || 'Not provided'}`,
+          ...(convo.preferred_service_time ? [`Preferred service time: ${convo.preferred_service_time}`] : []),
+          `Preferred callback time: ${convo.callback_time || 'Not provided'}`,
           `Lead Board: ${boardShortUrl(client)}`
         ].join('\n')
       });

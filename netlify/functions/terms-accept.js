@@ -3,6 +3,7 @@ const { getJson, putJson } = require('../lib/store');
 const { send } = require('../lib/mail');
 const { sendFounderText } = require('../lib/alerts');
 const { TERMS_VERSION } = require('../lib/terms');
+const { FOUNDING_CAP, OFFERS } = require('../lib/offer');
 
 const headers = {
   'Cache-Control': 'no-store',
@@ -10,7 +11,15 @@ const headers = {
   'Content-Type': 'text/html; charset=utf-8'
 };
 
-const pricingSummary = "The first 10 shops pay $197/month, locked in as long as you stay. No setup fee. No minute limit and no per-minute charges. Nothing is charged until your first real job is booked. If no job is booked within 30 days of going live, you owe nothing. No contract, cancel anytime.";
+function formatMoney(cents) {
+  return `$${(Number(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+}
+
+function pricingSummary() {
+  const founding = OFFERS.founding;
+  const setup = founding.setup_cents === 0 ? 'No setup fee.' : `${formatMoney(founding.setup_cents)} one-time setup fee.`;
+  return `The first ${FOUNDING_CAP} shops pay ${formatMoney(founding.monthly_cents)}/month, locked in as long as you stay. ${setup} No minute limit and no per-minute charges. Nothing is charged until your first real job is booked. If no job is booked within ${founding.trial_days} days of going live, you owe nothing. No contract, cancel anytime.`;
+}
 
 function escapeHtml(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
@@ -72,7 +81,7 @@ function renderPage(client, token, { name = '', error = '' } = {}) {
   const content = accepted && accepted.version === TERMS_VERSION
     ? `${message}<p>Accepted by ${escapeHtml(accepted.name)} on ${escapeHtml(String(accepted.accepted_at || '').slice(0, 10))}.</p>`
     : `${message}
-      <p>${pricingSummary}</p>
+      <p>${pricingSummary()}</p>
       <p><a href="/terms.html" target="_blank" rel="noopener noreferrer">Read the full Terms of Use</a></p>
       <form action="/accept" method="post">
         <input type="hidden" name="c" value="${safeClientId}">

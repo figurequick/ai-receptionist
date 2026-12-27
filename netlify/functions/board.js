@@ -69,7 +69,11 @@ async function readBoard(client) {
     })));
   }
   mapped = mapped.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
-    .map(lead => ({ ...lead, lead_status: statusFromLead(lead) }));
+    .map(lead => ({
+      ...lead,
+      lead_id: lead.lead_id || crypto.createHash('sha256').update(`${lead.client_id || ''}|${lead.phone || ''}|${lead.created_at || ''}`).digest('hex').slice(0, 16),
+      lead_status: statusFromLead(lead)
+    }));
   const now = Date.now();
   const weekAgo = now - 7 * 24 * 3600 * 1000;
   const stats = {
@@ -85,10 +89,13 @@ async function readBoard(client) {
         ? lead.outcome_history.filter(item => item.outcome === 'booked').length
         : 0), 0),
     won: mapped.filter(lead => lead.lead_status === 'WON').length,
+    won_revenue: Math.round(mapped.filter(lead => lead.lead_status === 'WON' && typeof lead.won_amount === 'number' && isFinite(lead.won_amount) && lead.won_amount > 0)
+      .reduce((sum, lead) => sum + lead.won_amount, 0) * 100) / 100,
+    needs_callback: mapped.filter(lead => lead.lead_status === 'NEW' || lead.urgency === 'emergency' || lead.urgency === 'urgent' || (lead.follow_up_at && Date.parse(lead.follow_up_at) <= now)).length,
     active: mapped.filter(lead => !lead.outcome && lead.status !== 'closed').length,
     week: mapped.filter(lead => lead.updated_at && Date.parse(lead.updated_at) > weekAgo).length
   };
-  return { business: client.business_name, stats, leads: mapped };
+  return { business: client.business_name, has_review_link: !!client.google_review_link, stats, leads: mapped };
 }
 
 async function updateLead(client, phone, body) {
@@ -109,15 +116,34 @@ async function updateLead(client, phone, body) {
     }
   }
 
+  const expectedCreatedAt = body.expected_created_at ? String(body.expected_created_at) : '';
+  const hasWonAmount = Object.hasOwn(body, 'won_amount');
+  let wonAmount = null;
+  if (hasWonAmount && body.won_amount !== '' && body.won_amount != null) {
+    const parsed = Number(body.won_amount);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1000000) return { ok: false, error: 'invalid_amount' };
+    wonAmount = Math.round(parsed * 100) / 100;
+  }
   let found = false;
+  let mismatch = false;
   await updateJson(convoKey, current => {
     if (!current) return undefined;
+    if (expectedCreatedAt && current.created_at && String(current.created_at) !== expectedCreatedAt) {
+      mismatch = true;
+      return undefined;
+    }
     found = true;
     const now = new Date().toISOString();
     const next = { ...current };
     if (note) next.notes = [...(Array.isArray(next.notes) ? next.notes : []), {
       id: crypto.randomUUID(), text: note, at: now
     }].slice(-100);
+    if (hasWonAmount) {
+      next.won_amount = wonAmount;
+    }
+    if (body.request_review === true && client.google_review_link && !next.review_sent_at && next.written_consent_at) {
+      next.review_request_at = new Date(Date.now() + 30 * 60e3).toISOString();
+    }
     if (Object.hasOwn(body, 'follow_up_at')) {
       next.follow_up_at = followUp ? followUp.toISOString() : null;
       next.followup_reminded_at = null;
@@ -152,10 +178,12 @@ async function updateLead(client, phone, body) {
     next.updated_at = now;
     return next;
   });
+  if (mismatch) return { ok: false, error: 'lead_mismatch' };
   if (!found) return { ok: false, error: 'lead_not_found' };
   await updateJson(leadKey, current => {
     if (!current) return undefined;
     const next = { ...current };
+    if (hasWonAmount) next.won_amount = wonAmount;
     if (requestedStatus) {
       next.lead_status = requestedStatus;
       if (requestedStatus === 'WON') {
@@ -192,7 +220,7 @@ exports.handler = async event => {
   const target = await targetClient(client, body.client_id);
   if (!target) return json(403, { error: 'forbidden' });
   const result = await updateLead(target, text(body.phone, 40), body);
-  return json(result.ok ? 200 : 400, result);
+  return json(result.ok ? 200 : (result.error === 'lead_mismatch' ? 409 : 400), result);
 };
 
 exports.statusFromLead = statusFromLead;

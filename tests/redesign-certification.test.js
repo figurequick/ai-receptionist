@@ -49,7 +49,7 @@ function assertMessages(messages) {
     "Got it. What's your name and the address?",
     'Mike Daigle, 412 Oak Street. Today please.',
     'Flagged as urgent. The team will call you back right away.',
-    'Lead captured. Emergency · Mike Daigle · 412 Oak St'
+    'DEMO lead captured. Emergency · Mike Daigle · 412 Oak St'
   ];
   assert.deepEqual(messages.map(text => text.trim().replace(/\s+/g, ' ')), expected);
 }

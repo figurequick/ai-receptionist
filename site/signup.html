@@ -18,16 +18,17 @@
       <p class="kicker" style="color:#ffb68a">Start your account</p>
       <h1 style="font-size:44px">Your receptionist, set up for your shop.</h1>
       <p class="intro">Create an account, securely save your payment method, tell us how your business runs, and test the receptionist.</p>
+      <p id="signup-context" class="intro" hidden style="color:#ffb68a;font-weight:700"></p>
       <ul class="why">
-        <li>Eligible founding members: $0 for 30 days after activation, then $197/month with no setup fee.</li>
-        <li>Standard plan: $297/month plus a one-time $499 setup fee; no trial.</li>
-        <li>Your exact offer is confirmed before secure checkout.</li>
+        <li><span>Eligible founding members: <bdi data-price="founding_trial_price">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation, then <bdi data-price="founding_monthly">$197</bdi>/month with no setup fee.</span></li>
+        <li><span>Standard plan: <bdi data-price="standard_monthly">$297</bdi>/month plus a one-time <bdi data-price="standard_setup">$499</bdi> setup fee; no trial.</span></li>
+        <li><span>Your exact offer is confirmed before secure checkout.</span></li>
       </ul>
     </div>
     <form class="form" id="signup-form">
       <fieldset>
         <legend>Email me a secure sign-in link</legend>
-        <p class="help">No password to remember. The link expires in 15 minutes and can be used once.</p>
+        <p class="help">No password to remember. The link lasts 15 minutes — check spam if you do not see it right away.</p>
         <div class="f">
           <label for="email">Business email</label>
           <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
@@ -37,9 +38,10 @@
         <p class="privacy-note">By continuing, you agree to our <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy policy</a>.</p>
       </fieldset>
       <div id="sent" class="help" hidden role="status">
-        <p>Check <b id="sent-email"></b> for your one-time sign-in link.</p>
-        <p>If it does not arrive, check spam, then retry in a minute.</p>
+        <p>Check <b id="sent-email"></b> for your one-time sign-in link (valid 15 minutes).</p>
+        <p>If it does not arrive within a minute, check spam or promotions before requesting another link.</p>
         <div class="nav"><button class="btn btn-g" id="resend" type="button">Send another link</button><button class="btn btn-g" id="change-email" type="button">Use a different email</button></div>
+        <p id="resend-cooldown" class="help" style="margin-top:6px" hidden></p><div class="formerr" id="resend-error" role="alert"></div>
       </div>
     </form>
   </div></section>
@@ -52,17 +54,58 @@
   var submit = document.getElementById('signup-submit');
   var error = document.getElementById('form-error');
   var sent = document.getElementById('sent');
+  var resendBtn = document.getElementById('resend');
+  var resendError = document.getElementById('resend-error');
+  var resendCooldownTimer;
   var lastEmail = '';
   var params = new URLSearchParams(location.search);
+  var rawTrade = (params.get('trade') || '').trim().toLowerCase();
+  var tradeMap = { plumbing: 'plumbing', hvac: 'hvac', both: 'plumbing and hvac', plumbing_hvac: 'plumbing and hvac', 'plumbing and hvac': 'plumbing and hvac' };
+  var tradeLabels = { plumbing: 'Plumbing', hvac: 'HVAC', 'plumbing and hvac': 'Plumbing + HVAC' };
+  var mappedTrade = tradeMap[rawTrade] || '';
+  var bizParam = (params.get('business') || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
   if (params.get('email')) document.getElementById('email').value = params.get('email').slice(0, 254);
-  if (params.get('business')) {
-    try { sessionStorage.setItem('tt_business', params.get('business').slice(0, 80)); } catch (e) {}
+  if (bizParam) {
+    try { sessionStorage.setItem('tt_business', bizParam); } catch (e) {}
+  }
+  if (mappedTrade) {
+    try { sessionStorage.setItem('tt_trade', mappedTrade); } catch (e) {}
+  }
+  if (bizParam || mappedTrade) {
+    var ctx = document.getElementById('signup-context');
+    var label = tradeLabels[mappedTrade] || '';
+    if (bizParam && label) ctx.textContent = 'Setting up ' + bizParam + ' (' + label + ').';
+    else if (bizParam) ctx.textContent = 'Setting up ' + bizParam + '.';
+    else ctx.textContent = 'Trade selected: ' + label + '.';
+    ctx.hidden = false;
   }
 
   function post(body) {
     return fetch('/.netlify/functions/auth', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
     });
+  }
+  var resendCooldownEl = document.getElementById('resend-cooldown');
+  function startCooldown() {
+    clearInterval(resendCooldownTimer);
+    var left = 30;
+    resendBtn.disabled = true;
+    resendBtn.textContent = 'Link requested';
+    if (resendCooldownEl) {
+      resendCooldownEl.textContent = 'You can request another link in ' + left + 's.';
+      resendCooldownEl.hidden = false;
+    }
+    resendCooldownTimer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(resendCooldownTimer);
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Send another link';
+        if (resendCooldownEl) { resendCooldownEl.hidden = true; resendCooldownEl.textContent = ''; }
+      } else if (resendCooldownEl) {
+        resendCooldownEl.textContent = 'You can request another link in ' + left + 's.';
+      }
+    }, 1000);
   }
   var token = new URLSearchParams(location.hash.slice(1)).get('token');
   if (token) {
@@ -86,6 +129,8 @@
     event.preventDefault();
     submit.disabled = true; submit.textContent = 'Sending…';
     error.classList.remove('show');
+    resendError.classList.remove('show');
+    resendError.textContent = '';
     lastEmail = form.email.value;
     post({action:'request_link', email:lastEmail}).then(function (r) {
       if (!r.ok) throw new Error('We could not send the link. Please try again.');
@@ -96,19 +141,28 @@
       error.textContent = e.message; error.classList.add('show');
     });
   });
-  document.getElementById('resend').addEventListener('click', function () {
-    var button = document.getElementById('resend');
-    button.disabled = true; button.textContent = 'Sending…';
+  resendBtn.addEventListener('click', function () {
+    resendBtn.disabled = true; resendBtn.textContent = 'Sending…';
+    resendError.classList.remove('show');
+    resendError.textContent = '';
     post({action:'request_link', email:lastEmail}).then(function (r) {
       if (!r.ok) throw new Error('We could not resend the link. Please try again.');
-      button.textContent = 'Link requested';
+      startCooldown();
     }).catch(function (e) {
-      button.disabled = false; button.textContent = 'Send another link';
-      sent.querySelector('p').textContent = e.message;
+      clearInterval(resendCooldownTimer);
+      resendBtn.disabled = false; resendBtn.textContent = 'Send another link';
+      resendError.textContent = e.message;
+      resendError.classList.add('show');
     });
   });
   document.getElementById('change-email').addEventListener('click', function () {
+    clearInterval(resendCooldownTimer);
+    resendBtn.disabled = false; resendBtn.textContent = 'Send another link';
+    resendError.classList.remove('show');
+    resendError.textContent = '';
+    if (resendCooldownEl) { resendCooldownEl.hidden = true; resendCooldownEl.textContent = ''; }
     sent.hidden = true; form.querySelector('fieldset').hidden = false;
+    submit.disabled = false; submit.textContent = 'Continue';
     form.email.focus(); form.email.select();
   });
 })();

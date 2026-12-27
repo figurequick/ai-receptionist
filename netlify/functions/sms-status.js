@@ -9,7 +9,7 @@ const { getJson, putJson, deleteKey } = require('../lib/store');
 const { recordTestCall } = require('../lib/provisioning');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
-const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
+const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || '';
 // Error codes worth an immediate alert — they mean filtering/registration problems, not random carrier noise.
 const ALERT_CODES = { '30032': 'toll-free number unverified', '30034': 'A2P 10DLC unregistered/flagged', '30035': 'carrier spam filter block', '30005': 'handset unreachable/off (repeats = dead number)', '21610': 'unsubscribed recipient' };
 
@@ -50,7 +50,7 @@ exports.handler = async (event) => {
     const { alert: recordAlert } = require('../lib/metrics');
     await recordAlert('critical', `Carrier filtering hit: ${err} (${ALERT_CODES[err]}) texting ${to}`);
   }
-  if ((status === 'undelivered' || status === 'failed') && ALERT_CODES[err] && mailEnabled()) {
+  if ((status === 'undelivered' || status === 'failed') && ALERT_CODES[err] && mailEnabled() && OWNER_ALERT_EMAIL) {
     await send({
       to: OWNER_ALERT_EMAIL,
       subject: `SMS DELIVERY FAILURE (${err}) — ${ALERT_CODES[err]}`,

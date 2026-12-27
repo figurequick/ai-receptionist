@@ -31,7 +31,7 @@ exports.handler = async () => {
   let checked = 0;
   let eligible = 0;
 
-  const { getJson, putJson } = require('../lib/store');
+  const { getJson, getJsonOrThrow, putJson } = require('../lib/store');
   const beats = (await getJson('system/cron-heartbeats', {})) || {};
   beats['call-reconcile'] = new Date().toISOString();
   await putJson('system/cron-heartbeats', beats);
@@ -69,6 +69,19 @@ exports.handler = async () => {
     const engaged = new Set([...activePhones].map(normalize));
 
     for (const call of inbound) {
+      if (call.sid && number === process.env.TT_DEMO_NUMBER) {
+        let personalDemo = false;
+        try {
+          personalDemo = !!await getJsonOrThrow(
+            `personal-demo-call/${call.sid}`,
+            null,
+            { consistency: 'strong' }
+          );
+        } catch (error) {
+          console.error('personal demo marker read failed for', call.sid, error);
+        }
+        if (personalDemo) continue;
+      }
       const callerNorm = normalize(call.from);
       // Owner's own phone and system test numbers aren't leads — skip if it matches the owner.
       if (client.owner_phone && normalize(client.owner_phone) === callerNorm) continue;

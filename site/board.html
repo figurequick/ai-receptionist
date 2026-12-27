@@ -1,32 +1,91 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0b1b2b">
-<title>Lead Board | Trade Toolsmith</title>
-<style>
-:root{--ink:#0b1b2b;--ink2:#13293f;--muted:#5b6b7c;--line:#dce3ea;--bg:#eef1f5;--card:#fff;--orange:#f26a1b;--green:#0e8a5f;--red:#b91c1c;--blue:#1d4ed8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}
-.shell{max-width:1180px;margin:auto;padding:18px}.top{background:var(--ink);color:#fff;border-radius:20px;padding:20px 22px}.brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;border-radius:9px;background:var(--orange);display:grid;place-items:center;font-weight:900}.brand h1{font-size:21px;margin:0}.sub{color:#b6c5d3;margin:5px 0 0;font-size:14px}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px}.stat{background:#142b41;border:1px solid #284258;border-radius:12px;padding:12px}.stat b{display:block;font-size:24px}.stat span{color:#aac0d1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
-.toolbar{display:grid;grid-template-columns:minmax(220px,1fr) repeat(3,minmax(150px,auto));gap:9px;margin:16px 0}.field{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:11px 12px;min-height:44px}.field:focus{outline:3px solid rgba(242,106,27,.22);border-color:var(--orange)}
-.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,380px);gap:16px}.list{display:grid;gap:11px;align-content:start}.lead{border:1px solid var(--line);border-left:5px solid #94a3b8;background:var(--card);border-radius:14px;padding:15px;box-shadow:0 2px 10px rgba(11,27,43,.05);cursor:pointer}.lead.selected{border-color:#95b6d8;box-shadow:0 0 0 3px rgba(29,78,216,.10)}.lead.emergency{border-left-color:var(--red)}.lead.urgent{border-left-color:var(--orange)}.lead.overdue{border-left-color:#dc2626}.lead.won{border-left-color:var(--green)}
-.leadtop{display:flex;justify-content:space-between;gap:12px}.lead h2{font-size:17px;margin:0}.lead p{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.4}.pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800;letter-spacing:.03em;background:#e8eefb;color:var(--blue)}.pill.WON{background:#e6f7f0;color:var(--green)}.pill.LOST{background:#eceff3;color:#64748b}.pill.FOLLOW_UP{background:#fdf0e4;color:#b45309}.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;color:var(--muted);font-size:12px}.detail{position:sticky;top:16px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 3px 18px rgba(11,27,43,.07)}.detail h2{margin:0;font-size:20px}.detail .service{color:var(--muted);margin:4px 0 14px}.facts{display:grid;gap:8px}.fact{background:#f7f9fb;border-radius:9px;padding:9px 11px}.fact b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:750;cursor:pointer}.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}.btn:hover{filter:brightness(.98)}.btn:disabled{opacity:.6;cursor:wait}.formrow{display:grid;gap:6px;margin-top:12px}.formrow label{font-weight:700;font-size:13px}.detail textarea{resize:vertical;min-height:82px}.notes{display:grid;gap:8px;margin-top:10px}.note{background:#fff8f1;border-left:3px solid var(--orange);padding:9px 10px;border-radius:8px;font-size:13px}.note time{display:block;color:var(--muted);font-size:11px;margin-top:4px}.empty,.error{padding:52px 18px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:14px}.error{color:var(--red)}.save{color:var(--muted);font-size:12px;min-height:18px;margin-top:8px}
-@media(max-width:820px){.shell{padding:10px}.stats{grid-template-columns:repeat(3,1fr)}.toolbar{grid-template-columns:1fr 1fr}.board{grid-template-columns:1fr}.detail{position:static}.lead{padding:14px}}@media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr}.top{border-radius:14px}.brand h1{font-size:19px}}
-</style>
-</head>
-<body>
-<main class="shell">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1b2b"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><title>Lead Board | Trade Toolsmith</title><style>
+:root{--ink:#0b1b2b;--ink2:#13293f;--muted:#475569;--line:#dce3ea;--bg:#eef1f5;--card:#fff;--orange:#c24e0c;--green:#0b6645;--red:#b91c1c;--blue:#1d4ed8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}
+button,a{touch-action:manipulation}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.lead:focus-visible{outline:3px solid #f26a1b;outline-offset:2px}
+.shell{max-width:1180px;margin:auto;padding:18px}
+.top{background:var(--ink);color:#fff;border-radius:20px;padding:20px 22px}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:9px;background:#f26a1b;color:#0b1b2b;display:grid;place-items:center;font-weight:900;flex-shrink:0}
+.brand h1{font-size:21px;margin:0}
+.sub{color:#cbd5e1;margin:5px 0 0;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:18px}
+.stat{background:#142b41;border:1px solid #284258;border-radius:12px;padding:12px;text-align:left;color:#fff;cursor:pointer}
+.stat[aria-pressed="true"]{border-color:#ff8a45;background:#1b3854}
+.stat b{display:block;font-size:22px;line-height:1.15}
+.stat span{color:#cbd5e1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.stat.rev{cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.chip{border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);padding:8px 14px;min-height:38px;font-size:13px;font-weight:700;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.toolbar{display:grid;grid-template-columns:minmax(200px,1fr) repeat(3,minmax(145px,auto));gap:9px;margin:12px 0 16px}
+.field{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:11px 12px;min-height:44px}
+.field:focus{outline:3px solid rgba(194,78,12,.22);border-color:var(--orange)}
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,400px);gap:16px}
+.list{display:grid;gap:11px;align-content:start}
+.lead{border:1px solid var(--line);border-left:5px solid #94a3b8;background:var(--card);border-radius:14px;padding:15px;box-shadow:0 2px 10px rgba(11,27,43,.05);cursor:pointer}
+.lead.selected{border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.14)}
+.lead.emergency{border-left-color:var(--red)}
+.lead.urgent{border-left-color:#ea580c}
+.lead.overdue{border-left-color:#dc2626}
+.lead.won{border-left-color:var(--green)}
+.leadtop{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.lead h2{font-size:17px;margin:0}
+.lead p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.4}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;letter-spacing:.03em;background:#e8eefb;color:var(--blue);white-space:nowrap}
+.pill.WON{background:#e6f7f0;color:var(--green)}
+.pill.LOST{background:#eceff3;color:#475569}
+.pill.FOLLOW_UP{background:#fdf0e4;color:#9a3412}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;color:var(--muted);font-size:12.5px}
+.detail{position:sticky;top:16px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 3px 18px rgba(11,27,43,.07)}
+.detail h2{margin:0;font-size:20px}
+.detail .service{color:var(--muted);margin:4px 0 14px}
+.facts{display:grid;gap:8px}
+.fact{background:#f7f9fb;border-radius:9px;padding:9px 11px;font-size:14px}
+.fact b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:700;cursor:pointer;text-align:center}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.won{background:#0b6645;color:#fff;border-color:#0b6645}
+.btn.sm{min-height:36px;padding:5px 10px;font-size:13px;border-radius:8px}
+.btn:hover{filter:brightness(.97)}
+.btn:disabled{opacity:.6;cursor:wait}
+.quickrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.formrow{display:grid;gap:6px;margin-top:12px}
+.formrow label{font-weight:700;font-size:13px}
+.detail textarea{resize:vertical;min-height:82px}
+.notes{display:grid;gap:8px;margin-top:10px}
+.note{background:#fff8f1;border-left:3px solid #f26a1b;padding:9px 10px;border-radius:8px;font-size:13px}
+.note time{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.empty,.error{padding:44px 18px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:14px}
+.error{color:var(--red)}
+.save{color:var(--muted);font-size:13px;min-height:20px;margin-top:8px;font-weight:600}
+@media(max-width:900px){.stats{grid-template-columns:repeat(3,1fr)}.board{grid-template-columns:1fr}.detail{position:static}}
+@media(max-width:640px){.shell{padding:10px}.toolbar{grid-template-columns:1fr 1fr}.lead{padding:14px}}
+@media(max-width:460px){.stats{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr}.top{border-radius:14px;padding:16px}.brand h1{font-size:19px}}
+</style></head><body><main class="shell">
   <header class="top">
-    <div class="brand"><div class="mark" aria-hidden="true">T</div><div><h1 id="business">Lead Board</h1><p class="sub">Review, prioritize and follow up from one secure view.</p></div></div>
+    <div class="brand"><div class="mark" aria-hidden="true">T</div><div><h1 id="business">Lead Board</h1><p class="sub">Review, tap to call or text, and log won jobs from your phone.</p></div></div>
     <div class="stats" id="stats" hidden>
-      <div class="stat"><b id="s-new">0</b><span>New</span></div><div class="stat"><b id="s-attention">0</b><span>Needs attention</span></div>
-      <div class="stat"><b id="s-follow">0</b><span>Follow-ups</span></div><div class="stat"><b id="s-won">0</b><span>Won</span></div><div class="stat"><b id="s-total">0</b><span>Total</span></div>
+      <button type="button" class="stat" data-preset="needs_callback" aria-pressed="false"><b id="s-callback">0</b><span>Needs Callback</span></button>
+      <button type="button" class="stat" data-preset="new" aria-pressed="false"><b id="s-new">0</b><span>New</span></button>
+      <button type="button" class="stat" data-preset="attention" aria-pressed="false"><b id="s-attention">0</b><span>Urgent</span></button>
+      <button type="button" class="stat" data-preset="follow" aria-pressed="false"><b id="s-follow">0</b><span>Follow-ups</span></button>
+      <button type="button" class="stat" data-preset="won" aria-pressed="false"><b id="s-won">0</b><span>Won</span></button>
+      <button type="button" class="stat" data-preset="all" aria-pressed="true"><b id="s-total">0</b><span>Total</span></button>
+      <div class="stat rev" id="rev-tile" hidden><b id="s-revenue">$0</b><span>Logged Won</span></div>
     </div>
   </header>
+  <div class="chips" id="chips" role="group" aria-label="Quick queue filters" hidden>
+    <button type="button" class="chip" data-preset="all" aria-pressed="true">All leads</button>
+    <button type="button" class="chip" data-preset="needs_callback" aria-pressed="false">Needs Callback</button>
+    <button type="button" class="chip" data-preset="follow" aria-pressed="false">Follow-ups</button>
+    <button type="button" class="chip" data-preset="won" aria-pressed="false">Won / Closed</button>
+  </div>
   <div class="toolbar" id="toolbar" hidden>
-    <input class="field" id="search" type="search" placeholder="Search caller or phone" aria-label="Search leads">
+    <input class="field" id="search" type="search" placeholder="Search caller, job, or phone" aria-label="Search leads">
     <select class="field" id="status" aria-label="Filter by status"><option value="">All statuses</option><option>NEW</option><option>CONTACTED</option><option>FOLLOW_UP</option><option>WON</option><option>LOST</option></select>
     <select class="field" id="urgency" aria-label="Filter by urgency"><option value="">All priorities</option><option value="emergency">Emergency</option><option value="urgent">Urgent</option><option value="routine">Routine</option></select>
     <input class="field" id="date" type="date" aria-label="Filter by call date">
@@ -35,12 +94,10 @@
     <section class="list" id="list" aria-live="polite"><p class="empty">Loading leads…</p></section>
     <aside class="detail" id="detail"><p class="empty">Select a lead to review and update it.</p></aside>
   </div>
-</main>
-<script>
-(function(){
+</main><script>(function(){
   'use strict';
   var query = new URLSearchParams(location.search);
-  var state = { leads: [], selected: null };
+  var state = { leads: [], business: 'Lead Board', hasReviewLink: false, selectedKey: null, preset: 'all', dirty: false };
   var list = document.getElementById('list');
   var detail = document.getElementById('detail');
   var endpoint = '/.netlify/functions/board?client=' + encodeURIComponent(query.get('client') || '') + '&token=' + encodeURIComponent(query.get('token') || '');
@@ -50,12 +107,36 @@
   var relative = function(value) {
     if (!value) return '';
     var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
     return date.toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
   };
+  function leadKey(lead) {
+    if (!lead) return '';
+    return lead.lead_id || ((lead.client_id || '') + '|' + (lead.phone || '') + '|' + (lead.created_at || ''));
+  }
+  function localDatetimeInput(dateObj) {
+    if (!dateObj || isNaN(dateObj.getTime())) return '';
+    var shifted = new Date(dateObj.getTime() - dateObj.getTimezoneOffset() * 60000);
+    return shifted.toISOString().slice(0, 16);
+  }
   function api(body) {
     return fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(response) {
       return response.json().then(function(value) { if (!response.ok) throw value; return value; });
     });
+  }
+  function syncPresetUi() {
+    document.querySelectorAll('[data-preset]').forEach(function(btn) {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-preset') === state.preset ? 'true' : 'false');
+    });
+  }
+  function resetFilters() {
+    state.preset = 'all';
+    document.getElementById('search').value = '';
+    document.getElementById('status').value = '';
+    document.getElementById('urgency').value = '';
+    document.getElementById('date').value = '';
+    syncPresetUi();
+    renderList();
   }
   function filtered() {
     var term = document.getElementById('search').value.trim().toLowerCase();
@@ -63,7 +144,18 @@
     var urgency = document.getElementById('urgency').value;
     var date = document.getElementById('date').value;
     return state.leads.filter(function(lead) {
-      var haystack = [lead.name, lead.phone, lead.service, lead.address].join(' ').toLowerCase();
+      if (state.preset === 'needs_callback') {
+        if (lead.lead_status === 'WON' || lead.lead_status === 'LOST') return false;
+      } else if (state.preset === 'new') {
+        if (lead.lead_status !== 'NEW') return false;
+      } else if (state.preset === 'attention') {
+        if ((lead.urgency !== 'emergency' && lead.urgency !== 'urgent') || lead.lead_status === 'WON' || lead.lead_status === 'LOST') return false;
+      } else if (state.preset === 'follow') {
+        if (lead.lead_status !== 'FOLLOW_UP' && !lead.follow_up_at) return false;
+      } else if (state.preset === 'won') {
+        if (lead.lead_status !== 'WON' && lead.lead_status !== 'LOST') return false;
+      }
+      var haystack = [lead.name, lead.phone, lead.service, lead.address, lead.summary].join(' ').toLowerCase();
       return (!term || haystack.indexOf(term) >= 0) &&
         (!status || lead.lead_status === status) &&
         (!urgency || lead.urgency === urgency) &&
@@ -72,56 +164,194 @@
   }
   function renderList() {
     var leads = filtered();
-    if (!leads.length) { list.innerHTML = '<p class="empty"><b>No matching leads.</b><br>Adjust the search or filters.</p>'; return; }
+    if (!state.leads.length) {
+      list.innerHTML = '<p class="empty"><b>All caught up — no leads right now.</b><br>New qualified calls and emergency transfers will appear here right away.</p>';
+      return;
+    }
+    if (!leads.length) {
+      list.innerHTML = '<div class="empty"><p style="margin:0 0 12px"><b>Caught up — no leads match this filter.</b></p><button class="btn sm" id="reset-filters" type="button">Show all leads</button></div>';
+      var resetBtn = document.getElementById('reset-filters');
+      if (resetBtn) resetBtn.onclick = resetFilters;
+      return;
+    }
     list.innerHTML = leads.map(function(lead, index) {
       var overdue = lead.follow_up_at && Date.parse(lead.follow_up_at) <= Date.now();
-      var classes = ['lead', lead.urgency, lead.lead_status === 'WON' ? 'won' : '', overdue ? 'overdue' : '', state.selected === index ? 'selected' : ''].join(' ');
+      var key = leadKey(lead);
+      var classes = ['lead', lead.urgency || 'routine', lead.lead_status === 'WON' ? 'won' : '', overdue ? 'overdue' : '', state.selectedKey === key ? 'selected' : ''].join(' ');
+      var valueBadge = (lead.lead_status === 'WON' && Number(lead.won_amount) > 0)
+        ? '<span>· $' + Number(lead.won_amount).toLocaleString() + '</span>' : '';
       return '<article class="' + classes + '" data-index="' + index + '" tabindex="0" role="button">' +
         '<div class="leadtop"><div><h2>' + esc(lead.name || lead.phone) + '</h2><p>' + esc(lead.service || 'Service request') + '</p></div>' +
         '<span class="pill ' + esc(lead.lead_status) + '">' + esc(lead.lead_status.replace('_',' ')) + '</span></div>' +
         '<div class="meta"><span>' + esc(lead.phone) + '</span><span>·</span><span>' + esc(relative(lead.updated_at)) + '</span>' +
-        (lead.follow_up_at ? '<span>· Follow-up ' + esc(relative(lead.follow_up_at)) + '</span>' : '') + '</div>' +
+        (lead.follow_up_at ? '<span>· Follow-up ' + esc(relative(lead.follow_up_at)) + '</span>' : '') + valueBadge + '</div>' +
         (lead.summary ? '<p>' + esc(lead.summary) + '</p>' : '') + '</article>';
     }).join('');
     list.querySelectorAll('.lead').forEach(function(card) {
-      var select = function() { state.selected = Number(card.dataset.index); renderList(); renderDetail(leads[state.selected]); };
+      var select = function() {
+        var picked = leads[Number(card.dataset.index)];
+        if (!picked) return;
+        state.selectedKey = leadKey(picked);
+        state.dirty = false;
+        renderList();
+        renderDetail(picked);
+      };
       card.addEventListener('click', select);
       card.addEventListener('keydown', function(event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } });
     });
   }
   function renderDetail(lead) {
     if (!lead) return;
+    state.selectedKey = leadKey(lead);
     var notes = (lead.notes || []).slice().reverse().map(function(note) {
       return '<div class="note">' + esc(note.text) + '<time>' + esc(relative(note.at)) + '</time></div>';
     }).join('');
-    var follow = lead.follow_up_at ? new Date(lead.follow_up_at).getTime() - new Date().getTimezoneOffset() * 60000 : '';
-    var localFollow = follow ? new Date(follow).toISOString().slice(0,16) : '';
+    var localFollow = lead.follow_up_at ? localDatetimeInput(new Date(lead.follow_up_at)) : '';
+    var firstName = String(lead.name || '').trim().split(/\s+/)[0] || '';
+    var smsGreeting = 'Hi' + (firstName ? ' ' + firstName : '') + ', this is ' + (state.business || 'our team') + ' following up on your call.';
+    var smsHref = 'sms:' + encodeURIComponent(lead.phone || '') + '?&body=' + encodeURIComponent(smsGreeting);
+    var prefService = lead.preferred_service_time ? String(lead.preferred_service_time).trim() : '';
+    var prefCallback = lead.callback_time ? String(lead.callback_time).trim() : '';
+    var timeFacts = '';
+    if (prefService) timeFacts += '<div class="fact"><b>Preferred service time</b>' + esc(prefService) + '</div>';
+    if (prefCallback && prefCallback !== prefService) timeFacts += '<div class="fact"><b>Preferred callback time</b>' + esc(prefCallback) + '</div>';
+    else if (!prefService && prefCallback) timeFacts += '<div class="fact"><b>Preferred callback time</b>' + esc(prefCallback) + '</div>';
+    var showReviewBtn = lead.lead_status === 'WON' && state.hasReviewLink && lead.has_review_consent && !lead.review_sent_at;
+    var wonVal = (lead.won_amount !== null && lead.won_amount !== undefined && lead.won_amount !== '') ? String(lead.won_amount) : '';
+
     detail.innerHTML = '<h2>' + esc(lead.name || lead.phone) + '</h2><p class="service">' + esc(lead.service || 'Service request') + '</p>' +
       '<div class="facts"><div class="fact"><b>Phone</b>' + esc(lead.phone) + '</div>' +
       (lead.address ? '<div class="fact"><b>Service location</b>' + esc(lead.address) + '</div>' : '') +
       '<div class="fact"><b>Urgency</b>' + esc(lead.urgency || 'routine') + '</div>' +
-      ((lead.preferred_service_time || lead.callback_time) ? '<div class="fact"><b>Preferred service time</b>' + esc(lead.preferred_service_time || lead.callback_time) + '</div>' : '') +
-      '<div class="fact"><b>Call summary</b>' + esc(lead.summary || 'No summary available') + '</div></div>' +
-      '<div class="actions"><a class="btn primary" href="tel:' + esc(lead.phone) + '">Call customer</a><button class="btn" id="copy">Copy number</button></div>' +
+      timeFacts +
+      '<div class="fact"><b>Call summary</b>' + esc(lead.summary || 'No summary available') + '</div>' +
+      (lead.warm_sent_at ? '<div class="fact"><b>Auto follow-up text</b>Sent ' + esc(relative(lead.warm_sent_at)) + '</div>' : '') +
+      (lead.review_sent_at ? '<div class="fact"><b>Google review request</b>Sent ' + esc(relative(lead.review_sent_at)) + '</div>' : '') +
+      '</div>' +
+      '<div class="actions">' +
+      '<a class="btn primary" href="tel:' + esc(lead.phone) + '">Call</a>' +
+      '<a class="btn" href="' + esc(smsHref) + '">Text</a>' +
+      '<button class="btn" id="copy" type="button">Copy number</button>' +
+      '<button class="btn won" id="quick-won" type="button">Mark Won</button>' +
+      '</div>' +
+      (showReviewBtn ? '<div class="formrow"><button class="btn" id="send-review" type="button">Send Google Review Request</button></div>' : '') +
       '<div class="formrow"><label for="lead-status">Lead status</label><select class="field" id="lead-status">' +
       ['NEW','CONTACTED','FOLLOW_UP','WON','LOST'].map(function(status) { return '<option' + (status === lead.lead_status ? ' selected' : '') + '>' + status + '</option>'; }).join('') + '</select></div>' +
-      '<div class="formrow"><label for="follow">Follow-up reminder</label><input class="field" id="follow" type="datetime-local" value="' + esc(localFollow) + '"></div>' +
-      '<button class="btn" id="clear-follow" type="button">Clear reminder</button>' +
-      '<div class="formrow"><label for="note">Add note</label><textarea class="field" id="note" maxlength="1000" placeholder="What happened?"></textarea><button class="btn primary" id="save" type="button">Save updates</button></div>' +
+      '<div class="formrow"><label for="won-amount">Job value ($ optional)</label><input class="field" id="won-amount" type="number" min="0" max="1000000" step="1" placeholder="e.g. 450" value="' + esc(wonVal) + '"></div>' +
+      '<div class="formrow"><label for="follow">Follow-up reminder</label><input class="field" id="follow" type="datetime-local" value="' + esc(localFollow) + '">' +
+      '<div class="quickrow" role="group" aria-label="Quick reminder presets">' +
+      '<button class="btn sm" type="button" data-snooze="2h">+2h</button>' +
+      '<button class="btn sm" type="button" data-snooze="tom8">Tom 8 AM</button>' +
+      '<button class="btn sm" type="button" data-snooze="mon8">Mon 8 AM</button>' +
+      '<button class="btn sm" id="clear-follow" type="button">Clear reminder</button>' +
+      '</div></div>' +
+      '<div class="formrow"><label for="note">Add note</label>' +
+      '<div class="quickrow" role="group" aria-label="Quick outcome notes">' +
+      '<button class="btn sm" type="button" data-note-tag="Left VM">Left VM</button>' +
+      '<button class="btn sm" type="button" data-note-tag="Quote sent">Quote sent</button>' +
+      '<button class="btn sm" type="button" data-note-tag="Scheduled">Scheduled</button>' +
+      '<button class="btn sm" type="button" data-note-tag="No answer">No answer</button>' +
+      '<button class="btn sm" type="button" data-note-tag="Out of area">Out of area</button>' +
+      '</div>' +
+      '<textarea class="field" id="note" maxlength="1000" placeholder="What happened?"></textarea>' +
+      '<button class="btn primary" id="save" type="button">Save updates</button></div>' +
       '<div class="save" id="save-state" role="status"></div><div class="notes">' + notes + '</div>';
+
+    var markDirty = function() { state.dirty = true; };
+    ['lead-status','won-amount','follow','note'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) { el.addEventListener('input', markDirty); el.addEventListener('change', markDirty); }
+    });
     document.getElementById('copy').onclick = function() {
       navigator.clipboard.writeText(lead.phone).then(function(){ document.getElementById('copy').textContent = 'Copied'; });
     };
-    document.getElementById('clear-follow').onclick = function() { document.getElementById('follow').value = ''; };
-    document.getElementById('save').onclick = function() {
+    document.getElementById('clear-follow').onclick = function() {
+      document.getElementById('follow').value = '';
+      state.dirty = true;
+    };
+    detail.querySelectorAll('[data-snooze]').forEach(function(btn) {
+      btn.onclick = function() {
+        var now = new Date();
+        var kind = btn.getAttribute('data-snooze');
+        var target = new Date(now.getTime());
+        if (kind === '2h') {
+          target = new Date(now.getTime() + 2 * 3600000);
+        } else if (kind === 'tom8') {
+          target.setDate(target.getDate() + 1);
+          target.setHours(8, 0, 0, 0);
+        } else if (kind === 'mon8') {
+          var day = target.getDay();
+          var add = day === 0 ? 1 : (8 - day);
+          target.setDate(target.getDate() + add);
+          target.setHours(8, 0, 0, 0);
+        }
+        document.getElementById('follow').value = localDatetimeInput(target);
+        var st = document.getElementById('lead-status');
+        if (st && st.value !== 'WON' && st.value !== 'LOST') st.value = 'FOLLOW_UP';
+        state.dirty = true;
+      };
+    });
+    detail.querySelectorAll('[data-note-tag]').forEach(function(btn) {
+      btn.onclick = function() {
+        var box = document.getElementById('note');
+        var tag = btn.getAttribute('data-note-tag') || '';
+        box.value = box.value.trim() ? (box.value.trim() + ' · ' + tag) : tag;
+        state.dirty = true;
+      };
+    });
+    function submitSave(overrideStatus) {
       var button = document.getElementById('save'), message = document.getElementById('save-state');
+      var statusEl = document.getElementById('lead-status');
+      if (overrideStatus && statusEl) statusEl.value = overrideStatus;
       button.disabled = true; message.textContent = 'Saving…';
       var reminder = document.getElementById('follow').value;
-      api({client_id:lead.client_id,phone:lead.phone,status:document.getElementById('lead-status').value,
-        follow_up_at:reminder ? new Date(reminder).toISOString() : null,note:document.getElementById('note').value})
-        .then(function() { message.textContent = 'Saved.'; return load(); })
-        .catch(function(error) { message.textContent = error.error || 'Could not save. Try again.'; button.disabled = false; });
-    };
+      var rawWon = document.getElementById('won-amount').value.trim();
+      var payload = {
+        client_id: lead.client_id,
+        phone: lead.phone,
+        expected_created_at: lead.created_at || '',
+        status: statusEl.value,
+        follow_up_at: reminder ? new Date(reminder).toISOString() : null,
+        note: document.getElementById('note').value
+      };
+      if (rawWon !== '') payload.won_amount = Number(rawWon);
+      api(payload).then(function() {
+        state.dirty = false;
+        message.textContent = 'Saved.';
+        return load();
+      }).catch(function(error) {
+        if (error && error.error === 'lead_mismatch') {
+          state.dirty = false;
+          message.textContent = 'A newer call from this number arrived — refreshing board…';
+          load();
+          return;
+        }
+        message.textContent = (error && (error.message || error.error)) || 'Could not save. Try again.';
+        button.disabled = false;
+      });
+    }
+    document.getElementById('save').onclick = function() { submitSave(); };
+    document.getElementById('quick-won').onclick = function() { submitSave('WON'); };
+    var reviewBtn = document.getElementById('send-review');
+    if (reviewBtn) {
+      reviewBtn.onclick = function() {
+        var message = document.getElementById('save-state');
+        reviewBtn.disabled = true; message.textContent = 'Sending review request…';
+        api({
+          client_id: lead.client_id,
+          phone: lead.phone,
+          expected_created_at: lead.created_at || '',
+          request_review: true
+        }).then(function() {
+          state.dirty = false;
+          message.textContent = 'Review request sent.';
+          return load();
+        }).catch(function(error) {
+          message.textContent = (error && (error.message || error.error)) || 'Could not send review request.';
+          reviewBtn.disabled = false;
+        });
+      };
+    }
   }
   function load() {
     return fetch(endpoint).then(function(response) {
@@ -129,20 +359,57 @@
       return response.json();
     }).then(function(data) {
       state.leads = data.leads || [];
-      document.getElementById('business').textContent = data.business + ' · Lead Board';
-      document.title = data.business + ' · Lead Board';
-      ['new','attention','follow','won','total'].forEach(function(name) { document.getElementById('s-' + name).textContent = data.stats[name === 'follow' ? 'follow_up' : name] || 0; });
+      state.business = data.business || 'Lead Board';
+      state.hasReviewLink = !!data.has_review_link;
+      document.getElementById('business').textContent = state.business + ' · Lead Board';
+      document.title = state.business + ' · Lead Board';
+      var stats = data.stats || {};
+      var map = {
+        callback: stats.needs_callback != null ? stats.needs_callback : ((stats.new || 0) + (stats.follow_up || 0)),
+        new: stats.new || 0,
+        attention: stats.attention || 0,
+        follow: stats.follow_up || 0,
+        won: stats.won || 0,
+        total: stats.total || 0
+      };
+      Object.keys(map).forEach(function(name) {
+        var el = document.getElementById('s-' + name);
+        if (el) el.textContent = map[name];
+      });
+      var revTile = document.getElementById('rev-tile');
+      var revVal = document.getElementById('s-revenue');
+      if (revTile && revVal && Number(stats.won_revenue) > 0) {
+        revVal.textContent = '$' + Number(stats.won_revenue).toLocaleString();
+        revTile.hidden = false;
+      } else if (revTile) {
+        revTile.hidden = true;
+      }
       document.getElementById('stats').hidden = false;
+      document.getElementById('chips').hidden = false;
       document.getElementById('toolbar').hidden = false;
+
+      var activeInDetail = detail.contains(document.activeElement);
+      var matchingSelected = state.leads.find(function(item) { return leadKey(item) === state.selectedKey; });
+      if (!matchingSelected && state.leads.length) state.selectedKey = leadKey(state.leads[0]);
+
       renderList();
-      if (state.leads.length) { state.selected = 0; renderDetail(state.leads[0]); }
+      if (!state.dirty && !activeInDetail) {
+        var target = state.leads.find(function(item) { return leadKey(item) === state.selectedKey; }) || state.leads[0];
+        if (target) renderDetail(target);
+        else detail.innerHTML = '<p class="empty">No leads to review yet.</p>';
+      }
     }).catch(function() { list.innerHTML = '<p class="error"><b>This Lead Board link is invalid.</b><br>Open your newest dashboard link or contact Trade Toolsmith.</p>'; });
   }
+  document.querySelectorAll('[data-preset]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      state.preset = btn.getAttribute('data-preset') || 'all';
+      syncPresetUi();
+      renderList();
+    });
+  });
   ['search','status','urgency','date'].forEach(function(id) { document.getElementById(id).addEventListener('input', renderList); });
   load();
   setInterval(function() { if (!document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function() { if (!document.hidden) load(); });
 })();
-</script>
-</body>
-</html>
+</script></body></html>

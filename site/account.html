@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Your account | Trade Toolsmith</title>
   <meta name="robots" content="noindex">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b1b2b">
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
@@ -25,6 +27,7 @@
       <div class="mrow"><div class="mf">Subscription<b id="billing">—</b></div><div class="mf">Receptionist<b id="number">—</b></div></div>
       <div class="mrow"><div class="mf">Test call<b id="test">—</b></div></div>
       <p id="blockers"></p>
+      <ol id="activation-steps" aria-label="Activation progress" style="list-style:none;padding:10px 0 0;margin:10px 0 0;border-top:1px solid rgba(255,255,255,.14);display:grid;gap:4px;font-size:13px"></ol>
     </div></div>
   </div></section>
 
@@ -41,14 +44,43 @@
     <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
     <div class="steps">
       <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p></div>
-      <div class="step"><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p><button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div>
-      <div class="step"><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
-      <div class="step"><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
-    </div><div class="formerr" id="action-error" role="alert"></div>
+      <div class="step" data-forwarding-step><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
+        <details id="forwarding-guides">
+          <summary>Provider-specific instructions</summary>
+          <details>
+            <summary>AT&amp;T Phone / Phone Advanced</summary>
+            <p>For a busy line, dial <code>*90</code>, enter <code><span data-forward-number></span></code>, then dial <code>#</code>. Repeat with <code>*92</code> for unanswered calls. These codes are for AT&amp;T Phone services, not AT&amp;T Wireless. <a href="https://www.att.com/support/article/u-verse-voice/KM1000459/">AT&amp;T instructions</a></p>
+          </details>
+          <details>
+            <summary>Verizon Wireless</summary>
+            <p>From your Verizon phone, dial <code>*71<span data-forward-number></span></code> to forward calls you do not answer. Use the complete 10-digit destination number. <a href="#" data-forward-href="tel:*71{n}">Tap to dial on Verizon</a> · <a href="https://www.verizon.com/support/call-forwarding-faqs/">Verizon instructions</a></p>
+          </details>
+          <details>
+            <summary>T-Mobile</summary>
+            <p>For unanswered calls, dial <code>**61*1<span data-forward-number></span>#</code>. For calls when busy, dial <code>**67*1<span data-forward-number></span>#</code>. <a href="#" data-forward-href="tel:**61*1{n}%23">Tap unanswered code</a> · <a href="#" data-forward-href="tel:**67*1{n}%23">Tap busy code</a> · <a href="https://www.t-mobile.com/support/plans-features/self-service-short-codes">T-Mobile short codes</a></p>
+          </details>
+          <details>
+            <summary>RingCentral call queues</summary>
+            <p>In Admin Portal, open Phone System, Groups, Call Queues, then Call Handling &amp; Members and Wait Settings. For calls when no members answer or all members are busy or unavailable, choose Forward to External Number and enter <code><span data-forward-number></span></code>. <a href="https://support.ringcentral.com/article-v2/10514-call-queue-set-up-call-handling-how-calls-transferred-group-members.html?brand=RingCentral&amp;language=en_US&amp;product=RingEX">RingCentral instructions</a></p>
+          </details>
+          <details>
+            <summary>Grasshopper extensions</summary>
+            <p>Add your usual answering number first and <code><span data-forward-number></span></code> as the next forwarding number. Set the extension to call numbers “In order, just once”; if the first number is not answered, Grasshopper tries the next one. <a href="https://support.grasshopper.com/help/forward-incoming-calls-for-an-extension">Grasshopper instructions</a></p>
+          </details>
+          <details>
+            <summary>Vonage Enterprise</summary>
+            <p>In the Enterprise Portal, open Voice Settings, then Call Forwarding. Enter <code><span data-forward-number></span></code> and enable Busy and/or No Answer forwarding. Set the number of rings for No Answer if needed. <a href="https://businesssupport.vonage.com/articles/answer/Configure-Call-Forwarding">Vonage instructions</a></p>
+          </details>
+        </details>
+        <button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button><p id="forwarding-status" class="help" role="status" aria-live="polite" style="margin-top:8px"></p></div>
+      <div class="step" data-forwarding-step><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
+      <div class="step" data-final-activation-step><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
+    </div>
   </div></section>
-
-  <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list"><p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you'll see caller details, service requests, and follow-up information here.</p></div></div></section>
-  <section id="billing-tools" class="alt"><div class="wrap"><button class="btn btn-g" id="portal" type="button">Manage billing</button></div></section>
+  <div class="wrap" style="max-width:900px;padding-top:12px"><div class="formerr" id="notification-warning" role="status" hidden></div><div class="formerr" id="action-error" role="alert"></div></div>
+  <section id="active-summary" hidden><div class="wrap" style="max-width:900px"><div class="card" style="padding:20px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:14px"><p class="kicker" style="margin-top:0">Live configuration</p><p id="active-summary-body" style="margin:6px 0 0"></p></div></div></section>
+  <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list"><p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you'll see caller details, service requests, and follow-up information here.</p></div><p id="board-cta-wrap" hidden style="margin-top:14px"><a class="btn btn-p" id="board-link" href="#">Open full Lead Board →</a></p></div></section>
+  <section id="billing-tools" class="alt" hidden><div class="wrap"><button class="btn btn-g" id="portal" type="button">Manage billing</button></div></section>
 </main>
 <script>
 (function () {
@@ -58,6 +90,34 @@
   var checkout = document.getElementById('checkout');
   var actionError = document.getElementById('action-error');
   function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
+  function moneyFromCents(cents) {
+    return '$' + (Number(cents) / 100).toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:2});
+  }
+  function forwardDialNumber(number) {
+    var digits = String(number || '').replace(/\D/g, '');
+    return digits.length === 11 && digits.charAt(0) === '1' ? digits.slice(1) : digits;
+  }
+  function safeHref(url) {
+    try {
+      var parsed = new URL(url, location.origin);
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '#';
+    } catch (e) { return '#'; }
+  }
+  function setForwardNumbers(number) {
+    var dialNumber = forwardDialNumber(number);
+    document.querySelectorAll('[data-forward-number]').forEach(function (node) {
+      node.textContent = dialNumber;
+    });
+    document.querySelectorAll('[data-forward-href]').forEach(function (node) {
+      var tmpl = node.getAttribute('data-forward-href') || '';
+      if (dialNumber) {
+        node.href = tmpl.replace('{n}', dialNumber);
+        node.hidden = false;
+      } else {
+        node.hidden = true;
+      }
+    });
+  }
   function request(action, extra) {
     return fetch('/.netlify/functions/account', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},extra||{}))})
       .then(function (r) { return r.json().then(function (body) { return {ok:r.ok,code:r.status,body:body}; }); });
@@ -95,6 +155,9 @@
     })[value.state] || ('WAITING — ' + value.state.replace(/_/g,' '));
     var business = value.setup.data.business_name || 'your business';
     var active = value.state === 'ACTIVE';
+    var activeSetupPending = active &&
+      (!value.activation.test_passed_at || !value.activation.forwarding_verified_at);
+    document.querySelector('[data-final-activation-step]').hidden = activeSetupPending;
     document.getElementById('title').textContent = active
       ? (value.setup.data.business_name ? business + ' is active' : 'Your receptionist is active')
       : 'Let\'s get your receptionist ready.';
@@ -103,22 +166,30 @@
       : 'You\'re a few steps away from having your AI receptionist answer calls and capture leads for ' + business + '. Signed in as ' + value.email + '.';
     document.getElementById('billing').textContent = value.billing.plan ? value.billing.plan + ' · ' + value.billing.status : value.billing.status;
     document.getElementById('number').textContent = value.number || 'Not assigned';
+    setForwardNumbers(value.number);
     document.getElementById('test').textContent = value.activation.test_passed_at ? 'Passed' : 'Not passed';
     document.getElementById('activate-copy').textContent = value.billing.plan === 'founding'
-      ? 'The 30-day trial starts now.'
+      ? 'The ' + value.offer.offers.founding.trial_days + '-day trial starts now.'
       : 'Activation starts your receptionist service.';
     document.getElementById('blockers').textContent = value.blockers.length ? 'Waiting for: ' + value.blockers.join(', ').replace(/_/g,' ') : 'Ready';
     checkout.hidden = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
     var founding = value.offer.founding_remaining > 0;
-    document.getElementById('checkout-heading').textContent = founding ? 'Activate your 30-day free trial.' : 'Secure your standard plan.';
+    var foundingOffer = value.offer.offers.founding;
+    var standardOffer = value.offer.offers.standard;
+    document.getElementById('checkout-heading').textContent = founding
+      ? 'Activate your ' + foundingOffer.trial_days + '-day free trial.'
+      : 'Secure your standard plan.';
     document.getElementById('plan-badge').textContent = founding ? 'Founding member' : 'Standard plan';
     document.getElementById('slots').textContent = founding ? value.offer.founding_remaining + ' founding spots remain' : 'Founding spots are filled';
-    document.getElementById('plan-amount').innerHTML = (founding ? '$197' : '$297') + ' <span>/month</span>';
+    document.getElementById('plan-amount').innerHTML = moneyFromCents(
+      founding ? foundingOffer.monthly_cents : standardOffer.monthly_cents
+    ) + ' <span>/month</span>';
     document.getElementById('plan-copy').textContent = founding
-      ? 'Securely save your payment method today. Your 30 free days begin only after your receptionist is activated.'
-      : '$499 one-time setup fee. No trial.';
+      ? 'Securely save your payment method today. Your ' + foundingOffer.trial_days + ' free days begin only after your receptionist is activated.'
+      : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.';
     document.getElementById('plan-fine').textContent = founding
-      ? 'No setup fee. Founding rate retained. No charge today.'
+      ? (foundingOffer.setup_cents === 0 ? 'No setup fee.' : moneyFromCents(foundingOffer.setup_cents) + ' one-time setup fee.') +
+        ' Founding rate retained. No charge today.'
       : 'Your first month and one-time setup fee are collected now.';
     document.getElementById('checkout-legend').textContent = founding ? 'Secure your founding-member offer.' : 'Terms and checkout';
     document.getElementById('terms-copy').textContent = founding
@@ -133,18 +204,101 @@
       !value.activation.forwarding_call_seen || !!value.activation.forwarding_verified_at;
     activate.disabled = value.blockers.length !== 0;
 
+    var stepsEl = document.getElementById('activation-steps');
+    if (stepsEl) {
+      var paid = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
+      var stepItems = [
+        { done: paid, label: '1. Plan & payment saved' },
+        { done: !!value.setup.completed, label: '2. Business setup finished' },
+        { done: !!value.activation.test_passed_at, label: '3. Receptionist test call passed' },
+        { done: !!value.activation.forwarding_verified_at && value.state === 'ACTIVE', label: '4. Call forwarding verified & live' }
+      ];
+      stepsEl.innerHTML = stepItems.map(function (item) {
+        return '<li style="opacity:' + (item.done ? '1' : '.75') + '">' + (item.done ? '✓ ' : '○ ') + esc(item.label) + '</li>';
+      }).join('');
+    }
+    var fwStatus = document.getElementById('forwarding-status');
+    if (fwStatus) {
+      if (value.activation.forwarding_verified_at) fwStatus.textContent = 'Call forwarding verified.';
+      else if (value.activation.forwarding_call_seen) fwStatus.textContent = 'Forwarded call detected — click Confirm forwarded call to finish.';
+      else if (value.activation.forwarding_check_active) fwStatus.textContent = '10-minute forwarding check active — dial your business line and let it ring through.';
+      else fwStatus.textContent = '';
+    }
+    var billingTools = document.getElementById('billing-tools');
+    if (billingTools) {
+      billingTools.hidden = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) !== -1;
+    }
+    var warnEl = document.getElementById('notification-warning');
+    if (warnEl) {
+      var hasEmail = !!(value.setup.data && value.setup.data.owner_email);
+      var warnList = Array.isArray(value.warnings && value.warnings.notifications) ? value.warnings.notifications : [];
+      if (!hasEmail || warnList.length) {
+        warnEl.textContent = '';
+        warnEl.appendChild(document.createTextNode(!hasEmail
+          ? 'No notification email is saved yet. Add one so you do not miss lead alerts: '
+          : 'Recent notification issue (' + String(warnList[0] && (warnList[0].reason || warnList[0].channel) || 'check settings') + '). Verify your alert address: '));
+        var fixLink = document.createElement('a');
+        fixLink.href = '/setup.html#owner_email';
+        fixLink.textContent = 'Update notification email';
+        warnEl.appendChild(fixLink);
+        warnEl.hidden = false;
+        warnEl.classList.add('show');
+      } else {
+        warnEl.hidden = true;
+        warnEl.classList.remove('show');
+      }
+    }
+    var activeSummary = document.getElementById('active-summary');
+    var activeSummaryBody = document.getElementById('active-summary-body');
+    if (activeSummary && activeSummaryBody) {
+      if (value.state === 'ACTIVE') {
+        activeSummaryBody.textContent = '';
+        activeSummaryBody.appendChild(document.createTextNode('Receptionist number: '));
+        if (value.number) {
+          var numLink = document.createElement('a');
+          numLink.href = 'tel:' + value.number;
+          numLink.textContent = value.number;
+          activeSummaryBody.appendChild(numLink);
+        } else {
+          activeSummaryBody.appendChild(document.createTextNode('Assigned'));
+        }
+        if (value.setup.data && value.setup.data.owner_email) {
+          activeSummaryBody.appendChild(document.createTextNode(' · Alerts to ' + value.setup.data.owner_email));
+        }
+        activeSummary.hidden = false;
+      } else {
+        activeSummary.hidden = true;
+      }
+    }
+    var boardWrap = document.getElementById('board-cta-wrap');
+    var boardLink = document.getElementById('board-link');
+    if (boardWrap && boardLink) {
+      if (value.board_url) {
+        boardLink.href = safeHref(value.board_url);
+        boardWrap.hidden = false;
+      } else {
+        boardWrap.hidden = true;
+      }
+    }
+
     var action = document.getElementById('setup-action'), heading = document.getElementById('next-heading'), copy = document.getElementById('next-copy'), link = document.getElementById('next-link');
     action.hidden = true; document.getElementById('activation').hidden = true;
     link.hidden = false; link.textContent = 'Continue'; link.href = '/setup.html';
     if (value.state === 'ACCOUNT_CREATED' || value.state === 'PAYMENT_PENDING') return;
     if (value.state === 'ACTIVE') {
       action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Your captured leads are below.'; link.textContent = 'View your leads'; link.href = '#leads';
+      if (activeSetupPending) {
+        document.getElementById('activation').hidden = false;
+        if (value.number) {
+          document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(value.number) + '</a> and complete a service request.';
+        }
+      }
     } else if (value.state === 'PAST_DUE') {
       action.hidden = false; heading.textContent = 'Payment needs attention'; copy.textContent = 'Open billing to review and update payment.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (value.state === 'SUSPENDED') {
       action.hidden = false; heading.textContent = 'Service is suspended'; copy.textContent = 'Open billing to review recovery options.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (!value.setup.completed) {
-      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your services, hours, service area and transfer rules.';
+      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your business details, phone numbers and emergency rules.';
     } else if (value.state === 'NEEDS_INPUT' || value.state === 'FAILED_NEEDS_ADMIN') {
       action.hidden = false; heading.textContent = 'Provisioning needs attention'; copy.textContent = 'Open setup to verify the service area code and business information. Trade Toolsmith has also received the failure.'; link.textContent = 'Review setup';
     } else if (value.number) {
@@ -157,7 +311,8 @@
       return '<p><b>' + esc(lead.name || lead.phone) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(lead.urgency) + ' · ' + esc(lead.updated_at) + '</small></p>';
     }).join('') : '<p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you\'ll see caller details, service requests, and follow-up information here.</p>';
     clearTimeout(statusTimer);
-    if (['PAYMENT_VERIFIED','SETUP_IN_PROGRESS','SETUP_COMPLETE','PROVISIONING_QUEUED','PROVISIONING_RUNNING','TEST_READY','ACTIVATION_READY'].indexOf(value.state) !== -1) {
+    if (activeSetupPending ||
+        ['PAYMENT_VERIFIED','SETUP_IN_PROGRESS','SETUP_COMPLETE','PROVISIONING_QUEUED','PROVISIONING_RUNNING','TEST_READY','ACTIVATION_READY'].indexOf(value.state) !== -1) {
       statusTimer = setTimeout(load, 5000);
     }
   }

@@ -228,10 +228,10 @@ async function applySubscription(subscription) {
   return tenantId;
 }
 
-async function applyCheckout(stripe, sessionId) {
+async function applyCheckout(stripe, sessionId, expectedTenantId = null) {
   const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['setup_intent', 'subscription'] });
   const tenantId = session.metadata && session.metadata.tenant_id;
-  if (!tenantId || session.status !== 'complete') return null;
+  if (!tenantId || (expectedTenantId && tenantId !== expectedTenantId) || session.status !== 'complete') return null;
   const tenant = await tenants.get(tenantId);
   if (!tenant || tenant.billing.customer_id !== idOf(session.customer)) return null;
 
@@ -255,8 +255,8 @@ async function applyCheckout(stripe, sessionId) {
 
 // The customer can return from Checkout before the webhook arrives; confirm with Stripe directly.
 async function confirmCheckout(tenant, { stripe = stripeClient() } = {}) {
-  if (tenant.billing.status !== 'none' || !tenant.billing.checkout_session_id) return tenant;
-  try { await applyCheckout(stripe, tenant.billing.checkout_session_id); }
+  if (!['none', 'payment_pending'].includes(tenant.billing.status) || !tenant.billing.checkout_session_id) return tenant;
+  try { await applyCheckout(stripe, tenant.billing.checkout_session_id, tenant.id); }
   catch (error) { console.error('checkout confirmation failed', tenant.id, error.message); }
   return tenants.get(tenant.id);
 }

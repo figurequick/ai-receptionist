@@ -9,13 +9,15 @@ async function registerPhoneCall({
   callSid,
   textOk = true,
   hasCallerId = true,
+  personalDemo = null,
   env = process.env,
   fetchImpl = globalThis.fetch,
   timeoutMs = REGISTER_TIMEOUT_MS,
   AbortControllerImpl = globalThis.AbortController
 }) {
   if (!env.RETELL_API_KEY || !env.RETELL_AGENT_ID || !fetchImpl || !AbortControllerImpl) return null;
-  const businessName = client.business_name;
+  const businessName = personalDemo && personalDemo.business_name || client.business_name;
+  const trade = personalDemo && personalDemo.trade || client.trade || 'home service';
   const phoneStep = hasCallerId
     ? "You already have the caller's phone number from caller ID, so never ask for it."
     : 'CALLBACK NUMBER: this caller\'s number is hidden. Right after getting their name, ask: "What\'s the best phone number to reach you?" Read the number back digit by digit and confirm it.';
@@ -31,10 +33,14 @@ async function registerPhoneCall({
       from_number: caller,
       to_number: toNumber,
       direction: 'inbound',
-      metadata: { client_id: client.id, call_sid: callSid },
+      metadata: {
+        client_id: client.id,
+        call_sid: callSid,
+        ...(personalDemo && { personal_demo: true })
+      },
       retell_llm_dynamic_variables: {
-        business_name: client.business_name,
-        trade: client.trade || 'home service',
+        business_name: businessName,
+        trade,
         city: client.city || 'the area',
         text_ok: textOk ? 'yes' : 'no',
         text_step: textStep,

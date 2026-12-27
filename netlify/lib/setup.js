@@ -26,9 +26,9 @@ const FIELDS = {
   business_phone: { check: usPhone, required: true },
   area_code: { check: v => /^[2-9]\d{2}$/.test(v) && !/^(900|976)$/.test(v) ? v : null, required: true },
   transfer_number: { check: usPhone, required: true },
-  services: { check: text(3, 600), required: true },
-  service_area: { check: text(2, 300), required: true },
-  business_hours: { check: text(2, 300), required: true },
+  services: { check: text(3, 600), required: false },
+  service_area: { check: text(2, 300), required: false },
+  business_hours: { check: text(2, 300), required: false },
   timezone: { check: oneOf(TIMEZONES), required: true },
   emergency_instructions: { check: text(2, 600), required: true },
   faqs: { check: text(0, 1500), required: false }

@@ -8,10 +8,10 @@ const { fetchWithTimeout } = require('../lib/http');
 
 const MAX_AGE_MS = 5 * 60e3;
 const EXPIRE_MS = 24 * 3600e3; // pending records older than a day are carrier-lost; stop watching them
-const OWNER_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
+const OWNER_EMAIL = process.env.OWNER_ALERT_EMAIL || '';
 
-async function placeEscalationCall(fromNumber, toNumber, businessName) {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
+async function placeEscalationCall(fromNumber, toNumber, businessName, accountSid) {
+  const sid = accountSid || process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
   if (!sid || !token) return { ok: false };
   const auth = Buffer.from(sid + ':' + token).toString('base64');
@@ -42,22 +42,33 @@ async function run() {
       if (age > EXPIRE_MS) { await deleteKey(key); expired++; continue; }
       if (age < MAX_AGE_MS || rec.escalated_at) continue;
 
-      // Escalate: email owner + founder, voice call to the owner.
-      if (mailEnabled()) {
+      // Escalate: email configured ops address + voice call to the owner using tenant subaccount when set.
+      let emailOk = false;
+      let callOk = false;
+      const client = rec.client_id ? await getJson(`clients/${rec.client_id}`, null) : null;
+      if (mailEnabled() && OWNER_EMAIL) {
         try {
           await send({
             to: OWNER_EMAIL,
             subject: `ALERT UNDELIVERED — ${rec.business_name || rec.client_id} owner alert never arrived`,
-            text: `An owner alert text sent ${Math.round(age / 60e3)} minutes ago was never confirmed delivered by the carrier.\n\nClient: ${rec.business_name || rec.client_id}\nOwner phone: ${rec.owner_phone}\nCustomer waiting: ${rec.customer_phone || 'unknown'}\nKind: ${rec.kind}\n\nThe owner has been voice-called. If this repeats, the owner's carrier is filtering the system number — consider whitelisting instructions or a number change.`
+            text: `An owner alert text sent ${Math.round(age / 60e3)} minutes ago was never confirmed delivered by the carrier.\n\nClient: ${rec.business_name || rec.client_id}\nOwner phone: ${rec.owner_phone}\nCustomer waiting: ${rec.customer_phone || 'unknown'}\nKind: ${rec.kind}\n\nIf this repeats, the owner's carrier is filtering the system number — consider whitelisting instructions or a number change.`
           });
+          emailOk = true;
         } catch (e) { console.error('escalation email failed', e); }
       }
       if (rec.owner_phone && rec.twilio_number) {
-        try { await placeEscalationCall(rec.twilio_number, rec.owner_phone, rec.business_name); } catch (e) { console.error('escalation call failed', e); }
+        try {
+          const callRes = await placeEscalationCall(rec.twilio_number, rec.owner_phone, rec.business_name, client && client.twilio_subaccount_sid);
+          callOk = !!(callRes && callRes.ok);
+        } catch (e) { console.error('escalation call failed', e); }
       }
-      rec.escalated_at = new Date().toISOString();
-      await putJson(key, rec);
-      escalated++;
+      if (emailOk || callOk) {
+        rec.escalated_at = new Date().toISOString();
+        await putJson(key, rec);
+        escalated++;
+      } else {
+        console.error('escalation failed on all channels; will retry', key);
+      }
     }
     return new Response(`escalated ${escalated}, expired ${expired}`);
   } catch (e) {
