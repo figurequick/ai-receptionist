@@ -41,7 +41,35 @@
     <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
     <div class="steps">
       <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p></div>
-      <div class="step"><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p><button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div>
+      <div class="step"><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
+        <details id="forwarding-guides">
+          <summary>Provider-specific instructions</summary>
+          <details>
+            <summary>AT&amp;T Phone / Phone Advanced</summary>
+            <p>For a busy line, dial <code>*90</code>, enter <code><span data-forward-number></span></code>, then dial <code>#</code>. Repeat with <code>*92</code> for unanswered calls. These codes are for AT&amp;T Phone services, not AT&amp;T Wireless. <a href="https://www.att.com/support/article/u-verse-voice/KM1000459/">AT&amp;T instructions</a></p>
+          </details>
+          <details>
+            <summary>Verizon Wireless</summary>
+            <p>From your Verizon phone, dial <code>*71<span data-forward-number></span></code> to forward calls you do not answer. Use the complete 10-digit destination number. <a href="https://www.verizon.com/support/call-forwarding-faqs/">Verizon instructions</a></p>
+          </details>
+          <details>
+            <summary>T-Mobile</summary>
+            <p>For unanswered calls, dial <code>**61*1<span data-forward-number></span>#</code>. For calls when busy, dial <code>**67*1<span data-forward-number></span>#</code>. <a href="https://www.t-mobile.com/support/plans-features/self-service-short-codes">T-Mobile short codes</a></p>
+          </details>
+          <details>
+            <summary>RingCentral call queues</summary>
+            <p>In Admin Portal, open Phone System, Groups, Call Queues, then Call Handling &amp; Members and Wait Settings. For calls when no members answer or all members are busy or unavailable, choose Forward to External Number and enter <code><span data-forward-number></span></code>. <a href="https://support.ringcentral.com/article-v2/10514-call-queue-set-up-call-handling-how-calls-transferred-group-members.html?brand=RingCentral&amp;language=en_US&amp;product=RingEX">RingCentral instructions</a></p>
+          </details>
+          <details>
+            <summary>Grasshopper extensions</summary>
+            <p>Add your usual answering number first and <code><span data-forward-number></span></code> as the next forwarding number. Set the extension to call numbers “In order, just once”; if the first number is not answered, Grasshopper tries the next one. <a href="https://support.grasshopper.com/help/forward-incoming-calls-for-an-extension">Grasshopper instructions</a></p>
+          </details>
+          <details>
+            <summary>Vonage Enterprise</summary>
+            <p>In the Enterprise Portal, open Voice Settings, then Call Forwarding. Enter <code><span data-forward-number></span></code> and enable Busy and/or No Answer forwarding. Set the number of rings for No Answer if needed. <a href="https://businesssupport.vonage.com/articles/answer/Configure-Call-Forwarding">Vonage instructions</a></p>
+          </details>
+        </details>
+        <button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div>
       <div class="step"><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
       <div class="step"><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
     </div><div class="formerr" id="action-error" role="alert"></div>
@@ -58,6 +86,16 @@
   var checkout = document.getElementById('checkout');
   var actionError = document.getElementById('action-error');
   function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
+  function forwardDialNumber(number) {
+    var digits = String(number || '').replace(/\D/g, '');
+    return digits.length === 11 && digits.charAt(0) === '1' ? digits.slice(1) : digits;
+  }
+  function setForwardNumbers(number) {
+    var dialNumber = forwardDialNumber(number);
+    document.querySelectorAll('[data-forward-number]').forEach(function (node) {
+      node.textContent = dialNumber;
+    });
+  }
   function request(action, extra) {
     return fetch('/.netlify/functions/account', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},extra||{}))})
       .then(function (r) { return r.json().then(function (body) { return {ok:r.ok,code:r.status,body:body}; }); });
@@ -103,6 +141,7 @@
       : 'You\'re a few steps away from having your AI receptionist answer calls and capture leads for ' + business + '. Signed in as ' + value.email + '.';
     document.getElementById('billing').textContent = value.billing.plan ? value.billing.plan + ' · ' + value.billing.status : value.billing.status;
     document.getElementById('number').textContent = value.number || 'Not assigned';
+    setForwardNumbers(value.number);
     document.getElementById('test').textContent = value.activation.test_passed_at ? 'Passed' : 'Not passed';
     document.getElementById('activate-copy').textContent = value.billing.plan === 'founding'
       ? 'The 30-day trial starts now.'
@@ -144,7 +183,7 @@
     } else if (value.state === 'SUSPENDED') {
       action.hidden = false; heading.textContent = 'Service is suspended'; copy.textContent = 'Open billing to review recovery options.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (!value.setup.completed) {
-      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your services, hours, service area and transfer rules.';
+      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your business details, phone numbers and emergency rules.';
     } else if (value.state === 'NEEDS_INPUT' || value.state === 'FAILED_NEEDS_ADMIN') {
       action.hidden = false; heading.textContent = 'Provisioning needs attention'; copy.textContent = 'Open setup to verify the service area code and business information. Trade Toolsmith has also received the failure.'; link.textContent = 'Review setup';
     } else if (value.number) {
