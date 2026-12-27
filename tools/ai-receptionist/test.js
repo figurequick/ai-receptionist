@@ -164,6 +164,15 @@ store.saveLead = async (clientId, phone, lead) => {
   state.kv.set(`leads/${clientId}/${encodeURIComponent(phone)}`, clone(lead));
   return lead;
 };
+store.updateJson = async (key, updater) => {
+  const current = state.kv.has(key) ? clone(state.kv.get(key)) : undefined;
+  const next = updater(current);
+  if (next !== undefined) { state.kv.set(key, clone(next)); state.saves++; }
+  return next;
+};
+store.mergeBoardEntry = async (clientId, phone) => {
+  state.leads.push({ clientId, phone, lead: { emergency: true } });
+};
 store.getJson = async (key, fallback) => state.kv.has(key) ? clone(state.kv.get(key)) : fallback;
 store.putJson = async (key, value) => { state.kv.set(key, clone(value)); };
 store.putJsonIfNew = async (key, value) => {
@@ -3477,13 +3486,15 @@ async function main() {
       failures.push(await bridge.handler({
         headers: {},
         rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=transfer-done&to=%2B13185550111',
-        body: new URLSearchParams({ DialCallStatus: status }).toString()
+        body: new URLSearchParams({ DialCallStatus: status, From: '+13185550123', CallSid: `CA_TRANSFER_${status}` }).toString()
       }));
     }
     const failureBody = '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Joanna-Generative"><s>We couldn\'t reach the owner.</s><break time="400ms"/><s>Your emergency has been marked, and the owner has been alerted.</s><break time="400ms"/><s>If anyone is in danger, hang up and call nine-one-one.</s></Say><Hangup/></Response>';
+    // Unified safety behavior: failed emergency transfers verify the tenant,
+    // persist the emergency lead, and alert the owner instead of abandoning the caller.
     return completed.body === '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>' &&
       failures.every(result => result.statusCode === 200 && result.body === failureBody) &&
-      state.lookups.length === 0 && state.saves === 0 && state.ownerAlerts.length === 0;
+      state.lookups.length === 4 && state.ownerAlerts.length === 3;
   });
 
   await test('T-RETELL-SIGNATURE', 'Retell signature accepts raw body and rejects bad or stale signatures', () => {
