@@ -136,7 +136,7 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(regenerated, /\$12\.34 for 21 days after activation, then \$222\.22\/month/);
   assert.match(regenerated, /Standard pricing is \$333\.33\/month plus a \$456\.78 one-time setup fee/);
   assert.match(regenerated, /With the first 21 days free/);
-  assert.match(regenerated, /Money-back guarantee lasts 30 days\. First 10 eligible founding members: \$12\.34 for 21 days/);
+  assert.match(regenerated, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 eligible founding members: \$12\.34 for 21 days/);
   assert.doesNotMatch(regenerated, /Money-back guarantee lasts 21 days/);
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 });
