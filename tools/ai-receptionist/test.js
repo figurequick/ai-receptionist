@@ -3149,16 +3149,33 @@ async function main() {
       elapsedMs < 3000;
   });
 
-  await test('T-VOICE-DEMO-FOUNDER-HIDDEN-CALLER', 'hidden callers are identified as hidden in founder texts', async () => {
-    const { result, messages } = await runFounderCall({
-      caller: 'Anonymous',
-      callSid: 'CA_DEMO_FOUNDER_HIDDEN'
+  await test('T-VOICE-DEMO-FOUNDER-INTERNATIONAL-CALLER', 'international E.164 callers are shown in founder texts', async () => {
+    const { result, messages, ownerNumber } = await runFounderCall({
+      caller: '+447700900123',
+      callSid: 'CA_DEMO_FOUNDER_INTERNATIONAL'
     });
     return result.statusCode === 200 &&
       result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
       messages.length === 1 &&
-      messages[0].to === '+13185550777' &&
-      messages[0].body === 'Demo line call from a hidden number at 6:42 AM.';
+      messages[0].to === ownerNumber &&
+      messages[0].body === 'Demo line call from +447700900123 at 6:42 AM.';
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-HIDDEN-CALLER', 'anonymous and empty caller IDs are hidden in founder texts', async () => {
+    for (const [index, caller] of ['Anonymous', 'anonymous', ''].entries()) {
+      const { result, messages, ownerNumber } = await runFounderCall({
+        caller,
+        callSid: `CA_DEMO_FOUNDER_HIDDEN_${index}`
+      });
+      if (
+        result.statusCode !== 200 ||
+        !result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') ||
+        messages.length !== 1 ||
+        messages[0].to !== ownerNumber ||
+        messages[0].body !== 'Demo line call from a hidden number at 6:42 AM.'
+      ) return false;
+    }
+    return true;
   });
 
   await test('T-VOICE-DEMO-CHECK-REGISTRATION-FAILURE', 'failed demo check registration hangs up without alerts or a conversation', async () => {

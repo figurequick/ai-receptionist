@@ -40,7 +40,7 @@ async function handle(event, background) {
       minute: '2-digit'
     }).format(new Date());
     background.push(sendFounderText(
-      `Demo line call from ${isTextableNumber(caller) ? caller : 'a hidden number'} at ${time}.`
+      `Demo line call from ${/^\+\d{8,15}$/.test(caller) ? caller : 'a hidden number'} at ${time}.`
     ).catch(error => console.error('demo line founder text failed', error && error.message)));
   }
 
