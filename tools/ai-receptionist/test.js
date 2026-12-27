@@ -18,7 +18,7 @@ const agentConfig = require('../../retell/agent_config.json');
 
 const envKeys = [
   'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'RETELL_API_KEY', 'RETELL_WEBHOOK_KEY', 'RETELL_AGENT_ID',
-  'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OUTREACH_NUMBER',
+  'URL', 'DEPLOY_URL', 'SITE_URL', 'INTERNAL_WEBHOOK_SECRET', 'OWNER_PHONE', 'OWNER_SMS_NUMBER', 'OUTREACH_NUMBER',
   'OWNER_ALERT_FROM_NUMBER', 'OWNER_EMAIL', 'OWNER_SMS_EMAIL', 'OWNER_ALERT_EMAIL', 'ADMIN_SECRET', 'FOUNDING_PAYMENT_LINK',
   'TWILIO_VOICE_FALLBACK_URL', 'SUBACCOUNT_DAILY_USAGE_ALERT_USD', 'RETELL_DAILY_ALERT_USD',
   'RETELL_AGENT_VERSION', 'JOBBER_CLIENT_ID', 'JOBBER_CLIENT_SECRET',
@@ -227,6 +227,81 @@ async function runVoice({ client = clientBase(), callSid = 'CA_AI_QA', caller = 
     return await fresh('../../netlify/functions/twilio-voice.js').handler(voiceEvent(callSid, caller));
   } finally {
     global.fetch = oldFetch;
+  }
+}
+
+function stubFounderSms(sendSms) {
+  const alertsPath = require.resolve('../../netlify/lib/alerts.js');
+  const priorAlertsModule = require.cache[alertsPath];
+  const priorSendSms = twilio.sendSms;
+  twilio.sendSms = sendSms;
+  delete require.cache[alertsPath];
+  require(alertsPath);
+  return () => {
+    twilio.sendSms = priorSendSms;
+    if (priorAlertsModule) require.cache[alertsPath] = priorAlertsModule;
+    else delete require.cache[alertsPath];
+  };
+}
+
+async function runFounderCall({
+  caller = '+13185550123',
+  toNumber,
+  callSid = 'CA_DEMO_FOUNDER_TEXT',
+  smsFails = false,
+  smsNeverResolves = false,
+  smsDelayMs = 0,
+  duplicate = false,
+  fixedTime = true
+} = {}) {
+  const demoNumber = '+13185558267';
+  const ownerNumber = '+13185550777';
+  const targetNumber = toNumber || demoNumber;
+  const restoreEnv = overrideEnv({
+    TT_DEMO_NUMBER: demoNumber,
+    DEMO_CHECK_FROM_NUMBER: '+13183746366',
+    OWNER_SMS_NUMBER: ownerNumber,
+    OWNER_ALERT_FROM_NUMBER: null,
+    RETELL_API_KEY: 'retell-test-key',
+    RETELL_AGENT_ID: 'agent-test-id'
+  });
+  const messages = [];
+  let smsCompleted = false;
+  const restoreFounderSms = stubFounderSms(async (from, to, body, options) => {
+    messages.push({ from, to, body, options });
+    if (smsNeverResolves) return new Promise(() => {});
+    if (smsFails) throw new Error('SMS unavailable');
+    if (smsDelayMs) await new Promise(resolve => setTimeout(resolve, smsDelayMs));
+    smsCompleted = true;
+    return { ok: true, sid: `SM_DEMO_FOUNDER_${messages.length}` };
+  });
+  const NativeDate = global.Date;
+  if (fixedTime) {
+    const fixedAt = NativeDate.parse('2024-01-15T12:42:00.000Z');
+    global.Date = class extends NativeDate {
+      constructor(...args) { super(...(args.length ? args : [fixedAt])); }
+      static now() { return fixedAt; }
+    };
+  }
+  try {
+    const client = Object.assign(clientBase(), {
+      twilio_number: targetNumber,
+      ai_receptionist: true
+    });
+    const result = await runVoice({
+      client,
+      caller,
+      callSid,
+      fetchImpl: async () => ({ ok: true, json: async () => ({ call_id: 'call_demo_founder' }) })
+    });
+    const duplicateResult = duplicate
+      ? await require('../../netlify/functions/twilio-voice.js').handler(voiceEvent(callSid, caller))
+      : null;
+    return { result, duplicateResult, messages, demoNumber, ownerNumber, smsCompleted };
+  } finally {
+    global.Date = NativeDate;
+    restoreFounderSms();
+    restoreEnv();
   }
 }
 
@@ -2993,6 +3068,114 @@ async function main() {
     } finally {
       restoreEnv();
     }
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-TEXT', 'demo visitors text the founder once with their number and Chicago time', async () => {
+    const { result, messages, demoNumber, ownerNumber } = await runFounderCall();
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 1 &&
+      messages[0].from === demoNumber &&
+      messages[0].to === ownerNumber &&
+      messages[0].body === 'Demo line call from +13185550123 at 6:42 AM.' &&
+      messages[0].options.ownerAlert === true;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-CHECK-SUPPRESSED', 'daily demo check callers do not text the founder', async () => {
+    const { result, messages } = await runFounderCall({ caller: '+13183746366' });
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 0;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-NON-DEMO-SUPPRESSED', 'calls to non-demo client numbers do not text the founder', async () => {
+    const { result, messages } = await runFounderCall({
+      toNumber: '+13185550111',
+      callSid: 'CA_NON_DEMO_FOUNDER_TEXT'
+    });
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 0;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-DEDUP', 'duplicate voice delivery sends only one demo founder text', async () => {
+    const { result, duplicateResult, messages } = await runFounderCall({
+      callSid: 'CA_DEMO_FOUNDER_DUPLICATE',
+      duplicate: true
+    });
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      duplicateResult.statusCode === 200 &&
+      duplicateResult.body.includes('<Hangup/>') &&
+      messages.length === 1;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-SMS-FAILURE', 'founder SMS failures preserve the Retell call path', async () => {
+    const { result, messages } = await runFounderCall({
+      callSid: 'CA_DEMO_FOUNDER_SMS_FAILURE',
+      smsFails: true
+    });
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 1 &&
+      state.ownerAlerts.length === 0;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-SMS-BOUNDED', 'a stalled founder SMS cannot hold the demo call beyond the response cap', async () => {
+    const startedAt = process.hrtime.bigint();
+    const { result, messages } = await runFounderCall({
+      callSid: 'CA_DEMO_FOUNDER_SMS_STALLED',
+      smsNeverResolves: true
+    });
+    const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 1 &&
+      elapsedMs < 3000;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-SMS-WAIT', 'the handler waits for a founder SMS that resolves promptly', async () => {
+    const startedAt = process.hrtime.bigint();
+    const { result, messages, smsCompleted } = await runFounderCall({
+      callSid: 'CA_DEMO_FOUNDER_SMS_DELAYED',
+      smsDelayMs: 200
+    });
+    const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 1 &&
+      smsCompleted &&
+      elapsedMs >= 150 &&
+      elapsedMs < 3000;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-INTERNATIONAL-CALLER', 'international E.164 callers are shown in founder texts', async () => {
+    const { result, messages, ownerNumber } = await runFounderCall({
+      caller: '+447700900123',
+      callSid: 'CA_DEMO_FOUNDER_INTERNATIONAL'
+    });
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 1 &&
+      messages[0].to === ownerNumber &&
+      messages[0].body === 'Demo line call from +447700900123 at 6:42 AM.';
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-HIDDEN-CALLER', 'anonymous and empty caller IDs are hidden in founder texts', async () => {
+    for (const [index, caller] of ['Anonymous', 'anonymous', ''].entries()) {
+      const { result, messages, ownerNumber } = await runFounderCall({
+        caller,
+        callSid: `CA_DEMO_FOUNDER_HIDDEN_${index}`
+      });
+      if (
+        result.statusCode !== 200 ||
+        !result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') ||
+        messages.length !== 1 ||
+        messages[0].to !== ownerNumber ||
+        messages[0].body !== 'Demo line call from a hidden number at 6:42 AM.'
+      ) return false;
+    }
+    return true;
   });
 
   await test('T-VOICE-DEMO-CHECK-REGISTRATION-FAILURE', 'failed demo check registration hangs up without alerts or a conversation', async () => {
