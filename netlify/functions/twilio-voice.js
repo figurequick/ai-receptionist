@@ -6,7 +6,7 @@ const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { observeInbound } = require('../lib/provisioning');
-const { isDemoCheckCall } = require('../lib/demo-check');
+const { isDemoCheckCall, personalDemoFor } = require('../lib/demo-check');
 
 exports.handler = async (event) => {
   const params = new URLSearchParams(event.body || '');
@@ -20,6 +20,7 @@ exports.handler = async (event) => {
   const toNumber = params.get('To') || params.get('Called') || '';
   const callSid = params.get('CallSid') || '';
   const demoCheck = isDemoCheckCall(caller, toNumber);
+  const personalDemo = demoCheck ? null : await personalDemoFor(caller, toNumber);
 
   // Dedup retried voice webhooks — a retry must not re-send the opening text or owner alerts.
   if (callSid) {
@@ -31,6 +32,16 @@ exports.handler = async (event) => {
     }
     await putJson(seenKey, { at: new Date().toISOString() });
   }
+  if (personalDemo && callSid) {
+    try {
+      const { updateJson } = require('../lib/store');
+      await updateJson(`personal-demo-call/${callSid}`, current =>
+        current || { at: new Date().toISOString() },
+      { consistency: 'strong' });
+    } catch (error) {
+      console.error('personal demo call marker failed', callSid, error.message);
+    }
+  }
 
   try { require('../lib/metrics').voiceEvent(); } catch (e) {}
   const client = await getClientByNumber(toNumber);
@@ -41,7 +52,7 @@ exports.handler = async (event) => {
   }
   if (!accountMatchesClient(client, accountSid)) return { statusCode: 403, body: 'forbidden' };
 
-  if (client.self_serve) {
+  if (client.self_serve && !personalDemo) {
     const destination = client.transfer_number || client.owner_phone;
     if (client.service_suspended) {
       const body = destination && params.get('ForwardedFrom') !== destination
@@ -53,7 +64,7 @@ exports.handler = async (event) => {
     catch (error) { console.error('forwarding observation failed', error.message); }
   }
 
-  if (client.ring_owner_first === true && client.owner_phone) {
+  if (!personalDemo && client.ring_owner_first === true && client.owner_phone) {
     const bridgeUrl = `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step: 'owner-ring-done', to: toNumber }).toString()}`;
     const callerId = callerTextable ? '' : ` callerId="${xmlEscape(toNumber)}"`;
     const body = twiml(
@@ -62,7 +73,7 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
   }
 
-  if (!demoCheck) {
+  if (!demoCheck && !personalDemo) {
     const now = new Date().toISOString();
     let convo = await getConvo(client.id, caller);
     if (!convo) {
@@ -76,7 +87,11 @@ exports.handler = async (event) => {
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
     // Customer texting is retired; SMS is only used for owner alerts.
-    try { retellCallId = await registerPhoneCall({ client, caller, toNumber, callSid, textOk: false, hasCallerId: callerTextable }); }
+    try {
+      retellCallId = await registerPhoneCall({
+        client, caller, toNumber, callSid, textOk: false, hasCallerId: callerTextable, personalDemo
+      });
+    }
     catch (error) { console.error('Retell call registration failed', error && error.message); }
     if (retellCallId) {
       const bridgeUrl = step => `/.netlify/functions/voice-ai-bridge?${new URLSearchParams({ step, to: toNumber }).toString()}`;
@@ -89,7 +104,7 @@ exports.handler = async (event) => {
     }
   }
 
-  if (demoCheck) {
+  if (demoCheck || personalDemo) {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Hangup/>') };
   }
 

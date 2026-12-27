@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-24T16:15:00.000Z",
-  "functionCount": 46,
+  "functionCount": 47,
   "functions": [
     {
       "file": "lead-followups.js",
@@ -819,6 +819,27 @@
       "methods": [],
       "scheduled": "",
       "background": true,
+      "exportsHandler": true
+    },
+    {
+      "file": "demo-personalize.js",
+      "name": "demo-personalize",
+      "size": 1877,
+      "env": [
+        "TT_DEMO_NUMBER"
+      ],
+      "imports": [
+        "../lib/demo-check",
+        "../lib/http",
+        "../lib/session",
+        "../lib/setup",
+        "../lib/store"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "scheduled": "",
+      "background": false,
       "exportsHandler": true
     },
     {

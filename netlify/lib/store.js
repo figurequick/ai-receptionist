@@ -3,28 +3,32 @@
 const { getStore } = require('@netlify/blobs');
 
 // Auto-config inside Netlify functions, with explicit fallback when the runtime context is missing.
-const store = () => {
+const store = (options = {}) => {
+  const config = Object.keys(options).length
+    ? { name: 'lead-response', ...options }
+    : null;
   try {
-    return getStore('lead-response');
+    return config ? getStore(config) : getStore('lead-response');
   } catch (e) {
     return getStore({
       name: 'lead-response',
       siteID: process.env.NETLIFY_SITE_ID,
-      token: process.env.NETLIFY_API_TOKEN
+      token: process.env.NETLIFY_API_TOKEN,
+      ...options
     });
   }
 };
 
-async function getJson(key, fallback) {
+async function getJson(key, fallback, options = {}) {
   try {
-    const v = await store().get(key, { type: 'json' });
+    const v = await store(options).get(key, { type: 'json', ...options });
     return v == null ? (fallback ?? null) : v;
   } catch (e) {
     return fallback ?? null;
   }
 }
-async function getJsonOrThrow(key, fallback) {
-  const v = await store().get(key, { type: 'json' });
+async function getJsonOrThrow(key, fallback, options = {}) {
+  const v = await store(options).get(key, { type: 'json', ...options });
   return v == null ? (fallback ?? null) : v;
 }
 async function putJson(key, value) {
@@ -38,26 +42,31 @@ async function deleteKey(key) {
   try { await store().delete(key); } catch (e) { console.error('blob delete failed', key, e); }
 }
 
-const casStore = () => {
+const casStore = (options = {}) => {
   const siteID = process.env.NETLIFY_SITE_ID;
   const token = process.env.NETLIFY_API_TOKEN;
-  if (siteID && token) return getStore({ name: 'lead-response', siteID, token });
-  return getStore({ name: 'lead-response', consistency: 'strong' });
+  const config = {
+    name: 'lead-response',
+    ...(siteID && token && { siteID, token }),
+    ...(options.consistency ? { consistency: options.consistency } : {})
+  };
+  if (!options.consistency && !(siteID && token)) config.consistency = 'strong';
+  return getStore(config);
 };
 
-async function readStrict(key) {
-  const found = await casStore().getWithMetadata(key, { type: 'json' });
+async function readStrict(key, options = {}) {
+  const found = await casStore(options).getWithMetadata(key, { type: 'json', ...options });
   return found ? { data: found.data, etag: found.etag } : null;
 }
 
-async function updateJson(key, mutate) {
+async function updateJson(key, mutate, options = {}) {
   for (let attempt = 0; attempt < 25; attempt++) {
-    const current = await readStrict(key);
+    const current = await readStrict(key, options);
     const next = await mutate(current ? current.data : null);
     if (next === undefined) return current ? current.data : null;
     const condition = current ? { onlyIfMatch: current.etag } : { onlyIfNew: true };
     if (current && !current.etag) throw new Error(`no etag for ${key}; refusing unsafe write`);
-    const result = await casStore().setJSON(key, next, condition);
+    const result = await casStore(options).setJSON(key, next, condition);
     if (result && result.modified) {
       if (!result.etag) throw new Error(`write failed for ${key}`);
       return next;

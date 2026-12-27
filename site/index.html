@@ -277,6 +277,21 @@
         <p class="mt-2 text-slate-600">Describe a leak or a dead AC. It answers like your company and logs a real lead.</p>
         <a href="tel:3185158267" class="mt-5 flex items-center gap-3 text-3xl font-black tracking-tight" data-cta="demo-line"><i class="fa-solid fa-phone text-xl text-brandd"></i>(318) 515-8267</a>
         <p class="mt-2 text-sm text-slate-500">Free, 2 minutes, no signup.</p>
+        <form id="personal-demo-form" method="post" action="/.netlify/functions/demo-personalize" class="mt-5 space-y-3">
+          <p class="text-sm font-semibold">Personalize the demo</p>
+          <label class="block text-sm font-semibold" for="personal-demo-business">Business name</label>
+          <input id="personal-demo-business" name="business_name" type="text" minlength="2" maxlength="60" autocomplete="organization" required class="block w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-base">
+          <label class="block text-sm font-semibold" for="personal-demo-trade">Trade</label>
+          <select id="personal-demo-trade" name="trade" required class="block w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base">
+            <option value="plumbing">Plumbing</option>
+            <option value="hvac">HVAC</option>
+            <option value="plumbing_hvac">Plumbing + HVAC</option>
+          </select>
+          <label class="block text-sm font-semibold" for="personal-demo-phone">Mobile phone</label>
+          <input id="personal-demo-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required class="block w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-base">
+          <button type="submit" class="w-full rounded-xl bg-brand px-4 py-3 font-bold text-white hover:bg-brandd">Make it yours</button>
+          <p id="personal-demo-result" class="break-words text-sm text-slate-600" aria-live="polite"></p>
+        </form>
       </div>
       <div class="rounded-2xl border border-slate-200 bg-white p-8">
         <i class="fa-solid fa-user-tie text-3xl text-brandd"></i>
@@ -470,6 +485,50 @@
         lead.textContent=scenario.lead;
         if(chat)Array.prototype.forEach.call(chat.children,function(message){message.classList.add('show');});
         if(window.ttTrack)window.ttTrack('demo_trade_pick',{trade:button.getAttribute('data-demo-trade')});
+      });
+    });
+  })();
+
+  (function(){
+    var form=document.getElementById('personal-demo-form');
+    if(!form)return;
+    var button=form.querySelector('button[type="submit"]');
+    var result=document.getElementById('personal-demo-result');
+    var original=button.textContent;
+    form.addEventListener('submit',function(event){
+      event.preventDefault();
+      if(button.disabled||!form.reportValidity())return;
+      button.disabled=true;
+      button.textContent='Preparing…';
+      result.textContent='';
+      fetch('/.netlify/functions/demo-personalize',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          business_name:form.elements.business_name.value,
+          trade:form.elements.trade.value,
+          phone:form.elements.phone.value
+        })
+      }).then(function(response){
+        return response.json().then(function(data){return {response:response,data:data};});
+      }).then(function(reply){
+        if(!reply.response.ok||!reply.data.ok||typeof reply.data.demo_number!=='string')throw new Error('demo unavailable');
+        var digits=reply.data.demo_number.replace(/\D/g,'');
+        var label=digits.length===11&&digits.charAt(0)==='1'
+          ?'('+digits.slice(1,4)+') '+digits.slice(4,7)+'-'+digits.slice(7)
+          :reply.data.demo_number;
+        result.appendChild(document.createTextNode('Call '));
+        var link=document.createElement('a');
+        link.href='tel:'+reply.data.demo_number;
+        link.textContent=label;
+        link.className='font-bold text-brandd underline';
+        result.appendChild(link);
+        result.appendChild(document.createTextNode(' from this phone in the next 15 minutes.'));
+      }).catch(function(){
+        result.textContent='We could not prepare your personalized demo. Please try again.';
+      }).finally(function(){
+        button.disabled=false;
+        button.textContent=original;
       });
     });
   })();
