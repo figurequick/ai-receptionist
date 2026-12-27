@@ -55,7 +55,7 @@ function fixture(overrides = {}) {
   return value;
 }
 
-async function openAccount(data, viewport = { width: 390, height: 844 }) {
+async function openAccount(data, viewport = { width: 390, height: 844 }, beforeNavigate) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   const errors = [];
@@ -64,9 +64,12 @@ async function openAccount(data, viewport = { width: 390, height: 844 }) {
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.route('**/.netlify/functions/account', route => {
-    const body = route.request().method() === 'GET' ? data : { ok: true };
+    const body = route.request().method() === 'GET'
+      ? (typeof data === 'function' ? data() : data)
+      : { ok: true };
     route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
   });
+  if (beforeNavigate) beforeNavigate(page);
   const response = await page.goto(`${base}/account.html`, { waitUntil: 'domcontentloaded' });
   assert.equal(response.status(), 200);
   await page.waitForFunction(() => document.getElementById('state').textContent !== 'Loading');
@@ -293,7 +296,27 @@ test('active customer is guided to leads instead of activation steps', async () 
   await closeOpened(opened);
 });
 
-test('active customer without forwarding verification keeps the forwarding instructions and check visible', async () => {
+test('active override without a test call shows the pending test-call instructions', async () => {
+  const opened = await openAccount(fixture({
+    state: 'ACTIVE', billing: { status: 'trialing', plan: 'founding' }, number: '+13185550123',
+    setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
+    activation: { activated_at: 'a' }
+  }));
+  const { page } = opened;
+  assert.equal(await page.locator('#activation').isVisible(), true);
+  assert.equal(await page.locator('#forwarding-guides').isVisible(), true);
+  assert.equal(await page.locator('#dial-copy').textContent(), 'Call +13185550123 and complete a service request.');
+  assert.equal(await page.locator('#dial-copy a').getAttribute('href'), 'tel:+13185550123');
+  assert.equal(await page.locator('#forward-start').isDisabled(), true);
+  assert.equal(await page.locator('#forward-confirm').isDisabled(), true);
+  assert.deepEqual(
+    await page.locator('#activation .step').evaluateAll(steps => steps.map(step => step.hidden)),
+    [false, false, false, true]
+  );
+  await closeOpened(opened);
+});
+
+test('active override with a passed test call enables forwarding verification', async () => {
   const opened = await openAccount(fixture({
     state: 'ACTIVE', billing: { status: 'trialing', plan: 'founding' }, number: '+13185550123',
     setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
@@ -301,14 +324,46 @@ test('active customer without forwarding verification keeps the forwarding instr
   }));
   const { page } = opened;
   assert.equal(await page.locator('#activation').isVisible(), true);
-  assert.equal(await page.locator('#forwarding-guides').isVisible(), true);
-  assert.equal(await page.locator('#forward-start').isVisible(), true);
-  assert.equal(await page.locator('#forward-confirm').isVisible(), true);
+  assert.equal(await page.locator('#forward-start').isEnabled(), true);
   assert.equal(await page.locator('#forward-confirm').isDisabled(), true);
   assert.deepEqual(
-    await page.locator('#activation .step:not([data-forwarding-step])').evaluateAll(steps => steps.map(step => step.hidden)),
-    [true, true]
+    await page.locator('#activation .step').evaluateAll(steps => steps.map(step => step.hidden)),
+    [false, false, false, true]
   );
+  await closeOpened(opened);
+});
+
+test('active override polls an active forwarding check until confirm enables without reload', async () => {
+  let getCount = 0;
+  let navigations = 0;
+  const opened = await openAccount(() => {
+    getCount += 1;
+    return fixture({
+      state: 'ACTIVE', billing: { status: 'trialing', plan: 'founding' }, number: '+13185550123',
+      setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
+      activation: {
+        test_passed_at: 't',
+        forwarding_check_active: true,
+        forwarding_call_seen: getCount > 1,
+        activated_at: 'a'
+      }
+    });
+  }, { width: 390, height: 844 }, page => {
+    page.on('framenavigated', frame => {
+      if (frame === page.mainFrame()) navigations += 1;
+    });
+  });
+  const { page } = opened;
+  assert.equal(await page.locator('#activation').isVisible(), true);
+  assert.equal(await page.locator('#forward-start').isDisabled(), true);
+  assert.equal(await page.locator('#forward-confirm').isDisabled(), true);
+  assert.deepEqual(
+    await page.locator('#activation .step').evaluateAll(steps => steps.map(step => step.hidden)),
+    [false, false, false, true]
+  );
+  await page.waitForFunction(() => !document.getElementById('forward-confirm').disabled, { timeout: 8000 });
+  assert.ok(getCount >= 2, `expected status polling, got ${getCount} GET request(s)`);
+  assert.equal(navigations, 1, 'status polling should not reload the page');
   await closeOpened(opened);
 });
 
