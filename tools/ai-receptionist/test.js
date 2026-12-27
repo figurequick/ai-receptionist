@@ -249,6 +249,8 @@ async function runFounderCall({
   toNumber,
   callSid = 'CA_DEMO_FOUNDER_TEXT',
   smsFails = false,
+  smsNeverResolves = false,
+  smsDelayMs = 0,
   duplicate = false,
   fixedTime = true
 } = {}) {
@@ -264,9 +266,13 @@ async function runFounderCall({
     RETELL_AGENT_ID: 'agent-test-id'
   });
   const messages = [];
+  let smsCompleted = false;
   const restoreFounderSms = stubFounderSms(async (from, to, body, options) => {
     messages.push({ from, to, body, options });
+    if (smsNeverResolves) return new Promise(() => {});
     if (smsFails) throw new Error('SMS unavailable');
+    if (smsDelayMs) await new Promise(resolve => setTimeout(resolve, smsDelayMs));
+    smsCompleted = true;
     return { ok: true, sid: `SM_DEMO_FOUNDER_${messages.length}` };
   });
   const NativeDate = global.Date;
@@ -291,7 +297,7 @@ async function runFounderCall({
     const duplicateResult = duplicate
       ? await require('../../netlify/functions/twilio-voice.js').handler(voiceEvent(callSid, caller))
       : null;
-    return { result, duplicateResult, messages, demoNumber, ownerNumber };
+    return { result, duplicateResult, messages, demoNumber, ownerNumber, smsCompleted };
   } finally {
     global.Date = NativeDate;
     restoreFounderSms();
@@ -3113,6 +3119,34 @@ async function main() {
       result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
       messages.length === 1 &&
       state.ownerAlerts.length === 0;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-SMS-BOUNDED', 'a stalled founder SMS cannot hold the demo call beyond the response cap', async () => {
+    const startedAt = process.hrtime.bigint();
+    const { result, messages } = await runFounderCall({
+      callSid: 'CA_DEMO_FOUNDER_SMS_STALLED',
+      smsNeverResolves: true
+    });
+    const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 1 &&
+      elapsedMs < 3000;
+  });
+
+  await test('T-VOICE-DEMO-FOUNDER-SMS-WAIT', 'the handler waits for a founder SMS that resolves promptly', async () => {
+    const startedAt = process.hrtime.bigint();
+    const { result, messages, smsCompleted } = await runFounderCall({
+      callSid: 'CA_DEMO_FOUNDER_SMS_DELAYED',
+      smsDelayMs: 200
+    });
+    const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+    return result.statusCode === 200 &&
+      result.body.includes('<Sip>sip:call_demo_founder@sip.retellai.com;transport=tcp</Sip>') &&
+      messages.length === 1 &&
+      smsCompleted &&
+      elapsedMs >= 150 &&
+      elapsedMs < 3000;
   });
 
   await test('T-VOICE-DEMO-FOUNDER-HIDDEN-CALLER', 'hidden callers are identified as hidden in founder texts', async () => {

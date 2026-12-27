@@ -9,7 +9,7 @@ const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { observeInbound } = require('../lib/provisioning');
 const { isDemoCheckCall } = require('../lib/demo-check');
 
-exports.handler = async (event) => {
+async function handle(event, background) {
   const params = new URLSearchParams(event.body || '');
   const accountSid = params.get('AccountSid');
   const verified = accountSid && accountSid !== process.env.TWILIO_ACCOUNT_SID
@@ -39,13 +39,9 @@ exports.handler = async (event) => {
       hour: 'numeric',
       minute: '2-digit'
     }).format(new Date());
-    try {
-      await sendFounderText(
-        `Demo line call from ${isTextableNumber(caller) ? caller : 'a hidden number'} at ${time}.`
-      );
-    } catch (error) {
-      console.error('demo line founder text failed', error && error.message);
-    }
+    background.push(sendFounderText(
+      `Demo line call from ${isTextableNumber(caller) ? caller : 'a hidden number'} at ${time}.`
+    ).catch(error => console.error('demo line founder text failed', error && error.message)));
   }
 
   try { require('../lib/metrics').voiceEvent(); } catch (e) {}
@@ -112,4 +108,19 @@ exports.handler = async (event) => {
   await sendMissedCallAlert(client, toNumber, caller);
   const body = pressTwoTwiml(client);
   return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
+}
+
+const FOUNDER_TEXT_WAIT_MS = 2000;
+exports.handler = async (event) => {
+  const background = [];
+  const response = await handle(event, background);
+  if (background.length) {
+    let timer;
+    await Promise.race([
+      Promise.allSettled(background),
+      new Promise(resolve => { timer = setTimeout(resolve, FOUNDER_TEXT_WAIT_MS); })
+    ]);
+    clearTimeout(timer);
+  }
+  return response;
 };
