@@ -402,6 +402,76 @@ test('call reconciliation skips marked personal-demo calls', async () => {
   }
 });
 
+test('call reconciliation continues and alerts when a personal-demo marker read fails', async () => {
+  const regularNumber = '+13185550888';
+  await store.saveClient(demoClient({ demo: true }));
+  await store.saveClient(demoClient({
+    id: 'ordinary-reconcile',
+    twilio_number: regularNumber,
+    demo: false
+  }));
+
+  const originalFetch = global.fetch;
+  const originalLoad = Module._load;
+  const originalGetJsonOrThrow = store.getJsonOrThrow;
+  const originalConsoleError = console.error;
+  const sent = [];
+  const errors = [];
+  let markerReads = 0;
+  const target = require.resolve('../netlify/functions/call-reconcile');
+  delete require.cache[target];
+  const started = new Date().toISOString();
+  global.fetch = async input => {
+    const number = new URL(String(input)).searchParams.get('To');
+    return {
+      ok: true,
+      json: async () => ({
+        calls: [{
+          sid: number === DEMO_NUMBER ? 'CA-marker-error' : 'CA-after-marker-error',
+          direction: 'inbound',
+          start_time: started,
+          from: number === DEMO_NUMBER ? CHECK_CALLER : '+13185550126',
+          status: 'no-answer',
+          duration: '0'
+        }]
+      })
+    };
+  };
+  store.getJsonOrThrow = async (key, fallback, options) => {
+    if (key.startsWith('personal-demo-call/')) {
+      markerReads += 1;
+      throw new Error('blob unavailable');
+    }
+    return originalGetJsonOrThrow(key, fallback, options);
+  };
+  console.error = (...args) => errors.push(args);
+  Module._load = function (request, parent, isMain) {
+    if (parent && parent.filename === target && request === '../lib/mail') {
+      return {
+        send: async message => { sent.push(message); },
+        enabled: () => true
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const response = await require(target).handler();
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(JSON.parse(response.body), { checked: 2, gaps: 2 });
+    assert.equal(markerReads, 1);
+    assert.match(errors.flat().join(' '), /personal demo marker read failed for CA-marker-error/);
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].text, new RegExp(CHECK_CALLER.replace(/[+]/g, '\\+')));
+    assert.match(sent[0].text, /\+13185550126/);
+  } finally {
+    Module._load = originalLoad;
+    global.fetch = originalFetch;
+    store.getJsonOrThrow = originalGetJsonOrThrow;
+    console.error = originalConsoleError;
+    delete require.cache[target];
+  }
+});
+
 test('personal-demo webhook stores no lead and calls no alert, notification, or booking dependency', async () => {
   await store.saveClient(demoClient({ self_serve: true }));
   loadWebhookWithEffectSpies();
