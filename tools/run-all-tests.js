@@ -6,10 +6,13 @@ const root = path.resolve(__dirname, '..');
 const toolsDir = path.join(root, 'tools');
 const activationDir = path.join(root, 'tools', 'activation');
 const testsDir = path.join(root, 'tests');
+const timeoutMs = Number(process.env.TEST_SUITE_TIMEOUT_MS) || 120000;
+
 const activationTests = fs.readdirSync(activationDir)
   .filter(name => name.endsWith('.test.js'))
   .sort()
   .map(name => ({ file: path.join('tools', 'activation', name), args: ['--test'] }));
+
 const rootToolTests = fs.readdirSync(toolsDir)
   .filter(name => name.endsWith('.test.js') || name.endsWith('.test.mjs'))
   .sort()
@@ -22,10 +25,12 @@ const rootToolTests = fs.readdirSync(toolsDir)
       args: usesNodeTest ? ['--test'] : []
     };
   });
+
 const otherTests = fs.readdirSync(testsDir)
   .filter(name => name.endsWith('.test.js') || name.endsWith('.mjs'))
   .sort()
   .map(name => ({ file: path.join('tests', name), args: [] }));
+
 const suites = [...activationTests, ...rootToolTests, ...otherTests];
 const failed = [];
 
@@ -33,14 +38,23 @@ for (const suite of suites) {
   console.log(`\n=== ${suite.file} ===`);
   const result = spawnSync(process.execPath, [...suite.args, suite.file], {
     cwd: root,
-    stdio: 'inherit'
+    stdio: 'inherit',
+    timeout: timeoutMs,
+    killSignal: 'SIGTERM'
   });
-  if (result.error) console.error(result.error);
-  if (result.status === 0) {
+  if (result.error) {
+    if (result.error.code === 'ETIMEDOUT') {
+      console.error(`TIMEOUT after ${timeoutMs}ms: ${suite.file}`);
+    } else {
+      console.error(result.error);
+    }
+  }
+  if (result.status === 0 && !result.error) {
     console.log(`PASS ${suite.file}`);
   } else {
     failed.push(suite.file);
-    console.log(`FAIL ${suite.file} (exit ${result.status == null ? 'unknown' : result.status})`);
+    const reason = result.error && result.error.code === 'ETIMEDOUT' ? `timeout ${timeoutMs}ms` : `exit ${result.status == null ? 'unknown' : result.status}`;
+    console.log(`FAIL ${suite.file} (${reason})`);
   }
 }
 

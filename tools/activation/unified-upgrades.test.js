@@ -36,10 +36,12 @@ test('voice-ai-bridge transfer-done verifies AccountSid and does not falsely say
   // 2) Valid AccountSid with failing Twilio + Email channels (no TWILIO creds in test env -> alert failed)
   const prevSid = process.env.TWILIO_ACCOUNT_SID;
   const prevTok = process.env.TWILIO_AUTH_TOKEN;
-  const prevPostmark = process.env.POSTMARK_API_KEY;
+  const prevResend = process.env.RESEND_API_KEY;
+  const prevLeadFrom = process.env.LEAD_FROM;
   delete process.env.TWILIO_ACCOUNT_SID;
   delete process.env.TWILIO_AUTH_TOKEN;
-  delete process.env.POSTMARK_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  delete process.env.LEAD_FROM;
   try {
     const res = await voiceBridge.handler({
       httpMethod: 'POST',
@@ -55,7 +57,8 @@ test('voice-ai-bridge transfer-done verifies AccountSid and does not falsely say
   } finally {
     if (prevSid !== undefined) process.env.TWILIO_ACCOUNT_SID = prevSid;
     if (prevTok !== undefined) process.env.TWILIO_AUTH_TOKEN = prevTok;
-    if (prevPostmark !== undefined) process.env.POSTMARK_API_KEY = prevPostmark;
+    if (prevResend !== undefined) process.env.RESEND_API_KEY = prevResend;
+    if (prevLeadFrom !== undefined) process.env.LEAD_FROM = prevLeadFrom;
   }
 });
 

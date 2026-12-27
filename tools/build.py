@@ -36,7 +36,7 @@ def offer_copy():
 site = json.loads((R/'content/site.json').read_text())
 data = json.loads((R/'content/trades.json').read_text())
 trades = data['trades']; bykey = {t['key']: t for t in trades}
-env = Environment(loader=FileSystemLoader(str(R/'templates')), autoescape=select_autoescape(['html', 'j2']))
+env = Environment(loader=FileSystemLoader(str(R/'templates')), autoescape=select_autoescape(['html', 'j2']), keep_trailing_newline=True)
 # Price A/B test: variant a = $29/month, variant b = $99/month + $299 setup. Visitors are assigned in the page <head> (?pv=a|b overrides).
 env.filters['pvp'] = lambda s: Markup(str(escape(s)).replace('$29/month', "<span class='pv-a'>$29/month</span><span class='pv-b'>$99/month</span>"))
 ver = str(int(time.time()))

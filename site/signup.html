@@ -21,13 +21,14 @@
       <p id="signup-context" class="intro" hidden style="color:#ffb68a;font-weight:700"></p>
       <ul class="why">
         <li><span>Eligible founding members: <bdi data-price="founding_trial_price">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation, then <bdi data-price="founding_monthly">$197</bdi>/month with no setup fee.</span></li>
-        <li><span>Standard plan: <bdi data-price="standard_monthly">$297</bdi>/month plus a one-time <bdi data-price="standard_setup">$499</bdi> setup fee; no trial.</span></li>
+        <li style="opacity:0.78;font-size:14px"><span>Standard plan: <bdi data-price="standard_monthly">$297</bdi>/month plus a one-time <bdi data-price="standard_setup">$499</bdi> setup fee; no trial.</span></li>
         <li><span>Your exact offer is confirmed before secure checkout.</span></li>
       </ul>
     </div>
     <form class="form" id="signup-form">
       <fieldset>
         <legend>Email me a secure sign-in link</legend>
+        <p id="signup-offer-pill" class="help" hidden style="background:#fff4ec;border:1px solid #ffd2b5;border-radius:8px;padding:8px 10px;color:#0b1b2b;font-weight:700"></p>
         <p class="help">No password to remember. The link lasts 15 minutes — check spam if you do not see it right away.</p>
         <div class="f">
           <label for="email">Business email</label>
@@ -40,6 +41,7 @@
       <div id="sent" class="help" hidden role="status">
         <p>Check <b id="sent-email"></b> for your one-time sign-in link (valid 15 minutes).</p>
         <p>If it does not arrive within a minute, check spam or promotions before requesting another link.</p>
+        <div id="inbox-shortcuts" class="nav" hidden style="margin-bottom:10px"><a class="btn btn-g" id="open-gmail" href="https://mail.google.com/mail/u/0/#search/Trade+Toolsmith" target="_blank" rel="noopener noreferrer">Open Gmail</a><a class="btn btn-g" id="open-outlook" href="https://outlook.live.com/mail/" target="_blank" rel="noopener noreferrer">Open Outlook</a><a class="btn btn-g" id="open-yahoo" href="https://mail.yahoo.com/" target="_blank" rel="noopener noreferrer">Open Yahoo Mail</a></div>
         <div class="nav"><button class="btn btn-g" id="resend" type="button">Send another link</button><button class="btn btn-g" id="change-email" type="button">Use a different email</button></div>
         <p id="resend-cooldown" class="help" style="margin-top:6px" hidden></p><div class="formerr" id="resend-error" role="alert"></div>
       </div>
@@ -136,6 +138,18 @@
       if (!r.ok) throw new Error('We could not send the link. Please try again.');
       document.getElementById('sent-email').textContent = lastEmail;
       form.querySelector('fieldset').hidden = true; sent.hidden = false;
+      var shortcuts = document.getElementById('inbox-shortcuts');
+      if (shortcuts) {
+        shortcuts.hidden = false;
+        var domain = (lastEmail.split('@')[1] || '').toLowerCase();
+        var gm = document.getElementById('open-gmail');
+        var ol = document.getElementById('open-outlook');
+        var yh = document.getElementById('open-yahoo');
+        [gm, ol, yh].forEach(function (el) { if (el) { el.className = 'btn btn-g'; } });
+        if (domain.indexOf('gmail') !== -1 || domain.indexOf('googlemail') !== -1) { if (gm) gm.className = 'btn btn-p'; }
+        else if (domain.indexOf('outlook') !== -1 || domain.indexOf('hotmail') !== -1 || domain.indexOf('live.') !== -1 || domain.indexOf('msn.') !== -1) { if (ol) ol.className = 'btn btn-p'; }
+        else if (domain.indexOf('yahoo') !== -1 || domain.indexOf('ymail') !== -1) { if (yh) yh.className = 'btn btn-p'; }
+      }
     }).catch(function (e) {
       submit.disabled = false; submit.textContent = 'Continue';
       error.textContent = e.message; error.classList.add('show');
@@ -165,7 +179,24 @@
     submit.disabled = false; submit.textContent = 'Continue';
     form.email.focus(); form.email.select();
   });
-})();
-</script>
+  (function () {
+    var pill = document.getElementById('signup-offer-pill');
+    if (!pill) return;
+    var isStaticLocal = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && location.port !== '8888' && !window.__TT_ENABLE_OFFER_FETCH;
+    if (isStaticLocal) return;
+    fetch('/.netlify/functions/account?offer=1').then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    }).then(function (data) {
+      var o = data && data.offer;
+      if (!o || typeof o.founding_remaining !== 'number') return;
+      if (o.founding_remaining > 0) {
+        var s = o.founding_remaining === 1 ? 'spot' : 'spots';
+        pill.textContent = o.founding_remaining + ' founding ' + s + ' open: $0 for 30 days · $0 setup fee';
+        pill.hidden = false;
+      }
+    }).catch(function () {});
+  })();
+})();</script>
 </body>
 </html>
