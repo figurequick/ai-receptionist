@@ -443,6 +443,35 @@ test('account page remains usable without horizontal overflow at required viewpo
   }
 });
 
+test('provider forwarding instructions use the receptionist number and fit at 320px', async () => {
+  const opened = await openAccount(fixture({
+    state: 'ACTIVATION_READY',
+    blockers: [],
+    setup: { completed: true },
+    number: '+15555550123',
+    activation: { test_passed_at: '2026-12-27T00:00:00.000Z' }
+  }), { width: 320, height: 844 });
+  const { page } = opened;
+  const guides = page.locator('#forwarding-guides');
+  assert.equal(await guides.isVisible(), true);
+  const instructions = await guides.textContent();
+  for (const provider of ['AT&T Phone / Phone Advanced', 'Verizon Wireless', 'T-Mobile', 'RingCentral call queues', 'Grasshopper extensions', 'Vonage Enterprise']) {
+    assert.ok(instructions.includes(provider), `${provider} instructions missing`);
+  }
+  assert.doesNotMatch(instructions, /Google Voice|Ooma/);
+  const numbers = await page.locator('[data-forward-number]').allTextContents();
+  assert.ok(numbers.length > 0);
+  assert.ok(numbers.every(number => number === '5555550123'), JSON.stringify(numbers));
+  await guides.locator('summary').first().click();
+  await guides.locator('details').evaluateAll(details => details.forEach(detail => { detail.open = true; }));
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth
+  }));
+  assert.ok(metrics.scrollWidth <= metrics.clientWidth + 1, `320px overflowed: ${JSON.stringify(metrics)}`);
+  await closeOpened(opened);
+});
+
 test('signup and setup remain usable without horizontal overflow at required viewport widths', async () => {
   for (const width of [320, 360, 375, 390, 768, 1440]) {
     for (const pageName of ['signup.html', 'setup.html']) {
