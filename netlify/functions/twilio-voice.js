@@ -32,6 +32,16 @@ exports.handler = async (event) => {
     }
     await putJson(seenKey, { at: new Date().toISOString() });
   }
+  if (personalDemo && callSid) {
+    try {
+      const { updateJson } = require('../lib/store');
+      await updateJson(`personal-demo-call/${callSid}`, current =>
+        current || { at: new Date().toISOString() },
+      { consistency: 'strong' });
+    } catch (error) {
+      console.error('personal demo call marker failed', callSid, error.message);
+    }
+  }
 
   try { require('../lib/metrics').voiceEvent(); } catch (e) {}
   const client = await getClientByNumber(toNumber);

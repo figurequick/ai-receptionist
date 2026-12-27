@@ -327,6 +327,8 @@ test('only the matching unexpired caller gets personal variables on the shared d
     assert.equal(matchedCall.retell_llm_dynamic_variables.close_step,
       'Then say exactly: "Thank you for trying the shared demo."');
     assert.equal(matchedCall.metadata.personal_demo, true);
+    assert.ok(await store.getJson('personal-demo-call/CA-personal-matched', null));
+    assert.equal(await store.getJson('personal-demo-call/CA-personal-expired', null), null);
 
     for (const ordinaryCall of stub.requests.slice(1)) {
       assert.equal(ordinaryCall.retell_llm_dynamic_variables.business_name, 'Shared Demo Company');
@@ -339,6 +341,64 @@ test('only the matching unexpired caller gets personal variables on the shared d
     assert.equal(w.world.twilio.seq, 0);
   } finally {
     stub.restore();
+  }
+});
+
+test('call reconciliation skips marked personal-demo calls', async () => {
+  await store.saveClient(demoClient({ demo: true }));
+  await store.updateJson('personal-demo-call/CA-personal-reconcile', () => ({
+    at: new Date().toISOString()
+  }), { consistency: 'strong' });
+
+  const originalFetch = global.fetch;
+  const originalLoad = Module._load;
+  const sent = [];
+  const target = require.resolve('../netlify/functions/call-reconcile');
+  delete require.cache[target];
+  const started = new Date().toISOString();
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      calls: [
+        {
+          sid: 'CA-personal-reconcile',
+          direction: 'inbound',
+          start_time: started,
+          from: CHECK_CALLER,
+          status: 'no-answer',
+          duration: '0'
+        },
+        {
+          sid: 'CA-ordinary-reconcile',
+          direction: 'inbound',
+          start_time: started,
+          from: '+13185550126',
+          status: 'no-answer',
+          duration: '0'
+        }
+      ]
+    })
+  });
+  Module._load = function (request, parent, isMain) {
+    if (parent && parent.filename === target && request === '../lib/mail') {
+      return {
+        send: async message => { sent.push(message); },
+        enabled: () => true
+      };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const response = await require(target).handler();
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(JSON.parse(response.body), { checked: 2, gaps: 1 });
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].text, /\+13185550126/);
+    assert.doesNotMatch(sent[0].text, new RegExp(CHECK_CALLER.replace(/[+]/g, '\\+')));
+  } finally {
+    Module._load = originalLoad;
+    global.fetch = originalFetch;
+    delete require.cache[target];
   }
 });
 
