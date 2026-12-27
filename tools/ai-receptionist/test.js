@@ -165,9 +165,18 @@ store.saveLead = async (clientId, phone, lead) => {
   return lead;
 };
 store.updateJson = async (key, updater) => {
-  const current = state.kv.has(key) ? clone(state.kv.get(key)) : undefined;
+  let current = state.kv.has(key) ? clone(state.kv.get(key)) : undefined;
+  const convoMatch = key.match(/^convos\/([^/]+)\/(.+)$/);
+  if (current === undefined && convoMatch) {
+    const existing = state.convos.get(convoKey(convoMatch[1], decodeURIComponent(convoMatch[2])));
+    if (existing) current = clone(existing);
+  }
   const next = updater(current);
-  if (next !== undefined) { state.kv.set(key, clone(next)); state.saves++; }
+  if (next !== undefined) {
+    state.kv.set(key, clone(next));
+    if (convoMatch) state.convos.set(convoKey(convoMatch[1], decodeURIComponent(convoMatch[2])), clone(next));
+    state.saves++;
+  }
   return next;
 };
 store.mergeBoardEntry = async (clientId, phone) => {
