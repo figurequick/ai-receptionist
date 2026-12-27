@@ -184,6 +184,66 @@ test('personal-demo endpoint validates input and stores only a short-lived perso
   assert.equal(await personalDemoFor(normalized, DEMO_NUMBER, now), null);
 });
 
+test('personal demo record reads and writes use strong blob consistency', async () => {
+  const storePath = require.resolve('../netlify/lib/store');
+  const cachedStore = require.cache[storePath];
+  const originalLoad = Module._load;
+  const calls = [];
+  const fakeStore = {
+    async get(key, options) {
+      calls.push({ method: 'get', options });
+      return null;
+    },
+    async getWithMetadata(key, options) {
+      calls.push({ method: 'getWithMetadata', options });
+      return null;
+    },
+    async setJSON(key, value, conditions) {
+      calls.push({ method: 'setJSON', conditions });
+      return { modified: true, etag: '"test"' };
+    }
+  };
+  const priorSiteId = process.env.NETLIFY_SITE_ID;
+  const priorToken = process.env.NETLIFY_API_TOKEN;
+  delete process.env.NETLIFY_SITE_ID;
+  delete process.env.NETLIFY_API_TOKEN;
+  Module._load = function (request, parent, isMain) {
+    if (request === '@netlify/blobs') return {
+      getStore(options) {
+        calls.push({ method: 'getStore', options });
+        if (typeof options === 'string') throw new Error('missing test context');
+        return fakeStore;
+      }
+    };
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  delete require.cache[storePath];
+  try {
+    const isolatedStore = require(storePath);
+    await isolatedStore.getJson('demo-personal/+13185550123', null, { consistency: 'strong' });
+    await isolatedStore.updateJson('demo-personal/+13185550123', () => ({ trade: 'plumbing' }), {
+      consistency: 'strong'
+    });
+    const storeConfigs = calls.filter(call => call.method === 'getStore').map(call => call.options);
+    assert.ok(storeConfigs.length >= 2);
+    assert.ok(storeConfigs.every(options => options.consistency === 'strong'));
+    assert.ok(calls.some(call =>
+      call.method === 'get' && call.options.consistency === 'strong'
+    ));
+    assert.ok(calls.some(call =>
+      call.method === 'getWithMetadata' && call.options.consistency === 'strong'
+    ));
+  } finally {
+    Module._load = originalLoad;
+    delete require.cache[storePath];
+    if (cachedStore) require.cache[storePath] = cachedStore;
+    if (priorSiteId === undefined) delete process.env.NETLIFY_SITE_ID;
+    else process.env.NETLIFY_SITE_ID = priorSiteId;
+    if (priorToken === undefined) delete process.env.NETLIFY_API_TOKEN;
+    else process.env.NETLIFY_API_TOKEN = priorToken;
+  }
+});
+
 test('personal-demo endpoint rate-limits by both client IP and normalized phone', async () => {
   for (let index = 0; index < 6; index += 1) {
     const response = parsed(await endpointRequest(

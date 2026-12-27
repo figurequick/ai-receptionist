@@ -13,7 +13,7 @@ async function personalDemoFor(caller, toNumber, now = Date.now()) {
   if (!process.env.TT_DEMO_NUMBER || toNumber !== process.env.TT_DEMO_NUMBER) return null;
   const phone = usPhone(caller);
   if (!phone) return null;
-  const record = await getJson(`demo-personal/${phone}`, null);
+  const record = await getJson(`demo-personal/${phone}`, null, { consistency: 'strong' });
   if (!record || !Number.isFinite(Number(record.expires_at)) || Number(record.expires_at) <= now) return null;
   return record;
 }

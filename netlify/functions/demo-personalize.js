@@ -36,7 +36,7 @@ exports.handler = async event => {
       business_name: businessName,
       trade,
       expires_at: now + PERSONAL_DEMO_TTL_MS
-    }));
+    }), { consistency: 'strong' });
     return http.json(200, { ok: true, demo_number: demoNumber });
   } catch (error) {
     return http.json(503, { error: 'temporarily_unavailable' });
