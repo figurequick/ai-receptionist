@@ -33,7 +33,10 @@ function replaceTextPrices(text, values) {
   });
   const setup = monthly.replace(/\$[\d,]+(?:\.\d{1,2})?(?=\s*(?:one-time\s+)?setup(?:\s+fee)?\b)/gi, (amount, offset) => {
     const sentenceStart = monthly.lastIndexOf('.', offset) + 1;
-    const context = monthly.slice(Math.max(sentenceStart, offset - 50), Math.min(monthly.length, offset + 80));
+    const sentenceEndMatch = /\.(?=\s|$)/g;
+    sentenceEndMatch.lastIndex = offset;
+    const sentenceEnd = sentenceEndMatch.exec(monthly)?.index ?? monthly.length;
+    const context = monthly.slice(sentenceStart, sentenceEnd);
     return /founding/i.test(context) ? values.founding_setup : values.standard_setup;
   });
   const trialPrice = setup.replace(

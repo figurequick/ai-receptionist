@@ -68,6 +68,10 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
     '"description":"First 10 eligible founding members:',
     '"description":"Money-back guarantee lasts 30 days. With the first 30 days free. First 10 eligible founding members:'
   );
+  plumbingSource = plumbingSource.replace(
+    'with no setup fee. Standard:',
+    'with no setup fee. The founding offer includes a custom onboarding review and account verification before activation, and its $0 one-time setup fee. Standard:'
+  );
   assert.notEqual(plumbingSource, fs.readFileSync(path.join(root, 'site/plumbing.html'), 'utf8'));
   fs.writeFileSync(tempPlumbingPath, plumbingSource);
   fs.copyFileSync(path.join(root, 'site/index.html'), path.join(tempRoot, 'site/index.html'));
@@ -101,6 +105,8 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(output, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.match(output, /"price":"211\.23"/);
   assert.match(output, /\$12\.34 for 21 days after activation, then \$211\.23\/month/);
+  assert.match(output, /The founding offer includes a custom onboarding review and account verification before activation, and its \$50 one-time setup fee\./);
+  assert.match(output, /Standard: \$321\.45\/month plus a \$456\.78 one-time setup fee\./);
   assert.match(output, /Standard pricing is \$321\.45\/month plus a \$456\.78 one-time setup fee/);
   assert.match(output, /With the first 21 days free/);
   assert.match(output, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 eligible founding members: \$12\.34 for 21 days/);
@@ -134,6 +140,8 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(regenerated, /data-price="standard_monthly">\$333\.33<\/bdi>/);
   assert.match(regenerated, /"price":"222\.22"/);
   assert.match(regenerated, /\$12\.34 for 21 days after activation, then \$222\.22\/month/);
+  assert.match(regenerated, /The founding offer includes a custom onboarding review and account verification before activation, and its \$50 one-time setup fee\./);
+  assert.match(regenerated, /Standard: \$333\.33\/month plus a \$456\.78 one-time setup fee\./);
   assert.match(regenerated, /Standard pricing is \$333\.33\/month plus a \$456\.78 one-time setup fee/);
   assert.match(regenerated, /With the first 21 days free/);
   assert.match(regenerated, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 eligible founding members: \$12\.34 for 21 days/);
