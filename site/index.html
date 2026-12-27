@@ -277,7 +277,7 @@
         <p class="mt-2 text-slate-600">Describe a leak or a dead AC. It answers like your company and logs a real lead.</p>
         <a href="tel:3185158267" class="mt-5 flex items-center gap-3 text-3xl font-black tracking-tight" data-cta="demo-line"><i class="fa-solid fa-phone text-xl text-brandd"></i>(318) 515-8267</a>
         <p class="mt-2 text-sm text-slate-500">Free, 2 minutes, no signup.</p>
-        <form id="personal-demo-form" class="mt-5 space-y-3">
+        <form id="personal-demo-form" method="post" action="/.netlify/functions/demo-personalize" class="mt-5 space-y-3">
           <p class="text-sm font-semibold">Personalize the demo</p>
           <label class="block text-sm font-semibold" for="personal-demo-business">Business name</label>
           <input id="personal-demo-business" name="business_name" type="text" minlength="2" maxlength="60" autocomplete="organization" required class="block w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-base">

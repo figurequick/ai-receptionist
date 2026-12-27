@@ -411,6 +411,11 @@ test('personalized demo form submits and remains within narrow and desktop viewp
       });
       await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: 'domcontentloaded' });
       await page.locator('#personal-demo-form').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#personal-demo-form').getAttribute('method'), 'post');
+      assert.equal(
+        await page.locator('#personal-demo-form').getAttribute('action'),
+        '/.netlify/functions/demo-personalize'
+      );
       await page.locator('#personal-demo-business').fill('Bayou Plumbing');
       await page.locator('#personal-demo-trade').selectOption('plumbing');
       await page.locator('#personal-demo-phone').fill('318-555-0123');
