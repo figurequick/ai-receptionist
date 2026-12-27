@@ -101,3 +101,4 @@ for p, fn, is_home in pages:
 urls = [site['base_url']+'/'] + [f"{site['base_url']}/{t['slug']}.html" for t in trades] + [site['base_url']+'/privacy.html', site['base_url']+'/terms.html']
 (R/'site/sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(f'<url><loc>{u}</loc></url>' for u in urls) + '</urlset>\n')
 print('built', len(pages), 'pages')
+subprocess.run(['node', 'tools/build-pricing.js'], cwd=R, check=True)
