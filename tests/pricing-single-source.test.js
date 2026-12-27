@@ -62,13 +62,22 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   fs.copyFileSync(path.join(root, 'tools/build-pricing.js'), path.join(tempRoot, 'tools/build-pricing.js'));
   fs.copyFileSync(path.join(root, 'netlify/lib/offer.js'), path.join(tempRoot, 'netlify/lib/offer.js'));
   fs.copyFileSync(path.join(root, 'netlify/lib/store.js'), path.join(tempRoot, 'netlify/lib/store.js'));
-  fs.copyFileSync(path.join(root, 'site/plumbing.html'), path.join(tempRoot, 'site/plumbing.html'));
+  const tempPlumbingPath = path.join(tempRoot, 'site/plumbing.html');
+  let plumbingSource = fs.readFileSync(path.join(root, 'site/plumbing.html'), 'utf8');
+  plumbingSource = plumbingSource.replace(
+    '"description":"First 10 eligible founding members:',
+    '"description":"Money-back guarantee lasts 30 days. First 10 eligible founding members:'
+  );
+  assert.notEqual(plumbingSource, fs.readFileSync(path.join(root, 'site/plumbing.html'), 'utf8'));
+  fs.writeFileSync(tempPlumbingPath, plumbingSource);
+  fs.copyFileSync(path.join(root, 'site/terms.html'), path.join(tempRoot, 'site/terms.html'));
 
   const offerPath = path.join(tempRoot, 'netlify/lib/offer.js');
   let offerSource = fs.readFileSync(offerPath, 'utf8');
   const replacements = [
     [/monthly_cents: 19700/, 'monthly_cents: 21123'],
     [/setup_cents: 0/, 'setup_cents: 5000'],
+    [/trial_price_cents: 0/, 'trial_price_cents: 1234'],
     [/trial_days: 30/, 'trial_days: 21'],
     [/monthly_cents: 29700/, 'monthly_cents: 32145'],
     [/setup_cents: 49900/, 'setup_cents: 45678']
@@ -83,13 +92,20 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.equal(buildPricing(tempRoot), true);
   const output = fs.readFileSync(path.join(tempRoot, 'site/plumbing.html'), 'utf8');
   assert.match(output, /data-price="founding_monthly">\$211\.23<\/bdi>/);
+  assert.match(output, /data-price="founding_trial_price">\$12\.34<\/bdi>/);
   assert.match(output, /data-price="founding_setup">\$50<\/bdi>/);
   assert.match(output, /data-price="founding_trial_days">21<\/bdi>/);
   assert.match(output, /data-price="standard_monthly">\$321\.45<\/bdi>/);
   assert.match(output, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.match(output, /"price":"211\.23"/);
-  assert.match(output, /\$50 for 21 days after activation, then \$211\.23\/month/);
+  assert.match(output, /\$12\.34 for 21 days after activation, then \$211\.23\/month/);
   assert.match(output, /Standard pricing is \$321\.45\/month plus a \$456\.78 one-time setup fee/);
+  assert.match(output, /Money-back guarantee lasts 30 days\. First 10 eligible founding members: \$12\.34 for 21 days/);
+  assert.doesNotMatch(output, /Money-back guarantee lasts 21 days/);
+  assert.equal(
+    fs.readFileSync(path.join(tempRoot, 'site/terms.html'), 'utf8'),
+    fs.readFileSync(path.join(root, 'site/terms.html'), 'utf8')
+  );
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 
   offerSource = fs.readFileSync(offerPath, 'utf8')
@@ -102,7 +118,9 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(regenerated, /data-price="founding_monthly">\$222\.22<\/bdi>/);
   assert.match(regenerated, /data-price="standard_monthly">\$333\.33<\/bdi>/);
   assert.match(regenerated, /"price":"222\.22"/);
-  assert.match(regenerated, /\$50 for 21 days after activation, then \$222\.22\/month/);
+  assert.match(regenerated, /\$12\.34 for 21 days after activation, then \$222\.22\/month/);
   assert.match(regenerated, /Standard pricing is \$333\.33\/month plus a \$456\.78 one-time setup fee/);
+  assert.match(regenerated, /Money-back guarantee lasts 30 days\. First 10 eligible founding members: \$12\.34 for 21 days/);
+  assert.doesNotMatch(regenerated, /Money-back guarantee lasts 21 days/);
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 });

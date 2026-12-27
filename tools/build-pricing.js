@@ -18,6 +18,7 @@ function priceValues(offers) {
     standard_monthly: formatCents(offers.standard.monthly_cents),
     standard_setup: formatCents(offers.standard.setup_cents),
     founding_setup: formatCents(offers.founding.setup_cents),
+    founding_trial_price: formatCents(offers.founding.trial_price_cents),
     founding_trial_days: String(offers.founding.trial_days)
   };
 }
@@ -35,8 +36,10 @@ function replaceTextPrices(text, values) {
     const context = monthly.slice(Math.max(sentenceStart, offset - 50), Math.min(monthly.length, offset + 80));
     return /founding/i.test(context) ? values.founding_setup : values.standard_setup;
   });
-  const trialPrice = setup.replace(/\$[\d,]+(?:\.\d{1,2})?(?=\s+for\s+(?:your\s+)?(?:first\s+)?\d+\s+days?\b)/gi, values.founding_setup);
-  return trialPrice.replace(/\b\d+(?=\s*(?:[-‐‑‒–—]\s*day\b|days?\b))/g, values.founding_trial_days);
+  return setup.replace(
+    /\$[\d,]+(?:\.\d{1,2})?(\s+for\s+(?:your\s+)?(?:first\s+)?)(\d+)(\s+days?\b)/gi,
+    (...matches) => `${values.founding_trial_price}${matches[1]}${values.founding_trial_days}${matches[3]}`
+  );
 }
 
 function updateJsonLdValue(value, values, offers) {

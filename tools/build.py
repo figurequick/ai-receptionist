@@ -16,6 +16,7 @@ PRICING = {
     'standard_monthly': format_cents(OFFERS['standard']['monthly_cents']),
     'standard_setup': format_cents(OFFERS['standard']['setup_cents']),
     'founding_setup': format_cents(OFFERS['founding']['setup_cents']),
+    'founding_trial_price': format_cents(OFFERS['founding']['trial_price_cents']),
     'founding_trial_days': str(OFFERS['founding']['trial_days']),
 }
 
@@ -24,10 +25,10 @@ def offer_copy():
     standard = OFFERS['standard']
     founding_setup = 'with no setup fee' if founding['setup_cents'] == 0 else f"with a {PRICING['founding_setup']} one-time setup fee"
     standard_setup = f"plus a {PRICING['standard_setup']} one-time setup fee" if standard['setup_cents'] else 'with no setup fee'
-    faq = (f"The first 10 eligible founding members pay {PRICING['founding_setup']} for {founding['trial_days']} days "
+    faq = (f"The first 10 eligible founding members pay {PRICING['founding_trial_price']} for {founding['trial_days']} days "
            f"after activation, then {PRICING['founding_monthly']}/month {founding_setup}. Standard pricing is "
            f"{PRICING['standard_monthly']}/month {standard_setup}.")
-    schema = (f"First 10 eligible founding members: {PRICING['founding_setup']} for {founding['trial_days']} days after "
+    schema = (f"First 10 eligible founding members: {PRICING['founding_trial_price']} for {founding['trial_days']} days after "
               f"verified activation, then {PRICING['founding_monthly']}/month {founding_setup}. Standard: "
               f"{PRICING['standard_monthly']}/month {standard_setup}.")
     return faq, schema

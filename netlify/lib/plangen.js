@@ -19,7 +19,7 @@ function termsPricing() {
   const setup = founding.setup_cents === 0
     ? 'with no setup fee'
     : `plus a ${formatMoney(founding.setup_cents)} one-time setup fee`;
-  return `First ${FOUNDING_CAP} founding members: ${formatMoney(founding.setup_cents)} for ${founding.trial_days} days after activation, then ${formatMoney(founding.monthly_cents)}/month ${setup}. After that, ${formatMoney(standard.monthly_cents)}/month plus a ${formatMoney(standard.setup_cents)} one-time setup fee.`;
+  return `First ${FOUNDING_CAP} founding members: ${formatMoney(founding.trial_price_cents)} for ${founding.trial_days} days after activation, then ${formatMoney(founding.monthly_cents)}/month ${setup}. After that, ${formatMoney(standard.monthly_cents)}/month plus a ${formatMoney(standard.setup_cents)} one-time setup fee.`;
 }
 
 async function draftPlanContent(lead) {

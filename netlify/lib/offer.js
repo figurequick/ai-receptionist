@@ -4,12 +4,12 @@ const { readStrict, updateJson } = require('./store');
 const FOUNDING_CAP = 10;
 const formatMoney = cents => `$${(Number(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const OFFERS = {
-  founding: { monthly_cents: 19700, setup_cents: 0, trial_days: 30,
+  founding: { monthly_cents: 19700, setup_cents: 0, trial_price_cents: 0, trial_days: 30,
     summary: '' },
   standard: { monthly_cents: 29700, setup_cents: 49900, trial_days: 0,
     summary: '' }
 };
-OFFERS.founding.summary = `${formatMoney(OFFERS.founding.setup_cents)} for your first ${OFFERS.founding.trial_days} days. Then ${formatMoney(OFFERS.founding.monthly_cents)}/month. ${OFFERS.founding.setup_cents === 0 ? 'No setup fee.' : `${formatMoney(OFFERS.founding.setup_cents)} one-time setup fee.`} Limited to the first ${FOUNDING_CAP} founding members.`;
+OFFERS.founding.summary = `${formatMoney(OFFERS.founding.trial_price_cents)} for your first ${OFFERS.founding.trial_days} days. Then ${formatMoney(OFFERS.founding.monthly_cents)}/month. ${OFFERS.founding.setup_cents === 0 ? 'No setup fee.' : `${formatMoney(OFFERS.founding.setup_cents)} one-time setup fee.`} Limited to the first ${FOUNDING_CAP} founding members.`;
 OFFERS.standard.summary = `${formatMoney(OFFERS.standard.monthly_cents)}/month + ${formatMoney(OFFERS.standard.setup_cents)} one-time setup fee.`;
 const KEY = 'offer/founding';
 
