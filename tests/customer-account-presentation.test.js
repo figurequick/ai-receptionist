@@ -293,6 +293,25 @@ test('active customer is guided to leads instead of activation steps', async () 
   await closeOpened(opened);
 });
 
+test('active customer without forwarding verification keeps the forwarding instructions and check visible', async () => {
+  const opened = await openAccount(fixture({
+    state: 'ACTIVE', billing: { status: 'trialing', plan: 'founding' }, number: '+13185550123',
+    setup: { data: { business_name: 'Bayou Plumbing' }, completed: true },
+    activation: { test_passed_at: 't', activated_at: 'a' }
+  }));
+  const { page } = opened;
+  assert.equal(await page.locator('#activation').isVisible(), true);
+  assert.equal(await page.locator('#forwarding-guides').isVisible(), true);
+  assert.equal(await page.locator('#forward-start').isVisible(), true);
+  assert.equal(await page.locator('#forward-confirm').isVisible(), true);
+  assert.equal(await page.locator('#forward-confirm').isDisabled(), true);
+  assert.deepEqual(
+    await page.locator('#activation .step:not([data-forwarding-step])').evaluateAll(steps => steps.map(step => step.hidden)),
+    [true, true]
+  );
+  await closeOpened(opened);
+});
+
 test('suspended customer sees neutral recovery guidance instead of misleading activation controls', async () => {
   const opened = await openAccount(fixture({
     state: 'SUSPENDED', billing: { status: 'canceled', plan: 'standard' }, number: '+13185550123',

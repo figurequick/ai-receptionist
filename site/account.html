@@ -41,7 +41,7 @@
     <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
     <div class="steps">
       <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p></div>
-      <div class="step"><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
+      <div class="step" data-forwarding-step><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
         <details id="forwarding-guides">
           <summary>Provider-specific instructions</summary>
           <details>
@@ -70,7 +70,7 @@
           </details>
         </details>
         <button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div>
-      <div class="step"><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
+      <div class="step" data-forwarding-step><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
       <div class="step"><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
     </div><div class="formerr" id="action-error" role="alert"></div>
   </div></section>
@@ -178,6 +178,11 @@
     if (value.state === 'ACCOUNT_CREATED' || value.state === 'PAYMENT_PENDING') return;
     if (value.state === 'ACTIVE') {
       action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Your captured leads are below.'; link.textContent = 'View your leads'; link.href = '#leads';
+      if (!value.activation.forwarding_verified_at) {
+        var activation = document.getElementById('activation');
+        activation.hidden = false;
+        activation.querySelectorAll('.step:not([data-forwarding-step])').forEach(function (step) { step.hidden = true; });
+      }
     } else if (value.state === 'PAST_DUE') {
       action.hidden = false; heading.textContent = 'Payment needs attention'; copy.textContent = 'Open billing to review and update payment.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (value.state === 'SUSPENDED') {
