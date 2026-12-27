@@ -458,8 +458,8 @@ test('provider forwarding instructions use the receptionist number and fit at 32
   for (const provider of ['AT&T Phone / Phone Advanced', 'Verizon Wireless', 'T-Mobile', 'RingCentral call queues', 'Grasshopper extensions', 'Vonage Enterprise']) {
     assert.ok(instructions.includes(provider), `${provider} instructions missing`);
   }
-  assert.ok(instructions.includes('** 61* 1+5555550123#'), 'T-Mobile no-reply code does not match its official format');
-  assert.ok(instructions.includes('** 67* 1+5555550123#'), 'T-Mobile busy code does not match its official format');
+  assert.ok(instructions.includes('**61*15555550123#'), 'T-Mobile no-reply code does not match its official format');
+  assert.ok(instructions.includes('**67*15555550123#'), 'T-Mobile busy code does not match its official format');
   assert.doesNotMatch(instructions, /Google Voice|Ooma/);
   const numbers = await page.locator('[data-forward-number]').allTextContents();
   assert.ok(numbers.length > 0);
