@@ -2,6 +2,7 @@
 // POST {secret, client_id, override?}
 const tenants = require('../lib/tenants');
 const provisioning = require('../lib/provisioning');
+const store = require('../lib/store');
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'method' };
@@ -11,7 +12,16 @@ exports.handler = async (event) => {
 
   const tenantId = d.client_id;
   if (!tenantId) return { statusCode: 400, body: 'need client_id' };
-  if (!await tenants.get(tenantId)) return { statusCode: 404, body: 'tenant not found' };
+  const tenant = await tenants.get(tenantId);
+  if (!tenant) return { statusCode: 404, body: 'tenant not found' };
+  const legacyClient = await store.readStrict(`clients/${tenantId}`);
+  if (!tenant.activation.activated_at && legacyClient && legacyClient.data && legacyClient.data.activated_at) {
+    return {
+      statusCode: 409,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ok: false, error: 'legacy_activated' })
+    };
+  }
 
   const result = await provisioning.activate(tenantId, { override: true });
   if (!result.ok) {

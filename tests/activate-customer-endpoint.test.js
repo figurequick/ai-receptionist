@@ -76,6 +76,28 @@ test('unknown tenant returns 404', async () => {
   assert.equal(response.statusCode, 404);
 });
 
+test('legacy activated client returns a conflict without invoking provisioning', async () => {
+  const tenantId = await createTenant();
+  w.h.poke(`clients/${tenantId}`, { id: tenantId, activated_at: '2025-01-01T00:00:00.000Z' });
+  const originalActivate = provisioning.activate;
+  let activationCalls = 0;
+  provisioning.activate = async () => {
+    activationCalls++;
+    return { ok: true };
+  };
+  let response;
+  try {
+    response = await invoke({ secret: adminSecret, client_id: tenantId });
+  } finally {
+    provisioning.activate = originalActivate;
+  }
+
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(responseBody(response), { ok: false, error: 'legacy_activated' });
+  assert.equal(activationCalls, 0);
+  assert.equal(w.world.stripe.created.length, 0);
+});
+
 test('admin override activates without test-call or forwarding records', async () => {
   const tenantId = await createTenant();
   const response = await invoke({ secret: adminSecret, client_id: tenantId });
