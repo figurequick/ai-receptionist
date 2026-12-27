@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build:home-css": "tailwindcss -c tailwind.home.config.js -i tools/home-tailwind.input.css -o site/assets/home-tailwind.css --minify",
+    "test": "node tools/run-all-tests.js",
     "test:activation": "node --test tools/activation/*.test.js",
     "test:presentation": "node --test tests/customer-account-presentation.test.js tests/setup-presentation.test.js",
     "test:functions-modern": "node tests/modern-functions-compatibility.test.mjs",
