@@ -41,7 +41,7 @@
     <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
     <div class="steps">
       <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p></div>
-      <div class="step"><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
+      <div class="step" data-forwarding-step><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
         <details id="forwarding-guides">
           <summary>Provider-specific instructions</summary>
           <details>
@@ -70,8 +70,8 @@
           </details>
         </details>
         <button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div>
-      <div class="step"><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
-      <div class="step"><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
+      <div class="step" data-forwarding-step><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
+      <div class="step" data-final-activation-step><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
     </div><div class="formerr" id="action-error" role="alert"></div>
   </div></section>
 
@@ -133,6 +133,9 @@
     })[value.state] || ('WAITING — ' + value.state.replace(/_/g,' '));
     var business = value.setup.data.business_name || 'your business';
     var active = value.state === 'ACTIVE';
+    var activeSetupPending = active &&
+      (!value.activation.test_passed_at || !value.activation.forwarding_verified_at);
+    document.querySelector('[data-final-activation-step]').hidden = activeSetupPending;
     document.getElementById('title').textContent = active
       ? (value.setup.data.business_name ? business + ' is active' : 'Your receptionist is active')
       : 'Let\'s get your receptionist ready.';
@@ -178,6 +181,12 @@
     if (value.state === 'ACCOUNT_CREATED' || value.state === 'PAYMENT_PENDING') return;
     if (value.state === 'ACTIVE') {
       action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Your captured leads are below.'; link.textContent = 'View your leads'; link.href = '#leads';
+      if (activeSetupPending) {
+        document.getElementById('activation').hidden = false;
+        if (value.number) {
+          document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(value.number) + '</a> and complete a service request.';
+        }
+      }
     } else if (value.state === 'PAST_DUE') {
       action.hidden = false; heading.textContent = 'Payment needs attention'; copy.textContent = 'Open billing to review and update payment.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (value.state === 'SUSPENDED') {
@@ -196,7 +205,8 @@
       return '<p><b>' + esc(lead.name || lead.phone) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(lead.urgency) + ' · ' + esc(lead.updated_at) + '</small></p>';
     }).join('') : '<p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you\'ll see caller details, service requests, and follow-up information here.</p>';
     clearTimeout(statusTimer);
-    if (['PAYMENT_VERIFIED','SETUP_IN_PROGRESS','SETUP_COMPLETE','PROVISIONING_QUEUED','PROVISIONING_RUNNING','TEST_READY','ACTIVATION_READY'].indexOf(value.state) !== -1) {
+    if (activeSetupPending ||
+        ['PAYMENT_VERIFIED','SETUP_IN_PROGRESS','SETUP_COMPLETE','PROVISIONING_QUEUED','PROVISIONING_RUNNING','TEST_READY','ACTIVATION_READY'].indexOf(value.state) !== -1) {
       statusTimer = setTimeout(load, 5000);
     }
   }
