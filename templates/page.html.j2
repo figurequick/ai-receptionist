@@ -38,7 +38,7 @@
     <div class="ctas"><a class="btn btn-p" href="#start" data-cta="hero">Get my free plan</a><a class="btn btn-g" href="#demo" data-cta="hero-demo">Try the live demo</a></div>
     <ul class="assure">
       <li>{{ tick|safe }}Free personalized plan, usually same-day</li>
-      <li>{{ tick|safe }}{{ site.guarantee_short }}</li>
+      <li>{{ tick|safe }}{{ site.guarantee_short|replace('30 days', '<bdi data-price="founding_trial_days">30</bdi> days')|safe }}</li>
       <li>{{ tick|safe }}No contract. Cancel anytime</li>
     </ul>
     {% if is_home %}

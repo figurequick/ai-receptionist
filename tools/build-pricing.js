@@ -36,9 +36,13 @@ function replaceTextPrices(text, values) {
     const context = monthly.slice(Math.max(sentenceStart, offset - 50), Math.min(monthly.length, offset + 80));
     return /founding/i.test(context) ? values.founding_setup : values.standard_setup;
   });
-  return setup.replace(
+  const trialPrice = setup.replace(
     /\$[\d,]+(?:\.\d{1,2})?(\s+for\s+(?:your\s+)?(?:first\s+)?)(\d+)(\s+days?\b)/gi,
     (...matches) => `${values.founding_trial_price}${matches[1]}${values.founding_trial_days}${matches[3]}`
+  );
+  return trialPrice.replace(
+    /\b((?:the\s+)?first\s+)\d+(\s+days?\s+free\b)/gi,
+    (_, prefix, suffix) => `${prefix}${values.founding_trial_days}${suffix}`
   );
 }
 
