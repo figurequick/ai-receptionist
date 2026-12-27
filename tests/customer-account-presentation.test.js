@@ -7,6 +7,10 @@ const { chromium } = require('playwright');
 const AxeBuilder = require('@axe-core/playwright').default;
 
 const root = path.resolve(__dirname, '..');
+const approvedOffers = {
+  founding: { monthly_cents: 19700, setup_cents: 0, trial_days: 30 },
+  standard: { monthly_cents: 29700, setup_cents: 49900, trial_days: 0 }
+};
 const port = 4199;
 const base = `http://127.0.0.1:${port}`;
 let server;
@@ -37,7 +41,7 @@ function fixture(overrides = {}) {
     state: 'ACCOUNT_CREATED',
     blockers: ['billing'],
     terms: { version: '2026-12-23', accepted: false },
-    offer: { founding_remaining: 3, offers: {} },
+    offer: { founding_remaining: 3, offers: approvedOffers },
     billing: { plan: null, status: 'none' },
     setup: { data: { business_name: 'Bayou Plumbing' }, completed: false, missing: [] },
     number: null,
@@ -109,8 +113,9 @@ test('initial checkout presentation does not promise founding pricing before eli
 
 test('signup presents both approved plan paths without claiming founding availability', () => {
   const staticHtml = fs.readFileSync(path.join(root, 'site/signup.html'), 'utf8');
-  assert.match(staticHtml, /Eligible founding members: \$0 for 30 days after activation, then \$197\/month with no setup fee\./);
-  assert.match(staticHtml, /Standard plan: \$297\/month plus a one-time \$499 setup fee; no trial\./);
+  const visibleHtml = staticHtml.replace(/<bdi data-price="[^"]+">([\s\S]*?)<\/bdi>/gi, '$1');
+  assert.match(visibleHtml, /Eligible founding members: \$0 for 30 days after activation, then \$197\/month with no setup fee\./);
+  assert.match(visibleHtml, /Standard plan: \$297\/month plus a one-time \$499 setup fee; no trial\./);
   assert.match(staticHtml, /Your exact offer is confirmed before secure checkout\./);
   assert.doesNotMatch(staticHtml, /first 10 founding members/);
 });
@@ -141,7 +146,7 @@ test('eligible founding customer sees customer-first copy and accurate founding 
 });
 
 test('standard customer sees only standard pricing and no founding-trial promise', async () => {
-  const opened = await openAccount(fixture({ offer: { founding_remaining: 0, offers: {} } }));
+  const opened = await openAccount(fixture({ offer: { founding_remaining: 0, offers: approvedOffers } }));
   const { page } = opened;
   const checkoutText = await page.locator('#checkout').innerText();
   assert.equal(await page.locator('#checkout-heading').textContent(), 'Secure your standard plan.');
@@ -157,11 +162,28 @@ test('standard customer sees only standard pricing and no founding-trial promise
   await closeOpened(opened);
 });
 
+test('checkout amounts and trial duration use the API offer values', async () => {
+  const offers = {
+    founding: { monthly_cents: 21123, setup_cents: 5000, trial_days: 21 },
+    standard: { monthly_cents: 32145, setup_cents: 45678, trial_days: 0 }
+  };
+  const founding = await openAccount(fixture({ offer: { founding_remaining: 1, offers } }));
+  assert.equal(await founding.page.locator('#checkout-heading').textContent(), 'Activate your 21-day free trial.');
+  assert.equal((await founding.page.locator('#plan-amount').textContent()).trim(), '$211.23 /month');
+  assert.equal(await founding.page.locator('#plan-fine').textContent(), '$50 one-time setup fee. Founding rate retained. No charge today.');
+  await closeOpened(founding);
+
+  const standard = await openAccount(fixture({ offer: { founding_remaining: 0, offers } }));
+  assert.equal((await standard.page.locator('#plan-amount').textContent()).trim(), '$321.45 /month');
+  assert.match(await standard.page.locator('#plan-copy').textContent(), /^\$456\.78 one-time setup fee/);
+  await closeOpened(standard);
+});
+
 test('a founding-unavailable customer can still reach the verified standard checkout presentation', async () => {
   const opened = await openAccount(fixture({
     state: 'PAYMENT_PENDING',
     billing: { status: 'founding_unavailable', plan: null },
-    offer: { founding_remaining: 0, offers: {} }
+    offer: { founding_remaining: 0, offers: approvedOffers }
   }));
   const { page } = opened;
   assert.equal(await page.locator('#checkout').isVisible(), true);

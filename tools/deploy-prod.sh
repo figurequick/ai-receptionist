@@ -25,6 +25,9 @@ npm run build:home-css || { echo "DEPLOY BLOCKED: homepage CSS build failed"; ex
 echo "== GATE 4: approved homepage redesign certification =="
 npm run test:redesign || { echo "DEPLOY BLOCKED: homepage redesign certification failed"; exit 1; }
 
+echo "== GATE 5: synchronize approved offer pricing =="
+node tools/build-pricing.js || { echo "DEPLOY BLOCKED: pricing generation failed"; exit 1; }
+
 echo "== deploying =="
 netlify deploy --prod --dir=site --functions=netlify/functions
 echo "== deployed. smoke check =="
