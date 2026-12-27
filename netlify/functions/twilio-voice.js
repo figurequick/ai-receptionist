@@ -4,6 +4,7 @@ const { twiml, xmlEscape, validSignature, verifyTwilioRequest, accountMatchesCli
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
+const { sendFounderText } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { observeInbound } = require('../lib/provisioning');
 const { isDemoCheckCall } = require('../lib/demo-check');
@@ -30,6 +31,21 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Hangup/>') };
     }
     await putJson(seenKey, { at: new Date().toISOString() });
+  }
+
+  if (process.env.TT_DEMO_NUMBER && toNumber === process.env.TT_DEMO_NUMBER && !demoCheck) {
+    const time = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(new Date());
+    try {
+      await sendFounderText(
+        `Demo line call from ${isTextableNumber(caller) ? caller : 'a hidden number'} at ${time}.`
+      );
+    } catch (error) {
+      console.error('demo line founder text failed', error && error.message);
+    }
   }
 
   try { require('../lib/metrics').voiceEvent(); } catch (e) {}
