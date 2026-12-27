@@ -258,16 +258,24 @@ function blockers(t) {
   ].filter(Boolean);
 }
 
-async function activate(tenantId, { stripe, now = Date.now() } = {}) {
+async function activate(tenantId, { stripe, now = Date.now(), override = false } = {}) {
+  const adminOverride = override === true;
   let tenant = await tenants.get(tenantId);
   tenant = await billing.reconcileEntitlement(tenant, stripe ? { stripe } : {});
   if (tenant.activation.activated_at) return { ok: true };
   const open = blockers(tenant);
-  if (tenant.activation.suspended || open.length) return { ok: false, blockers: open };
+  const remaining = adminOverride ? open.filter(blocker => !['test_call', 'forwarding'].includes(blocker)) : open;
+  if (tenant.activation.suspended || remaining.length) {
+    return {
+      ok: false,
+      blockers: adminOverride && tenant.activation.suspended ? [...remaining, 'suspended'] : remaining
+    };
+  }
   if (tenant.billing.plan === 'founding') await billing.startFoundingSubscription(tenantId, stripe ? { stripe } : {});
   await tenants.update(tenantId, t => {
     if (t.activation.activated_at) return undefined;
     t.activation.activated_at = iso(now);
+    if (adminOverride) t.activation.admin_override_at = iso(now);
     return t;
   });
   await syncClient(tenantId);
