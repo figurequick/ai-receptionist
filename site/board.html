@@ -92,11 +92,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <button class="field" type="button" id="export-csv" style="cursor:pointer;font-weight:700;background:#fff">Export CSV</button>
   </div>
   <div class="board">
-    <div id="saved-views" style="display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
+    <div id="saved-views" hidden style="gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
       <button class="btn sm" id="save-view" type="button">Save current view</button>
       <span id="view-chips" style="display:flex;gap:6px;flex-wrap:wrap"></span>
     </div>
-    <div id="bulk-bar" hidden style="display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
+    <div id="bulk-bar" hidden style="gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
       <b id="bulk-count"></b>
       <select class="field" id="bulk-status" aria-label="Bulk status"><option value="">Set status…</option><option>NEW</option><option>CONTACTED</option><option>FOLLOW_UP</option><option>WON</option><option>LOST</option></select>
       <button class="btn sm" id="bulk-apply" type="button">Apply to selected</button>
@@ -230,6 +230,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     var count = Object.keys(state.checked).length;
     if (!bar) return;
     bar.hidden = count === 0;
+    bar.style.display = count === 0 ? 'none' : 'flex';
     document.getElementById('bulk-count').textContent = count + ' selected';
   }
   function renderDetail(lead) {
@@ -471,6 +472,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       document.getElementById('stats').hidden = false;
       document.getElementById('chips').hidden = false;
       document.getElementById('toolbar').hidden = false;
+      var sv=document.getElementById('saved-views'); if(sv){sv.hidden=false;sv.style.display='flex';}
 
       var activeInDetail = detail.contains(document.activeElement);
       var matchingSelected = state.leads.find(function(item) { return leadKey(item) === state.selectedKey; });
