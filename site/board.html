@@ -238,8 +238,17 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   function renderDetail(lead) {
     if (!lead) return;
     state.selectedKey = leadKey(lead);
-    var notes = (lead.notes || []).slice().reverse().map(function(note) {
-      return '<div class="note">' + esc(note.text) + '<time>' + esc(relative(note.at)) + '</time></div>';
+    var events = [];
+    if (lead.created_at) events.push({ at: lead.created_at, label: 'Lead captured' + (lead.summary ? ': ' + lead.summary : '') });
+    if (lead.warm_sent_at) events.push({ at: lead.warm_sent_at, label: 'Auto follow-up text sent' });
+    if (lead.owner_ack_at) events.push({ at: lead.owner_ack_at, label: 'Owner acknowledged' });
+    if (lead.status_updated_at) events.push({ at: lead.status_updated_at, label: 'Status: ' + String(lead.lead_status || '').replace('_', ' ') });
+    if (lead.follow_up_at) events.push({ at: lead.follow_up_at, label: 'Follow-up scheduled' });
+    if (lead.review_sent_at) events.push({ at: lead.review_sent_at, label: 'Google review request sent' });
+    (lead.notes || []).forEach(function(note) { events.push({ at: note.at, label: note.text }); });
+    events.sort(function(a, b) { return Date.parse(b.at) - Date.parse(a.at); });
+    var notes = '<h3 style="margin:16px 0 8px">Timeline</h3>' + events.map(function(ev) {
+      return '<div class="note">' + esc(ev.label) + '<time>' + esc(relative(ev.at)) + '</time></div>';
     }).join('');
     var localFollow = lead.follow_up_at ? localDatetimeInput(new Date(lead.follow_up_at)) : '';
     var firstName = String(lead.name || '').trim().split(/\s+/)[0] || '';
