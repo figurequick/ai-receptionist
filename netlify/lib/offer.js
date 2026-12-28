@@ -6,11 +6,11 @@ const formatMoney = cents => `$${(Number(cents) / 100).toLocaleString('en-US', {
 const OFFERS = {
   founding: { monthly_cents: 19700, setup_cents: 0, trial_price_cents: 0, trial_days: 30,
     summary: '' },
-  standard: { monthly_cents: 29700, setup_cents: 49900, trial_days: 0,
+  standard: { monthly_cents: 29700, setup_cents: 0, trial_days: 0,
     summary: '' }
 };
 OFFERS.founding.summary = `${formatMoney(OFFERS.founding.trial_price_cents)} for your first ${OFFERS.founding.trial_days} days. Then ${formatMoney(OFFERS.founding.monthly_cents)}/month. ${OFFERS.founding.setup_cents === 0 ? 'No setup fee.' : `${formatMoney(OFFERS.founding.setup_cents)} one-time setup fee.`} Limited to the first ${FOUNDING_CAP} founding members.`;
-OFFERS.standard.summary = `${formatMoney(OFFERS.standard.monthly_cents)}/month + ${formatMoney(OFFERS.standard.setup_cents)} one-time setup fee.`;
+OFFERS.standard.summary = `${formatMoney(OFFERS.standard.monthly_cents)}/month${OFFERS.standard.setup_cents === 0 ? '. No setup fee.' : ` plus a ${formatMoney(OFFERS.standard.setup_cents)} one-time setup fee.`}`;
 const KEY = 'offer/founding';
 
 const empty = () => ({ members: {}, audit: [] });

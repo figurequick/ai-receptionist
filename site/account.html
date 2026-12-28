@@ -195,11 +195,11 @@
     ) + ' <span>/month</span>';
     document.getElementById('plan-copy').textContent = founding
       ? 'Securely save your payment method today. Your ' + foundingOffer.trial_days + ' free days begin only after your receptionist is activated.'
-      : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.';
+      : (standardOffer.setup_cents === 0 ? 'No setup fee. No trial.' : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.');
     document.getElementById('plan-fine').textContent = founding
       ? (foundingOffer.setup_cents === 0 ? 'No setup fee.' : moneyFromCents(foundingOffer.setup_cents) + ' one-time setup fee.') +
         ' Founding rate retained. No charge today.'
-      : 'Your first month and one-time setup fee are collected now.';
+      : 'Your first month is collected now.';
     document.getElementById('checkout-legend').textContent = founding ? 'Secure your founding-member offer.' : 'Terms and checkout';
     document.getElementById('terms-copy').textContent = founding
       ? 'I agree to the Terms of Use and the approved founding-member price.'

@@ -30,12 +30,12 @@ test('customer-facing copy uses approved pricing and no legacy payment link', ()
     'pay nothing until it books'
   ]) assert.ok(!publicCopy.includes(obsolete), `obsolete copy remains: ${obsolete}`);
   assert.match(read('site/thanks.html'), /\$197\/month with no setup fee/);
-  assert.match(read('site/thanks.html'), /\$297\/month plus a \$499 one-time setup fee/);
+  assert.match(read('site/thanks.html'), /\$297\/month with no setup fee/);
   for (const file of tradePages) {
     const html = read(file);
     assert.match(html, /\$0 for 30 days after (?:verified )?activation/);
     assert.match(html, /\$197\/month/);
-    assert.match(html, /\$297\/month plus a \$499 one-time setup fee/);
+    assert.match(html, /\$297\/month with no setup fee/);
   }
 });
 

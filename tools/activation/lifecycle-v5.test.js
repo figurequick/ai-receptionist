@@ -292,8 +292,7 @@ test('standard checkout charges only the approved subscription and setup prices'
   const session = w.world.stripe.sessions.get(sessionId);
   assert.strictEqual(session.mode, 'subscription');
   assert.deepStrictEqual(session.line_items, [
-    { price: 'price_standard', quantity: 1 },
-    { price: 'price_setup', quantity: 1 }
+    { price: 'price_standard', quantity: 1 }
   ]);
   assert.strictEqual(w.world.stripe.created.length, 0, 'standard checkout does not create a second subscription locally');
   w.completeCheckout(sessionId);

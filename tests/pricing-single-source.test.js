@@ -86,7 +86,7 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
     [/trial_price_cents: 0/, 'trial_price_cents: 1234'],
     [/trial_days: 30/, 'trial_days: 21'],
     [/monthly_cents: 29700/, 'monthly_cents: 32145'],
-    [/setup_cents: 49900/, 'setup_cents: 45678']
+    [/setup_cents: 0/, 'setup_cents: 45678']
   ];
   for (const [pattern, replacement] of replacements) {
     const updated = offerSource.replace(pattern, replacement);
@@ -102,12 +102,11 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(output, /data-price="founding_setup">\$50<\/bdi>/);
   assert.match(output, /data-price="founding_trial_days">21<\/bdi>/);
   assert.match(output, /data-price="standard_monthly">\$321\.45<\/bdi>/);
-  assert.match(output, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.match(output, /"price":"211\.23"/);
   assert.match(output, /\$12\.34 for 21 days after activation, then \$211\.23\/month/);
   assert.match(output, /The founding offer includes a custom onboarding review and account verification before activation, and its \$50 one-time setup fee\./);
-  assert.match(output, /Standard: \$321\.45\/month plus a \$456\.78 one-time setup fee\./);
-  assert.match(output, /Standard pricing is \$321\.45\/month plus a \$456\.78 one-time setup fee/);
+  assert.match(output, /Standard: \$321\.45\/month with no setup fee\./);
+  assert.match(output, /Standard pricing is \$321\.45\/month with no setup fee/);
   assert.match(output, /With the first 21 days free/);
   assert.match(output, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 eligible founding members: \$12\.34 for 21 days/);
   assert.doesNotMatch(output, /Money-back guarantee lasts 21 days/);
@@ -129,7 +128,6 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(termsOutput, /data-price="founding_monthly">\$211\.23<\/bdi>/);
   assert.match(termsOutput, /data-price="founding_setup">\$50<\/bdi>/);
   assert.match(termsOutput, /data-price="standard_monthly">\$321\.45<\/bdi>/);
-  assert.match(termsOutput, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 
   offerSource = fs.readFileSync(offerPath, 'utf8')
@@ -144,8 +142,8 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(regenerated, /"price":"222\.22"/);
   assert.match(regenerated, /\$12\.34 for 21 days after activation, then \$222\.22\/month/);
   assert.match(regenerated, /The founding offer includes a custom onboarding review and account verification before activation, and its \$50 one-time setup fee\./);
-  assert.match(regenerated, /Standard: \$333\.33\/month plus a \$456\.78 one-time setup fee\./);
-  assert.match(regenerated, /Standard pricing is \$333\.33\/month plus a \$456\.78 one-time setup fee/);
+  assert.match(regenerated, /Standard: \$333\.33\/month with no setup fee\./);
+  assert.match(regenerated, /Standard pricing is \$333\.33\/month with no setup fee/);
   assert.match(regenerated, /With the first 21 days free/);
   assert.match(regenerated, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 eligible founding members: \$12\.34 for 21 days/);
   assert.doesNotMatch(regenerated, /Money-back guarantee lasts 21 days/);

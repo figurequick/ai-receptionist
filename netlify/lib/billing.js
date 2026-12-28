@@ -142,11 +142,10 @@ async function startCheckout(tenantId, plan, { stripe = stripeClient(), now = Da
 
   try {
     const monthly = await verifiedPrice(stripe, 'STRIPE_PRICE_STANDARD_MONTHLY', offer.OFFERS.standard.monthly_cents, true);
-    const setup = await verifiedPrice(stripe, 'STRIPE_PRICE_STANDARD_SETUP', offer.OFFERS.standard.setup_cents, false);
     const customer = await ensureCustomer(stripe, tenant);
     const session = await stripe.checkout.sessions.create({
       ...common, mode: 'subscription', customer,
-      line_items: [{ price: monthly, quantity: 1 }, { price: setup, quantity: 1 }],
+      line_items: [{ price: monthly, quantity: 1 }],
       subscription_data: { metadata: { tenant_id: tenant.id, plan } }
     }, { idempotencyKey: `checkout-${claim}` });
     await tenants.update(tenant.id, t => {

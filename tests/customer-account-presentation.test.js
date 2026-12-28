@@ -9,7 +9,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const root = path.resolve(__dirname, '..');
 const approvedOffers = {
   founding: { monthly_cents: 19700, setup_cents: 0, trial_days: 30 },
-  standard: { monthly_cents: 29700, setup_cents: 49900, trial_days: 0 }
+  standard: { monthly_cents: 29700, setup_cents: 0, trial_days: 0 }
 };
 const port = 4199;
 const base = `http://127.0.0.1:${port}`;
@@ -115,7 +115,7 @@ test('signup presents both approved plan paths without claiming founding availab
   const staticHtml = fs.readFileSync(path.join(root, 'site/signup.html'), 'utf8');
   const visibleHtml = staticHtml.replace(/<bdi data-price="[^"]+">([\s\S]*?)<\/bdi>/gi, '$1');
   assert.match(visibleHtml, /Eligible founding members: \$0 for 30 days after activation, then \$197\/month with no setup fee\./);
-  assert.match(visibleHtml, /Standard plan: \$297\/month plus a one-time \$499 setup fee; no trial\./);
+  assert.match(visibleHtml, /Standard plan: \$297\/month with no setup fee; no trial\./);
   assert.match(staticHtml, /Your exact offer is confirmed before secure checkout\./);
   assert.doesNotMatch(staticHtml, /first 10 founding members/);
 });
@@ -153,8 +153,8 @@ test('standard customer sees only standard pricing and no founding-trial promise
   assert.equal(await page.locator('#plan-badge').textContent(), 'Standard plan');
   assert.equal(await page.locator('#slots').textContent(), 'Founding spots are filled');
   assert.match(checkoutText, /\$297/);
-  assert.match(checkoutText, /\$499 one-time setup fee\. No trial\./);
-  assert.match(checkoutText, /first month and one-time setup fee are collected now/);
+  assert.match(checkoutText, /No setup fee\. No trial\./);
+  assert.match(checkoutText, /first month is collected now/);
   assert.match(checkoutText, /approved standard price/);
   assert.doesNotMatch(checkoutText, /\$197/);
   assert.doesNotMatch(checkoutText, /30-day free trial|30 free days|approved founding-member price/);
