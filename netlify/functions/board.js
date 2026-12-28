@@ -204,6 +204,18 @@ async function updateLead(client, phone, body) {
   return { ok: true, status: requestedStatus || null };
 }
 
+
+async function countBoardEvent(kind) {
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    await updateJson(`metrics/board/${day}`, current => {
+      const next = current && typeof current === 'object' ? { ...current } : {};
+      next[kind] = (Number(next[kind]) || 0) + 1;
+      return next;
+    });
+  } catch (error) { /* metrics never block the board */ }
+}
+
 exports.handler = async event => {
   const query = event.queryStringParameters || {};
   const client = await boardClient(query.client || '', query.token || '');
@@ -213,13 +225,14 @@ exports.handler = async event => {
   if (!await session.rateLimit(`board-${method.toLowerCase()}`, requestKey, method === 'POST' ? 60 : 300, 60e3)) {
     return json(429, { error: 'slow_down' });
   }
-  if (method === 'GET') return json(200, await readBoard(client));
+  if (method === 'GET') { countBoardEvent('board_read'); return json(200, await readBoard(client)); }
   if (method !== 'POST') return json(405, { error: 'method' });
   const body = payload(event);
   if (!body) return json(400, { error: 'bad_request' });
   const target = await targetClient(client, body.client_id);
   if (!target) return json(403, { error: 'forbidden' });
   const result = await updateLead(target, text(body.phone, 40), body);
+  if (result.ok) countBoardEvent('lead_update');
   return json(result.ok ? 200 : (result.error === 'lead_mismatch' ? 409 : 400), result);
 };
 
