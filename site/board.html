@@ -92,6 +92,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <button class="field" type="button" id="export-csv" style="cursor:pointer;font-weight:700;background:#fff">Export CSV</button>
   </div>
   <div class="board">
+    <details id="report-panel" hidden style="margin:0 0 12px"><summary style="cursor:pointer;font-weight:700">Performance report</summary><div id="report-body" style="margin-top:8px"></div></details>
     <div id="saved-views" hidden style="gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
       <button class="btn sm" id="save-view" type="button">Save current view</button>
       <span id="view-chips" style="display:flex;gap:6px;flex-wrap:wrap"></span>
@@ -103,6 +104,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       <button class="btn sm" id="bulk-clear" type="button">Clear</button>
       <span id="bulk-state" role="status" aria-live="polite"></span>
     </div>
+    <div id="undo-toast" hidden role="status" style="margin:0 0 12px"></div>
     <section class="list" id="list" aria-live="polite"><p class="empty">Loading leads…</p></section>
     <aside class="detail" id="detail"><p class="empty">Select a lead to review and update it.</p></aside>
   </div>
@@ -278,6 +280,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       '<button class="btn sm" type="button" data-snooze="mon8">Mon 8 AM</button>' +
       '<button class="btn sm" id="clear-follow" type="button">Clear reminder</button>' +
       '</div></div>' +
+      '<div class="formrow"><label for="next-step">Next step</label><input class="field" id="next-step" maxlength="120" placeholder="e.g. Call back Thu 9 AM with quote"></div>' +
       '<div class="formrow"><label for="note">Add note</label>' +
       '<div class="quickrow" role="group" aria-label="Quick outcome notes">' +
       '<button class="btn sm" type="button" data-note-tag="Left VM">Left VM</button>' +
@@ -291,7 +294,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       '<div class="save" id="save-state" role="status"></div><div class="notes">' + notes + '</div>';
 
     var markDirty = function() { state.dirty = true; };
-    ['lead-status','won-amount','follow','note'].forEach(function(id) {
+    ['lead-status','won-amount','follow','note','next-step'].forEach(function(id) {
       var el = document.getElementById(id);
       if (el) { el.addEventListener('input', markDirty); el.addEventListener('change', markDirty); }
     });
@@ -345,7 +348,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
         expected_created_at: lead.created_at || '',
         status: statusEl.value,
         follow_up_at: reminder ? new Date(reminder).toISOString() : null,
-        note: document.getElementById('note').value
+        note: ((document.getElementById('next-step').value.trim() ? 'Next step: ' + document.getElementById('next-step').value.trim() + (document.getElementById('note').value.trim() ? ' — ' : '') : '') + document.getElementById('note').value)
       };
       if (rawWon !== '') payload.won_amount = Number(rawWon);
       api(payload).then(function() {
@@ -385,6 +388,20 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
         });
       };
     }
+  }
+  function renderReport() {
+    var body = document.getElementById('report-body');
+    if (!body) return;
+    var leads = state.leads || [];
+    var won = leads.filter(function(l){return l.lead_status==='WON';});
+    var lost = leads.filter(function(l){return l.lead_status==='LOST';});
+    var urgent = leads.filter(function(l){return l.urgency==='emergency'||l.urgency==='urgent';});
+    var wonValue = won.reduce(function(s,l){return s+(Number(l.won_amount)||0);},0);
+    var closed = won.length + lost.length;
+    var conv = closed ? Math.round(won.length/closed*100) : 0;
+    body.innerHTML = '<p>Total leads: <b>'+leads.length+'</b> · Urgent/emergency: <b>'+urgent.length+'</b></p>' +
+      '<p>Won: <b>'+won.length+'</b> · Lost: <b>'+lost.length+'</b> · Close rate: <b>'+conv+'%</b></p>' +
+      '<p>Won job value: <b>$'+wonValue.toLocaleString()+'</b></p>';
   }
   function renderViews() {
     var views = [];
@@ -429,12 +446,22 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     if (!targets.length) return;
     if (!window.confirm('Set ' + targets.length + ' lead(s) to ' + status + '?')) return;
     msg.textContent = 'Updating ' + targets.length + '…';
+    var prior = targets.map(function(lead) { return { lead: lead, status: lead.lead_status }; });
     Promise.allSettled(targets.map(function(lead) {
       return api({ client_id: lead.client_id, phone: lead.phone, expected_created_at: lead.created_at || '', status: status });
     })).then(function(results) {
       var ok = results.filter(function(r) { return r.status === 'fulfilled'; }).length;
       msg.textContent = ok + ' of ' + targets.length + ' updated.';
       state.checked = {};
+      var toast = document.getElementById('undo-toast');
+      toast.hidden = false;
+      toast.innerHTML = ok + ' lead(s) set to ' + esc(status) + '. <button class="btn sm" id="undo-bulk" type="button">Undo</button>';
+      document.getElementById('undo-bulk').onclick = function() {
+        Promise.allSettled(prior.map(function(entry) {
+          return api({ client_id: entry.lead.client_id, phone: entry.lead.phone, expected_created_at: entry.lead.created_at || '', status: entry.status });
+        })).then(function() { toast.hidden = true; load(); });
+      };
+      setTimeout(function() { toast.hidden = true; }, 15000);
       load();
     });
   };
@@ -473,6 +500,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       document.getElementById('chips').hidden = false;
       document.getElementById('toolbar').hidden = false;
       var sv=document.getElementById('saved-views'); if(sv){sv.hidden=false;sv.style.display='flex';}
+      var rp=document.getElementById('report-panel'); if(rp) rp.hidden=false; renderReport();
 
       var activeInDetail = detail.contains(document.activeElement);
       var matchingSelected = state.leads.find(function(item) { return leadKey(item) === state.selectedKey; });
