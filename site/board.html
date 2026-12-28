@@ -399,7 +399,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
         if (target) renderDetail(target);
         else detail.innerHTML = '<p class="empty">No leads to review yet.</p>';
       }
-    }).catch(function() { list.innerHTML = '<p class="error"><b>This Lead Board link is invalid.</b><br>Open your newest dashboard link or contact Trade Toolsmith.</p>'; });
+    }).catch(function() {
+      list.innerHTML = '<p class="error"><b>This Lead Board link is invalid.</b><br>Open your newest dashboard link or contact Trade Toolsmith.</p>';
+      ['search','status','urgency','date'].forEach(function(id) { var el = document.getElementById(id); if (el) el.disabled = true; });
+      document.querySelectorAll('[data-preset]').forEach(function(btn) { btn.disabled = true; });
+      var toolbar = document.getElementById('toolbar'); if (toolbar) toolbar.setAttribute('aria-disabled', 'true');
+    });
   }
   document.querySelectorAll('[data-preset]').forEach(function(btn) {
     btn.addEventListener('click', function() {
