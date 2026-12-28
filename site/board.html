@@ -89,12 +89,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <select class="field" id="status" aria-label="Filter by status"><option value="">All statuses</option><option>NEW</option><option>CONTACTED</option><option>FOLLOW_UP</option><option>WON</option><option>LOST</option></select>
     <select class="field" id="urgency" aria-label="Filter by urgency"><option value="">All priorities</option><option value="emergency">Emergency</option><option value="urgent">Urgent</option><option value="routine">Routine</option></select>
     <input class="field" id="date" type="date" aria-label="Filter by call date">
+    <button class="field" type="button" id="export-csv" style="cursor:pointer;font-weight:700;background:#fff">Export CSV</button>
   </div>
   <div class="board">
     <section class="list" id="list" aria-live="polite"><p class="empty">Loading leads…</p></section>
     <aside class="detail" id="detail"><p class="empty">Select a lead to review and update it.</p></aside>
   </div>
-</main><script>(function(){
+</main><footer style="max-width:1280px;margin:28px auto 0;padding:16px 18px 36px;border-top:1px solid #d9e2ec;font-size:13.5px;color:#52606d;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><a href="/account.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Account &amp; billing</a> &middot; <a href="/guide.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Owner Guide</a></div><div>Need help? <a href="mailto:jacob@tradetoolsmith.com" style="color:#9a3412;font-weight:600;text-decoration:none">jacob@tradetoolsmith.com</a> &middot; <a href="tel:+18443351865" style="color:#9a3412;font-weight:600;text-decoration:none">(844) 335-1865</a></div></footer><script>(function(){
   'use strict';
   var query = new URLSearchParams(location.search);
   var state = { leads: [], business: 'Lead Board', hasReviewLink: false, selectedKey: null, preset: 'all', dirty: false };
@@ -411,5 +412,34 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   load();
   setInterval(function() { if (!document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function() { if (!document.hidden) load(); });
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  var exportBtn = document.getElementById('export-csv');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', function () {
+      var rows = (typeof filtered === 'function' ? filtered() : state.leads) || [];
+      var headers = ['Date','Name','Phone','Service','Urgency','Status','Won Amount','Address','Summary','Notes'];
+      var lines = [headers.map(csvCell).join(',')];
+      rows.forEach(function (l) {
+        lines.push([
+          l.created_at || '', l.name || '', l.phone || '', l.service || '',
+          l.urgency || '', l.status || '', l.won_amount != null ? l.won_amount : '',
+          l.address || '', l.summary || '', l.notes || ''
+        ].map(csvCell).join(','));
+      });
+      var blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'leads-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+  }
 })();
 </script></body></html>

@@ -43,7 +43,7 @@
   <section id="activation" hidden><div class="wrap" style="max-width:900px">
     <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
     <div class="steps">
-      <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p></div>
+      <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p><p class="help" style="margin-top:8px">Verification checks that the lead alert text arrives on your phone. If the call finished and this step did not advance within a couple of minutes, your carrier may have filtered the alert text — email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> or call <a href="tel:+18443351865">(844) 335-1865</a> and we will verify it right away.</p></div>
       <div class="step" data-forwarding-step><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
         <details id="forwarding-guides">
           <summary>Provider-specific instructions</summary>
@@ -71,14 +71,23 @@
             <summary>Vonage Enterprise</summary>
             <p>In the Enterprise Portal, open Voice Settings, then Call Forwarding. Enter <code><span data-forward-number></span></code> and enable Busy and/or No Answer forwarding. Set the number of rings for No Answer if needed. <a href="https://businesssupport.vonage.com/articles/answer/Configure-Call-Forwarding">Vonage instructions</a></p>
           </details>
+                  <details>
+            <summary>AT&amp;T Wireless</summary>
+            <p>Turn off Wi-Fi Calling briefly if the codes fail. For unanswered calls, dial <code>**61*1<span data-forward-number></span>#</code>. For busy calls, dial <code>**67*1<span data-forward-number></span>#</code>. For unreachable or off, dial <code>**62*1<span data-forward-number></span>#</code>. <a href="#" data-forward-href="tel:**61*1{n}%23">Tap unanswered code</a> · <a href="#" data-forward-href="tel:**67*1{n}%23">Tap busy code</a> · <a href="#" data-forward-href="tel:**62*1{n}%23">Tap unreachable code</a>. Some prepaid or business plans require enabling conditional forwarding with AT&amp;T support.</p>
+          </details>
+          <details>
+            <summary>OpenPhone / Quo</summary>
+            <p>Open Settings, choose Phone Numbers, select your business line, and open Call Flow. Under unanswered or busy calls, choose Forward to an external number and enter <code><span data-forward-number></span></code>. Menu labels can vary slightly by plan.</p>
+          </details>
         </details>
+        <p class="help" style="margin:10px 0 12px">Using Google Voice, Ooma, or another system? Read the <a href="/guide.html">Owner Guide</a>, email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a>, or call <a href="tel:+18443351865">(844) 335-1865</a> for a quick routing check.</p>
         <button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button><p id="forwarding-status" class="help" role="status" aria-live="polite" style="margin-top:8px"></p></div>
       <div class="step" data-forwarding-step><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
       <div class="step" data-final-activation-step><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
     </div>
   </div></section>
   <div class="wrap" style="max-width:900px;padding-top:12px"><div class="formerr" id="notification-warning" role="status" hidden></div><div class="formerr" id="action-error" role="alert"></div></div>
-  <section id="active-summary" hidden><div class="wrap" style="max-width:900px"><div class="card" style="padding:20px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:14px"><p class="kicker" style="margin-top:0">Live configuration</p><p id="active-summary-body" style="margin:6px 0 0"></p></div></div></section>
+  <section id="active-summary" hidden><div class="wrap" style="max-width:900px"><div class="card" style="padding:20px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:14px"><p class="kicker" style="margin-top:0">Live configuration</p><p id="active-summary-body" style="margin:6px 0 0"></p><p class="help" style="margin:8px 0 0">Voice answering, owner lead alerts, and your Lead Board are active now. Caller SMS auto-replies and online booking stay off by default until enabled.</p><p class="help" style="margin:8px 0 0"><a href="/guide.html">Owner Guide</a> · Need help? <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> · <a href="tel:+18443351865">(844) 335-1865</a></p></div></div></section>
   <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list"><p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you'll see caller details, service requests, and follow-up information here.</p></div><p id="board-cta-wrap" hidden style="margin-top:14px"><a class="btn btn-p" id="board-link" href="#">Open full Lead Board →</a></p></div></section>
   <section id="billing-tools" class="alt" hidden><div class="wrap"><button class="btn btn-g" id="portal" type="button">Manage billing</button></div></section>
 </main>

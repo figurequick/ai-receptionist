@@ -21,8 +21,8 @@ async function run() {
     const site = process.env.SITE_URL || process.env.URL || '';
     await send({
       to: email,
-      subject: 'Your free tool plan is one step away',
-      text: `Hi,\n\nYou started a request for a free tool plan${s.data.trade ? ` for your ${String(s.data.trade).toLowerCase()} business` : ''} but didn't get to finish.\n\nThe quickest way: just reply to this email with a sentence or two about the job that eats your week. Messy is fine. We'll take it from there.\n\nOr finish the form here: ${site}/#start\n\nTrade Toolsmith\n\nReply "stop" and we won't email you again.`
+      subject: 'Finish setting up your AI receptionist',
+      text: `Hi,\n\nYou started setting up an AI receptionist${s.data.trade ? ` for your ${String(s.data.trade).toLowerCase()} business` : ''} but didn't finish.\n\nStart your 30-day trial online anytime: ${site}/signup.html\n\nPrefer a quick call first? Reply here or request a callback at ${site}/#final-form.\n\nTrade Toolsmith\n\nReply "stop" and we won't email you again.`
     });
     sent++;
   }

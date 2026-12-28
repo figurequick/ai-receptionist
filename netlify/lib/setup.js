@@ -15,6 +15,15 @@ function usPhone(value) {
 const text = (min, max) => value => value.length >= min && value.length <= max ? value : null;
 const oneOf = list => value => list.includes(value) ? value : null;
 const email = value => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(value) && value.length <= 254 ? value : null;
+const httpsUrl = max => value => {
+  if (value.length > max || /\s/.test(value)) return null;
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' && !!u.hostname ? u.href : null;
+  } catch {
+    return null;
+  }
+};
 
 const FIELDS = {
   business_name: { check: text(2, 80), required: true },
@@ -31,7 +40,8 @@ const FIELDS = {
   business_hours: { check: text(2, 300), required: false },
   timezone: { check: oneOf(TIMEZONES), required: true },
   emergency_instructions: { check: text(2, 600), required: true },
-  faqs: { check: text(0, 1500), required: false }
+  faqs: { check: text(0, 1500), required: false },
+  google_review_link: { check: httpsUrl(300), required: false }
 };
 
 function validate(input) {

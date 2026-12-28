@@ -36,7 +36,7 @@ delete require.cache[require.resolve('../netlify/functions/submission-created')]
 const { handler } = require('../netlify/functions/submission-created');
 
 async function main() {
-  for (const formId of ['hero-form', 'final-form']) {
+  for (const formId of ['final-form']) {
     seen.clear();
     messages.length = 0;
     requests.length = 0;

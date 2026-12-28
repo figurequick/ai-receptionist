@@ -45,9 +45,9 @@ test('signup, callback and login keep separate customer journeys', () => {
     assert.match(home, new RegExp(`href="/signup\\.html"[^>]*data-cta="${cta}"`));
   }
   assert.match(home, /href="\/account\.html"[^>]*data-cta="nav-login">Log in/);
-  assert.equal((home.match(/<form[^>]*name="tool-request"/g) || []).length, 2);
-  assert.equal((home.match(/<form[^>]*action="\/thanks\.html\?callback=1"/g) || []).length, 2);
-  assert.equal((home.match(/Request a Callback/g) || []).length, 2);
+  assert.equal((home.match(/<form[^>]*name="tool-request"/g) || []).length, 1);
+  assert.equal((home.match(/<form[^>]*action="\/thanks\.html\?callback=1"/g) || []).length, 1);
+  assert.equal((home.match(/Request a Callback/g) || []).length, 1);
   assert.match(read('site/signup.html'), /id="resend"/);
   assert.match(read('site/signup.html'), /id="change-email"/);
 });

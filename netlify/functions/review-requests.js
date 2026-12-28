@@ -9,9 +9,15 @@ const twilio = require('../lib/twilio.js');
 const { listClients, listConvos, saveConvo, getJson, putJson } = store;
 const { sendSms } = twilio;
 
-function centralHour() {
-  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false });
-  return parseInt(fmt.format(new Date()), 10);
+function localHour(timeZone) {
+  const tz = timeZone || 'America/Chicago';
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false });
+    return parseInt(fmt.format(new Date()), 10);
+  } catch {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false });
+    return parseInt(fmt.format(new Date()), 10);
+  }
 }
 
 async function run() {
@@ -21,13 +27,12 @@ async function run() {
     await putJson('system/cron-heartbeats', beats);
   } catch (e) {}
 
-  const h = centralHour();
-  if (h >= 21 || h < 8) return { statusCode: 200, body: 'quiet hours' };
-
   const clients = await listClients();
   let sent = 0, skipped = 0;
   for (const client of clients) {
     if (!client.twilio_number || !client.google_review_link) continue;
+    const h = localHour(client.voice_profile && client.voice_profile.timezone);
+    if (h >= 21 || h < 8) { skipped++; continue; }
     const convos = await listConvos(client.id);
     for (const convo of convos) {
       if (!convo.review_request_at || convo.review_sent_at) { continue; }

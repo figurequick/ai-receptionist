@@ -57,6 +57,34 @@ async function describe(stripe, event) {
   }
 }
 
+async function notifyCustomerBilling(stripe, evt) {
+  const o = evt.data && evt.data.object;
+  if (!o) return;
+  const siteBase = (process.env.SITE_URL || 'https://tradetoolsmith.com').replace(/\/$/, '');
+  if (evt.type === 'invoice.payment_failed') {
+    const inv = await stripe.invoices.retrieve(o.id);
+    const to = inv.customer_email || '';
+    if (!to) return;
+    await send({
+      to,
+      subject: 'Action needed: payment failed for your Trade Toolsmith subscription',
+      text: `Hi,\n\nWe couldn't process your latest Trade Toolsmith payment (${usd(inv.amount_due)}). ` +
+        `Please update your payment method so your AI receptionist stays active without interruption:\n${siteBase}/account.html\n\n` +
+        `Need help? Reply to this email or call (844) 335-1865.\n\n— Trade Toolsmith`
+    });
+  } else if (evt.type === 'customer.subscription.deleted') {
+    const sub = await stripe.subscriptions.retrieve(o.id);
+    const customer = sub && sub.customer ? await stripe.customers.retrieve(typeof sub.customer === 'string' ? sub.customer : sub.customer.id) : null;
+    const to = (customer && !customer.deleted && customer.email) || '';
+    if (!to) return;
+    await send({
+      to,
+      subject: 'Your Trade Toolsmith subscription has ended',
+      text: `Hi,\n\nYour Trade Toolsmith subscription has been canceled. Your forwarding number stops routing through the receptionist once suspended, so remember to turn off call forwarding on your phone carrier if you no longer want calls routed here.\n\n` +
+        `If you'd like a copy of your lead records or want to restart anytime, reply to this email, visit ${siteBase}/account.html, or call (844) 335-1865.\n\n— Trade Toolsmith`
+    });
+  }
+}
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'method not allowed' };
   if (!process.env.STRIPE_API_KEY || !process.env.STRIPE_WEBHOOK_SECRET) return { statusCode: 503, body: 'not configured' };
@@ -97,6 +125,11 @@ exports.handler = async (event) => {
         const r = await send({ to: process.env.OWNER_EMAIL, subject: `[Stripe] ${msg.subject}`, text: msg.text });
         if (r && r.ok === false) return { statusCode: 500, body: 'email failed' };
       }
+    }
+    try {
+      await notifyCustomerBilling(stripe, evt);
+    } catch (error) {
+      console.error('customer billing email failed', evt.type, error && error.message);
     }
   } catch (e) {
     await deleteKey(claimKey);

@@ -140,7 +140,7 @@ async function verifyPage(browser, base) {
     elements.map(element => element.getAttribute('data-cta')));
   for (const required of [
     'founding-urgency', 'nav-how', 'nav-calculator', 'nav-pricing', 'nav-faq',
-    'call-header', 'header-start', 'hero-form-submit', 'demo-chat', 'how-start',
+    'call-header', 'header-start', 'hero-self-serve', 'hero-demo-jump', 'hero-callback-jump', 'demo-chat', 'how-start',
     'roi-start', 'demo-line', 'call-founder-card', 'pricing-start',
     'call-jacob-final', 'demo-line-final', 'final-form-submit',
     'footer-privacy', 'footer-terms', 'footer-contact', 'mobile-login', 'mobile-start'
@@ -177,8 +177,8 @@ async function verifyPage(browser, base) {
 
   // Netlify strips the build-time data-netlify marker from processed production HTML.
   const forms = page.locator('form[name="tool-request"]');
-  assert.equal(await forms.count(), 2);
-  for (let index = 0; index < 2; index++) {
+  assert.equal(await forms.count(), 1);
+  for (let index = 0; index < 1; index++) {
     const form = forms.nth(index);
     assert.equal(await form.getAttribute('name'), 'tool-request');
     assert.equal(await form.getAttribute('method'), 'POST');
@@ -189,7 +189,7 @@ async function verifyPage(browser, base) {
   }
   pass('both Netlify forms have approved fields and required validation');
 
-  for (const formId of ['hero-form', 'final-form']) {
+  for (const formId of ['final-form']) {
     await page.goto(`${base}/`, { waitUntil: 'networkidle' });
     const form = page.locator(`#${formId}`);
     assert.equal(await form.evaluate(element => element.checkValidity()), false);
@@ -236,7 +236,7 @@ async function verifyPage(browser, base) {
   pass('callback-specific thank-you confirmation matches the phone-only workflow');
 
   await page.goto(`${base}/`, { waitUntil: 'networkidle' });
-  const phone = page.locator('#hero-form input[name="phone"]');
+  const phone = page.locator('#final-form input[name="phone"]');
   for (const invalid of ['', '12345', 'not-a-number']) {
     await phone.fill(invalid);
     assert.equal(await phone.evaluate(input => input.checkValidity()), false, `invalid phone accepted: ${invalid}`);
@@ -254,11 +254,11 @@ async function verifyPage(browser, base) {
     }
     await route.continue();
   });
-  await page.locator('#hero-form input[name="name"]').fill('Release QA');
-  await page.locator('#hero-form input[name="phone"]').fill('+13185550123');
-  await page.locator('#hero-form button').click();
-  await page.locator('#hero-form .form-error').waitFor({ state: 'visible' });
-  assert.equal(await page.locator('#hero-form button').isEnabled(), true);
+  await page.locator('#final-form input[name="name"]').fill('Release QA');
+  await page.locator('#final-form input[name="phone"]').fill('+13185550123');
+  await page.locator('#final-form button').click();
+  await page.locator('#final-form .form-error').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#final-form button').isEnabled(), true);
   await page.unroute(`${base}/`);
   errors.length = 0;
   pass('failed submissions show an explicit retry message and re-enable the CTA');
@@ -350,7 +350,7 @@ async function verifyPage(browser, base) {
   pass('390, 768, 1440, and 1920 px layouts render without overflow or sticky-CTA obstruction');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(await page.locator('#hero-submit').evaluate(element => getComputedStyle(element).animationName), 'none');
+  assert.equal(await page.locator('[data-cta="hero-self-serve"]').evaluate(element => getComputedStyle(element).animationName), 'none');
   await page.setViewportSize({ width: 320, height: 720 });
   await page.reload({ waitUntil: 'networkidle' });
   const narrowWidth = await page.locator('body').evaluate(element => ({

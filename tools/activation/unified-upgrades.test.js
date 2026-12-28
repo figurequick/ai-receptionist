@@ -221,3 +221,53 @@ test('board.js checks expected_created_at mismatch, stores won_amount/review req
   assert.equal(linkRes.headers['Referrer-Policy'], 'no-referrer');
   assert.equal(linkRes.headers['X-Robots-Tag'], 'noindex, nofollow');
 });
+
+
+test('optional google_review_link validates HTTPS URLs and copies into client record', async () => {
+  const setup = require('../../netlify/lib/setup');
+  const provisioning = require('../../netlify/lib/provisioning');
+  const tenants = require('../../netlify/lib/tenants');
+
+  const ok = setup.validate({ google_review_link: 'https://g.page/r/example-shop/review' });
+  assert.deepEqual(ok.errors, {});
+  assert.equal(ok.values.google_review_link, 'https://g.page/r/example-shop/review');
+
+  const empty = setup.validate({ google_review_link: '' });
+  assert.deepEqual(empty.errors, {});
+  assert.equal(empty.values.google_review_link, '');
+
+  for (const bad of ['http://g.page/r/insecure', 'javascript:alert(1)', 'not a url', 'https://example.com/has space']) {
+    const res = setup.validate({ google_review_link: bad });
+    assert.ok(res.errors.google_review_link, `expected error for ${bad}`);
+  }
+
+  const tid = 'review-test-tenant';
+  await tenants.ensure(tid, 'reviews@example.test');
+  await tenants.update(tid, t => {
+    t.setup.completed_at = '2026-12-28T00:00:00.000Z';
+    t.setup.data = {
+      business_name: 'Review Ready Plumbing',
+      industry: 'plumbing',
+      city: 'Monroe',
+      owner_first_name: 'Alex',
+      owner_email: 'reviews@example.test',
+      owner_phone: '+13185550111',
+      business_phone: '+13185550112',
+      area_code: '318',
+      transfer_number: '+13185550113',
+      timezone: 'America/Chicago',
+      emergency_instructions: 'Transfer active leaks.',
+      google_review_link: 'https://g.page/r/review-ready/review'
+    };
+    return t;
+  });
+  await provisioning.syncClient(tid);
+  const stored = await store.readStrict(`clients/${tid}`);
+  assert.equal(stored.data.google_review_link, 'https://g.page/r/review-ready/review');
+
+  // Clearing optional field should preserve any existing client link
+  await tenants.update(tid, t => { t.setup.data.google_review_link = ''; return t; });
+  await provisioning.syncClient(tid);
+  const preserved = await store.readStrict(`clients/${tid}`);
+  assert.equal(preserved.data.google_review_link, 'https://g.page/r/review-ready/review');
+});

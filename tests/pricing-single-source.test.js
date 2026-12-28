@@ -123,10 +123,13 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
     fs.readFileSync(path.join(tempRoot, 'site/guide.html'), 'utf8'),
     /data-price="founding_trial_days">21<\/bdi> free days/
   );
-  assert.equal(
-    fs.readFileSync(path.join(tempRoot, 'site/terms.html'), 'utf8'),
-    fs.readFileSync(path.join(root, 'site/terms.html'), 'utf8')
-  );
+  const termsOutput = fs.readFileSync(path.join(tempRoot, 'site/terms.html'), 'utf8');
+  assert.match(termsOutput, /data-price="founding_trial_price">\$12\.34<\/bdi>/);
+  assert.match(termsOutput, /data-price="founding_trial_days">21<\/bdi>/);
+  assert.match(termsOutput, /data-price="founding_monthly">\$211\.23<\/bdi>/);
+  assert.match(termsOutput, /data-price="founding_setup">\$50<\/bdi>/);
+  assert.match(termsOutput, /data-price="standard_monthly">\$321\.45<\/bdi>/);
+  assert.match(termsOutput, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 
   offerSource = fs.readFileSync(offerPath, 'utf8')

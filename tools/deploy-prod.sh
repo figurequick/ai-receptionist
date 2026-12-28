@@ -46,7 +46,9 @@ node tests/reliability-core.test.js || { echo "DEPLOY BLOCKED: reliability-core 
 node tests/sitewide-customer-pages.test.js || { echo "DEPLOY BLOCKED: sitewide-customer-pages suite failed"; exit 1; }
 
 echo "== deploying =="
-netlify deploy --prod --dir=site --functions=netlify/functions
+echo "NOTE: Using --build so Netlify parses netlify.toml and registers ALL 13 scheduled functions (including provision-sweep)."
+echo "Do NOT use --dir/--functions bypass flags; verify 13 schedules + 47 functions before enabling SELF_SERVE_ENABLED/SELF_SERVE_RELEASE_APPROVED."
+netlify deploy --prod --build
 
 echo "== deployed. smoke check =="
 sleep 5

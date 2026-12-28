@@ -22,7 +22,7 @@ pass('site/index.html and templates/home.html.j2 remain byte-identical');
 assert.match(index, /DEMO preview · Illustrative example/);
 assert.match(index, /DEMO lead captured\./);
 assert.match(index, /DEMO · Condensed from a real demo call/);
-assert.match(index, /href="\/signup\.html" data-cta="demo-preview-signup"[^>]*>Continue to signup/);
+assert.match(index, /href="\/signup\.html"[^>]*data-cta="hero-self-serve"/);
 pass('DEMO labeling and one signup action to /signup.html are present');
 
 // Three native buttons: keyboard operable by construction, pressed state set.

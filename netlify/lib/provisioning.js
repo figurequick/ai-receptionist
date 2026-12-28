@@ -49,6 +49,7 @@ function clientRecord(tenant, existing = {}, number) {
     owner_email: d.owner_email,
     transfer_number: d.transfer_number,
     business_phone: d.business_phone,
+    google_review_link: d.google_review_link || existing.google_review_link || '',
     // Not "founding": that value drives the older first-booked-job billing trigger.
     terms: `self_serve_${tenant.billing.plan}`,
     voice_profile: {
@@ -279,6 +280,31 @@ async function activate(tenantId, { stripe, now = Date.now(), override = false }
     return t;
   });
   await syncClient(tenantId);
+  try {
+    const activeClient = await readClient(tenantId);
+    const recipient = (activeClient && activeClient.owner_email) || tenant.account_email;
+    if (activeClient && recipient && mail && typeof mail.send === 'function') {
+      const { boardShortUrl } = require('./links');
+      const boardLink = boardShortUrl(activeClient);
+      const baseUrl = siteUrl();
+      await mail.send({
+        to: recipient,
+        subject: `You're live: ${activeClient.business_name || 'Your'} AI receptionist is active`,
+        text: `Hi ${activeClient.owner_first_name || 'there'},\n\n` +
+          `Your AI receptionist for ${activeClient.business_name || 'your shop'} is now active.\n\n` +
+          `Receptionist number: ${activeClient.twilio_number || '(see your account)'}\n` +
+          `Private Lead Board: ${boardLink}\n` +
+          `Account & billing: ${baseUrl}/account.html\n` +
+          `Quick Owner Guide: ${baseUrl}/guide.html\n\n` +
+          `What's active right now: 24/7 voice answering, owner lead alerts, and your Lead Board.\n` +
+          `Caller SMS auto-replies and online booking stay off by default until you ask us to turn them on.\n\n` +
+          `Need a change or hit a forwarding snag? Reply to this email or call (844) 335-1865.\n\n` +
+          `— Jacob Levy, Trade Toolsmith`
+      });
+    }
+  } catch (error) {
+    console.error('activation welcome email failed', tenantId, error && error.message);
+  }
   return { ok: true };
 }
 

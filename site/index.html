@@ -52,7 +52,7 @@
 
 <!-- Urgency bar -->
 <div id="urgency-bar" class="bg-brandd text-white text-center text-[13px] sm:text-sm font-semibold px-4 py-2.5">
-  <i class="fa-solid fa-bolt mr-1.5"></i> Founding offer: only the first 10 shops lock in <span class="underline"><bdi data-price="founding_monthly">$197</bdi>/mo for life</span> &middot; No setup fee &middot; <a href="/signup.html" class="underline font-bold" data-cta="founding-urgency">Claim a spot →</a>
+  <i class="fa-solid fa-bolt mr-1.5"></i> Founding offer: only the first 10 shops lock in <span class="underline"><bdi data-price="founding_monthly">$197</bdi>/mo for life</span> &middot; No setup fee &middot; <a href="/signup.html" class="underline font-bold" data-cta="founding-urgency">Start <bdi data-price="founding_trial_days">30</bdi> days free →</a>
 </div>
 
 <!-- Header -->
@@ -72,7 +72,7 @@
     <div class="flex items-center gap-4">
       <a href="tel:8443351865" class="hidden md:flex items-center gap-2 font-bold text-[15px]" data-cta="call-header"><i class="fa-solid fa-phone text-brandd"></i>(844) 335-1865</a>
       <a href="/account.html" class="hidden md:flex lg:hidden font-bold text-[15px]" data-cta="tablet-login">Log in</a>
-      <a href="/signup.html" class="bg-brand hover:bg-brandd transition text-white font-bold text-[15px] rounded-[10px] px-4 sm:px-5 h-11 flex items-center shadow-lg shadow-orange-500/25" data-cta="header-start">Start <bdi data-price="founding_trial_days">30</bdi> days free</a>
+      <a href="/signup.html" class="bg-brand hover:bg-brandd transition text-white font-bold text-[15px] rounded-[10px] px-4 sm:px-5 h-11 flex items-center shadow-lg shadow-orange-500/25" data-cta="header-start"><span>Start <bdi data-price="founding_trial_days">30</bdi> days free</span></a>
     </div>
   </div>
 </header>
@@ -80,65 +80,33 @@
 <main>
 <!-- HERO -->
 <section id="hero" class="relative overflow-hidden bg-navy text-white bg-[radial-gradient(1000px_500px_at_85%_-10%,#1F4468,transparent_60%),linear-gradient(#0B1B2B,#0F2438)]">
-  <div class="mx-auto max-w-[1200px] px-5 pt-14 pb-20 lg:pt-20 lg:pb-24 grid lg:grid-cols-[1.1fr_.9fr] gap-14 items-center">
+  <div class="mx-auto max-w-[1200px] px-5 pt-10 pb-16 lg:pt-14 lg:pb-20 grid lg:grid-cols-[1.1fr_.9fr] gap-14 items-center">
     <div id="hero-copy">
       <span id="hero-eyebrow" class="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-400/30 text-orange-200 text-[12px] font-bold tracking-widest uppercase rounded-full px-3.5 py-1.5">
         <span class="w-2 h-2 rounded-full bg-ember pulse"></span> <span id="hero-eyebrow-text">For plumbing, HVAC &amp; trade service owners</span>
       </span>
       <h1 id="hero-headline" class="mt-5 text-[40px] sm:text-[52px] xl:text-[60px] font-black leading-[1.04] tracking-tight">
-        Stop losing $2,000+ to $10,000+ a month to <span class="text-ember">missed calls.</span>
+        Never lose a job to a <span class="text-ember">missed call</span> again.
       </h1>
       <p class="mt-5 text-lg sm:text-xl text-slate-300 leading-relaxed max-w-xl">
-        Your AI receptionist answers your calls in your company's name, 24/7, captures the job details, and texts you the lead. Set it up online yourself.
+        Your AI receptionist answers in your shop's name, flags emergencies, and texts you the lead in seconds. Set it up online in 5 minutes.
       </p>
 
-      <!-- Inline lead form -->
-      <form id="hero-form" name="tool-request" method="POST" action="/thanks.html?callback=1" data-netlify="true" netlify-honeypot="company_url" class="mt-8 bg-white text-navy rounded-2xl p-3 sm:p-3.5 shadow-2xl shadow-black/40 max-w-xl">
-        <p hidden aria-hidden="true"><label>Leave this empty <input name="company_url" tabindex="-1" autocomplete="off"></label></p>
-        <input type="hidden" name="form-name" value="tool-request">
-        <input type="hidden" name="trade" value="Plumbing / HVAC">
-        <input data-price="founding_trial_days" type="hidden" name="problem" value="Callback requested from the homepage for a 30-day AI receptionist trial.">
-        <input type="hidden" name="intent" value="Start right away">
-        <input type="hidden" name="page" value="home">
-        <input type="hidden" name="lead_event_id">
-        <input type="hidden" name="fbp">
-        <input type="hidden" name="fbc">
-        <input type="hidden" name="ua">
-        <input type="hidden" name="utm_source">
-        <input type="hidden" name="utm_medium">
-        <input type="hidden" name="utm_campaign">
-        <input type="hidden" name="utm_content">
-        <input type="hidden" name="utm_term">
-        <input type="hidden" name="click_id">
-        <input type="hidden" name="source_referrer">
-        <input type="hidden" name="landing_page">
-        <input type="hidden" name="submitted_at">
-        <div class="grid sm:grid-cols-2 gap-2.5">
-          <label class="relative block">
-            <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="text" name="name" autocomplete="name" required minlength="2" maxlength="100" aria-label="Your name" placeholder="Your name" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
-          </label>
-          <label class="relative block">
-            <i class="fa-solid fa-mobile-screen absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="tel" name="phone" autocomplete="tel" inputmode="tel" required maxlength="30" aria-label="Mobile number" placeholder="Mobile number" class="w-full h-14 pl-11 pr-3 rounded-xl bg-slate-50 border border-slate-200 font-semibold placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-brand">
-          </label>
+      <!-- Primary self-serve CTA -->
+      <div class="mt-8 max-w-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <a href="/signup.html" class="w-full sm:w-auto h-14 px-8 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 pulse" data-cta="hero-self-serve">
+            <span>Start <bdi data-price="founding_trial_days">30</bdi> days free</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+          </a>
+          <a href="#personal-demo-form" class="w-full sm:w-auto h-14 px-6 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 transition text-white font-bold text-[15px] inline-flex items-center justify-center gap-2" data-cta="hero-demo-jump">
+            <i class="fa-solid fa-phone-volume text-ember" aria-hidden="true"></i> Hear it answer as your shop
+          </a>
         </div>
-        <button id="hero-submit" class="mt-2.5 w-full h-14 rounded-xl bg-brand hover:bg-brandd transition text-white font-extrabold text-lg flex items-center justify-center gap-2 pulse" data-cta="hero-form-submit">
-          Request a Callback <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-        </button>
-        <p class="form-error mt-2.5 hidden text-center text-sm font-semibold text-red-700" role="alert">We couldn't send your request. Please try again or call Jacob at (844) 335-1865.</p>
-        <p class="mt-2 text-center text-[13px] text-slate-500"><i class="fa-solid fa-lock mr-1"></i>Jacob calls you back the same day to confirm details. No card. No contract.</p>
-        <div class="mt-2.5 pt-2 border-t border-slate-200 text-center"><p class="text-xs text-slate-600 font-semibold mb-1">Prefer to activate online right now?</p><a href="/signup.html" class="inline-flex items-center gap-1.5 font-bold text-sm text-brandd hover:underline" data-cta="hero-self-serve">Start 30 days free self-setup &rarr;</a></div>
-      </form>
+        <p class="mt-3 text-[13.5px] text-slate-300"><i class="fa-solid fa-circle-check text-ember mr-1.5" aria-hidden="true"></i><bdi data-price="founding_trial_price">$0</bdi> due today &middot; 5-min setup &middot; Keep your number &middot; Cancel anytime.</p>
+        <p class="mt-4 text-sm text-slate-300">Prefer to talk first? <a href="#final-form" class="font-bold text-white underline hover:text-orange-200" data-cta="hero-callback-jump">Request a callback &darr;</a></p>
+      </div>
 
-      <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[14.5px] text-slate-300">
-        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i><bdi data-price="founding_trial_price">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days</li>
-        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i>No setup fee</li>
-        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i>Cancel anytime</li>
-        <li><i class="fa-solid fa-circle-check text-ember mr-1.5"></i>Keep your number</li>
-      </ul>
-
-      <div class="mt-8 flex items-center gap-3.5 pt-6 border-t border-white/10 max-w-xl">
+      <div class="mt-7 flex items-center gap-3.5 pt-6 border-t border-white/10 max-w-xl">
         <img src="https://tradetoolsmith.com/assets/founder.jpg" width="48" height="48" alt="Jacob Levy" class="w-12 h-12 rounded-full object-cover ring-2 ring-ember/60">
         <div class="text-sm text-slate-300"><b class="text-white block">Jacob Levy, founder · Monroe, Louisiana</b>Tested on 9 real trade emergency scenarios · Sub-2s voice pickup · Direct setup with Jacob.</div>
       </div>
@@ -167,7 +135,6 @@
           <div class="self-end max-w-[270px] bg-navy text-white rounded-[18px] rounded-br-md px-3.5 py-2.5">Flagged as urgent. The team will call you back right away.</div>
           <div class="self-center mt-1 w-full bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-3 text-[13px]" aria-live="polite"><b><i class="fa-solid fa-circle-check mr-1"></i>DEMO lead captured.</b> <span id="demo-lead-text">Emergency · Mike Daigle · 412 Oak St</span></div>
         </div>
-        <div class="px-4 py-2 flex items-center justify-between gap-2 text-sm"><a href="#personal-demo-form" data-cta="demo-personalize-jump" class="font-semibold text-navy underline">Hear it with your name</a><a href="/signup.html" data-cta="demo-preview-signup" class="font-bold text-brandd underline">Continue to signup →</a></div>
         <div class="bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-500">
           <span>DEMO · Condensed from a real demo call</span>
           <a href="tel:3185158267" class="font-bold text-brandd" data-cta="demo-chat"><i class="fa-solid fa-phone mr-1"></i>Try it live</a>
@@ -442,7 +409,7 @@
 <!-- Sticky mobile CTA -->
 <div id="mobile-cta" class="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-slate-200 p-3 flex gap-2.5 shadow-[0_-8px_30px_rgba(0,0,0,.12)]">
   <a href="/account.html" aria-label="Log in to your account" class="w-20 h-12 rounded-xl border border-slate-300 grid place-items-center text-navy font-bold" data-cta="mobile-login">Log In</a>
-  <a href="/signup.html" class="flex-1 h-12 rounded-xl bg-brand text-white font-extrabold flex items-center justify-center gap-2" data-cta="mobile-start">Start <bdi data-price="founding_trial_days">30</bdi> days free <i class="fa-solid fa-arrow-right"></i></a>
+  <a href="/signup.html" class="flex-1 h-12 rounded-xl bg-brand text-white font-extrabold flex items-center justify-center gap-2" data-cta="mobile-start"><span>Start <bdi data-price="founding_trial_days">30</bdi> days free</span> <i class="fa-solid fa-arrow-right"></i></a>
 </div>
 
 <script>
@@ -489,7 +456,7 @@
           urgency.textContent='';
           var bolt=document.createElement('i');bolt.className='fa-solid fa-bolt mr-1.5';urgency.appendChild(bolt);
           urgency.appendChild(document.createTextNode('Founding offer: '+rem+' founding '+spotWord+' left at '+formatMoney(founding.monthly_cents)+'/mo for life · '+founding.trial_days+' days free · '));
-          var uLink=document.createElement('a');uLink.href='/signup.html';uLink.className='underline font-bold';uLink.setAttribute('data-cta','founding-urgency');uLink.textContent='Claim a spot →';
+          var uLink=document.createElement('a');uLink.href='/signup.html';uLink.className='underline font-bold';uLink.setAttribute('data-cta','founding-urgency');uLink.textContent='Start '+founding.trial_days+' days free →';
           urgency.appendChild(uLink);
         }
         if(cardBadge) cardBadge.innerHTML='<i class="fa-solid fa-fire mr-1"></i>Founding member · '+rem+' '+spotWord+' left';
@@ -500,7 +467,7 @@
           urgency.textContent='';
           var icon=document.createElement('i');icon.className='fa-solid fa-phone-volume mr-1.5';urgency.appendChild(icon);
           urgency.appendChild(document.createTextNode('Standard plan available now: '+formatMoney(standard.monthly_cents)+'/mo + '+formatMoney(standard.setup_cents)+' setup · '));
-          var sLink=document.createElement('a');sLink.href='/signup.html';sLink.className='underline font-bold';sLink.setAttribute('data-cta','founding-urgency');sLink.textContent='Start self-setup →';
+          var sLink=document.createElement('a');sLink.href='/signup.html';sLink.className='underline font-bold';sLink.setAttribute('data-cta','founding-urgency');sLink.textContent='Start online →';
           urgency.appendChild(sLink);
         }
         if(cardBadge) cardBadge.textContent='Standard plan · Founding spots filled';
@@ -727,7 +694,15 @@
   var demoBizEl = document.getElementById('demo-business');
   var demoGreetEl = document.getElementById('demo-greeting');
   var previewSignup = document.querySelector('#hero-demo a[data-cta="demo-preview-signup"]');
-  var heroSelfServe = document.querySelector('#hero-form a[data-cta="hero-self-serve"]');
+  var heroSelfServe = document.querySelector('#hero-copy a[data-cta="hero-self-serve"]');
+  var demoJump = document.querySelector('[data-cta="hero-demo-jump"]');
+  if (demoJump && personalBiz) {
+    demoJump.addEventListener('click', function () {
+      setTimeout(function () {
+        try { personalBiz.focus({ preventScroll: true }); } catch (e) { personalBiz.focus(); }
+      }, 250);
+    });
+  }
   var TRADE_MAP = {
     hvac: { eyebrow: 'For HVAC owners', headline: 'missed HVAC calls.', demoBtn: 'hvac', tradeLabel: 'HVAC' },
     plumbing: { eyebrow: 'For plumbing owners', headline: 'missed plumbing calls.', demoBtn: 'plumbing', tradeLabel: 'Plumbing' },
@@ -745,7 +720,7 @@
       if (eb) eb.textContent = cfg.eyebrow;
       var h1 = document.getElementById('hero-headline');
       if (h1) {
-        h1.textContent = 'Stop losing $1,700+ a month to ';
+        h1.textContent = 'Never lose a job to ';
         var span = document.createElement('span');
         span.className = 'text-ember';
         span.textContent = cfg.headline;

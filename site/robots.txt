@@ -1,4 +1,10 @@
 User-agent: *
 Allow: /
 Disallow: /thanks.html
+Disallow: /signup.html
+Disallow: /setup.html
+Disallow: /account.html
+Disallow: /board.html
+Disallow: /pipeline.html
+Disallow: /404.html
 Sitemap: https://tradetoolsmith.com/sitemap.xml

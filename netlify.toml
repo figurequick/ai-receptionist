@@ -12,6 +12,16 @@
   to = "/.netlify/functions/terms-accept"
   status = 200
 
+[[redirects]]
+  from = "/sms"
+  to = "/sms.html"
+  status = 200
+
+[[redirects]]
+  from = "/book"
+  to = "https://tradetoolsmithllc.zohobookings.com/5024318000000043009"
+  status = 302
+
 # Scheduled functions — declared here because CLI-deployed functions in streaming
 # mode do not execute on schedule; classic handlers + toml declarations are the
 # documented reliable path.

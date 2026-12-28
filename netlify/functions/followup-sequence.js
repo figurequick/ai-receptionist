@@ -29,13 +29,19 @@ const TOUCHES_BY_URGENCY = {
 const DEFAULT_TOUCHES = TOUCHES_BY_URGENCY.soon;
 const MAX_TOUCHES = 3;
 
-// Central time quiet hours, independent of server timezone.
-function centralHour() {
-  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false });
-  return parseInt(fmt.format(new Date()), 10);
+// Respect each shop's configured timezone (fallback: America/Chicago).
+function localHour(timeZone) {
+  const tz = timeZone || 'America/Chicago';
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false });
+    return parseInt(fmt.format(new Date()), 10);
+  } catch {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false });
+    return parseInt(fmt.format(new Date()), 10);
+  }
 }
-function quietHours() {
-  const h = centralHour();
+function quietHours(timeZone) {
+  const h = localHour(timeZone);
   return h >= 21 || h < 8;
 }
 
@@ -74,12 +80,12 @@ async function run() {
     beats['followup-sequence'] = new Date().toISOString();
     await putJson('system/cron-heartbeats', beats);
   } catch (e) { /* heartbeat must never block the engine */ }
-  if (quietHours()) return new Response('quiet hours');
   const clients = await listClients();
   let sent = 0, held = 0, skipped = 0;
   const report = [];
   for (const client of clients) {
     if (!client.twilio_number) continue;
+    if (quietHours(client.voice_profile && client.voice_profile.timezone)) { held++; continue; }
     const convos = await listConvos(client.id);
     for (const convo of convos) {
       // hard exclusion rules
