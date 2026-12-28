@@ -92,13 +92,24 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <button class="field" type="button" id="export-csv" style="cursor:pointer;font-weight:700;background:#fff">Export CSV</button>
   </div>
   <div class="board">
+    <div id="saved-views" style="display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
+      <button class="btn sm" id="save-view" type="button">Save current view</button>
+      <span id="view-chips" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+    </div>
+    <div id="bulk-bar" hidden style="display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
+      <b id="bulk-count"></b>
+      <select class="field" id="bulk-status" aria-label="Bulk status"><option value="">Set status…</option><option>NEW</option><option>CONTACTED</option><option>FOLLOW_UP</option><option>WON</option><option>LOST</option></select>
+      <button class="btn sm" id="bulk-apply" type="button">Apply to selected</button>
+      <button class="btn sm" id="bulk-clear" type="button">Clear</button>
+      <span id="bulk-state" role="status" aria-live="polite"></span>
+    </div>
     <section class="list" id="list" aria-live="polite"><p class="empty">Loading leads…</p></section>
     <aside class="detail" id="detail"><p class="empty">Select a lead to review and update it.</p></aside>
   </div>
 </main><footer style="max-width:1280px;margin:28px auto 0;padding:16px 18px 36px;border-top:1px solid #d9e2ec;font-size:13.5px;color:#52606d;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><a href="/account.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Account &amp; billing</a> &middot; <a href="/guide.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Owner Guide</a></div><div>Need help? <a href="mailto:jacob@tradetoolsmith.com" style="color:#9a3412;font-weight:600;text-decoration:none">jacob@tradetoolsmith.com</a> &middot; <a href="tel:+18443351865" style="color:#9a3412;font-weight:600;text-decoration:none">(844) 335-1865</a></div></footer><script>(function(){
   'use strict';
   var query = new URLSearchParams(location.search);
-  var state = { leads: [], business: 'Lead Board', hasReviewLink: false, selectedKey: null, preset: 'all', dirty: false };
+  var state = { leads: [], business: 'Lead Board', hasReviewLink: false, selectedKey: null, preset: 'all', dirty: false, checked: {} };
   var list = document.getElementById('list');
   var detail = document.getElementById('detail');
   var endpoint = '/.netlify/functions/board?client=' + encodeURIComponent(query.get('client') || '') + '&token=' + encodeURIComponent(query.get('token') || '');
@@ -181,11 +192,16 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       var classes = ['lead', lead.urgency || 'routine', lead.lead_status === 'WON' ? 'won' : '', overdue ? 'overdue' : '', state.selectedKey === key ? 'selected' : ''].join(' ');
       var valueBadge = (lead.lead_status === 'WON' && Number(lead.won_amount) > 0)
         ? '<span>· $' + Number(lead.won_amount).toLocaleString() + '</span>' : '';
+      var ageH = (Date.now() - Date.parse(lead.created_at || lead.updated_at || '')) / 36e5;
+      var rotting = (lead.lead_status === 'NEW' && ageH > 24) ? '<span style="color:#b91c1c;font-weight:700">· Waiting ' + Math.floor(ageH / 24) + 'd — call now</span>'
+        : (lead.lead_status === 'NEW' && ageH > 1) ? '<span style="color:#b45309;font-weight:700">· Waiting ' + Math.floor(ageH) + 'h</span>' : '';
+      var mapLink = lead.address ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lead.address) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">Map</a>' : '';
       return '<article class="' + classes + '" data-index="' + index + '" tabindex="0" role="button">' +
+        '<label style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" class="bulk-check" data-key="' + esc(key) + '"' + (state.checked[key] ? ' checked' : '') + ' aria-label="Select lead"> Select</label>' +
         '<div class="leadtop"><div><h2>' + esc(lead.name || lead.phone) + '</h2><p>' + esc(lead.service || 'Service request') + '</p></div>' +
         '<span class="pill ' + esc(lead.lead_status) + '">' + esc(lead.lead_status.replace('_',' ')) + '</span></div>' +
         '<div class="meta"><span>' + esc(lead.phone) + '</span><span>·</span><span>' + esc(relative(lead.updated_at)) + '</span>' +
-        (lead.follow_up_at ? '<span>· Follow-up ' + esc(relative(lead.follow_up_at)) + '</span>' : '') + valueBadge + '</div>' +
+        (lead.follow_up_at ? '<span>· Follow-up ' + esc(relative(lead.follow_up_at)) + '</span>' : '') + valueBadge + rotting + (mapLink ? '<span>·</span>' + mapLink : '') + '</div>' +
         (lead.summary ? '<p>' + esc(lead.summary) + '</p>' : '') + '</article>';
     }).join('');
     list.querySelectorAll('.lead').forEach(function(card) {
@@ -200,6 +216,21 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       card.addEventListener('click', select);
       card.addEventListener('keydown', function(event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } });
     });
+    list.querySelectorAll('.bulk-check').forEach(function(box) {
+      box.addEventListener('click', function(event) { event.stopPropagation(); });
+      box.addEventListener('change', function() {
+        if (box.checked) state.checked[box.dataset.key] = true; else delete state.checked[box.dataset.key];
+        syncBulkBar();
+      });
+    });
+    syncBulkBar();
+  }
+  function syncBulkBar() {
+    var bar = document.getElementById('bulk-bar');
+    var count = Object.keys(state.checked).length;
+    if (!bar) return;
+    bar.hidden = count === 0;
+    document.getElementById('bulk-count').textContent = count + ' selected';
   }
   function renderDetail(lead) {
     if (!lead) return;
@@ -354,6 +385,58 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       };
     }
   }
+  function renderViews() {
+    var views = [];
+    try { views = JSON.parse(localStorage.getItem('tt-board-views') || '[]'); } catch (e) { views = []; }
+    var chips = document.getElementById('view-chips');
+    chips.innerHTML = views.map(function(v, i) {
+      return '<button class="btn sm" type="button" data-view="' + i + '">' + esc(v.name) + '</button>';
+    }).join('');
+    chips.querySelectorAll('[data-view]').forEach(function(btn) {
+      btn.onclick = function() {
+        var v = views[Number(btn.dataset.view)];
+        if (!v) return;
+        state.preset = v.preset || 'all';
+        document.getElementById('search').value = v.search || '';
+        document.getElementById('status').value = v.status || '';
+        document.getElementById('urgency').value = v.urgency || '';
+        document.getElementById('date').value = v.date || '';
+        syncPresetUi(); renderList();
+      };
+    });
+  }
+  document.getElementById('save-view').onclick = function() {
+    var name = window.prompt('Name this view');
+    if (!name) return;
+    var views = [];
+    try { views = JSON.parse(localStorage.getItem('tt-board-views') || '[]'); } catch (e) { views = []; }
+    views.push({ name: name.slice(0, 40), preset: state.preset,
+      search: document.getElementById('search').value,
+      status: document.getElementById('status').value,
+      urgency: document.getElementById('urgency').value,
+      date: document.getElementById('date').value });
+    try { localStorage.setItem('tt-board-views', JSON.stringify(views.slice(-8))); } catch (e) {}
+    renderViews();
+  };
+  renderViews();
+  document.getElementById('bulk-clear').onclick = function() { state.checked = {}; renderList(); };
+  document.getElementById('bulk-apply').onclick = function() {
+    var status = document.getElementById('bulk-status').value;
+    var msg = document.getElementById('bulk-state');
+    if (!status) { msg.textContent = 'Pick a status first.'; return; }
+    var targets = state.leads.filter(function(lead) { return state.checked[leadKey(lead)]; });
+    if (!targets.length) return;
+    if (!window.confirm('Set ' + targets.length + ' lead(s) to ' + status + '?')) return;
+    msg.textContent = 'Updating ' + targets.length + '…';
+    Promise.allSettled(targets.map(function(lead) {
+      return api({ client_id: lead.client_id, phone: lead.phone, expected_created_at: lead.created_at || '', status: status });
+    })).then(function(results) {
+      var ok = results.filter(function(r) { return r.status === 'fulfilled'; }).length;
+      msg.textContent = ok + ' of ' + targets.length + ' updated.';
+      state.checked = {};
+      load();
+    });
+  };
   function load() {
     return fetch(endpoint).then(function(response) {
       if (!response.ok) throw new Error('link');
