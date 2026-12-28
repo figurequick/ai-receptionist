@@ -86,7 +86,7 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
     [/trial_price_cents: 0/, 'trial_price_cents: 1234'],
     [/trial_days: 30/, 'trial_days: 21'],
     [/monthly_cents: 29700/, 'monthly_cents: 32145'],
-    [/setup_cents: 0/, 'setup_cents: 45678']
+    [/setup_cents: 0, trial_days: 0/, 'setup_cents: 45678, trial_days: 0']
   ];
   for (const [pattern, replacement] of replacements) {
     const updated = offerSource.replace(pattern, replacement);
@@ -102,6 +102,7 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(output, /data-price="founding_setup">\$50<\/bdi>/);
   assert.match(output, /data-price="founding_trial_days">21<\/bdi>/);
   assert.match(output, /data-price="standard_monthly">\$321\.45<\/bdi>/);
+  assert.match(output, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.match(output, /"price":"211\.23"/);
   assert.match(output, /\$12\.34 for 21 days after activation, then \$211\.23\/month/);
   assert.match(output, /The founding offer includes a custom onboarding review and account verification before activation, and its \$50 one-time setup fee\./);
@@ -128,6 +129,7 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(termsOutput, /data-price="founding_monthly">\$211\.23<\/bdi>/);
   assert.match(termsOutput, /data-price="founding_setup">\$50<\/bdi>/);
   assert.match(termsOutput, /data-price="standard_monthly">\$321\.45<\/bdi>/);
+  assert.match(termsOutput, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 
   offerSource = fs.readFileSync(offerPath, 'utf8')

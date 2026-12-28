@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-24T16:15:00.000Z",
-  "functionCount": 47,
+  "functionCount": 48,
   "functions": [
     {
       "file": "lead-followups.js",
@@ -858,6 +858,9 @@
       "scheduled": "0 13 * * 1",
       "background": false,
       "exportsHandler": true
+    },
+    {
+      "name": "setup-autofill"
     }
   ]
 }

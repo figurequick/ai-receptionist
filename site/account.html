@@ -39,49 +39,112 @@
     </div>
   </section>
 
-  <section id="setup-action" class="alt" hidden><div class="wrap"><p class="kicker">Next step</p><h2 id="next-heading">Configure your business</h2><p class="intro" id="next-copy"></p><a class="btn btn-p" id="next-link" href="/setup.html">Continue</a></div></section>
+  <section id="setup-action" class="alt" hidden><div class="wrap"><p class="kicker">Next step</p><h2 id="next-heading">Configure your business</h2><p class="intro" id="next-copy"></p><a class="btn btn-p" id="next-link" href="/setup.html">Continue</a> <button type="button" class="btn btn-g" id="retry-provisioning" hidden>Refresh status</button></div></section>
   <section id="activation" hidden><div class="wrap" style="max-width:900px">
     <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
     <div class="steps">
       <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p><p class="help" style="margin-top:8px">Verification checks that the lead alert text arrives on your phone. If the call finished and this step did not advance within a couple of minutes, your carrier may have filtered the alert text — email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> or call <a href="tel:+18443351865">(844) 335-1865</a> and we will verify it right away.</p></div>
-      <div class="step" data-forwarding-step><h3>Turn on forwarding</h3><p>Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
+      <div class="step" data-forwarding-step><h3 id="forwarding-step-heading">Turn on forwarding</h3><p id="forwarding-step-desc">Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
+        <div id="dedicated-line-banner" style="margin:10px 0;padding:12px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:10px" hidden><p style="margin:0 0 8px;font-weight:700;font-size:14px;color:#0f5132">Dedicated business number mode active</p><p class="help" style="margin:0 0 8px">You chose a dedicated AI line — no carrier forwarding code is needed. Finish your test call above to go live.</p><button type="button" class="btn btn-sm btn-p" id="confirm-dedicated-btn" hidden>Confirm dedicated line &amp; Go Live</button></div>
+        <div id="forwarding-carrier-controls">
+        <div style="margin:10px 0">
+          <label for="provider-override" style="display:block;font-size:13.5px;font-weight:700;margin-bottom:6px">Your phone carrier / system</label>
+          <select id="provider-override" style="max-width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);font:inherit;font-size:14px;background:#fff">
+            <option value="">Auto-detect from business number</option>
+            <option value="verizon">Verizon Wireless</option>
+            <option value="att_wireless">AT&amp;T Wireless</option>
+            <option value="tmobile">T-Mobile</option>
+            <option value="att_phone">AT&amp;T Phone / Landline</option>
+            <option value="openphone">OpenPhone / Quo</option>
+            <option value="ringcentral">RingCentral</option>
+            <option value="grasshopper">Grasshopper</option>
+            <option value="vonage">Vonage Enterprise</option>
+          </select>
+        </div>
+        <div id="carrier-callout" style="margin:10px 0 12px;padding:12px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:10px" hidden>
+          <p id="carrier-callout-label" style="margin:0 0 6px;font-weight:700;font-size:14px;color:#0f5132"></p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <code id="carrier-callout-code" style="font-size:15px;padding:5px 9px;background:#fff;border:1px solid #d1e7dd;border-radius:6px;word-break:break-all"></code>
+            <button type="button" class="btn btn-sm btn-g" id="copy-forward-code">Copy code</button>
+            <a id="dial-forward-code" class="btn btn-sm btn-p" href="#" hidden>Tap to dial</a>
+            <a id="voip-portal-link" class="btn btn-sm btn-p" href="#" target="_blank" rel="noopener noreferrer" hidden>Open phone portal →</a>
+          </div>
+          <p id="carrier-callout-note" class="help" style="margin:6px 0 0"></p>
+          <div id="iphone-visual-guide" hidden style="margin:10px 0 6px;padding:10px;border:1px solid #cbd5e1;background:#fff;border-radius:8px">
+            <p style="margin:0 0 8px;font-size:12.5px;font-weight:700;color:#0b1b2b">iPhone visual checklist (30 seconds)</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;font-size:12px;line-height:1.35;color:#1e293b">
+              <div style="padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f5132" stroke-width="2" aria-hidden="true" style="display:block;margin-bottom:4px"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+                <b>1. iPhone setting</b><br>Settings → Phone → Live Voicemail: <b>Off</b>
+              </div>
+              <div style="padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f5132" stroke-width="2" aria-hidden="true" style="display:block;margin-bottom:4px"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                <b>2. Tap code above</b><br>Opens dialer, press green <b>Call</b> button
+              </div>
+              <div style="padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f5132" stroke-width="2" aria-hidden="true" style="display:block;margin-bottom:4px"><polyline points="20 6 9 17 4 12"/></svg>
+                <b>3. Tap Ring my line</b><br>We test &amp; activate automatically
+              </div>
+            </div>
+          </div>
+          <p id="carrier-undo-note" class="help" style="margin:6px 0 0;color:#0f5132" hidden></p>
+        </div>
+        <div id="ring-delay-row" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 12px">
+          <label for="ring-seconds" style="font-size:14px;font-weight:600;margin:0">Forward after</label>
+          <select id="ring-seconds" style="width:auto;max-width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--line);font:inherit;font-size:14px;background:#fff">
+            <option value="15">3 rings (~15s)</option>
+            <option value="20" selected>4 rings (~20s, recommended)</option>
+            <option value="25">5 rings (~25s)</option>
+            <option value="30">6 rings (~30s)</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 10px">
+          <button type="button" class="btn btn-sm btn-g" id="forward-sms">Text setup link &amp; code to my phone</button>
+          <button type="button" class="btn btn-sm btn-g" id="mobile-qr-btn">Show QR code for phone</button>
+        </div>
+        <div id="mobile-qr-wrap" style="margin:8px 0 12px;padding:12px;border:1px solid var(--line);background:#fff;border-radius:10px" hidden>
+          <p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Scan with your phone camera to open this exact page logged in (expires in 15 min):</p>
+          <div id="mobile-qr-svg" style="display:inline-block;padding:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;max-width:100%"></div>
+        </div>
+        <p class="help" style="margin:0 0 10px;padding:8px 10px;border-left:3px solid #ea580c;background:#fff7ed;border-radius:6px"><strong>iPhone owners:</strong> Turn off <strong>Live Voicemail</strong> (Settings → Phone → Live Voicemail) so missed calls forward to your AI instead of Apple's voicemail.</p>
+        <p id="forward-sms-status" class="help" role="status" aria-live="polite" style="margin:0 0 10px"></p></div>
         <details id="forwarding-guides">
           <summary>Provider-specific instructions</summary>
-          <details>
+          <details data-provider="att_phone">
             <summary>AT&amp;T Phone / Phone Advanced</summary>
             <p>For a busy line, dial <code>*90</code>, enter <code><span data-forward-number></span></code>, then dial <code>#</code>. Repeat with <code>*92</code> for unanswered calls. These codes are for AT&amp;T Phone services, not AT&amp;T Wireless. <a href="https://www.att.com/support/article/u-verse-voice/KM1000459/">AT&amp;T instructions</a></p>
           </details>
-          <details>
+          <details data-provider="verizon">
             <summary>Verizon Wireless</summary>
             <p>From your Verizon phone, dial <code>*71<span data-forward-number></span></code> to forward calls you do not answer. Use the complete 10-digit destination number. <a href="#" data-forward-href="tel:*71{n}">Tap to dial on Verizon</a> · <a href="https://www.verizon.com/support/call-forwarding-faqs/">Verizon instructions</a></p>
           </details>
-          <details>
+          <details data-provider="tmobile">
             <summary>T-Mobile</summary>
             <p>For unanswered calls, dial <code>**61*1<span data-forward-number></span>#</code>. For calls when busy, dial <code>**67*1<span data-forward-number></span>#</code>. <a href="#" data-forward-href="tel:**61*1{n}%23">Tap unanswered code</a> · <a href="#" data-forward-href="tel:**67*1{n}%23">Tap busy code</a> · <a href="https://www.t-mobile.com/support/plans-features/self-service-short-codes">T-Mobile short codes</a></p>
           </details>
-          <details>
+          <details data-provider="ringcentral">
             <summary>RingCentral call queues</summary>
             <p>In Admin Portal, open Phone System, Groups, Call Queues, then Call Handling &amp; Members and Wait Settings. For calls when no members answer or all members are busy or unavailable, choose Forward to External Number and enter <code><span data-forward-number></span></code>. <a href="https://support.ringcentral.com/article-v2/10514-call-queue-set-up-call-handling-how-calls-transferred-group-members.html?brand=RingCentral&amp;language=en_US&amp;product=RingEX">RingCentral instructions</a></p>
           </details>
-          <details>
+          <details data-provider="grasshopper">
             <summary>Grasshopper extensions</summary>
             <p>Add your usual answering number first and <code><span data-forward-number></span></code> as the next forwarding number. Set the extension to call numbers “In order, just once”; if the first number is not answered, Grasshopper tries the next one. <a href="https://support.grasshopper.com/help/forward-incoming-calls-for-an-extension">Grasshopper instructions</a></p>
           </details>
-          <details>
+          <details data-provider="vonage">
             <summary>Vonage Enterprise</summary>
             <p>In the Enterprise Portal, open Voice Settings, then Call Forwarding. Enter <code><span data-forward-number></span></code> and enable Busy and/or No Answer forwarding. Set the number of rings for No Answer if needed. <a href="https://businesssupport.vonage.com/articles/answer/Configure-Call-Forwarding">Vonage instructions</a></p>
           </details>
-                  <details>
+                  <details data-provider="att_wireless">
             <summary>AT&amp;T Wireless</summary>
             <p>Turn off Wi-Fi Calling briefly if the codes fail. For unanswered calls, dial <code>**61*1<span data-forward-number></span>#</code>. For busy calls, dial <code>**67*1<span data-forward-number></span>#</code>. For unreachable or off, dial <code>**62*1<span data-forward-number></span>#</code>. <a href="#" data-forward-href="tel:**61*1{n}%23">Tap unanswered code</a> · <a href="#" data-forward-href="tel:**67*1{n}%23">Tap busy code</a> · <a href="#" data-forward-href="tel:**62*1{n}%23">Tap unreachable code</a>. Some prepaid or business plans require enabling conditional forwarding with AT&amp;T support.</p>
           </details>
-          <details>
+          <details data-provider="openphone">
             <summary>OpenPhone / Quo</summary>
             <p>Open Settings, choose Phone Numbers, select your business line, and open Call Flow. Under unanswered or busy calls, choose Forward to an external number and enter <code><span data-forward-number></span></code>. Menu labels can vary slightly by plan.</p>
           </details>
         </details>
         <p class="help" style="margin:10px 0 12px">Using Google Voice, Ooma, or another system? Read the <a href="/guide.html">Owner Guide</a>, email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a>, or call <a href="tel:+18443351865">(844) 335-1865</a> for a quick routing check.</p>
-        <button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button><p id="forwarding-status" class="help" role="status" aria-live="polite" style="margin-top:8px"></p></div>
+        <label for="auto-activate-toggle" style="display:flex;align-items:flex-start;gap:8px;font-size:13.5px;font-weight:600;margin:8px 0 8px;cursor:pointer"><input id="auto-activate-toggle" type="checkbox" checked style="width:auto;margin-top:3px"><span>Go live automatically as soon as forwarding is verified</span></label><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px"><button class="btn btn-p" id="forward-auto-test" type="button">Ring my line to test forwarding</button><button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div><p id="forwarding-status" class="help" role="status" aria-live="polite" style="margin-top:8px"></p></div>
       <div class="step" data-forwarding-step><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
       <div class="step" data-final-activation-step><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
     </div>
@@ -91,11 +154,14 @@
   <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list"><p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you'll see caller details, service requests, and follow-up information here.</p></div><p id="board-cta-wrap" hidden style="margin-top:14px"><a class="btn btn-p" id="board-link" href="#">Open full Lead Board →</a></p></div></section>
   <section id="billing-tools" class="alt" hidden><div class="wrap"><button class="btn btn-g" id="portal" type="button">Manage billing</button></div></section>
 </main>
+<script src="/assets/qr.js"></script>
 <script>
 (function () {
   'use strict';
   var data;
   var statusTimer;
+  var autoActivateSessionRequested = false;
+  var autoActivating = false;
   var checkout = document.getElementById('checkout');
   var actionError = document.getElementById('action-error');
   function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
@@ -195,11 +261,11 @@
     ) + ' <span>/month</span>';
     document.getElementById('plan-copy').textContent = founding
       ? 'Securely save your payment method today. Your ' + foundingOffer.trial_days + ' free days begin only after your receptionist is activated.'
-      : (standardOffer.setup_cents === 0 ? 'No setup fee. No trial.' : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.');
+      : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.';
     document.getElementById('plan-fine').textContent = founding
       ? (foundingOffer.setup_cents === 0 ? 'No setup fee.' : moneyFromCents(foundingOffer.setup_cents) + ' one-time setup fee.') +
         ' Founding rate retained. No charge today.'
-      : 'Your first month is collected now.';
+      : 'Your first month and one-time setup fee are collected now.';
     document.getElementById('checkout-legend').textContent = founding ? 'Secure your founding-member offer.' : 'Terms and checkout';
     document.getElementById('terms-copy').textContent = founding
       ? 'I agree to the Terms of Use and the approved founding-member price.'
@@ -207,8 +273,13 @@
     var forwardStart = document.getElementById('forward-start');
     var forwardConfirm = document.getElementById('forward-confirm');
     var activate = document.getElementById('activate');
+    var forwardAutoTest = document.getElementById('forward-auto-test');
+    if (forwardAutoTest) {
+      forwardAutoTest.disabled = !value.activation.test_passed_at || !!value.activation.forwarding_verified_at;
+    }
     forwardStart.disabled = !value.activation.test_passed_at ||
       !!value.activation.forwarding_check_active || !!value.activation.forwarding_verified_at;
+    renderCarrierGuide(value);
     forwardConfirm.disabled = !value.activation.forwarding_check_active ||
       !value.activation.forwarding_call_seen || !!value.activation.forwarding_verified_at;
     activate.disabled = value.blockers.length !== 0;
@@ -228,7 +299,8 @@
     }
     var fwStatus = document.getElementById('forwarding-status');
     if (fwStatus) {
-      if (value.activation.forwarding_verified_at) fwStatus.textContent = 'Call forwarding verified.';
+      if (value.activation.forwarding_verified_at) fwStatus.textContent = value.activation.forwarding_method === 'auto_test_call' ? 'Call forwarding verified automatically.' : 'Call forwarding verified.';
+      else if (value.activation.forwarding_test_call_at && value.activation.forwarding_check_active) fwStatus.textContent = 'Ringing your business line now — let it ring unanswered so it forwards automatically.';
       else if (value.activation.forwarding_call_seen) fwStatus.textContent = 'Forwarded call detected — click Confirm forwarded call to finish.';
       else if (value.activation.forwarding_check_active) fwStatus.textContent = '10-minute forwarding check active — dial your business line and let it ring through.';
       else fwStatus.textContent = '';
@@ -290,10 +362,17 @@
       }
     }
 
+    var retryProvBtn = document.getElementById('retry-provisioning');
+    if (retryProvBtn) retryProvBtn.hidden = true;
     var action = document.getElementById('setup-action'), heading = document.getElementById('next-heading'), copy = document.getElementById('next-copy'), link = document.getElementById('next-link');
     action.hidden = true; document.getElementById('activation').hidden = true;
     link.hidden = false; link.textContent = 'Continue'; link.href = '/setup.html';
     if (value.state === 'ACCOUNT_CREATED' || value.state === 'PAYMENT_PENDING') return;
+    var searchParams = new URLSearchParams(location.search);
+    if (searchParams.get('checkout') === 'done' && value.state === 'PAYMENT_VERIFIED' && !value.setup.completed) {
+      location.replace('/setup.html');
+      return;
+    }
     if (value.state === 'ACTIVE') {
       action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Your captured leads are below.'; link.textContent = 'View your leads'; link.href = '#leads';
       if (activeSetupPending) {
@@ -314,15 +393,51 @@
       document.getElementById('activation').hidden = false;
       document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(value.number) + '</a> and complete a service request.';
     } else {
-      action.hidden = false; heading.textContent = 'We\'re preparing your receptionist.'; copy.textContent = 'Your setup is complete. Number assignment and readiness checks are running.'; link.hidden = true;
+      action.hidden = false; heading.textContent = 'We\'re preparing your receptionist.'; copy.textContent = searchParams.get('setup') === 'complete' ? 'Business setup saved! Assigning your local AI receptionist number now (usually 5–10 seconds).' : 'Your setup is complete. Number assignment and readiness checks are running.'; link.hidden = true;
+      if (retryProvBtn) retryProvBtn.hidden = false;
     }
     document.getElementById('lead-list').innerHTML = value.leads.length ? value.leads.map(function (lead) {
       return '<p><b>' + esc(lead.name || lead.phone) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(lead.urgency) + ' · ' + esc(lead.updated_at) + '</small></p>';
     }).join('') : '<p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you\'ll see caller details, service requests, and follow-up information here.</p>';
     clearTimeout(statusTimer);
+    var fastPoll = !!(value.activation.forwarding_test_call_at && value.activation.forwarding_check_active && !value.activation.forwarding_verified_at) ||
+      ['PROVISIONING_QUEUED','PROVISIONING_RUNNING'].indexOf(value.state) !== -1;
+    var isDedicated = !!(value.setup && value.setup.data && value.setup.data.use_dedicated_number === true);
+    var dedBanner = document.getElementById('dedicated-line-banner');
+    var dedBtn = document.getElementById('confirm-dedicated-btn');
+    var fwdControls = document.getElementById('forwarding-carrier-controls');
+    var fwdHeading = document.getElementById('forwarding-step-heading');
+    var fwdDesc = document.getElementById('forwarding-step-desc');
+    if (fwdHeading && fwdDesc) {
+      fwdHeading.textContent = isDedicated ? 'Confirm dedicated number' : 'Turn on forwarding';
+      fwdDesc.textContent = isDedicated
+        ? 'Optional forwarding skipped — your customers dial your new receptionist number directly.'
+        : 'Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.';
+    }
+    var stepsDom = document.querySelectorAll('#activation .step');
+    if (stepsDom.length >= 4) {
+      var activeIdx = !value.activation.test_passed_at ? 0
+        : (!value.activation.forwarding_verified_at ? (value.activation.forwarding_call_seen ? 2 : 1) : 3);
+      stepsDom.forEach(function (el, idx) {
+        el.style.borderLeft = idx === activeIdx ? '4px solid #ea580c' : '';
+      });
+    }
+    if (dedBanner) dedBanner.hidden = !isDedicated;
+    if (fwdControls) fwdControls.hidden = isDedicated;
+    if (dedBtn) dedBtn.hidden = !(isDedicated && value.activation.test_passed_at && !value.activation.forwarding_verified_at);
+    if (autoActivateSessionRequested && !autoActivating && value.state === 'ACTIVATION_READY' && value.blockers && value.blockers.length === 0) {
+      var autoToggle = document.getElementById('auto-activate-toggle');
+      if (!autoToggle || autoToggle.checked) {
+        autoActivating = true;
+        request('activate').then(function (r) {
+          autoActivating = false;
+          if (r.ok) { autoActivateSessionRequested = false; load(); }
+        }).catch(function () { autoActivating = false; });
+      }
+    }
     if (activeSetupPending ||
         ['PAYMENT_VERIFIED','SETUP_IN_PROGRESS','SETUP_COMPLETE','PROVISIONING_QUEUED','PROVISIONING_RUNNING','TEST_READY','ACTIVATION_READY'].indexOf(value.state) !== -1) {
-      statusTimer = setTimeout(load, 5000);
+      statusTimer = setTimeout(load, fastPoll ? 2000 : 5000);
     }
   }
   document.getElementById('checkout-form').addEventListener('submit', function (event) {
@@ -335,14 +450,230 @@
       if (!r.ok) throw r.body; location.assign(r.body.url);
     }).catch(function (r) { error.textContent = r.error || 'Checkout is temporarily unavailable.'; error.classList.add('show'); });
   });
+  var lastCarrierCode = '';
+  var selectedProvider = '';
+  var PROVIDER_META = {
+    verizon: { label: 'Verizon Wireless', delay: false, undo: '*73', undoTel: 'tel:*73', note: 'Verizon uses its built-in ring delay (about 4–5 rings). Dial from your Verizon phone and press Call.' },
+    att_wireless: { label: 'AT&T Wireless', delay: true, undo: '##004#', undoTel: 'tel:%23%23004%23', note: 'Turn off Wi-Fi Calling briefly if codes fail. On iPhone, turn off Live Voicemail so missed calls forward.' },
+    tmobile: { label: 'T-Mobile', delay: true, undo: '##004#', undoTel: 'tel:%23%23004%23', note: 'On iPhone, turn off Live Voicemail (Settings → Phone → Live Voicemail) so missed calls forward.' },
+    att_phone: { label: 'AT&T Phone / Phone Advanced', delay: false, undo: '*93#', undoTel: 'tel:*93%23', note: 'For AT&T Phone / Phone Advanced landlines (not AT&T Wireless).' },
+    openphone: { label: 'OpenPhone / Quo', delay: false, portal: 'https://my.openphone.com/settings/phone-numbers', note: 'In Phone Numbers → Call Flow, forward busy/unanswered calls to your receptionist number.' },
+    ringcentral: { label: 'RingCentral', delay: false, portal: 'https://service.ringcentral.com/', note: 'In Admin Portal → Call Handling, forward busy/unanswered calls to your receptionist number.' },
+    grasshopper: { label: 'Grasshopper', delay: false, portal: 'https://app.grasshopper.com/', note: 'Add your receptionist number after your usual answering number (In order, just once).' },
+    vonage: { label: 'Vonage Enterprise', delay: false, portal: 'https://admin.vonage.com/', note: 'In Voice Settings → Call Forwarding, enable Busy/No Answer forwarding to your receptionist number.' }
+  };
+  function computeCarrierSpec(provider, number, sec) {
+    var d = String(number || '').replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    var meta = PROVIDER_META[provider] || {};
+    var code = '';
+    var tel = '';
+    if (d.length === 10) {
+      if (provider === 'verizon') { code = '*71' + d; tel = 'tel:' + code; }
+      else if (provider === 'tmobile' || provider === 'att_wireless') {
+        code = Number(sec) === 20 ? '**61*1' + d + '#' : '**61*1' + d + '**' + Number(sec) + '#';
+        tel = 'tel:' + code.replace(/#/g, '%23');
+      } else if (provider === 'att_phone') {
+        code = '*92' + d + '#';
+        tel = 'tel:*92' + d + '%23';
+      } else {
+        code = number || d;
+      }
+    }
+    return {
+      provider: provider,
+      label: meta.label || provider,
+      code: code,
+      tel: tel,
+      undo: meta.undo || '',
+      undoTel: meta.undoTel || '',
+      portal: meta.portal || '',
+      delay: !!meta.delay,
+      note: meta.note || ''
+    };
+  }
+  function renderCarrierGuide(value) {
+    var c = value && value.carrier;
+    var activeProvider = selectedProvider || (c && c.provider) || '';
+    var box = document.getElementById('carrier-callout');
+    var lbl = document.getElementById('carrier-callout-label');
+    var codeEl = document.getElementById('carrier-callout-code');
+    var dialEl = document.getElementById('dial-forward-code');
+    var portalEl = document.getElementById('voip-portal-link');
+    var noteEl = document.getElementById('carrier-callout-note');
+    var undoEl = document.getElementById('carrier-undo-note');
+    var delayRow = document.getElementById('ring-delay-row');
+    var overrideSel = document.getElementById('provider-override');
+    var sec = (document.getElementById('ring-seconds') && document.getElementById('ring-seconds').value) || 20;
+    if (overrideSel && !selectedProvider && c && c.provider && PROVIDER_META[c.provider]) {
+      overrideSel.value = c.provider;
+    }
+    if (!box || !activeProvider || activeProvider === 'unknown') {
+      if (box) box.hidden = true;
+      if (delayRow) delayRow.hidden = false;
+      lastCarrierCode = '';
+      return;
+    }
+    var spec = computeCarrierSpec(activeProvider, value && value.number, sec);
+    lastCarrierCode = spec.code || (value && value.number) || '';
+    lbl.textContent = (selectedProvider ? 'Selected provider: ' : 'Detected provider: ') + (spec.label || (c && c.label) || activeProvider);
+    codeEl.textContent = lastCarrierCode || 'Waiting for number';
+    if (dialEl) {
+      if (spec.tel) { dialEl.href = spec.tel; dialEl.hidden = false; }
+      else { dialEl.hidden = true; }
+    }
+    if (portalEl) {
+      if (spec.portal) { portalEl.href = spec.portal; portalEl.hidden = false; }
+      else { portalEl.hidden = true; }
+    }
+    noteEl.textContent = spec.note || (c && c.note) || '';
+    if (undoEl) {
+      if (spec.undo) {
+        undoEl.textContent = '';
+        undoEl.appendChild(document.createTextNode('Turn forwarding off anytime: dial '));
+        var uLink = document.createElement('a');
+        uLink.href = spec.undoTel || '#';
+        uLink.textContent = spec.undo;
+        uLink.style.fontWeight = '700';
+        undoEl.appendChild(uLink);
+        undoEl.hidden = false;
+      } else {
+        undoEl.hidden = true;
+      }
+    }
+    var visualGuide = document.getElementById('iphone-visual-guide');
+    if (visualGuide) visualGuide.hidden = !(activeProvider === 'verizon' || activeProvider === 'att_wireless' || activeProvider === 'tmobile');
+    if (delayRow) delayRow.hidden = !spec.delay;
+    box.hidden = false;
+    var guides = document.getElementById('forwarding-guides');
+    if (guides) {
+      guides.open = true;
+      guides.querySelectorAll('details[data-provider]').forEach(function (d) {
+        d.open = d.getAttribute('data-provider') === activeProvider;
+      });
+    }
+  }
+  var overrideSel = document.getElementById('provider-override');
+  if (overrideSel) {
+    overrideSel.addEventListener('change', function () {
+      selectedProvider = overrideSel.value || '';
+      if (data) renderCarrierGuide(data);
+    });
+  }
+  var ringSel = document.getElementById('ring-seconds');
+  if (ringSel) {
+    ringSel.addEventListener('change', function () {
+      if (data) renderCarrierGuide(data);
+    });
+  }
+  var copyBtn = document.getElementById('copy-forward-code');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      if (!lastCarrierCode) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastCarrierCode).then(function () {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(function () { copyBtn.textContent = 'Copy code'; }, 1800);
+        }).catch(function () {});
+      }
+    });
+  }
+  var smsBtn = document.getElementById('forward-sms');
+  var smsStatus = document.getElementById('forward-sms-status');
+  if (smsBtn) {
+    smsBtn.addEventListener('click', function () {
+      actionError.classList.remove('show');
+      smsBtn.disabled = true;
+      if (smsStatus) smsStatus.textContent = 'Sending setup link and code…';
+      var sec = (document.getElementById('ring-seconds') && document.getElementById('ring-seconds').value) || 20;
+      request('send_forwarding_sms', {
+        ring_seconds: Number(sec),
+        provider: selectedProvider || '',
+        include_handoff: true
+      }).then(function (r) {
+        smsBtn.disabled = false;
+        if (!r.ok) { if (smsStatus) smsStatus.textContent = ''; throw r.body; }
+        if (smsStatus) smsStatus.textContent = 'Sent setup link and forwarding code to your phone ending in ' + (r.body.to_last4 || '') + '.';
+      }).catch(function (err) { smsBtn.disabled = false; setActionError(err); });
+    });
+  }
+  var qrBtn = document.getElementById('mobile-qr-btn');
+  var qrWrap = document.getElementById('mobile-qr-wrap');
+  var qrSvgBox = document.getElementById('mobile-qr-svg');
+  if (qrBtn && qrWrap && qrSvgBox) {
+    qrBtn.addEventListener('click', function () {
+      actionError.classList.remove('show');
+      if (!qrWrap.hidden && qrSvgBox.innerHTML) { qrWrap.hidden = true; return; }
+      qrBtn.disabled = true;
+      request('create_mobile_handoff', { send_sms: false }).then(function (r) {
+        qrBtn.disabled = false;
+        if (!r.ok || !r.body || !r.body.url) throw r.body;
+        if (window.TTQr && window.TTQr.renderSvg) {
+          qrSvgBox.innerHTML = window.TTQr.renderSvg(r.body.url, 176);
+          qrWrap.hidden = false;
+        }
+      }).catch(function (err) { qrBtn.disabled = false; setActionError(err); });
+    });
+  }
+  var autoTestBtn = document.getElementById('forward-auto-test');
+  if (autoTestBtn) {
+    autoTestBtn.addEventListener('click', function () {
+      actionError.classList.remove('show');
+      autoTestBtn.disabled = true;
+      var fwStatus = document.getElementById('forwarding-status');
+      if (fwStatus) fwStatus.textContent = 'Placing test call to your business line…';
+      var autoToggle = document.getElementById('auto-activate-toggle');
+      var wantAuto = !autoToggle || autoToggle.checked;
+      autoActivateSessionRequested = wantAuto;
+      request('auto_test_forwarding', { auto_activate: wantAuto }).then(function (r) {
+        if (!r.ok) { autoTestBtn.disabled = false; if (fwStatus) fwStatus.textContent = ''; throw r.body; }
+        load();
+      }).catch(function (err) { autoTestBtn.disabled = false; setActionError(err); });
+    });
+  }
   ['forward-start','forward-confirm','activate'].forEach(function (id) {
     document.getElementById(id).addEventListener('click', function () {
       actionError.classList.remove('show');
+      if (id === 'forward-confirm') {
+        var autoToggle = document.getElementById('auto-activate-toggle');
+        if (autoToggle && autoToggle.checked) autoActivateSessionRequested = true;
+      }
       request({ 'forward-start':'verify_forwarding', 'forward-confirm':'confirm_forwarding', activate:'activate' }[id]).then(function (r) {
         if (!r.ok) throw r.body; load();
       }).catch(setActionError);
     });
   });
+  var retryProv = document.getElementById('retry-provisioning');
+  if (retryProv) {
+    retryProv.addEventListener('click', function () {
+      actionError.classList.remove('show');
+      retryProv.disabled = true;
+      retryProv.textContent = 'Checking…';
+      request('retry_provisioning').then(function (r) {
+        retryProv.disabled = false;
+        retryProv.textContent = 'Refresh status';
+        if (!r.ok) throw r.body;
+        load();
+      }).catch(function (err) {
+        retryProv.disabled = false;
+        retryProv.textContent = 'Refresh status';
+        setActionError(err);
+      });
+    });
+  }
+  var dedConfirmBtn = document.getElementById('confirm-dedicated-btn');
+  if (dedConfirmBtn) {
+    dedConfirmBtn.addEventListener('click', function () {
+      actionError.classList.remove('show');
+      dedConfirmBtn.disabled = true;
+      var autoToggle = document.getElementById('auto-activate-toggle');
+      request('confirm_dedicated_number', { auto_activate: !autoToggle || autoToggle.checked }).then(function (r) {
+        dedConfirmBtn.disabled = false;
+        if (!r.ok) throw r.body;
+        load();
+      }).catch(function (err) { dedConfirmBtn.disabled = false; setActionError(err); });
+    });
+  }
   document.getElementById('logout').addEventListener('click', function () {
     fetch('/.netlify/functions/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})}).then(function () { location.assign('/'); });
   });

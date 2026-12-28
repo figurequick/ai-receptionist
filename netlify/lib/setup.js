@@ -41,7 +41,11 @@ const FIELDS = {
   timezone: { check: oneOf(TIMEZONES), required: true },
   emergency_instructions: { check: text(2, 600), required: true },
   faqs: { check: text(0, 1500), required: false },
-  google_review_link: { check: httpsUrl(300), required: false }
+  google_review_link: { check: httpsUrl(300), required: false },
+  solo_alert_only: { check: v => (v === true || v === 'true' || v === '1' || v === 'on') ? true : (v === false || v === 'false' || v === '0' ? false : null), required: false },
+  use_dedicated_number: { check: v => (v === true || v === 'true' || v === '1' || v === 'on') ? true : (v === false || v === 'false' || v === '0' ? false : null), required: false },
+  detected_carrier: { check: text(1, 80), required: false },
+  detected_line_type: { check: text(1, 40), required: false }
 };
 
 function validate(input) {
@@ -49,8 +53,10 @@ function validate(input) {
   const errors = {};
   for (const [name, field] of Object.entries(FIELDS)) {
     if (!(name in (input || {}))) continue;
-    const raw = clean(input[name]);
-    if (!raw) { values[name] = ''; continue; }
+    const rawIn = input[name];
+    if ((name === 'solo_alert_only' || name === 'use_dedicated_number') && typeof rawIn === 'boolean') { values[name] = rawIn; continue; }
+    const raw = clean(rawIn);
+    if (!raw) { values[name] = (name === 'solo_alert_only' || name === 'use_dedicated_number') ? false : ''; continue; }
     const value = field.check(raw);
     if (value === null) errors[name] = 'Please check this field.';
     else values[name] = value;
@@ -58,6 +64,6 @@ function validate(input) {
   return { values, errors };
 }
 
-const missing = data => Object.keys(FIELDS).filter(name => FIELDS[name].required && !(data && data[name]));
+const missing = data => Object.keys(FIELDS).filter(name => FIELDS[name].required && !(name === 'transfer_number' && data && data.solo_alert_only === true) && !(name === 'business_phone' && data && data.use_dedicated_number === true) && !(data && data[name]));
 
 module.exports = { FIELDS, TIMEZONES, INDUSTRIES, validate, missing, usPhone };

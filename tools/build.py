@@ -74,7 +74,7 @@ def jsonld(p, url):
 
 def jsonld_home(url):
     pricing_faq, pricing_schema = offer_copy()
-    faq = [("Do I have to change my business phone number?", "No. Your number stays as it is. You turn on conditional forwarding with your carrier so only calls you cannot answer reach the receptionist."),
+    faq = [("Do I have to change my business phone number?", "No. Your number stays as it is. Setup detects your carrier with a one-tap forwarding code and instant undo option, or you can pick a dedicated AI business line."),
            ("How much does it cost?", pricing_faq),
            ("Does it confirm appointments?", "No. It captures the caller's preferred time. You confirm the appointment when you call back.")]
     return json.dumps({"@context": "https://schema.org", "@graph": [

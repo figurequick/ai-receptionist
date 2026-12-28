@@ -6,7 +6,7 @@ const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { sendFounderText } = require('../lib/alerts');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
-const { observeInbound } = require('../lib/provisioning');
+const { observeInbound, maybeAutoActivate } = require('../lib/provisioning');
 const { isDemoCheckCall, personalDemoFor } = require('../lib/demo-check');
 
 async function handle(event, background) {
@@ -72,7 +72,19 @@ async function handle(event, background) {
         : '<Say>Sorry, we cannot take your call right now.</Say><Hangup/>';
       return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body: twiml(body) };
     }
-    try { await observeInbound(client, params); }
+    try {
+      const obs = await observeInbound(client, params);
+      if (obs && obs.isAutoTest) {
+        if (obs.autoActivate) {
+          try { await maybeAutoActivate(client.id); } catch (err) { console.error('auto activate failed', err && err.message); }
+        }
+        return {
+          statusCode: 200,
+          headers: { 'Content-Type': 'text/xml' },
+          body: twiml('<Say voice="Polly.Joanna-Generative">Forwarding test passed. Your Trade Toolsmith receptionist is connected and ready.</Say><Hangup/>')
+        };
+      }
+    }
     catch (error) { console.error('forwarding observation failed', error.message); }
   }
 

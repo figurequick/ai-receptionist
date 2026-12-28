@@ -1,16 +1,19 @@
-// Email-link accounts. One link covers registration, email verification, sign-in and recovery.
-// Only hashes of link and session tokens are stored.
+// Email-link & 6-digit OTP accounts. Either method covers registration, verification, sign-in and recovery.
+// Only hashes of tokens, OTPs, and sessions are stored.
 const crypto = require('crypto');
-const { readStrict, updateJson, deleteKey } = require('./store');
+const store = require('./store');
 const { header } = require('./http');
 const tenants = require('./tenants');
+const setup = require('./setup');
 
 const LINK_TTL_MS = 15 * 60e3;
 const SESSION_TTL_MS = 7 * 24 * 3600e3;
+const MAX_OTP_ATTEMPTS = 5;
 const COOKIE = 'tt_session';
 
 const sha = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 const newToken = () => crypto.randomBytes(32).toString('base64url');
+const newOtp = () => String(crypto.randomInt(100000, 1000000));
 
 function normalizeEmail(value) {
   const email = String(value || '').trim().toLowerCase();
@@ -19,7 +22,7 @@ function normalizeEmail(value) {
 
 async function rateLimit(scope, id, limit, windowMs, now = Date.now()) {
   let allowed = true;
-  await updateJson(`ratelimit/${scope}/${sha(id).slice(0, 32)}`, current => {
+  await store.updateJson(`ratelimit/${scope}/${sha(id).slice(0, 32)}`, current => {
     const live = current && current.reset_at > now ? current : { count: 0, reset_at: now + windowMs };
     allowed = live.count < limit;
     return allowed ? { ...live, count: live.count + 1 } : undefined;
@@ -27,37 +30,121 @@ async function rateLimit(scope, id, limit, windowMs, now = Date.now()) {
   return allowed;
 }
 
-// Returns the one-time token to email, or null when the address is invalid or throttled.
-async function createLoginToken(email, ip, now = Date.now()) {
+function sanitizePrefill(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const pick = {};
+  if (typeof raw.business_name === 'string' && raw.business_name.trim()) pick.business_name = raw.business_name;
+  if (typeof raw.industry === 'string' && raw.industry.trim()) {
+    const t = raw.industry.trim().toLowerCase();
+    pick.industry = t === 'both' || t === 'plumbing_hvac' ? 'plumbing and hvac' : t;
+  }
+  if (!Object.keys(pick).length) return null;
+  const { values } = setup.validate(pick);
+  const out = {};
+  if (values.business_name) out.business_name = values.business_name;
+  if (values.industry) out.industry = values.industry;
+  return Object.keys(out).length ? out : null;
+}
+
+async function issueSessionForEmail(email, now = Date.now(), prefill = null) {
+  const accountKey = `accounts/${sha(email)}`;
+  const account = await store.updateJson(accountKey, current => current ? undefined : {
+    email, tenant_id: 'shop-' + crypto.randomBytes(9).toString('hex'), created_at: new Date(now).toISOString()
+  });
+  await tenants.ensure(account.tenant_id, email);
+  const cleanPrefill = sanitizePrefill(prefill);
+  if (cleanPrefill) {
+    await tenants.update(account.tenant_id, t => {
+      if (!t || !t.setup) return undefined;
+      const cur = t.setup.data || {};
+      let changed = false;
+      const next = { ...cur };
+      if (cleanPrefill.business_name && !cur.business_name) { next.business_name = cleanPrefill.business_name; changed = true; }
+      if (cleanPrefill.industry && !cur.industry) { next.industry = cleanPrefill.industry; changed = true; }
+      if (!changed) return undefined;
+      t.setup.data = next;
+      return t;
+    });
+  }
+
+  const session = newToken();
+  await store.updateJson(`sessions/${sha(session)}`, () => ({ tenant_id: account.tenant_id, expires_at: now + SESSION_TTL_MS }));
+  return { session, tenant_id: account.tenant_id };
+}
+
+// Returns the one-time token and 6-digit OTP to email, or null when the address is invalid or throttled.
+async function createLoginToken(email, ip, now = Date.now(), prefill = null) {
   const address = normalizeEmail(email);
   if (!address) return null;
   if (!await rateLimit('link-ip', ip, 10, 15 * 60e3, now)) return null;
   if (!await rateLimit('link-email', address, 3, 15 * 60e3, now)) return null;
   const token = newToken();
-  await updateJson(`login-tokens/${sha(token)}`, () => ({ email: address, expires_at: now + LINK_TTL_MS }));
-  return { token, email: address };
+  const otp = newOtp();
+  const tokenHash = sha(token);
+  const cleanPrefill = sanitizePrefill(prefill);
+  await store.updateJson(`login-tokens/${tokenHash}`, () => ({ email: address, prefill: cleanPrefill, expires_at: now + LINK_TTL_MS }));
+  await store.updateJson(`login-otps/${sha(address)}`, () => ({
+    otp_hash: sha(address + ':' + otp),
+    token_hash: tokenHash,
+    prefill: cleanPrefill,
+    expires_at: now + LINK_TTL_MS,
+    attempts: 0
+  }));
+  return { token, otp, email: address };
 }
 
 async function redeemLoginToken(token, now = Date.now()) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
   let email = null;
-  await updateJson(`login-tokens/${sha(token)}`, current => {
+  let prefill = null;
+  await store.updateJson(`login-tokens/${sha(token)}`, current => {
     email = null;
+    prefill = null;
     if (!current || current.used_at || current.expires_at <= now) return undefined;
     email = current.email;
+    prefill = current.prefill || null;
     return { ...current, used_at: now };
   });
   if (!email) return null;
-
-  const accountKey = `accounts/${sha(email)}`;
-  const account = await updateJson(accountKey, current => current ? undefined : {
-    email, tenant_id: 'shop-' + crypto.randomBytes(9).toString('hex'), created_at: new Date(now).toISOString()
+  // Also invalidate any active OTP for that token so neither credential can be reused.
+  await store.updateJson(`login-otps/${sha(email)}`, current => {
+    if (!current || current.used_at || current.token_hash !== sha(token)) return undefined;
+    return { ...current, used_at: now };
   });
-  await tenants.ensure(account.tenant_id, email);
+  return issueSessionForEmail(email, now, prefill);
+}
 
-  const session = newToken();
-  await updateJson(`sessions/${sha(session)}`, () => ({ tenant_id: account.tenant_id, expires_at: now + SESSION_TTL_MS }));
-  return { session, tenant_id: account.tenant_id };
+async function redeemLoginOtp(email, code, ip, now = Date.now()) {
+  const address = normalizeEmail(email);
+  const digits = String(code || '').replace(/\D/g, '');
+  if (!address || !/^\d{6}$/.test(digits)) return null;
+  if (!await rateLimit('otp-ip', ip || 'unknown', 20, 15 * 60e3, now)) return null;
+  if (!await rateLimit('otp-email', address, 10, 15 * 60e3, now)) return null;
+  const candidateHash = sha(address + ':' + digits);
+  let matched = false;
+  let tokenHash = null;
+  let prefill = null;
+  await store.updateJson(`login-otps/${sha(address)}`, current => {
+    matched = false;
+    tokenHash = null;
+    prefill = null;
+    if (!current || current.used_at || current.expires_at <= now || (current.attempts || 0) >= MAX_OTP_ATTEMPTS) return undefined;
+    if (current.otp_hash === candidateHash) {
+      matched = true;
+      tokenHash = current.token_hash || null;
+      prefill = current.prefill || null;
+      return { ...current, used_at: now };
+    }
+    return { ...current, attempts: (current.attempts || 0) + 1 };
+  });
+  if (!matched) return null;
+  if (tokenHash) {
+    await store.updateJson(`login-tokens/${tokenHash}`, current => {
+      if (!current || current.used_at) return undefined;
+      return { ...current, used_at: now };
+    });
+  }
+  return issueSessionForEmail(address, now, prefill);
 }
 
 function sessionToken(event) {
@@ -72,20 +159,31 @@ function sessionToken(event) {
 async function getSession(event, now = Date.now()) {
   const token = sessionToken(event);
   if (!token || token.length > 100) return null;
-  const found = await readStrict(`sessions/${sha(token)}`);
+  const found = await store.readStrict(`sessions/${sha(token)}`);
   if (!found || found.data.expires_at <= now) return null;
   return { tenant_id: found.data.tenant_id };
 }
 
 async function destroySession(event) {
   const token = sessionToken(event);
-  if (token) await deleteKey(`sessions/${sha(token)}`);
+  if (token) await store.deleteKey(`sessions/${sha(token)}`);
 }
 
 const sessionCookie = (value, maxAgeSeconds = SESSION_TTL_MS / 1000) =>
   `${COOKIE}=${value}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; Secure; SameSite=Lax`;
 
+// Used by an already authenticated desktop session to open onboarding on their mobile phone.
+async function createMobileHandoffToken(email, ip, now = Date.now()) {
+  const address = normalizeEmail(email);
+  if (!address) return null;
+  if (!await rateLimit('handoff-ip', ip, 12, 15 * 60e3, now)) return null;
+  if (!await rateLimit('handoff-email', address, 6, 15 * 60e3, now)) return null;
+  const token = newToken();
+  await store.updateJson(`login-tokens/${sha(token)}`, () => ({ email: address, expires_at: now + LINK_TTL_MS }));
+  return { token, email: address };
+}
+
 module.exports = {
-  normalizeEmail, rateLimit, createLoginToken, redeemLoginToken,
-  getSession, destroySession, sessionCookie, sha
+  normalizeEmail, rateLimit, createLoginToken, createMobileHandoffToken,
+  redeemLoginToken, redeemLoginOtp, getSession, destroySession, sessionCookie, sha
 };

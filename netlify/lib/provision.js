@@ -42,7 +42,7 @@ async function ensureUsageTrigger(subaccountSid) {
 }
 
 async function provisionContractor(
-  { clientId, areaCode, nearNumber, existing = {}, onSubaccount },
+  { clientId, areaCode, nearNumber, region, existing = {}, onSubaccount },
   {
     voiceUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-voice',
     smsUrl = 'https://tradetoolsmith.com/.netlify/functions/twilio-sms',
@@ -132,14 +132,28 @@ async function provisionContractor(
   );
   let numbers = available.available_phone_numbers || [];
   if (!numbers.length && nearNumber) {
-    const nearQuery = new URLSearchParams({
-      NearNumber: nearNumber,
-      Distance: '50',
+    for (const distance of ['50', '100']) {
+      const nearQuery = new URLSearchParams({
+        NearNumber: nearNumber,
+        Distance: distance,
+        VoiceEnabled: 'true',
+        PageSize: '5'
+      });
+      available = await request(
+        `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${nearQuery.toString()}`
+      );
+      numbers = available.available_phone_numbers || [];
+      if (numbers.length) break;
+    }
+  }
+  if (!numbers.length && region && /^[A-Z]{2}$/.test(region)) {
+    const regionQuery = new URLSearchParams({
+      InRegion: region,
       VoiceEnabled: 'true',
       PageSize: '5'
     });
     available = await request(
-      `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${nearQuery.toString()}`
+      `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${regionQuery.toString()}`
     );
     numbers = available.available_phone_numbers || [];
   }

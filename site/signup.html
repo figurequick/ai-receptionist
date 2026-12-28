@@ -17,17 +17,17 @@
     <div>
       <p class="kicker" style="color:#ffb68a">Start your account</p>
       <h1 style="font-size:44px">Your receptionist, set up for your shop.</h1>
-      <p class="intro">Create an account, securely save your payment method, tell us how your business runs, and test the receptionist.</p>
+      <p class="intro">Enter your email for a 6-digit code, finish 90-second shop setup, test your AI live, and go live — <bdi data-price="founding_trial_price">$0</bdi> due today for founding spots.</p>
       <p id="signup-context" class="intro" hidden style="color:#ffb68a;font-weight:700"></p>
       <ul class="why">
         <li><span>Eligible founding members: <bdi data-price="founding_trial_price">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation, then <bdi data-price="founding_monthly">$197</bdi>/month with no setup fee.</span></li>
-        <li style="opacity:0.78;font-size:14px"><span>Standard plan: <bdi data-price="standard_monthly">$297</bdi>/month with no setup fee; no trial.</span></li>
+        <li style="opacity:0.78;font-size:14px"><span>Standard plan: <bdi data-price="standard_monthly">$297</bdi>/month plus a one-time <bdi data-price="standard_setup">$0</bdi> setup fee; no trial.</span></li>
         <li><span>Your exact offer is confirmed before secure checkout.</span></li>
       </ul>
     </div>
     <form class="form" id="signup-form">
       <fieldset>
-        <legend>Email me a secure sign-in link</legend>
+        <legend>Get your 6-digit sign-in code</legend>
         <p id="signup-offer-pill" class="help" hidden style="background:#fff4ec;border:1px solid #ffd2b5;border-radius:8px;padding:8px 10px;color:#0b1b2b;font-weight:700"></p>
         <p class="help">No password to remember. The link lasts 15 minutes — check spam if you do not see it right away.</p>
         <div class="f">
@@ -38,11 +38,19 @@
         <div class="nav"><button class="btn btn-p" id="signup-submit" type="submit">Continue</button></div>
         <p class="privacy-note">By continuing, you agree to our <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy policy</a>.</p>
       </fieldset>
-      <div id="sent" class="help" hidden role="status">
-        <p>Check <b id="sent-email"></b> for your one-time sign-in link (valid 15 minutes).</p>
-        <p>If it does not arrive within a minute, check spam or promotions before requesting another link.</p>
-        <div id="inbox-shortcuts" class="nav" hidden style="margin-bottom:10px"><a class="btn btn-g" id="open-gmail" href="https://mail.google.com/mail/u/0/#search/Trade+Toolsmith" target="_blank" rel="noopener noreferrer">Open Gmail</a><a class="btn btn-g" id="open-outlook" href="https://outlook.live.com/mail/" target="_blank" rel="noopener noreferrer">Open Outlook</a><a class="btn btn-g" id="open-yahoo" href="https://mail.yahoo.com/" target="_blank" rel="noopener noreferrer">Open Yahoo Mail</a></div>
-        <div class="nav"><button class="btn btn-g" id="resend" type="button">Send another link</button><button class="btn btn-g" id="change-email" type="button">Use a different email</button></div>
+      <div id="sent" class="help" hidden>
+        <p role="status">Check <b id="sent-email"></b> for your 6-digit code and one-time sign-in link (valid 15 minutes).</p>
+        <div style="margin:12px 0 14px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">
+          <label for="otp-code" style="display:block;font-size:13.5px;font-weight:700;color:#0b1b2b;margin-bottom:6px">Enter the 6-digit code from your email</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="otp-code" name="otp_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="width:140px;max-width:100%;min-height:44px;padding:8px 12px;font-size:18px;font-weight:700;letter-spacing:0.18em;text-align:center;border:1px solid #94a3b8;border-radius:8px;color:#0b1b2b;background:#fff">
+            <button class="btn btn-p" id="otp-verify" type="button">Verify code</button>
+          </div>
+          <div class="formerr" id="otp-error" role="alert"></div>
+        </div>
+        <p>If it does not arrive within a minute, check spam or promotions before requesting another code and link.</p>
+        <div id="inbox-shortcuts" class="nav" hidden style="flex-wrap:wrap;margin-bottom:10px"><a class="btn btn-g" id="open-gmail" href="https://mail.google.com/mail/u/0/#search/Trade+Toolsmith" target="_blank" rel="noopener noreferrer">Open Gmail</a><a class="btn btn-g" id="open-outlook" href="https://outlook.live.com/mail/" target="_blank" rel="noopener noreferrer">Open Outlook</a><a class="btn btn-g" id="open-yahoo" href="https://mail.yahoo.com/" target="_blank" rel="noopener noreferrer">Open Yahoo Mail</a></div>
+        <div class="nav" style="flex-wrap:wrap"><button class="btn btn-g" id="resend" type="button">Send another link</button><button class="btn btn-g" id="change-email" type="button">Use a different email</button></div>
         <p id="resend-cooldown" class="help" style="margin-top:6px" hidden></p><div class="formerr" id="resend-error" role="alert"></div>
       </div>
     </form>
@@ -134,10 +142,18 @@
     resendError.classList.remove('show');
     resendError.textContent = '';
     lastEmail = form.email.value;
-    post({action:'request_link', email:lastEmail}).then(function (r) {
+    var ctxPrefill = {};
+    try {
+      var b = bizParam || sessionStorage.getItem('tt_business') || '';
+      var t = mappedTrade || sessionStorage.getItem('tt_trade') || '';
+      if (b) ctxPrefill.business_name = b;
+      if (t) ctxPrefill.industry = t;
+    } catch (e) {}
+    post({action:'request_link', email:lastEmail, prefill: ctxPrefill}).then(function (r) {
       if (!r.ok) throw new Error('We could not send the link. Please try again.');
       document.getElementById('sent-email').textContent = lastEmail;
       form.querySelector('fieldset').hidden = true; sent.hidden = false;
+      if (otpInput) { otpInput.value = ''; setTimeout(function () { otpInput.focus(); }, 20); }
       var shortcuts = document.getElementById('inbox-shortcuts');
       if (shortcuts) {
         shortcuts.hidden = false;
@@ -155,7 +171,49 @@
       error.textContent = e.message; error.classList.add('show');
     });
   });
+  var otpInput = document.getElementById('otp-code');
+  var otpVerifyBtn = document.getElementById('otp-verify');
+  var otpError = document.getElementById('otp-error');
+  var otpBusy = false;
+  function submitOtp() {
+    if (otpBusy || !lastEmail || !otpInput) return;
+    var code = otpInput.value.replace(/\D/g, '').slice(0, 6);
+    otpInput.value = code;
+    if (otpError) { otpError.classList.remove('show'); otpError.textContent = ''; }
+    if (code.length !== 6) {
+      if (otpError) { otpError.textContent = 'Enter all 6 digits from your email.'; otpError.classList.add('show'); }
+      otpInput.focus();
+      return;
+    }
+    otpBusy = true;
+    if (otpVerifyBtn) { otpVerifyBtn.disabled = true; otpVerifyBtn.textContent = 'Checking…'; }
+    post({ action: 'verify_otp', email: lastEmail, code: code }).then(function (r) {
+      if (!r.ok) throw new Error('That code is invalid or expired. Check your latest email or request another.');
+      location.replace('/account.html');
+    }).catch(function (e) {
+      otpBusy = false;
+      if (otpVerifyBtn) { otpVerifyBtn.disabled = false; otpVerifyBtn.textContent = 'Verify code'; }
+      if (otpError) { otpError.textContent = e.message; otpError.classList.add('show'); }
+      otpInput.focus();
+      otpInput.select();
+    });
+  }
+  if (otpVerifyBtn) otpVerifyBtn.addEventListener('click', submitOtp);
+  if (otpInput) {
+    otpInput.addEventListener('input', function () {
+      var clean = otpInput.value.replace(/\D/g, '').slice(0, 6);
+      if (otpInput.value !== clean) otpInput.value = clean;
+      if (otpError) { otpError.classList.remove('show'); otpError.textContent = ''; }
+      if (clean.length === 6) submitOtp();
+    });
+    otpInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); submitOtp(); }
+    });
+  }
+
   resendBtn.addEventListener('click', function () {
+    if (otpError) { otpError.classList.remove('show'); otpError.textContent = ''; }
+    if (otpInput) otpInput.value = '';
     resendBtn.disabled = true; resendBtn.textContent = 'Sending…';
     resendError.classList.remove('show');
     resendError.textContent = '';
@@ -170,6 +228,10 @@
     });
   });
   document.getElementById('change-email').addEventListener('click', function () {
+    if (otpError) { otpError.classList.remove('show'); otpError.textContent = ''; }
+    if (otpInput) otpInput.value = '';
+    if (otpVerifyBtn) { otpVerifyBtn.disabled = false; otpVerifyBtn.textContent = 'Verify code'; }
+    otpBusy = false;
     clearInterval(resendCooldownTimer);
     resendBtn.disabled = false; resendBtn.textContent = 'Send another link';
     resendError.classList.remove('show');

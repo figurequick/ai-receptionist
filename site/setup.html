@@ -16,9 +16,18 @@
   <section class="alt"><div class="wrap" style="max-width:900px">
     <p class="kicker">Business setup</p>
     <h1>Configure your receptionist</h1>
-    <p class="intro">These facts are used on every call and kept isolated to your business. Save progress if you need to finish later.</p>
+    <p class="intro">Takes about 90 seconds. Your receptionist uses these rules on every call — your progress saves automatically as you type.</p>
     <form class="form" id="setup-form" novalidate>
       <div class="formerr" id="setup-error" role="alert"></div>
+      <div id="places-lookup-wrap" class="f" style="padding:14px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;margin-bottom:20px" hidden>
+        <label for="places-query">Find your shop to auto-fill (optional)</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="places-query" type="text" maxlength="120" placeholder="e.g. Bayou Air &amp; Heat, Monroe LA" style="flex:1 1 220px">
+          <button type="button" id="places-search-btn" class="btn btn-sm btn-g">Search Google</button>
+        </div>
+        <p id="places-status" class="help" role="status" aria-live="polite" style="margin:6px 0 0"></p>
+        <div id="places-results" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
+      </div>
       <div class="two">
         <div class="f"><label for="business_name">Business name</label><input id="business_name" name="business_name" type="text" autocomplete="organization" required maxlength="80"></div>
         <div class="f"><label for="industry">Industry</label><select id="industry" name="industry" required><option value="">Choose</option><option>plumbing</option><option>hvac</option><option>plumbing and hvac</option></select></div>
@@ -32,10 +41,10 @@
         <div class="f"><label for="owner_phone">Your mobile number</label><input id="owner_phone" name="owner_phone" type="tel" autocomplete="tel" required maxlength="30"></div>
       </div>
       <div class="two">
-        <div class="f"><label for="business_phone">Business line to forward</label><input id="business_phone" name="business_phone" type="tel" required maxlength="30" aria-describedby="business-phone-help"><p class="help" id="business-phone-help">Enter the number customers call now. You will forward it only when busy or unanswered.</p></div>
+        <div class="f"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><label for="business_phone" style="margin-bottom:7px">Business line to forward</label><button type="button" id="same-as-mobile-btn" style="background:none;border:0;padding:0;color:#9a3412;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline">Same as mobile</button></div><input id="business_phone" name="business_phone" type="tel" required maxlength="30" aria-describedby="business-phone-help"><p class="help" id="business-phone-help">Enter the number customers call now. You will forward it only when busy or unanswered.</p><p class="help" id="carrier-hint" role="status" aria-live="polite" style="margin:4px 0 0;color:#0f5132;font-weight:600" hidden></p><label for="use_dedicated_number" style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-weight:500;font-size:14px;cursor:pointer"><input id="use_dedicated_number" name="use_dedicated_number" type="checkbox" style="width:auto;margin-top:3px"><span>Give me a new dedicated AI business number (skip call forwarding).</span></label></div>
         <div class="f"><label for="area_code">Receptionist area code</label><input id="area_code" name="area_code" type="text" inputmode="numeric" pattern="[2-9][0-9]{2}" required maxlength="3"></div>
       </div>
-      <div class="f"><label for="transfer_number">Emergency transfer number</label><input id="transfer_number" name="transfer_number" type="tel" required maxlength="30" aria-describedby="transfer-number-help"><p class="help" id="transfer-number-help">Enter a different number that someone can answer for urgent calls. Do not use the same number being forwarded.</p></div>
+      <div class="f"><label for="transfer_number">Emergency transfer number</label><input id="transfer_number" name="transfer_number" type="tel" required maxlength="30" aria-describedby="transfer-number-help"><p class="help" id="transfer-number-help">Enter a different number that someone can answer for urgent calls. Do not use the same number being forwarded.</p><label for="solo_alert_only" style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-weight:500;font-size:14px;cursor:pointer"><input id="solo_alert_only" name="solo_alert_only" type="checkbox" style="width:auto;margin-top:3px"><span>I only use one phone — skip live transfers and send urgent alerts only.</span></label></div>
       <div class="f"><label for="timezone">Time zone</label><select id="timezone" name="timezone" required>
           <option>America/New_York</option><option>America/Chicago</option><option>America/Denver</option>
           <option>America/Phoenix</option><option>America/Los_Angeles</option><option>America/Anchorage</option><option>Pacific/Honolulu</option>
@@ -108,9 +117,188 @@
     var out = {};
     Array.from(form.elements).forEach(function (field) {
       if (!field.name || field.type === 'radio') return;
+      if (field.type === 'checkbox') { out[field.name] = !!field.checked; return; }
       out[field.name] = field.value;
     });
+    if (detectedCarrier) out.detected_carrier = detectedCarrier;
+    if (detectedLineType) out.detected_line_type = detectedLineType;
     return out;
+  }
+  var detectedCarrier = '';
+  var detectedLineType = '';
+  var areaAutoFilled = false;
+  var ALLOWED_TZ = ['America/New_York','America/Chicago','America/Denver','America/Phoenix','America/Los_Angeles','America/Anchorage','Pacific/Honolulu'];
+  var soloBox = document.getElementById('solo_alert_only');
+  var transferInput = document.getElementById('transfer_number');
+  function syncSoloMode(applyPreset) {
+    var solo = !!(soloBox && soloBox.checked);
+    if (transferInput) {
+      transferInput.required = !solo;
+      transferInput.disabled = solo;
+      transferInput.style.opacity = solo ? '0.55' : '';
+    }
+    if (solo && applyPreset) {
+      var rules = document.getElementById('emergency_instructions');
+      if (rules && !rules.value.trim()) {
+        rules.value = 'Do not transfer calls live. Flag active leaks, gas smell, no heat, or no cooling as urgent so I see them immediately.';
+        edited.emergency_instructions = true;
+      }
+    }
+  }
+  if (soloBox) soloBox.addEventListener('change', function () { syncSoloMode(true); queueSave(); });
+  var dedicatedBox = document.getElementById('use_dedicated_number');
+  var bizPhoneInput = form.elements.business_phone;
+  var sameMobileBtnRef = document.getElementById('same-as-mobile-btn');
+  function syncDedicatedMode() {
+    var ded = !!(dedicatedBox && dedicatedBox.checked);
+    if (bizPhoneInput) {
+      bizPhoneInput.required = !ded;
+      bizPhoneInput.disabled = ded;
+      bizPhoneInput.style.opacity = ded ? '0.55' : '';
+      if (ded && !bizPhoneInput.value.trim() && form.elements.owner_phone && form.elements.owner_phone.value.trim()) {
+        bizPhoneInput.value = form.elements.owner_phone.value.trim();
+        maybeAutoAreaCode(bizPhoneInput.value);
+      }
+    }
+    if (sameMobileBtnRef) {
+      sameMobileBtnRef.disabled = ded;
+      sameMobileBtnRef.style.opacity = ded ? '0.45' : '';
+    }
+  }
+  if (dedicatedBox) dedicatedBox.addEventListener('change', function () { syncDedicatedMode(); queueSave(); });
+  function digits10(v) {
+    var d = String(v || '').replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    return d.length === 10 ? d : '';
+  }
+  function maybeAutoAreaCode(phoneVal) {
+    var ac = form.elements.area_code;
+    if (!ac) return;
+    var d = digits10(phoneVal);
+    if (!d) return;
+    var candidate = d.slice(0, 3);
+    if (!/^[2-9][0-9]{2}$/.test(candidate) || /^(900|976)$/.test(candidate)) return;
+    if (!ac.value || areaAutoFilled) {
+      ac.value = candidate;
+      areaAutoFilled = true;
+    }
+  }
+  if (form.elements.area_code) {
+    form.elements.area_code.addEventListener('input', function () { areaAutoFilled = false; });
+  }
+  var carrierHint = document.getElementById('carrier-hint');
+  var lastLookedUpPhone = '';
+  function detectCarrier(phoneVal) {
+    var d = digits10(phoneVal);
+    if (!d || d === lastLookedUpPhone) return;
+    lastLookedUpPhone = d;
+    fetch('/.netlify/functions/setup-autofill', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'lookup_phone', phone: phoneVal })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+      if (!res || !res.detected) return;
+      detectedCarrier = res.carrier || '';
+      detectedLineType = res.line_type || '';
+      if (res.area_code && (!form.elements.area_code.value || areaAutoFilled)) {
+        form.elements.area_code.value = res.area_code;
+        areaAutoFilled = true;
+      }
+      if (carrierHint) {
+        var bits = [res.label || res.carrier];
+        if (res.line_type) bits.push(res.line_type);
+        carrierHint.textContent = 'Detected carrier: ' + bits.filter(Boolean).join(' · ') + ' — forwarding guide will match automatically.';
+        carrierHint.hidden = false;
+      }
+      queueSave();
+    }).catch(function () {});
+  }
+  var sameMobileBtn = document.getElementById('same-as-mobile-btn');
+  if (sameMobileBtn && form.elements.owner_phone && form.elements.business_phone) {
+    sameMobileBtn.addEventListener('click', function () {
+      var mob = form.elements.owner_phone.value.trim();
+      if (!mob) { form.elements.owner_phone.focus(); return; }
+      form.elements.business_phone.value = mob;
+      edited.business_phone = true;
+      maybeAutoAreaCode(mob);
+      detectCarrier(mob);
+      queueSave();
+    });
+  }
+  var carrierInputTimer;
+  if (form.elements.business_phone) {
+    form.elements.business_phone.addEventListener('input', function () {
+      var val = this.value;
+      maybeAutoAreaCode(val);
+      clearTimeout(carrierInputTimer);
+      if (digits10(val)) {
+        carrierInputTimer = setTimeout(function () { detectCarrier(val); }, 450);
+      }
+    });
+    form.elements.business_phone.addEventListener('blur', function () {
+      clearTimeout(carrierInputTimer);
+      maybeAutoAreaCode(this.value);
+      detectCarrier(this.value);
+    });
+  }
+  // Optional Google Places shop search auto-fill
+  var placesWrap = document.getElementById('places-lookup-wrap');
+  var placesBtn = document.getElementById('places-search-btn');
+  var placesQuery = document.getElementById('places-query');
+  var placesStatus = document.getElementById('places-status');
+  var placesResults = document.getElementById('places-results');
+  function applyPlace(p) {
+    if (p.business_name && form.elements.business_name) { form.elements.business_name.value = p.business_name; edited.business_name = true; }
+    if (p.city && form.elements.city) { form.elements.city.value = p.city; edited.city = true; }
+    if (p.industry && form.elements.industry) { form.elements.industry.value = p.industry; edited.industry = true; }
+    if (p.business_phone && form.elements.business_phone) {
+      form.elements.business_phone.value = p.business_phone;
+      edited.business_phone = true;
+      maybeAutoAreaCode(p.business_phone);
+      detectCarrier(p.business_phone);
+    }
+    if (p.area_code && form.elements.area_code && (!form.elements.area_code.value || areaAutoFilled)) {
+      form.elements.area_code.value = p.area_code;
+      areaAutoFilled = true;
+    }
+    if (p.google_review_link && form.elements.google_review_link) {
+      form.elements.google_review_link.value = p.google_review_link;
+      edited.google_review_link = true;
+    }
+    placesResults.innerHTML = '';
+    placesStatus.textContent = 'Filled from Google listing — double-check details below.';
+    queueSave();
+  }
+  if (placesBtn && placesQuery) {
+    placesBtn.addEventListener('click', function () {
+      var q = placesQuery.value.trim();
+      if (q.length < 3) { placesStatus.textContent = 'Enter your business name and city.'; return; }
+      placesStatus.textContent = 'Searching…';
+      placesResults.innerHTML = '';
+      fetch('/.netlify/functions/setup-autofill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'search_places', query: q })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (!res || res.configured === false) {
+          placesStatus.textContent = 'Automatic Google search is not enabled yet — fill in the fields below.';
+          return;
+        }
+        var list = Array.isArray(res.places) ? res.places : [];
+        if (!list.length) { placesStatus.textContent = 'No matching listings found — fill in the fields below.'; return; }
+        placesStatus.textContent = 'Tap your shop to auto-fill:';
+        list.forEach(function (p) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-sm btn-g';
+          b.style.justifyContent = 'flex-start';
+          b.style.textAlign = 'left';
+          b.textContent = [p.business_name, p.city, p.business_phone].filter(Boolean).join(' · ');
+          b.addEventListener('click', function () { applyPlace(p); });
+          placesResults.appendChild(b);
+        });
+      }).catch(function () { placesStatus.textContent = 'Search unavailable — fill in the fields below.'; });
+    });
   }
   fetch('/.netlify/functions/account').then(function (r) {
     if (r.status === 404) throw new Error('disabled');
@@ -120,11 +308,27 @@
   }).then(function (value) {
     account = value;
     Object.keys(value.setup.data).forEach(function (name) {
-      if (form.elements[name] && !edited[name]) form.elements[name].value = value.setup.data[name];
+      if (!form.elements[name] || edited[name]) return;
+      if (form.elements[name].type === 'checkbox') form.elements[name].checked = value.setup.data[name] === true;
+      else form.elements[name].value = value.setup.data[name];
     });
+    if (value.setup.data.detected_carrier) detectedCarrier = value.setup.data.detected_carrier;
+    if (value.setup.data.detected_line_type) detectedLineType = value.setup.data.detected_line_type;
+    if (soloBox && soloBox.checked) syncSoloMode(false);
+    if (dedicatedBox && dedicatedBox.checked) syncDedicatedMode();
     if (!value.setup.data.owner_email && !edited.owner_email && !form.elements.owner_email.value) {
       form.elements.owner_email.value = value.email;
     }
+    if (!value.setup.data.timezone && !edited.timezone && form.elements.timezone && !form.elements.timezone.value) {
+      try {
+        var btz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (ALLOWED_TZ.indexOf(btz) !== -1) form.elements.timezone.value = btz;
+      } catch (e) {}
+    }
+    if (value.setup.data.business_phone && !value.setup.data.area_code && !edited.area_code) {
+      maybeAutoAreaCode(value.setup.data.business_phone);
+    }
+    if (placesWrap) placesWrap.hidden = false;
     if (Object.keys(edited).length) queueSave();
   }).catch(function (e) {
     location.replace(e.message === 'disabled' ? '/' : (e.message === 'sign_in' ? '/signup.html' : '/account.html?setup=error'));

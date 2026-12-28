@@ -17,14 +17,14 @@ exports.handler = async event => {
 
   if (body.action === 'request_link') {
     if (!mail.enabled()) return http.json(503, { error: 'email_unavailable' });
-    const issued = await session.createLoginToken(body.email, http.clientIp(event));
+    const issued = await session.createLoginToken(body.email, http.clientIp(event), Date.now(), body.prefill);
     if (issued) {
       // The token sits in the URL fragment so it never reaches server logs, and is only
       // consumed by a POST so email link scanners cannot use it up.
       const result = await mail.send({
         to: issued.email,
-        subject: 'Your Trade Toolsmith sign-in link',
-        text: `Open this link to continue. It works once and expires in 15 minutes.\n\n${http.siteUrl()}/signup.html#token=${issued.token}\n\nIf you did not ask for this, you can ignore it.`
+        subject: `Your Trade Toolsmith sign-in code: ${issued.otp}`,
+        text: `Your 6-digit verification code: ${issued.otp}\n\nEnter this code on the sign-up page, or open the one-time link below (expires in 15 minutes):\n\n${http.siteUrl()}/signup.html#token=${issued.token}\n\nIf you did not ask for this, you can ignore it.`
       });
       if (result && result.ok === false) console.error('sign-in email failed');
     }
@@ -37,6 +37,15 @@ exports.handler = async event => {
     if (!signedIn) {
       console.warn('sign-in link rejected', http.clientIp(event));
       return http.json(401, { error: 'link_invalid_or_expired' });
+    }
+    return http.json(200, { ok: true }, { 'Set-Cookie': session.sessionCookie(signedIn.session) });
+  }
+
+  if (body.action === 'verify_otp') {
+    const signedIn = await session.redeemLoginOtp(body.email, body.code, http.clientIp(event));
+    if (!signedIn) {
+      console.warn('sign-in otp rejected', http.clientIp(event));
+      return http.json(401, { error: 'code_invalid_or_expired' });
     }
     return http.json(200, { ok: true }, { 'Set-Cookie': session.sessionCookie(signedIn.session) });
   }

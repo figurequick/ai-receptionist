@@ -1,0 +1,190 @@
+// Carrier matching & conditional call forwarding helper.
+// Single source of truth used by setup-autofill, account.js (SMS code, undo codes, VoIP links, status), and tests.
+
+const VALID_RING_SECONDS = [10, 15, 20, 25, 30];
+
+const PROVIDER_LABELS = {
+  verizon: 'Verizon Wireless',
+  att_wireless: 'AT&T Wireless',
+  att_phone: 'AT&T Phone / Phone Advanced',
+  tmobile: 'T-Mobile',
+  ringcentral: 'RingCentral',
+  grasshopper: 'Grasshopper',
+  openphone: 'OpenPhone / Quo',
+  vonage: 'Vonage Enterprise',
+  voip: 'VoIP phone system',
+  unknown: 'your phone provider'
+};
+
+const PORTAL_URLS = {
+  openphone: 'https://my.openphone.com/settings/phone-numbers',
+  ringcentral: 'https://service.ringcentral.com/',
+  grasshopper: 'https://app.grasshopper.com/',
+  vonage: 'https://admin.vonage.com/'
+};
+
+function digits10(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('1')) d = d.slice(1);
+  return d.length === 10 ? d : '';
+}
+
+function normalizeRingSeconds(val) {
+  const n = Number(val);
+  if (VALID_RING_SECONDS.includes(n)) return n;
+  return 20;
+}
+
+function matchProvider(carrierName, lineType) {
+  const name = String(carrierName || '').toLowerCase();
+  const type = String(lineType || '').toLowerCase();
+  if (/verizon|cellco|vzw|visible/.test(name)) return 'verizon';
+  if (/t-mobile|tmobile|metro ?pcs|metropcs|sprint|mint mobile|google fi/.test(name)) return 'tmobile';
+  if (/at&t|att mobility|cingular|cricket/.test(name)) {
+    return type === 'landline' ? 'att_phone' : 'att_wireless';
+  }
+  if (/ringcentral/.test(name)) return 'ringcentral';
+  if (/grasshopper/.test(name)) return 'grasshopper';
+  if (/openphone|quo\b/.test(name)) return 'openphone';
+  if (/vonage/.test(name)) return 'vonage';
+  if (type === 'voip' || type === 'fixedvoip' || type === 'nonfixedvoip') return 'voip';
+  return 'unknown';
+}
+
+function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
+  const n = digits10(receptionistNumber);
+  const sec = normalizeRingSeconds(ringSeconds);
+  const portalUrl = PORTAL_URLS[provider] || '';
+  if (!n) {
+    return {
+      primary: '',
+      primary_tel: '',
+      undo: '',
+      undo_tel: '',
+      portal_url: portalUrl,
+      supports_ring_delay: provider === 'tmobile' || provider === 'att_wireless',
+      codes: [],
+      note: ''
+    };
+  }
+
+  if (provider === 'verizon') {
+    return {
+      primary: `*71${n}`,
+      primary_tel: `tel:*71${n}`,
+      undo: '*73',
+      undo_tel: 'tel:*73',
+      portal_url: '',
+      supports_ring_delay: false,
+      codes: [{ label: 'Unanswered / busy', code: `*71${n}`, tel: `tel:*71${n}` }],
+      note: 'Verizon uses its built-in ring delay (about 4–5 rings). Dial from your Verizon phone and press Call.'
+    };
+  }
+  if (provider === 'tmobile') {
+    const noAns = sec === 20 ? `**61*1${n}#` : `**61*1${n}**${sec}#`;
+    const noAnsTel = `tel:${noAns.replace(/#/g, '%23')}`;
+    return {
+      primary: noAns,
+      primary_tel: noAnsTel,
+      undo: '##004#',
+      undo_tel: 'tel:%23%23004%23',
+      portal_url: '',
+      supports_ring_delay: true,
+      codes: [
+        { label: `Unanswered (${sec}s)`, code: noAns, tel: noAnsTel },
+        { label: 'When busy', code: `**67*1${n}#`, tel: `tel:**67*1${n}%23` }
+      ],
+      note: 'On iPhone, turn off Live Voicemail (Settings → Phone → Live Voicemail) so missed calls forward.'
+    };
+  }
+  if (provider === 'att_wireless') {
+    const noAns = sec === 20 ? `**61*1${n}#` : `**61*1${n}**${sec}#`;
+    const noAnsTel = `tel:${noAns.replace(/#/g, '%23')}`;
+    return {
+      primary: noAns,
+      primary_tel: noAnsTel,
+      undo: '##004#',
+      undo_tel: 'tel:%23%23004%23',
+      portal_url: '',
+      supports_ring_delay: true,
+      codes: [
+        { label: `Unanswered (${sec}s)`, code: noAns, tel: noAnsTel },
+        { label: 'When busy', code: `**67*1${n}#`, tel: `tel:**67*1${n}%23` },
+        { label: 'Unreachable / off', code: `**62*1${n}#`, tel: `tel:**62*1${n}%23` }
+      ],
+      note: 'Turn off Wi-Fi Calling briefly if codes fail. On iPhone, turn off Live Voicemail so missed calls forward.'
+    };
+  }
+  if (provider === 'att_phone') {
+    return {
+      primary: `*92${n}#`,
+      primary_tel: `tel:*92${n}%23`,
+      undo: '*93#',
+      undo_tel: 'tel:*93%23',
+      portal_url: '',
+      supports_ring_delay: false,
+      codes: [
+        { label: 'Unanswered', code: `*92${n}#`, tel: `tel:*92${n}%23` },
+        { label: 'When busy', code: `*90${n}#`, tel: `tel:*90${n}%23` }
+      ],
+      note: 'For AT&T Phone / Phone Advanced landlines (not AT&T Wireless).'
+    };
+  }
+  return {
+    primary: receptionistNumber,
+    primary_tel: '',
+    undo: '',
+    undo_tel: '',
+    portal_url: portalUrl,
+    supports_ring_delay: false,
+    codes: [],
+    note: `In your ${PROVIDER_LABELS[provider] || 'phone provider'} portal, forward busy/unanswered calls to ${receptionistNumber}. You can disable forwarding anytime in that same menu.`
+  };
+}
+
+function describeCarrier(carrierName, lineType, receptionistNumber, ringSeconds = 20, overrideProvider = '') {
+  const provider = Object.prototype.hasOwnProperty.call(PROVIDER_LABELS, overrideProvider) && overrideProvider !== 'unknown'
+    ? overrideProvider
+    : matchProvider(carrierName, lineType);
+  const label = (overrideProvider && PROVIDER_LABELS[overrideProvider]) || carrierName || PROVIDER_LABELS[provider];
+  const info = forwardingCodes(provider, receptionistNumber, ringSeconds);
+  return {
+    carrier: carrierName || null,
+    line_type: lineType || null,
+    provider,
+    label,
+    ...info
+  };
+}
+
+function buildForwardingSms(desc, receptionistNumber, handoffUrl = '') {
+  const lines = ['Trade Toolsmith forwarding setup:'];
+  if (desc.provider !== 'unknown' && desc.label) {
+    lines.push(`Provider: ${desc.label}`);
+  }
+  if (desc.codes && desc.codes.length) {
+    for (const c of desc.codes) {
+      lines.push(`${c.label}: ${c.code}`);
+    }
+    lines.push('Dial each code on your business phone and press Call.');
+    if (desc.undo) lines.push(`Turn forwarding off anytime: ${desc.undo}`);
+  } else {
+    lines.push(`Forward unanswered/busy calls to: ${receptionistNumber}`);
+    if (desc.portal_url) lines.push(`Settings: ${desc.portal_url}`);
+  }
+  lines.push('iPhone tip: turn off Live Voicemail (Settings > Phone > Live Voicemail).');
+  if (handoffUrl) lines.push(`Open setup on this phone: ${handoffUrl}`);
+  return lines.join('\n');
+}
+
+module.exports = {
+  VALID_RING_SECONDS,
+  PROVIDER_LABELS,
+  PORTAL_URLS,
+  digits10,
+  normalizeRingSeconds,
+  matchProvider,
+  forwardingCodes,
+  describeCarrier,
+  buildForwardingSms
+};

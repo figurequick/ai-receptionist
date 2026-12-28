@@ -10,7 +10,7 @@ const OFFERS = {
     summary: '' }
 };
 OFFERS.founding.summary = `${formatMoney(OFFERS.founding.trial_price_cents)} for your first ${OFFERS.founding.trial_days} days. Then ${formatMoney(OFFERS.founding.monthly_cents)}/month. ${OFFERS.founding.setup_cents === 0 ? 'No setup fee.' : `${formatMoney(OFFERS.founding.setup_cents)} one-time setup fee.`} Limited to the first ${FOUNDING_CAP} founding members.`;
-OFFERS.standard.summary = `${formatMoney(OFFERS.standard.monthly_cents)}/month${OFFERS.standard.setup_cents === 0 ? '. No setup fee.' : ` plus a ${formatMoney(OFFERS.standard.setup_cents)} one-time setup fee.`}`;
+OFFERS.standard.summary = OFFERS.standard.setup_cents === 0 ? `${formatMoney(OFFERS.standard.monthly_cents)}/month. No setup fee.` : `${formatMoney(OFFERS.standard.monthly_cents)}/month + ${formatMoney(OFFERS.standard.setup_cents)} one-time setup fee.`;
 const KEY = 'offer/founding';
 
 const empty = () => ({ members: {}, audit: [] });
