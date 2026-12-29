@@ -146,14 +146,14 @@ async function provisionContractor(
       if (numbers.length) break;
     }
   }
-  if (!numbers.length && region && /^[A-Z]{2}$/.test(region)) {
-    const regionQuery = new URLSearchParams({
-      InRegion: region,
+  if (!numbers.length && ((region && /^[A-Z]{2}$/.test(region)) || process.env.PROVISION_REGION_FALLBACK === 'true')) {
+    const fallbackQuery = new URLSearchParams({
+      ...(region && /^[A-Z]{2}$/.test(region) ? { InRegion: region } : {}),
       VoiceEnabled: 'true',
       PageSize: '5'
     });
     available = await request(
-      `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${regionQuery.toString()}`
+      `${API_BASE}/Accounts/${encodeURIComponent(subaccountSid)}/AvailablePhoneNumbers/US/Local.json?${fallbackQuery.toString()}`
     );
     numbers = available.available_phone_numbers || [];
   }

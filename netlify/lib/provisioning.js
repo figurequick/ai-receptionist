@@ -13,7 +13,14 @@ const MAX_ATTEMPTS = 5;
 const FORWARDING_WINDOW_MS = 10 * 60e3;
 
 const iso = now => new Date(now).toISOString();
-const ready = t => tenants.entitled(t) && !!t.setup.completed_at && !t.activation.suspended;
+const areaCodeFor = t => {
+  const d = t && t.setup && t.setup.data || {};
+  if (/^[2-9]\d{2}$/.test(String(d.area_code || ''))) return String(d.area_code);
+  const phone = setup.usPhone(d.business_phone || d.owner_phone || '');
+  return phone ? phone.slice(2, 5) : '';
+};
+const preProvisionReady = t => tenants.entitled(t) && !!areaCodeFor(t) && !t.activation.suspended;
+const ready = t => tenants.entitled(t) && (!!t.setup.completed_at || !!areaCodeFor(t)) && !t.activation.suspended;
 
 function lifecycle(t) {
   const { provisioning: p, activation: a, billing: b } = t;
@@ -47,23 +54,26 @@ function clientRecord(tenant, existing = {}, number) {
     owner_first_name: d.owner_first_name,
     owner_phone: d.owner_phone,
     owner_email: d.owner_email,
-    transfer_number: d.solo_alert_only === true ? '' : (d.transfer_number || ''),
-    solo_alert_only: d.solo_alert_only === true,
-    use_dedicated_number: d.use_dedicated_number === true,
+    transfer_number: d.transfer_number,
     business_phone: d.business_phone || (d.use_dedicated_number === true ? d.owner_phone : ''),
+    use_dedicated_number: d.use_dedicated_number === true,
     google_review_link: d.google_review_link || existing.google_review_link || '',
     // Not "founding": that value drives the older first-booked-job billing trigger.
     terms: `self_serve_${tenant.billing.plan}`,
     voice_profile: {
       services: d.services, service_area: d.service_area, business_hours: d.business_hours,
       timezone: d.timezone,
-      emergency_instructions: d.emergency_instructions, faqs: d.faqs || ''
+      emergency_instructions: d.emergency_instructions, faqs: d.faqs || '',
+      greeting_style: d.greeting_style || 'standard',
+      custom_greeting: d.custom_greeting || '',
+      personality_tone: d.personality_tone || 'warm',
+      voice_choice: d.voice_choice || 'cleo'
     },
     booking_enabled: false,
     sms_disabled: true,
     missed_call_sms: false,
-    ai_receptionist: true,
-    active: true,
+    ai_receptionist: !!tenant.setup.completed_at,
+    active: !!tenant.setup.completed_at && !tenant.activation.suspended,
     board_token: existing.board_token || require('crypto').randomBytes(16).toString('hex'),
     created_at: existing.created_at || new Date().toISOString(),
     ...(number && {
@@ -114,11 +124,6 @@ async function maybeQueue(tenantId, now = Date.now()) {
 }
 
 // Fire and forget: the scheduled sweep picks up anything this misses.
-function parseUsState(city) {
-  const m = String(city || '').trim().toUpperCase().match(/(?:,|\s)\s*([A-Z]{2})$/);
-  return m ? m[1] : '';
-}
-
 async function invoke(tenantId) {
   try {
     await fetch(`${siteUrl()}/.netlify/functions/provision-background`, {
@@ -152,12 +157,12 @@ async function run(tenantId, { now = Date.now() } = {}) {
     if (!process.env.RETELL_API_KEY || !process.env.RETELL_AGENT_ID) throw new Error('voice agent is not configured');
     const tenant = await tenants.get(tenantId);
     const existing = await readClient(tenantId) || {};
-    const data = tenant.setup.data;
+    const data = tenant.setup.data || {};
+    const areaCode = areaCodeFor(tenant);
     const number = await provision.provisionContractor({
       clientId: tenantId,
-      areaCode: data.area_code,
-      nearNumber: data.owner_phone,
-      region: parseUsState(data.city),
+      areaCode,
+      nearNumber: data.business_phone || data.owner_phone,
       existing,
       onSubaccount: sid => store.saveClient({
         ...clientRecord(tenant, existing), twilio_subaccount_sid: sid, active: false, ai_receptionist: false
@@ -216,43 +221,42 @@ async function sweep({ now = Date.now(), dispatch = invoke } = {}) {
 }
 
 async function recordTestCall(client, now = Date.now()) {
+  let shouldAutoActivate = false;
   await tenants.update(client.id, t => {
-    if (t.provisioning.status !== 'provisioned' || t.activation.test_passed_at) return undefined;
-    t.activation.test_passed_at = iso(now);
+    if (t.provisioning.status !== 'provisioned') return undefined;
+    if (!t.activation.test_passed_at) t.activation.test_passed_at = iso(now);
     if (t.setup && t.setup.data && t.setup.data.use_dedicated_number === true && !t.activation.forwarding_verified_at) {
       t.activation.forwarding_verified_at = iso(now);
       t.activation.forwarding_method = 'dedicated_line';
     }
+    shouldAutoActivate = !!(t.activation.forwarding_verified_at && t.activation.auto_activate_on_ready && !t.activation.activated_at);
     return t;
   });
+  if (shouldAutoActivate) {
+    try { await activate(client.id, { now }); }
+    catch (error) { console.error('auto-activate after test call failed', client.id, error.message); }
+  }
 }
 
-async function startForwardingCheck(tenantId, now = Date.now()) {
+async function startForwardingCheck(tenantId, now = Date.now(), { probeCallSid = '', autoActivate = false } = {}) {
   await tenants.update(tenantId, t => {
     t.activation.forwarding_window_until = now + FORWARDING_WINDOW_MS;
     t.activation.forwarding_call_at = null;
-    return t;
-  });
-}
-
-async function recordForwardingTestCall(tenantId, callSid, now = Date.now(), { autoActivate = false } = {}) {
-  await tenants.update(tenantId, t => {
-    t.activation.forwarding_window_until = now + FORWARDING_WINDOW_MS;
-    t.activation.forwarding_call_at = null;
-    t.activation.forwarding_test_call_sid = callSid || null;
-    t.activation.forwarding_test_call_at = iso(now);
-    t.activation.auto_activate_on_ready = !!autoActivate;
+    if (probeCallSid) t.activation.forwarding_probe_call_sid = String(probeCallSid);
+    if (autoActivate) t.activation.auto_activate_on_ready = true;
     return t;
   });
 }
 
 async function observeInbound(client, params, now = Date.now()) {
   let result = { isAutoTest: false, verified: false, autoActivate: false };
+  let shouldAutoActivate = false;
   const fromPhone = setup.usPhone(params.get('From'));
   const probeFrom = setup.usPhone(process.env.OWNER_ALERT_FROM_NUMBER || '');
-  const callSid = params.get('CallSid') || '';
+  const callSid = String(params.get('CallSid') || '');
   await tenants.update(client.id, t => {
     result = { isAutoTest: false, verified: false, autoActivate: false };
+    shouldAutoActivate = false;
     const inWindow = t.activation.forwarding_window_until > now;
     const isTestSid = !!callSid && !!t.activation.forwarding_test_call_sid && callSid === t.activation.forwarding_test_call_sid;
     const isProbeCaller = inWindow && !!probeFrom && fromPhone === probeFrom && !!t.activation.forwarding_test_call_at;
@@ -263,18 +267,54 @@ async function observeInbound(client, params, now = Date.now()) {
         t.activation.forwarding_verified_at = iso(now);
         t.activation.forwarding_method = 'auto_test_call';
       }
+      shouldAutoActivate = !!t.activation.auto_activate_on_ready && !!t.activation.test_passed_at;
       return t;
     }
     if (!inWindow || t.activation.forwarding_verified_at) return undefined;
     t.activation.forwarding_call_at = iso(now);
-    if (setup.usPhone(params.get('ForwardedFrom')) === client.business_phone) {
+    const fwdFrom = setup.usPhone(params.get('ForwardedFrom'));
+    const probeMatch = !!(t.activation.forwarding_probe_call_sid && callSid &&
+      (callSid === t.activation.forwarding_probe_call_sid || fwdFrom === client.business_phone));
+    if (fwdFrom === client.business_phone || probeMatch) {
       t.activation.forwarding_verified_at = iso(now);
-      t.activation.forwarding_method = 'carrier';
+      t.activation.forwarding_method = probeMatch ? 'auto_probe' : 'carrier';
       result = { isAutoTest: false, verified: true };
+      shouldAutoActivate = !!t.activation.auto_activate_on_ready && !!t.activation.test_passed_at;
+    } else if (client.use_dedicated_number === true || (t.setup.data && t.setup.data.use_dedicated_number === true)) {
+      t.activation.forwarding_verified_at = iso(now);
+      t.activation.forwarding_method = 'dedicated_line';
+      result = { isAutoTest: false, verified: true };
+      shouldAutoActivate = !!t.activation.auto_activate_on_ready && !!t.activation.test_passed_at;
     }
     return t;
   });
+  if (shouldAutoActivate) {
+    try { await activate(client.id, { now }); }
+    catch (error) { console.error('auto-activate after forwarding failed', client.id, error.message); }
+  }
   return result;
+}
+
+async function confirmDedicatedNumber(tenantId, { autoActivate = false, now = Date.now() } = {}) {
+  const tenant = await tenants.get(tenantId);
+  if (!tenant || !tenant.setup || !tenant.setup.data || tenant.setup.data.use_dedicated_number !== true) {
+    return { ok: false, error: 'dedicated_mode_not_enabled' };
+  }
+  if (!tenant.activation.test_passed_at) {
+    return { ok: false, error: 'test_call_required' };
+  }
+  await tenants.update(tenantId, t => {
+    if (!t.activation.forwarding_verified_at) {
+      t.activation.forwarding_verified_at = iso(now);
+      t.activation.forwarding_method = 'dedicated_line';
+    }
+    return t;
+  });
+  if (autoActivate) {
+    const act = await activate(tenantId, { now });
+    return { ok: act.ok, auto_activated: act.ok, blockers: act.blockers || [] };
+  }
+  return { ok: true };
 }
 
 // Some carriers omit ForwardedFrom. A call must still have arrived during the check window.
@@ -307,12 +347,9 @@ async function activate(tenantId, { stripe, now = Date.now(), override = false }
   tenant = await billing.reconcileEntitlement(tenant, stripe ? { stripe } : {});
   if (tenant.activation.activated_at) return { ok: true };
   const open = blockers(tenant);
-  const remaining = adminOverride ? open.filter(blocker => !['test_call', 'forwarding'].includes(blocker)) : open;
+  const remaining = adminOverride ? open.filter(b => !['test_call', 'forwarding'].includes(b)) : open;
   if (tenant.activation.suspended || remaining.length) {
-    return {
-      ok: false,
-      blockers: adminOverride && tenant.activation.suspended ? [...remaining, 'suspended'] : remaining
-    };
+    return { ok: false, blockers: adminOverride && tenant.activation.suspended ? [...remaining, 'suspended'] : remaining };
   }
   if (tenant.billing.plan === 'founding') await billing.startFoundingSubscription(tenantId, stripe ? { stripe } : {});
   await tenants.update(tenantId, t => {
@@ -322,32 +359,44 @@ async function activate(tenantId, { stripe, now = Date.now(), override = false }
     return t;
   });
   await syncClient(tenantId);
-  try {
-    const activeClient = await readClient(tenantId);
-    const recipient = (activeClient && activeClient.owner_email) || tenant.account_email;
-    if (activeClient && recipient && mail && typeof mail.send === 'function') {
-      const { boardShortUrl } = require('./links');
-      const boardLink = boardShortUrl(activeClient);
-      const baseUrl = siteUrl();
-      await mail.send({
-        to: recipient,
-        subject: `You're live: ${activeClient.business_name || 'Your'} AI receptionist is active`,
-        text: `Hi ${activeClient.owner_first_name || 'there'},\n\n` +
-          `Your AI receptionist for ${activeClient.business_name || 'your shop'} is now active.\n\n` +
-          `Receptionist number: ${activeClient.twilio_number || '(see your account)'}\n` +
-          `Private Lead Board: ${boardLink}\n` +
-          `Account & billing: ${baseUrl}/account.html\n` +
-          `Quick Owner Guide: ${baseUrl}/guide.html\n\n` +
-          `What's active right now: 24/7 voice answering, owner lead alerts, and your Lead Board.\n` +
-          `Caller SMS auto-replies and online booking stay off by default until you ask us to turn them on.\n\n` +
-          `Need a change or hit a forwarding snag? Reply to this email or call (844) 335-1865.\n\n` +
-          `— Jacob Levy, Trade Toolsmith`
-      });
-    }
-  } catch (error) {
-    console.error('activation welcome email failed', tenantId, error && error.message);
-  }
   return { ok: true };
+}
+
+// A suspended number keeps forwarding callers to the business, so cancellation never loses calls.
+async function setSuspended(tenantId, suspended) {
+  let changed = false;
+  await tenants.update(tenantId, t => {
+    changed = false;
+    changed = !!t.activation.suspended !== suspended;
+    if (!changed) return undefined;
+    t.activation.suspended = suspended;
+    return t;
+  });
+  const client = await readClient(tenantId);
+  if (client && !!client.service_suspended !== suspended) await store.saveClient({ ...client, service_suspended: suspended });
+  return changed;
+}
+
+// Called after any billing change.
+async function onBillingChange(tenantId, { dispatch = invoke } = {}) {
+  const tenant = await tenants.get(tenantId);
+  if (!tenant) return;
+  if (tenant.billing.status === 'canceled') { await setSuspended(tenantId, true); return; }
+  if (!tenants.entitled(tenant)) return;
+  await setSuspended(tenantId, false);
+  if (await maybeQueue(tenantId)) await dispatch(tenantId);
+}
+
+
+async function recordForwardingTestCall(tenantId, callSid, now = Date.now(), { autoActivate = false } = {}) {
+  await tenants.update(tenantId, t => {
+    t.activation.forwarding_window_until = now + FORWARDING_WINDOW_MS;
+    t.activation.forwarding_call_at = null;
+    t.activation.forwarding_test_call_sid = callSid || null;
+    t.activation.forwarding_test_call_at = iso(now);
+    t.activation.auto_activate_on_ready = !!autoActivate;
+    return t;
+  });
 }
 
 async function maybeAutoActivate(tenantId, { now = Date.now() } = {}) {
@@ -376,33 +425,7 @@ async function retryProvisioning(tenantId, { now = Date.now(), dispatch = invoke
   return { ok: true, status: updated && updated.provisioning ? updated.provisioning.status : 'queued' };
 }
 
-// A suspended number keeps forwarding callers to the business, so cancellation never loses calls.
-async function setSuspended(tenantId, suspended) {
-  let changed = false;
-  await tenants.update(tenantId, t => {
-    changed = false;
-    changed = !!t.activation.suspended !== suspended;
-    if (!changed) return undefined;
-    t.activation.suspended = suspended;
-    return t;
-  });
-  const client = await readClient(tenantId);
-  if (client && !!client.service_suspended !== suspended) await store.saveClient({ ...client, service_suspended: suspended });
-  return changed;
-}
-
-// Called after any billing change.
-async function onBillingChange(tenantId, { dispatch = invoke } = {}) {
-  const tenant = await tenants.get(tenantId);
-  if (!tenant) return;
-  if (tenant.billing.status === 'canceled') { await setSuspended(tenantId, true); return; }
-  if (!tenants.entitled(tenant)) return;
-  await setSuspended(tenantId, false);
-  if (await maybeQueue(tenantId)) await dispatch(tenantId);
-}
-
 module.exports = {
-  lifecycle, blockers, maybeQueue, invoke, run, sweep, syncClient, recordTestCall,
-  startForwardingCheck, recordForwardingTestCall, observeInbound, confirmForwarding, activate,
-  maybeAutoActivate, retryProvisioning, setSuspended, onBillingChange
+  lifecycle, blockers, areaCodeFor, preProvisionReady, maybeQueue, invoke, run, sweep, syncClient, recordTestCall,
+  startForwardingCheck, recordForwardingTestCall, maybeAutoActivate, retryProvisioning, observeInbound, confirmDedicatedNumber, confirmForwarding, activate, setSuspended, onBillingChange
 };

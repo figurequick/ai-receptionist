@@ -22,10 +22,11 @@ test('carrier helper matches major US wireless and VoIP providers and computes r
   assert.equal(vz.primary, '*713185550199');
 
   const tmDefault = carrier.describeCarrier('T-Mobile', 'mobile', '+13185550199', 20);
-  assert.equal(tmDefault.primary, '**61*13185550199#');
+  assert.equal(tmDefault.primary, '**004*13185550199#');
 
   const tm15 = carrier.describeCarrier('T-Mobile', 'mobile', '+13185550199', 15);
-  assert.equal(tm15.primary, '**61*13185550199**15#');
+  assert.equal(tm15.primary, '**004*13185550199#');
+  assert.ok(tm15.codes.some(c => c.code === '**61*13185550199**15#'));
 
   const sms = carrier.buildForwardingSms(tm15, '+13185550199');
   assert.match(sms, /T-Mobile/);
@@ -183,7 +184,8 @@ test('carrier helper provides safety-net undo codes, VoIP portal URLs, and SMS h
   const att = carrier.describeCarrier('', '', '+13185550199', 25, 'att_wireless');
   assert.equal(att.undo, '##004#');
   assert.equal(att.supports_ring_delay, true);
-  assert.equal(att.primary, '**61*13185550199**25#');
+  assert.equal(att.primary, '**004*13185550199#');
+  assert.ok(att.codes.some(c => c.code === '**61*13185550199**25#'));
 
   const op = carrier.describeCarrier('', '', '+13185550199', 20, 'openphone');
   assert.equal(op.portal_url, 'https://my.openphone.com/settings/phone-numbers');
@@ -312,7 +314,7 @@ test('hybrid 6-digit OTP signs in once, locks after failed guesses, and invalida
     });
     assert.equal(reqRes.statusCode, 200);
     assert.equal(emails.length, 1);
-    const otpMatch = emails[0].text.match(/6-digit verification code:\s*(\d{6})/);
+    const otpMatch = emails[0].text.match(/6-digit verification code is:\s*(\d{6})/);
     const linkMatch = emails[0].text.match(/#token=([A-Za-z0-9_-]+)/);
     assert.ok(otpMatch && linkMatch);
 
@@ -509,7 +511,7 @@ test('verified early context handoff seeds blank setup fields on OTP/link sign-i
         prefill: { business_name: '<Bayou HVAC Co>', industry: 'plumbing_hvac' }
       })
     });
-    const otp1 = emails[0].text.match(/6-digit verification code:\s*(\d{6})/)[1];
+    const otp1 = emails[0].text.match(/6-digit verification code is:\s*(\d{6})/)[1];
     const v1 = await authFn.handler({
       httpMethod: 'POST',
       headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '198.51.100.77' },
@@ -530,7 +532,7 @@ test('verified early context handoff seeds blank setup fields on OTP/link sign-i
         prefill: { business_name: 'Other Name', industry: 'plumbing' }
       })
     });
-    const otp2 = emails[1].text.match(/6-digit verification code:\s*(\d{6})/)[1];
+    const otp2 = emails[1].text.match(/6-digit verification code is:\s*(\d{6})/)[1];
     await authFn.handler({
       httpMethod: 'POST',
       headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '198.51.100.78' },

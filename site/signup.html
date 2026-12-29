@@ -27,11 +27,17 @@
     </div>
     <form class="form" id="signup-form">
       <fieldset>
-        <legend>Get your 6-digit sign-in code</legend>
+        <ol aria-label="Setup steps" style="list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:11.5px;text-align:center">
+          <li style="padding:6px 4px;border-radius:8px;border:1.5px solid #f26a1b;background:#fff7ed;color:#9a3412;font-weight:700">1. Sign in</li>
+          <li style="padding:6px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:600">2. $0 trial</li>
+          <li style="padding:6px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:600">3. 4-field setup</li>
+          <li style="padding:6px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:600">4. Live test</li>
+        </ol>
+        <legend>Step 1: Sign in in seconds</legend>
         <a href="/.netlify/functions/auth-google-callback" style="display:block;text-align:center;margin-bottom:12px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0b1b2b;font-weight:700;text-decoration:none">Continue with Google</a>
         <p class="help" style="text-align:center;margin:0 0 12px">or</p>
         <p id="signup-offer-pill" class="help" hidden style="background:#fff4ec;border:1px solid #ffd2b5;border-radius:8px;padding:8px 10px;color:#0b1b2b;font-weight:700"></p>
-        <p class="help">No password to remember. The link lasts 15 minutes — check spam if you do not see it right away.</p>
+        <p class="help">Use Google for instant sign-in, or get a 6-digit code by email. No password to remember.</p>
         <div class="f">
           <label for="email">Business email</label>
           <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>

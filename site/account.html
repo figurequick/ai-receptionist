@@ -288,8 +288,8 @@
     if (stepsEl) {
       var paid = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
       var stepItems = [
-        { done: paid, label: '1. Plan & payment saved' },
-        { done: !!value.setup.completed, label: '2. Business setup finished' },
+        { done: !!value.setup.completed, label: '1. Business setup finished (no card needed)' },
+        { done: paid, label: '2. Card saved — gets your receptionist number ($0 today on founding)' },
         { done: !!value.activation.test_passed_at, label: '3. Receptionist test call passed' },
         { done: !!value.activation.forwarding_verified_at && value.state === 'ACTIVE', label: '4. Call forwarding verified & live' }
       ];

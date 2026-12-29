@@ -15,15 +15,6 @@ function usPhone(value) {
 const text = (min, max) => value => value.length >= min && value.length <= max ? value : null;
 const oneOf = list => value => list.includes(value) ? value : null;
 const email = value => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(value) && value.length <= 254 ? value : null;
-const httpsUrl = max => value => {
-  if (value.length > max || /\s/.test(value)) return null;
-  try {
-    const u = new URL(value);
-    return u.protocol === 'https:' && !!u.hostname ? u.href : null;
-  } catch {
-    return null;
-  }
-};
 
 const FIELDS = {
   business_name: { check: text(2, 80), required: true },
@@ -41,11 +32,18 @@ const FIELDS = {
   timezone: { check: oneOf(TIMEZONES), required: true },
   emergency_instructions: { check: text(2, 600), required: true },
   faqs: { check: text(0, 1500), required: false },
-  google_review_link: { check: httpsUrl(300), required: false },
-  solo_alert_only: { check: v => (v === true || v === 'true' || v === '1' || v === 'on') ? true : (v === false || v === 'false' || v === '0' ? false : null), required: false },
-  use_dedicated_number: { check: v => (v === true || v === 'true' || v === '1' || v === 'on') ? true : (v === false || v === 'false' || v === '0' ? false : null), required: false },
-  detected_carrier: { check: text(1, 80), required: false },
-  detected_line_type: { check: text(1, 40), required: false }
+  use_dedicated_number: { check: v => v === true || v === 'true' || v === 'on' || v === '1', required: false, boolean: true },
+  solo_alert_only: { check: v => v === true || v === 'true' || v === 'on' || v === '1', required: false, boolean: true },
+  detected_carrier: { check: text(0, 80), required: false },
+  detected_line_type: { check: text(0, 40), required: false },
+  carrier_override: { check: oneOf(['verizon', 'att_wireless', 'att_phone', 'tmobile', 'ringcentral', 'grasshopper', 'openphone', 'vonage', 'voip', 'unknown']), required: false },
+  ring_seconds: { check: v => ['10', '15', '20', '25', '30'].includes(String(v)) ? String(v) : null, required: false },
+  website: { check: v => /^https?:\/\/[^\s"'<>]{3,200}$/i.test(v) ? v : null, required: false },
+  google_review_link: { check: v => /^https:\/\/[^\s"'<>]{3,300}$/i.test(v) ? v : null, required: false },
+  greeting_style: { check: oneOf(['standard', 'after_hours', 'direct']), required: false },
+  custom_greeting: { check: text(0, 260), required: false },
+  personality_tone: { check: oneOf(['warm', 'direct', 'calm']), required: false },
+  voice_choice: { check: oneOf(['cleo', 'marcus', 'sarah']), required: false }
 };
 
 function validate(input) {
@@ -53,10 +51,13 @@ function validate(input) {
   const errors = {};
   for (const [name, field] of Object.entries(FIELDS)) {
     if (!(name in (input || {}))) continue;
-    const rawIn = input[name];
-    if ((name === 'solo_alert_only' || name === 'use_dedicated_number') && typeof rawIn === 'boolean') { values[name] = rawIn; continue; }
-    const raw = clean(rawIn);
-    if (!raw) { values[name] = (name === 'solo_alert_only' || name === 'use_dedicated_number') ? false : ''; continue; }
+    if (field.boolean) {
+      const rawBool = input[name];
+      values[name] = rawBool === true || rawBool === 'true' || rawBool === 'on' || rawBool === '1' || rawBool === 1;
+      continue;
+    }
+    const raw = clean(input[name]);
+    if (!raw) { values[name] = ''; continue; }
     const value = field.check(raw);
     if (value === null) errors[name] = 'Please check this field.';
     else values[name] = value;
@@ -64,6 +65,11 @@ function validate(input) {
   return { values, errors };
 }
 
-const missing = data => Object.keys(FIELDS).filter(name => FIELDS[name].required && !(name === 'transfer_number' && data && data.solo_alert_only === true) && !(name === 'business_phone' && data && data.use_dedicated_number === true) && !(data && data[name]));
+const missing = data => Object.keys(FIELDS).filter(name => {
+  if (!FIELDS[name].required) return false;
+  if (name === 'business_phone' && data && data.use_dedicated_number === true) return false;
+  if (name === 'transfer_number' && data && data.solo_alert_only === true) return false;
+  return !(data && data[name]);
+});
 
 module.exports = { FIELDS, TIMEZONES, INDUSTRIES, validate, missing, usPhone };

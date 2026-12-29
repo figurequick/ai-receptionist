@@ -1,6 +1,6 @@
 // Carrier matching & conditional call forwarding helper.
-// Single source of truth used by setup-autofill, account.js (SMS code, undo codes, VoIP links, status), and tests.
-
+// Uses combined **004*1[number]# for T-Mobile & AT&T Wireless so one tap sets busy,
+// no-answer, and unreachable forwarding together, plus **61*...**15# for the iOS ring-timer race.
 const VALID_RING_SECONDS = [10, 15, 20, 25, 30];
 
 const PROVIDER_LABELS = {
@@ -31,8 +31,7 @@ function digits10(phone) {
 
 function normalizeRingSeconds(val) {
   const n = Number(val);
-  if (VALID_RING_SECONDS.includes(n)) return n;
-  return 20;
+  return VALID_RING_SECONDS.includes(n) ? n : 20;
 }
 
 function matchProvider(carrierName, lineType) {
@@ -51,6 +50,8 @@ function matchProvider(carrierName, lineType) {
   return 'unknown';
 }
 
+const encHash = code => `tel:${code.replace(/#/g, '%23')}`;
+
 function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
   const n = digits10(receptionistNumber);
   const sec = normalizeRingSeconds(ringSeconds);
@@ -67,7 +68,6 @@ function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
       note: ''
     };
   }
-
   if (provider === 'verizon') {
     return {
       primary: `*71${n}`,
@@ -76,58 +76,59 @@ function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
       undo_tel: 'tel:*73',
       portal_url: '',
       supports_ring_delay: false,
-      codes: [{ label: 'Unanswered / busy', code: `*71${n}`, tel: `tel:*71${n}` }],
-      note: 'Verizon uses its built-in ring delay (about 4–5 rings). Dial from your Verizon phone and press Call. On iPhone, turn off Live Voicemail (Settings → Apps → Phone → Live Voicemail) so missed calls forward instead of being intercepted on the device.'
+      codes: [{ label: 'Unanswered / busy / unreachable', code: `*71${n}`, tel: `tel:*71${n}` }],
+      note: 'Verizon uses its built-in ring delay (about 4–5 rings). Dial from your Verizon phone and press Call.'
     };
   }
   if (provider === 'tmobile') {
-    const noAns = sec === 20 ? `**61*1${n}#` : `**61*1${n}**${sec}#`;
-    const noAnsTel = `tel:${noAns.replace(/#/g, '%23')}`;
+    const combined = `**004*1${n}#`;
+    const timerCode = sec === 20 ? `**61*1${n}**15#` : `**61*1${n}**${sec}#`;
     return {
-      primary: noAns,
-      primary_tel: noAnsTel,
+      primary: combined,
+      primary_tel: encHash(combined),
       undo: '##004#',
-      undo_tel: 'tel:%23%23004%23',
+      undo_tel: encHash('##004#'),
       portal_url: '',
       supports_ring_delay: true,
       codes: [
-        { label: 'All missed/busy/unreachable (one code)', code: `**004*1${n}#`, tel: `tel:**004*1${n}%23` },
-        { label: `Unanswered (${sec}s)`, code: noAns, tel: noAnsTel },
-        { label: 'When busy', code: `**67*1${n}#`, tel: `tel:**67*1${n}%23` }
+        { label: 'All conditional rules (recommended)', code: combined, tel: encHash(combined) },
+        { label: `iPhone ring-timer override (${sec === 20 ? 15 : sec}s)`, code: timerCode, tel: encHash(timerCode) },
+        { label: 'When busy only', code: `**67*1${n}#`, tel: encHash(`**67*1${n}#`) },
+        { label: 'Unreachable / off only', code: `**62*1${n}#`, tel: encHash(`**62*1${n}#`) }
       ],
-      note: 'On iPhone, turn off Live Voicemail (Settings → Apps → Phone → Live Voicemail) so missed calls forward.'
+      note: 'Turn off Wi-Fi Calling briefly if codes fail. On iPhone, turn off Live Voicemail (Settings > Apps > Phone > Live Voicemail) so missed calls forward first.'
     };
   }
   if (provider === 'att_wireless') {
-    const noAns = sec === 20 ? `**61*1${n}#` : `**61*1${n}**${sec}#`;
-    const noAnsTel = `tel:${noAns.replace(/#/g, '%23')}`;
+    const combined = `**004*1${n}#`;
+    const timerCode = sec === 20 ? `**61*1${n}**15#` : `**61*1${n}**${sec}#`;
     return {
-      primary: noAns,
-      primary_tel: noAnsTel,
+      primary: combined,
+      primary_tel: encHash(combined),
       undo: '##004#',
-      undo_tel: 'tel:%23%23004%23',
+      undo_tel: encHash('##004#'),
       portal_url: '',
       supports_ring_delay: true,
       codes: [
-        { label: 'All missed/busy/unreachable (one code)', code: `**004*1${n}#`, tel: `tel:**004*1${n}%23` },
-        { label: `Unanswered (${sec}s)`, code: noAns, tel: noAnsTel },
-        { label: 'When busy', code: `**67*1${n}#`, tel: `tel:**67*1${n}%23` },
-        { label: 'Unreachable / off', code: `**62*1${n}#`, tel: `tel:**62*1${n}%23` }
+        { label: 'All conditional rules (recommended)', code: combined, tel: encHash(combined) },
+        { label: `iPhone ring-timer override (${sec === 20 ? 15 : sec}s)`, code: timerCode, tel: encHash(timerCode) },
+        { label: 'When busy only', code: `**67*1${n}#`, tel: encHash(`**67*1${n}#`) },
+        { label: 'Unreachable / off only', code: `**62*1${n}#`, tel: encHash(`**62*1${n}#`) }
       ],
-      note: 'Turn off Wi-Fi Calling briefly if codes fail. On iPhone, turn off Live Voicemail so missed calls forward.'
+      note: 'Turn off Wi-Fi Calling briefly if codes fail. On iPhone, turn off Live Voicemail (Settings > Apps > Phone > Live Voicemail) so missed calls forward first.'
     };
   }
   if (provider === 'att_phone') {
     return {
       primary: `*92${n}#`,
-      primary_tel: `tel:*92${n}%23`,
+      primary_tel: encHash(`*92${n}#`),
       undo: '*93#',
-      undo_tel: 'tel:*93%23',
+      undo_tel: encHash('*93#'),
       portal_url: '',
       supports_ring_delay: false,
       codes: [
-        { label: 'Unanswered', code: `*92${n}#`, tel: `tel:*92${n}%23` },
-        { label: 'When busy', code: `*90${n}#`, tel: `tel:*90${n}%23` }
+        { label: 'Unanswered', code: `*92${n}#`, tel: encHash(`*92${n}#`) },
+        { label: 'When busy', code: `*90${n}#`, tel: encHash(`*90${n}#`) }
       ],
       note: 'For AT&T Phone / Phone Advanced landlines (not AT&T Wireless).'
     };
@@ -161,20 +162,18 @@ function describeCarrier(carrierName, lineType, receptionistNumber, ringSeconds 
 
 function buildForwardingSms(desc, receptionistNumber, handoffUrl = '') {
   const lines = ['Trade Toolsmith forwarding setup:'];
-  if (desc.provider !== 'unknown' && desc.label) {
-    lines.push(`Provider: ${desc.label}`);
-  }
-  if (desc.codes && desc.codes.length) {
-    for (const c of desc.codes) {
-      lines.push(`${c.label}: ${c.code}`);
-    }
-    lines.push('Dial each code on your business phone and press Call.');
+  if (desc.provider !== 'unknown' && desc.label) lines.push(`Provider: ${desc.label}`);
+  if (desc.primary && desc.primary_tel) {
+    lines.push(`One-tap setup: ${desc.primary}`);
+    lines.push('Dial this code on your business phone and press Call.');
+    const timer = (desc.codes || []).find(c => /ring-timer/i.test(c.label || ''));
+    if (timer) lines.push(`iPhone ring-timer option: ${timer.code}`);
     if (desc.undo) lines.push(`Turn forwarding off anytime: ${desc.undo}`);
   } else {
     lines.push(`Forward unanswered/busy calls to: ${receptionistNumber}`);
     if (desc.portal_url) lines.push(`Settings: ${desc.portal_url}`);
   }
-  lines.push('iPhone tip: turn off Live Voicemail (Settings > Phone > Live Voicemail).');
+  lines.push('iPhone tip: Settings > Apps > Phone > Live Voicemail > Off.');
   if (handoffUrl) lines.push(`Open setup on this phone: ${handoffUrl}`);
   return lines.join('\n');
 }
