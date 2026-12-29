@@ -232,7 +232,15 @@ exports.handler = async event => {
   const target = await targetClient(client, body.client_id);
   if (!target) return json(403, { error: 'forbidden' });
   const result = await updateLead(target, text(body.phone, 40), body);
-  if (result.ok) countBoardEvent('lead_update');
+  if (result.ok) {
+    countBoardEvent('lead_update');
+    try {
+      await updateJson(`audit/board/${target.id}`, current => {
+        const entries = Array.isArray(current) ? current : [];
+        return [...entries, { at: new Date().toISOString(), status: body.status || null, has_note: Boolean(body.note), follow_up: Boolean(body.follow_up_at) }].slice(-200);
+      });
+    } catch (error) { /* audit never blocks */ }
+  }
   return json(result.ok ? 200 : (result.error === 'lead_mismatch' ? 409 : 400), result);
 };
 

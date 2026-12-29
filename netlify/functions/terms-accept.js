@@ -18,7 +18,7 @@ function formatMoney(cents) {
 function pricingSummary() {
   const founding = OFFERS.founding;
   const setup = founding.setup_cents === 0 ? 'No setup fee.' : `${formatMoney(founding.setup_cents)} one-time setup fee.`;
-  return `The first ${FOUNDING_CAP} shops pay ${formatMoney(founding.monthly_cents)}/month, locked in as long as you stay. ${setup} No minute limit and no per-minute charges. Nothing is charged until your first real job is booked. If no job is booked within ${founding.trial_days} days of going live, you owe nothing. No contract, cancel anytime.`;
+  return `The first ${FOUNDING_CAP} shops pay ${formatMoney(founding.monthly_cents)}/month, locked in as long as you stay. ${setup} $0 for your first ${founding.trial_days} days after your receptionist is activated, then ${formatMoney(founding.monthly_cents)}/month. No per-minute charges. No contract, cancel anytime.`;
 }
 
 function escapeHtml(value) {

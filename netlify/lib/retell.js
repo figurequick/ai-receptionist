@@ -24,6 +24,10 @@ async function registerPhoneCall({
   const textStep = textOk
     ? `TEXT CONSENT: once the details are collected, ask this question word for word, in a single turn. Never shorten, paraphrase or summarize it, and never replace it with a shorter question such as "Can I text you?". If the caller interrupts before you finish, read the whole question again from the start. The question: "Can ${businessName} text you a confirmation and updates about this request? Message frequency varies, and message and data rates may apply. Reply HELP for help or STOP to opt out anytime. Our terms and privacy policy are linked in the text. Is it okay to text you, yes or no?" Only a clear yes counts. On yes say: "You're all set. You'll get a text from ${businessName} shortly." On no or anything unclear say: "No problem, the team will call you back." Never ask twice.`
     : 'TEXTING: this caller cannot receive texts. Do not ask about texting, do not offer a text, and never say a text is coming. Go straight to the close.';
+  const profile = (client && client.voice_profile && typeof client.voice_profile === 'object') ? client.voice_profile : {};
+  const clip = (val, max) => String(val == null ? '' : val).replace(/\s+/g, ' ').trim().slice(0, max);
+  const bookingLink = client && client.booking_enabled === true && /^https:\/\/[^\s"'<>]+$/i.test(String(client.booking_link || ''))
+    ? String(client.booking_link).trim().slice(0, 300) : '';
   let timeout;
   try {
     const controller = new AbortControllerImpl();
@@ -46,6 +50,13 @@ async function registerPhoneCall({
         text_step: textStep,
         phone_step: phoneStep,
         // The published prompt references {{close_step}}; it must always be supplied.
+        services: clip(profile.services || client.services, 600),
+        service_area: clip(profile.service_area || client.service_area, 300),
+        business_hours: clip(profile.business_hours || client.business_hours, 300),
+        timezone: clip(profile.timezone || client.timezone, 64),
+        emergency_instructions: clip(profile.emergency_instructions || client.emergency_instructions, 600),
+        faqs: clip(profile.faqs || client.faqs, 1500),
+        booking_link: bookingLink,
         close_step: client.demo_close ? `Then say exactly: "${client.demo_close}"` : ''
       }
     };

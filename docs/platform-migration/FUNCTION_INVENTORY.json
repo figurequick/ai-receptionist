@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-24T16:15:00.000Z",
-  "functionCount": 48,
+  "functionCount": 49,
   "functions": [
     {
       "file": "lead-followups.js",
@@ -861,6 +861,19 @@
     },
     {
       "name": "setup-autofill"
+    },
+    {
+      "file": "auth-google-callback.js",
+      "name": "auth-google-callback",
+      "size": 2674,
+      "env": [
+        "GOOGLE_OAUTH_CLIENT_ID",
+        "GOOGLE_OAUTH_CLIENT_SECRET"
+      ],
+      "imports": [
+        "../lib/http",
+        "../lib/session"
+      ]
     }
   ]
 }

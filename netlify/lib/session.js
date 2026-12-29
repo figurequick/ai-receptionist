@@ -185,5 +185,5 @@ async function createMobileHandoffToken(email, ip, now = Date.now()) {
 
 module.exports = {
   normalizeEmail, rateLimit, createLoginToken, createMobileHandoffToken,
-  redeemLoginToken, redeemLoginOtp, getSession, destroySession, sessionCookie, sha
+  redeemLoginToken, redeemLoginOtp, issueSessionForEmail, getSession, destroySession, sessionCookie, sha
 };

@@ -77,7 +77,7 @@ function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
       portal_url: '',
       supports_ring_delay: false,
       codes: [{ label: 'Unanswered / busy', code: `*71${n}`, tel: `tel:*71${n}` }],
-      note: 'Verizon uses its built-in ring delay (about 4–5 rings). Dial from your Verizon phone and press Call.'
+      note: 'Verizon uses its built-in ring delay (about 4–5 rings). Dial from your Verizon phone and press Call. On iPhone, turn off Live Voicemail (Settings → Apps → Phone → Live Voicemail) so missed calls forward instead of being intercepted on the device.'
     };
   }
   if (provider === 'tmobile') {
@@ -91,10 +91,11 @@ function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
       portal_url: '',
       supports_ring_delay: true,
       codes: [
+        { label: 'All missed/busy/unreachable (one code)', code: `**004*1${n}#`, tel: `tel:**004*1${n}%23` },
         { label: `Unanswered (${sec}s)`, code: noAns, tel: noAnsTel },
         { label: 'When busy', code: `**67*1${n}#`, tel: `tel:**67*1${n}%23` }
       ],
-      note: 'On iPhone, turn off Live Voicemail (Settings → Phone → Live Voicemail) so missed calls forward.'
+      note: 'On iPhone, turn off Live Voicemail (Settings → Apps → Phone → Live Voicemail) so missed calls forward.'
     };
   }
   if (provider === 'att_wireless') {
@@ -108,6 +109,7 @@ function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
       portal_url: '',
       supports_ring_delay: true,
       codes: [
+        { label: 'All missed/busy/unreachable (one code)', code: `**004*1${n}#`, tel: `tel:**004*1${n}%23` },
         { label: `Unanswered (${sec}s)`, code: noAns, tel: noAnsTel },
         { label: 'When busy', code: `**67*1${n}#`, tel: `tel:**67*1${n}%23` },
         { label: 'Unreachable / off', code: `**62*1${n}#`, tel: `tel:**62*1${n}%23` }

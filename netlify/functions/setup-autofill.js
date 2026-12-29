@@ -120,6 +120,28 @@ async function handleSearchPlaces(body) {
   }
 }
 
+const SERVICE_KEYWORDS = ['water heater','drain cleaning','leak repair','pipe repair','sewer','hvac','furnace','air conditioning','ac repair','heat pump','duct','thermostat','emergency','24/7','free estimate','financing','maintenance','installation','remodel','garage door','roofing','electrical','panel','generator'];
+async function handleScrapeWebsite(body) {
+  let url;
+  try { url = new URL(String(body.url || '').trim()); } catch (e) { return { code: 400, body: { ok: false, error: 'invalid_url' } }; }
+  if (!['http:','https:'].includes(url.protocol) || /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname)) {
+    return { code: 400, body: { ok: false, error: 'invalid_url' } };
+  }
+  try {
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'TradeToolsmithSetup/1.0' } });
+    if (!res.ok) return { code: 200, body: { ok: true, scraped: false } };
+    const html = (await res.text()).slice(0, 400000);
+    const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const lower = text.toLowerCase();
+    const services = SERVICE_KEYWORDS.filter(k => lower.includes(k));
+    const title = (html.match(/<title[^>]*>([^<]+)<\/title>/i) || [])[1] || '';
+    return { code: 200, body: { ok: true, scraped: true, title: title.trim().slice(0, 120), services, summary: text.slice(0, 600) } };
+  } catch (err) {
+    return { code: 200, body: { ok: true, scraped: false } };
+  }
+}
+
 exports.handler = async event => {
   if (!http.enabled()) return http.json(404, { error: 'not_found' });
   const current = await session.getSession(event);
@@ -134,6 +156,10 @@ exports.handler = async event => {
   try {
     if (body.action === 'lookup_phone') {
       const r = await handleLookupPhone(tenant, body);
+      return http.json(r.code, r.body);
+    }
+    if (body.action === 'scrape_website') {
+      const r = await handleScrapeWebsite(body);
       return http.json(r.code, r.body);
     }
     if (body.action === 'search_places') {
