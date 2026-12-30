@@ -3,14 +3,14 @@
     "slug": "",
     "demo": "roofing",
     "form_trade": "",
-    "title": "Custom Tools for Contractors & Home Services | Trade Toolsmith",
-    "desc": "Tell us the job that eats your week. We build a custom tool for any need in your trade business: quote calculators, job trackers and intake forms.",
-    "eyebrow": "For contractors & home-service pros",
-    "h1a": "Tell us the job that eats your week.",
-    "h1a_em": "We'll build the tool that does it.",
-    "h1b": "Custom software for your trade business.",
-    "h1b_em": "Built in about 7 days.",
-    "lead": "Custom software built around how your business already runs: instant quote calculators, job trackers, intake forms and spreadsheet replacements. Live in about 7 days."
+    "title": "AI Receptionist for Trade and Home-Service Businesses | Trade Toolsmith",
+    "desc": "Trade Toolsmith answers missed calls for trade and home-service businesses, captures the job and the caller's preferred time, and sends you the lead.",
+    "eyebrow": "For plumbing, HVAC and trade service owners",
+    "h1a": "Never lose a job to a missed call again.",
+    "h1a_em": "Answer more of them.",
+    "h1b": "Missed calls answered in your company name.",
+    "h1b_em": "Leads sent to you.",
+    "lead": "Your AI receptionist answers the calls you miss, captures the job and the caller's preferred time, and texts you the lead. Set it up yourself in about 90 seconds; Jacob helps if you get stuck."
   },
   "trades": [
     {
@@ -19,14 +19,14 @@
       "chip": "Roofing",
       "form_trade": "Roofing",
       "plural": "roofing contractors",
-      "title": "Lead Response for Roofers | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers roofing contractors calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Roofers | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for roofing contractors, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For roofing contractors",
       "h1a": "Every missed call is a roof job for the next guy.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop writing roof estimates at 10 PM.",
-      "h1b_em": "We'll build your instant quote tool.",
-      "lead": "When a homeowner calls about a leak and you're on a roof, our system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Roof estimate calculator included, built on your prices.",
+      "h1b_em": "See example roof pricing first.",
+      "lead": "When a homeowner calls about a leak and you're on a roof, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I measure every roof and write the quote by hand at night. It takes 2 days to get back to people and I lose jobs to whoever answers first.",
       "demo": {
         "title": "Get your roof replacement estimate",
@@ -136,14 +136,14 @@
       "chip": "HVAC",
       "form_trade": "HVAC",
       "plural": "HVAC companies",
-      "title": "Lead Response for HVAC Companies | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers hvac companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for HVAC Companies | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for HVAC companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For HVAC companies",
       "h1a": "Every missed call is a service call for your competitor.",
       "h1a_em": "Answer more of them.",
       "h1b": "Turn \"how much for a new system?\"",
-      "h1b_em": "into qualified in-home quotes.",
-      "lead": "When a customer's AC dies at 9 PM and you can't pick up, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Replacement-system price estimator included, built around how your shop already runs.",
+      "h1b_em": "into a lead with a preferred visit time.",
+      "lead": "When a customer's AC dies at 9 PM and you can't pick up, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: People call asking what a new AC costs. We play phone tag for days and half of them book someone else.",
       "demo": {
         "title": "Estimate your new system",
@@ -228,8 +228,8 @@
       "guide": {
         "h": "Tools HVAC companies ask us for",
         "p": [
-          "When a system dies, homeowners start pricing replacements online before they ever call. An estimator that knows your equipment tiers, tonnage pricing and typical install add-ons gives them an honest range, then captures the preferred visit time for your comfort advisor.",
-          "Service-heavy shops lose time in a different place: phone intake, dispatch notes and maintenance agreements tracked on paper. We build around the way your dispatcher and techs already work, not a generic field-service template."
+          "When a system dies, homeowners start pricing replacements online before they ever call. An estimator that knows your equipment tiers, tonnage pricing and typical install add-ons gives them an honest range, then captures the preferred visit time for you to confirm.",
+          "Service-heavy shops lose time in a different place: phone requests, scheduling notes and maintenance agreements tracked on paper. We build around the way your office and techs already work, not a standard software template."
         ],
         "tools": [
           [
@@ -237,7 +237,7 @@
             "Home size, system type and efficiency tier in, a good-better-best range out."
           ],
           [
-            "Service-call intake form",
+            "Service-call request form",
             "Captures symptoms, equipment age and photos before the tech rolls."
           ],
           [
@@ -253,14 +253,14 @@
       "chip": "Plumbing",
       "form_trade": "Plumbing",
       "plural": "plumbing companies",
-      "title": "Lead Response for Plumbers | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers plumbing companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Plumbers | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for plumbing companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For plumbing companies",
       "h1a": "Every missed call is a job for the next plumber.",
       "h1a_em": "Answer more of them.",
       "h1b": "Quote water heaters and service calls",
       "h1b_em": "while you're under a sink.",
-      "lead": "When a customer calls about a water heater or a leak and you're under a sink, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant water heater quotes included, built on your prices.",
+      "lead": "When a customer calls about a water heater or a leak and you're under a sink, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: We miss calls while we're on jobs and by the time we call back they've hired someone else.",
       "demo": {
         "title": "Water heater replacement estimate",
@@ -340,8 +340,8 @@
       "guide": {
         "h": "Tools plumbing companies ask us for",
         "p": [
-          "Plumbing calls are urgent, and the first company that responds usually gets the job. Ballpark ranges for water heaters, repipes and fixture installs help callers decide quickly, and an intake form that asks the right questions (leak location, shutoff status, photos) means your plumber arrives with the right parts.",
-          "We build from your flat-rate book or the way you actually price jobs, including trip charges, after-hours rates and the add-ons you always end up quoting."
+          "Plumbing calls are urgent, and the first company that responds usually gets the job. Ballpark ranges for water heaters, repipes and fixture installs help callers decide quickly, and a request form that asks the right questions: leak location, shutoff status and photos means your plumber arrives with the right parts.",
+          "An optional tool can use your price list or the way you actually price jobs, including trip charges, after-hours rates and the add-ons you always end up quoting."
         ],
         "tools": [
           [
@@ -349,11 +349,11 @@
             "Tank or tankless, size and fuel type in, an installed price range out."
           ],
           [
-            "Emergency intake form",
+            "Emergency request form",
             "Collects the address, problem and photos and texts it to the on-call plumber."
           ],
           [
-            "Flat-rate price book",
+            "Price list",
             "Your task prices on a phone, so every tech quotes the same way."
           ]
         ]
@@ -365,14 +365,14 @@
       "chip": "Lawn care",
       "form_trade": "Landscaping / lawn care",
       "plural": "lawn care and landscaping companies",
-      "title": "Lead Response for Landscapers | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers lawn care & landscaping calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Landscapers | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for lawn care and landscaping companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For lawn care & landscaping",
       "h1a": "Every missed call is a yard for the next crew.",
       "h1a_em": "Answer more of them.",
-      "h1b": "Sign up new lawn customers",
+      "h1b": "Capture new lawn requests",
       "h1b_em": "while your crews are mowing.",
-      "lead": "When a homeowner calls about lawn care and you're on a mower, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Lawn plan pricing calculator included, built on your rates.",
+      "lead": "When a homeowner calls about lawn care and you're on a mower, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I drive out to measure every yard before I can give a price. Half of them never reply.",
       "demo": {
         "title": "Price your lawn care plan",
@@ -433,7 +433,7 @@
       "guide": {
         "h": "Tools lawn care and landscaping companies ask us for",
         "p": [
-          "Lawn care is a volume business: dozens of small quotes, recurring visits and crews moving across town every day. A pricing calculator that knows your per-visit rate by lot size, plus add-ons like edging, leaf cleanup and mulch, lets new customers sign up without a drive-by estimate.",
+          "Lawn care is a volume business: dozens of small quotes, recurring visits and crews moving across town every day. A pricing calculator that knows your per-visit rate by lot size, plus add-ons like edging, leaf cleanup and mulch, lets new customers request service without a drive-by estimate.",
           "Once they sign, the work shifts to routes and crews. We build tools that match your service area, seasons and the way your foremen report finished properties."
         ],
         "tools": [
@@ -458,14 +458,14 @@
       "chip": "Painting",
       "form_trade": "Painting",
       "plural": "painting contractors",
-      "title": "Lead Response for Painters | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers painting contractors calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Painters | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for painting contractors, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For painting contractors",
       "h1a": "Every missed call is a paint job for the next crew.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop losing paint jobs",
       "h1b_em": "to whoever quotes first.",
-      "lead": "When a homeowner calls for an estimate and you're on a ladder, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant estimate calculator included, built on how you price.",
+      "lead": "When a homeowner calls for an estimate and you're on a ladder, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: Every estimate means a walkthrough and an evening of math. I want customers to get a ballpark first.",
       "demo": {
         "title": "Interior painting estimate",
@@ -488,7 +488,7 @@
           {
             "k": "scope",
             "role": "rate",
-            "label": "What's painted",
+            "label": "Surfaces",
             "options": [
               [
                 "Walls only",
@@ -555,14 +555,14 @@
       "chip": "Cleaning",
       "form_trade": "Cleaning / janitorial",
       "plural": "cleaning companies",
-      "title": "Lead Response for Cleaning Companies | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers cleaning companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Cleaning Companies | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for cleaning companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For cleaning companies",
       "h1a": "Every missed call is a recurring customer lost.",
       "h1a_em": "Answer more of them.",
-      "h1b": "Fill your schedule",
-      "h1b_em": "without quoting every home by phone.",
-      "lead": "When a customer calls for a cleaning quote and you're mid-job, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant cleaning price calculator and booking form included, built around your rates.",
+      "h1b": "Capture cleaning requests",
+      "h1b_em": "without quoting every home by phone first.",
+      "lead": "When a customer calls for a cleaning quote and you're mid-job, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I quote every house by text and it eats my evenings. Recurring clients and one-time cleans are tracked in a notebook.",
       "demo": {
         "title": "Price your house cleaning",
@@ -631,7 +631,7 @@
       "guide": {
         "h": "Tools cleaning companies ask us for",
         "p": [
-          "Cleaning customers want a price before they book, and most will not wait for a callback. A quote calculator that prices by bedrooms, bathrooms, square footage and service type (standard, deep or move-out) turns website visits into cleaning leads.",
+          "Cleaning customers want a price before they book, and most will not wait for a callback. A quote calculator that prices by bedrooms, bathrooms, square footage and service type: standard, deep or move-out turns website visits into cleaning leads.",
           "Recurring clients bring the second challenge: schedules, cleaner assignments and notes like pets or alarm codes. We build tools around your service menu and how your team actually rotates homes."
         ],
         "tools": [
@@ -640,8 +640,8 @@
             "Beds, baths, size and frequency in, a price out, with optional add-ons."
           ],
           [
-            "Online booking form",
-            "Customers pick a date and service, and you get it on your phone."
+            "Online request form",
+            "Customers pick a preferred date and service, and you confirm it."
           ],
           [
             "Recurring client tracker",
@@ -656,14 +656,14 @@
       "chip": "Electrical",
       "form_trade": "Electrical",
       "plural": "electrical contractors",
-      "title": "Lead Response for Electricians | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers electrical contractors calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Electricians | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for electrical contractors, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For electrical contractors",
       "h1a": "Every missed call is a job for the next electrician.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop driving out to price",
       "h1b_em": "every EV charger install.",
-      "lead": "EV chargers and panel upgrades are booming — and those customers call until someone answers. The system your AI receptionist answers, captures the call and preferred time, and sends you the lead. EV charger and panel upgrade estimator included.",
+      "lead": "EV chargers and panel upgrades are booming — and those customers call until someone answers. Your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: Half my calls are \"how much for an EV charger?\" I drive out to every one and most never book.",
       "demo": {
         "title": "EV charger & panel upgrade estimate",
@@ -735,8 +735,8 @@
       "guide": {
         "h": "Tools electrical contractors ask us for",
         "p": [
-          "Homeowners now research panel upgrades, EV charger installs and generator hookups online before they call. A price estimator built on your labor rates, permit costs and typical material runs answers those questions honestly and filters out tire-kickers before you drive to the house.",
-          "For service work, the bottleneck is usually intake and paperwork. We build tools around your permit process, inspection scheduling and the way your electricians close out jobs."
+          "Homeowners now research panel upgrades, EV charger installs and generator hookups online before they call. A price estimator built on your labor rates, permit costs and typical material runs answers those questions honestly and filters out price-only shoppers before you drive to the house.",
+          "For service work, the slow part is usually taking requests and paperwork. We build tools around your permit process, inspection scheduling and the way your electricians close out jobs."
         ],
         "tools": [
           [
@@ -748,8 +748,8 @@
             "Shows which jobs are waiting on permits, inspections or final sign-off."
           ],
           [
-            "Service-call intake form",
-            "Collects the issue, photos and panel details before dispatch."
+            "Service-call request form",
+            "Collects the issue, photos and panel details before the visit."
           ]
         ]
       }
@@ -760,15 +760,15 @@
       "chip": "Pest control",
       "form_trade": "Pest control",
       "plural": "pest control companies",
-      "title": "Lead Response for Pest Control | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers pest control companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Pest Control | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for pest control companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For pest control companies",
       "h1a": "Bugs don't wait for a callback. Neither do customers.",
       "h1a_em": "Answer more of them.",
       "h1b": "Turn one-time treatments",
-      "h1b_em": "into quarterly plans automatically.",
-      "lead": "When someone finds termites or worse, they call until a human answers. The system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant treatment price calculator included.",
-      "placeholder": "Example: Every quote is a phone call. I want people to see a price and sign up for a quarterly plan on their own.",
+      "h1b_em": "into quarterly-plan requests.",
+      "lead": "When someone finds termites or worse, they call until a human answers. Your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
+      "placeholder": "Example: Every quote is a phone call. I want people to see a price and request a quarterly plan on their own.",
       "demo": {
         "title": "Price your pest treatment",
         "company": "Shieldline Pest Control",
@@ -790,7 +790,7 @@
           {
             "k": "pest",
             "role": "rate",
-            "label": "Problem",
+            "label": "Pest problem",
             "options": [
               [
                 "General pests",
@@ -832,7 +832,7 @@
       "guide": {
         "h": "Tools pest control companies ask us for",
         "p": [
-          "Pest control customers usually call with a problem they want gone this week. An online quote tool that prices by pest type, home size and one-time versus recurring service gets them to book now and steers more of them toward quarterly plans.",
+          "Pest control customers usually call with a problem they want gone this week. An online quote tool that prices by pest type, home size and one-time versus recurring service helps them request service now and steers more of them toward quarterly plans.",
           "Recurring routes, treatment records and chemical logs pile up quickly. We build tools around your service plans and the records your state requires you to keep."
         ],
         "tools": [
@@ -857,14 +857,14 @@
       "chip": "Moving",
       "form_trade": "Moving",
       "plural": "moving companies",
-      "title": "Lead Response for Movers | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers moving companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Movers | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for moving companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For moving companies",
       "h1a": "Movers who answer first get the job.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop doing walkthroughs",
       "h1b_em": "for moves you never get.",
-      "lead": "When a customer calls for a moving quote and you're on a truck, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant moving cost calculator included.",
+      "lead": "When a customer calls for a moving quote and you're on a truck, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: People call three movers for a quote. By the time I send mine, they've booked someone else.",
       "demo": {
         "title": "Estimate your move",
@@ -961,7 +961,7 @@
         "h": "Tools moving companies ask us for",
         "p": [
           "People shopping for movers compare several quotes in a single evening. A moving cost calculator based on your hourly crew rates, truck sizes, distance and stairs gives them a believable number on your site, so you are on the shortlist before competitors call back.",
-          "After booking, the details matter: inventories, special items and crew assignments. We build tools around your crews, trucks and the way you dispatch moving days."
+          "After a move is scheduled, the details matter: inventories, special items and crew assignments. We build tools around your crews, trucks and the way you schedule moving days."
         ],
         "tools": [
           [
@@ -985,14 +985,14 @@
       "chip": "Handyman",
       "form_trade": "Handyman",
       "plural": "handyman businesses",
-      "title": "Lead Response for Handymen | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers handyman businesses calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Handymen | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for handyman businesses, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For handyman businesses",
       "h1a": "Small jobs go to whoever answers first.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop quoting $150 jobs",
       "h1b_em": "one text at a time.",
-      "lead": "When a customer calls about a repair and you're mid-job, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant small-job price calculator included, built around how you price.",
+      "lead": "When a customer calls about a repair and you're mid-job, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I get 20 texts a week asking what a small job costs. I answer every one by hand between jobs.",
       "demo": {
         "title": "Price your handyman job",
@@ -1006,7 +1006,7 @@
           {
             "k": "qty",
             "role": "qty",
-            "label": "How many",
+            "label": "Number of jobs",
             "value": 2,
             "min": 1,
             "max": 20,
@@ -1057,7 +1057,7 @@
       "guide": {
         "h": "Tools handyman businesses ask us for",
         "p": [
-          "Handyman work means many small, different jobs, and quoting each one by phone eats the day. A price tool for your most common jobs (TV mounting, drywall patches, fixture swaps, door repairs) lets customers see a range and book, while a photo request form handles everything else.",
+          "Handyman work means many small, different jobs, and quoting each one by phone eats the day. A price tool for your most common jobs: TV mounting, drywall patches, fixture swaps and door repairs. Customers see a range and request the job, while a photo request form handles everything else.",
           "We build around your minimum charge, hourly rate and the jobs you actually want more of, so the tool brings in the work that pays best."
         ],
         "tools": [
@@ -1082,14 +1082,14 @@
       "chip": "Flooring",
       "form_trade": "Flooring / tile",
       "plural": "flooring contractors",
-      "title": "Lead Response for Flooring Pros | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers flooring contractors calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Flooring Pros | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for flooring contractors, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For flooring contractors",
       "h1a": "Every missed call is a floor for the next installer.",
       "h1a_em": "Answer more of them.",
       "h1b": "Turn \"how much per square foot?\"",
-      "h1b_em": "into qualified measure appointments.",
-      "lead": "When a homeowner wants a floor price and you're mid-install, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant flooring cost calculator included.",
+      "h1b_em": "into a lead with a preferred measure time.",
+      "lead": "When a homeowner wants a floor price and you're mid-install, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I spend evenings turning room measurements into quotes and half the people just wanted a ballpark.",
       "demo": {
         "title": "Estimate your new floor",
@@ -1158,7 +1158,7 @@
       "guide": {
         "h": "Tools flooring contractors ask us for",
         "p": [
-          "Flooring buyers usually know their room sizes and want to compare materials: vinyl plank, hardwood, tile or carpet. A calculator that prices material plus installation, removal and subfloor prep with your numbers gives them a real range and sends you a qualified lead.",
+          "Flooring buyers usually know their room sizes and want to compare materials: vinyl plank, hardwood, tile or carpet. A calculator that prices material plus installation, removal and subfloor prep with your numbers gives them a real range and sends you the lead with the job details.",
           "We also build measurement and job tools around how your installers work, from room diagrams to material waste factors."
         ],
         "tools": [
@@ -1183,14 +1183,14 @@
       "chip": "Remodeling",
       "form_trade": "Remodeling / general contractor",
       "plural": "remodelers and general contractors",
-      "title": "Lead Response for Remodelers | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers remodelers & general contractors calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Remodelers | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for remodelers and general contractors, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For remodelers & general contractors",
       "h1a": "Every missed call is a project for the next contractor.",
       "h1a_em": "Answer more of them.",
-      "h1b": "Pre-qualify every remodel lead",
+      "h1b": "Sort remodel leads by budget",
       "h1b_em": "with a budget range up front.",
-      "lead": "When a homeowner calls about a kitchen or bath and you're on a job site, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Cost estimator included.",
+      "lead": "When a homeowner calls about a kitchen or bath and you're on a job site, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I do 3 in-home consults a week and most people's budget is half of what the job costs.",
       "demo": {
         "title": "Kitchen & bath remodel estimate",
@@ -1291,14 +1291,14 @@
       "chip": "Appliance repair",
       "form_trade": "Appliance repair",
       "plural": "appliance repair companies",
-      "title": "Lead Response for Appliance Repair | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers appliance repair companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Appliance Repair | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for appliance repair companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For appliance repair companies",
       "h1a": "A broken fridge can't wait for a callback.",
       "h1a_em": "Answer more of them.",
       "h1b": "Fewer phone calls,",
       "h1b_em": "more qualified repair visits.",
-      "lead": "When a customer's fridge dies and you're on a repair, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant repair price estimator included.",
+      "lead": "When a customer's fridge dies and you're on a repair, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: The phone rings all day with \"how much to fix my washer?\" and we miss calls while on jobs.",
       "demo": {
         "title": "Estimate your repair",
@@ -1403,14 +1403,14 @@
       "chip": "Pressure washing",
       "form_trade": "Pressure washing",
       "plural": "pressure washing companies",
-      "title": "Lead Response for Pressure Washing | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers pressure washing companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Pressure Washing | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for pressure washing companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For pressure washing companies",
       "h1a": "Every missed call is a wash for the next rig.",
       "h1a_em": "Answer more of them.",
       "h1b": "Quote driveways and houses",
-      "h1b_em": "in 30 seconds, not 30 minutes.",
-      "lead": "When a homeowner calls for a washing price and you're on a job, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant pressure washing quote calculator included.",
+      "h1b_em": "with a quick example range.",
+      "lead": "When a homeowner calls for a washing price and you're on a job, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I drive out to measure every driveway and house. Most jobs are under $400 and the driving kills me.",
       "demo": {
         "title": "Price your pressure washing",
@@ -1475,7 +1475,7 @@
       "guide": {
         "h": "Tools pressure washing companies ask us for",
         "p": [
-          "Pressure washing is an easy service to buy, as long as the price is clear. A calculator that prices house washes by size and stories, and driveways, decks and patios by square footage, lets customers book on the spot instead of waiting for an on-site quote.",
+          "Pressure washing is an easy service to buy, as long as the price is clear. A calculator that prices house washes by size and stories, and driveways, decks and patios by square footage, lets customers request a wash right away instead of waiting for an on-site quote.",
           "We also build simple tools for bundles, seasonal reminders and routing your rig through the day's jobs."
         ],
         "tools": [
@@ -1500,14 +1500,14 @@
       "chip": "Tree service",
       "form_trade": "Tree service",
       "plural": "tree service companies",
-      "title": "Lead Response for Tree Services | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers tree service companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Tree Services | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for tree service companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For tree service companies",
       "h1a": "Every storm floods your phone. Now every caller gets answered.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop climbing ladders",
-      "h1b_em": "for quotes that never book.",
-      "lead": "When storm damage hits and twenty people call at once, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Tree removal price estimator included.",
+      "h1b_em": "for quotes that never become jobs.",
+      "lead": "When storm damage hits and twenty people call at once, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: After storms I get 40 calls a day. I can't look at every tree, so I lose the big jobs.",
       "demo": {
         "title": "Estimate your tree job",
@@ -1609,14 +1609,14 @@
       "chip": "Junk removal",
       "form_trade": "Junk removal",
       "plural": "junk removal companies",
-      "title": "Lead Response for Junk Removal | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers junk removal companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Junk Removal | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for junk removal companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For junk removal companies",
       "h1a": "People want junk gone now — they call until someone answers.",
       "h1a_em": "Answer more of them.",
-      "h1b": "Book more loads",
-      "h1b_em": "with instant online pricing.",
-      "lead": "When a customer calls for a junk price and you're on a job, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant junk removal price calculator included.",
+      "h1b": "Capture more load requests",
+      "h1b_em": "with example online pricing.",
+      "lead": "When a customer calls for a junk price and you're on a job, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: Every job starts with someone texting photos and asking for a price. I answer them all at night.",
       "demo": {
         "title": "Price your junk removal",
@@ -1630,7 +1630,7 @@
           {
             "k": "load",
             "role": "base",
-            "label": "How much",
+            "label": "Load size",
             "options": [
               [
                 "Single item",
@@ -1654,7 +1654,7 @@
           {
             "k": "loc",
             "role": "mult",
-            "label": "Where it is",
+            "label": "Location",
             "options": [
               [
                 "Curbside",
@@ -1692,7 +1692,7 @@
       "guide": {
         "h": "Tools junk removal companies ask us for",
         "p": [
-          "Junk removal customers want to know what a load will cost before they book. A calculator based on your truck-volume pricing (a quarter, half or full load) plus surcharges for heavy items or mattresses gives them a clear range and captures the pickup details.",
+          "Junk removal customers want to know what a load will cost before they book. A calculator based on your truck-volume pricing — a quarter, half or full load — plus extra charges for heavy items or mattresses gives them a clear range and captures the pickup details.",
           "We also build simple tools for photo quotes, dump fees and tracking which jobs your crew finished each day."
         ],
         "tools": [
@@ -1717,14 +1717,14 @@
       "chip": "Garage doors",
       "form_trade": "Garage doors",
       "plural": "garage door companies",
-      "title": "Lead Response for Garage Door Pros | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers garage door companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Garage Door Pros | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for garage door companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For garage door companies",
       "h1a": "A stuck garage door is an emergency — and emergencies call the next number fast.",
       "h1a_em": "Answer more of them.",
       "h1b": "Show door prices online",
-      "h1b_em": "and book installs while you sleep.",
-      "lead": "When a customer's door won't open and you're on a repair, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Repair and new-door price estimator included.",
+      "h1b_em": "and capture install requests after hours.",
+      "lead": "When a customer's door won't open and you're on a repair, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: People call asking the price of a new door or a spring repair. We miss calls while on jobs.",
       "demo": {
         "title": "Estimate your garage door job",
@@ -1796,7 +1796,7 @@
       "guide": {
         "h": "Tools garage door companies ask us for",
         "p": [
-          "A broken spring or opener is urgent, and customers call whoever answers first. A price tool for common repairs and new door styles shows them a fair range right away, while an intake form captures door size, opener brand and photos so your tech arrives ready.",
+          "A broken spring or opener is urgent, and customers call whoever answers first. A price tool for common repairs and new door styles shows them a fair range right away, while an request form captures door size, opener brand and photos so your tech arrives ready.",
           "We build around your door lines, opener brands and service menu, including warranty and maintenance visits."
         ],
         "tools": [
@@ -1805,8 +1805,8 @@
             "Repair type or door size and style in, a price range out."
           ],
           [
-            "Service intake form",
-            "Collects the problem, door details and photos before dispatch."
+            "Service request form",
+            "Collects the problem, door details and photos before the visit."
           ],
           [
             "Warranty and maintenance tracker",
@@ -1821,14 +1821,14 @@
       "chip": "Fencing & decks",
       "form_trade": "Fencing / decks",
       "plural": "fence and deck companies",
-      "title": "Lead Response for Fence Contractors | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers fence & deck companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Fence Contractors | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for fence and deck companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For fence & deck companies",
       "h1a": "Homeowners shop fence prices with whoever answers.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop measuring yards",
       "h1b_em": "for people who only wanted a ballpark.",
-      "lead": "When a customer calls about a fence and you're setting posts, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant fence cost calculator included.",
+      "lead": "When a customer calls about a fence and you're setting posts, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I measure every yard and price it by hand. Half the people just wanted to know roughly what it costs.",
       "demo": {
         "title": "Estimate your new fence",
@@ -1942,14 +1942,14 @@
       "chip": "Pool service",
       "form_trade": "Pool / spa",
       "plural": "pool service companies",
-      "title": "Lead Response for Pool Services | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers pool service companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Pool Services | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for pool service companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For pool service companies",
       "h1a": "Every missed call is a weekly account for the next route.",
       "h1a_em": "Answer more of them.",
-      "h1b": "Sign up route customers",
-      "h1b_em": "without a single phone call.",
-      "lead": "When a pool owner calls about service and you're elbow-deep in a filter, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Weekly service price calculator included.",
+      "h1b": "Capture route-service requests",
+      "h1b_em": "even when you cannot answer.",
+      "lead": "When a pool owner calls about service and you're elbow-deep in a filter, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I track my route and chemical readings on paper. New customers call and I quote each pool by hand.",
       "demo": {
         "title": "Price your weekly pool service",
@@ -2017,7 +2017,7 @@
       "guide": {
         "h": "Tools pool service companies ask us for",
         "p": [
-          "Pool owners want a simple monthly price for weekly service, plus fair quotes for openings, closings and repairs. A calculator based on your pool size and service tiers lets new customers sign up online instead of waiting for a callback.",
+          "Pool owners want a simple monthly price for weekly service, plus fair quotes for openings, closings and repairs. A calculator based on your pool size and service tiers lets new customers request service online instead of waiting for a callback.",
           "Routes and water chemistry are where time goes. We build tools for your techs to log readings and chemicals and flag equipment problems from the pool deck."
         ],
         "tools": [
@@ -2042,14 +2042,14 @@
       "chip": "Gutters",
       "form_trade": "Gutters",
       "plural": "gutter companies",
-      "title": "Lead Response for Gutter Pros | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers gutter companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Gutter Pros | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for gutter companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For gutter companies",
       "h1a": "Gutter customers call until someone picks up.",
       "h1a_em": "Answer more of them.",
       "h1b": "Price gutters and guards online,",
       "h1b_em": "then just show up and install.",
-      "lead": "When a homeowner calls about cleaning or guards and you're on a ladder, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant gutter price calculator included.",
+      "lead": "When a homeowner calls about cleaning or guards and you're on a ladder, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I drive to every house to measure the gutters. Most people want a price before they want a visit.",
       "demo": {
         "title": "Estimate your new gutters",
@@ -2155,14 +2155,14 @@
       "chip": "Concrete",
       "form_trade": "Concrete / masonry",
       "plural": "concrete contractors",
-      "title": "Lead Response for Concrete Contractors | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers concrete contractors calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Concrete Contractors | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for concrete contractors, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For concrete contractors",
       "h1a": "Concrete buyers want a number — from whoever answers.",
       "h1a_em": "Answer more of them.",
       "h1b": "Stop pricing every driveway",
       "h1b_em": "in your truck at night.",
-      "lead": "When a customer calls about a driveway or patio and you're mid-pour, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Instant cost calculator included.",
+      "lead": "When a customer calls about a driveway or patio and you're mid-pour, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: I price every driveway and patio by hand. People call around and go with whoever answers first.",
       "demo": {
         "title": "Estimate your concrete job",
@@ -2248,14 +2248,14 @@
       "chip": "Windows & doors",
       "form_trade": "Windows / doors",
       "plural": "window and door companies",
-      "title": "Lead Response for Window Companies | Trade Toolsmith",
-      "desc": "Trade Toolsmith answers window & door companies calls you cannot take, captures the job and preferred time, and sends you the lead.",
+      "title": "AI Receptionist for Window Companies | Trade Toolsmith",
+      "desc": "Trade Toolsmith answers missed calls for window and door companies, captures the job and the caller's preferred time, and sends you the lead.",
       "eyebrow": "For window & door companies",
       "h1a": "Homeowners research for months, then hire whoever answers.",
       "h1a_em": "Answer more of them.",
       "h1b": "Replace the \"call for a quote\" button",
-      "h1b_em": "with an instant price.",
-      "lead": "When they finally call and you're on an install, the system your AI receptionist answers, captures the call and preferred time, and sends you the lead. Replacement price calculator included.",
+      "h1b_em": "with an example price range.",
+      "lead": "When they finally call and you're on an install, your AI receptionist answers, captures the job and the caller's preferred time, and sends you the lead. Try the price demo below for example pricing.",
       "placeholder": "Example: Every window lead wants a price, but we only quote in person. Most people never book the visit.",
       "demo": {
         "title": "Estimate your new windows",
