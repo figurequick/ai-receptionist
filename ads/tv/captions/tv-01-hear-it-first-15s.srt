@@ -1,0 +1,15 @@
+1
+00:00:00,000 --> 00:00:03,000
+Contractors: that missed call just called your competitor.
+
+2
+00:00:03,000 --> 00:00:07,000
+Trade Toolsmith answers in your shop's name and texts you the lead.
+
+3
+00:00:07,000 --> 00:00:10,000
+Founding shops: $0 for 30 days after activation. No setup fee.
+
+4
+00:00:10,000 --> 00:00:15,000
+Scan now. Hear it as your shop at tradetoolsmith.com.

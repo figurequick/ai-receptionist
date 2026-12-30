@@ -1,0 +1,4 @@
+# TV scripts (voiceover)
+15s: Contractors: that missed call just called your competitor. Trade Toolsmith answers in your shop's name and texts you the lead. Founding shops: $0 for 30 days after activation. No setup fee. Scan now. Hear it as your shop at tradetoolsmith.com.
+30s: Contractors: that missed call just called your competitor. Hands on the tools, phone ringing, job on the line. Voicemail doesn't win emergency jobs. Trade Toolsmith answers missed calls in your shop's name, gets the job details, saves the lead, and texts you the alert. Hear a test call before you pay. Keep your number. You confirm every appointment. Founding shops: $0 for 30 days after activation, then $197 a month locked in. No setup fee. Scan now to hear it as your shop. tradetoolsmith.com. Claim a founding spot.
+60s: See captions/tv-03-founder-60s.srt for timed founder script.
