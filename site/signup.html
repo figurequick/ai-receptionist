@@ -6,48 +6,106 @@
   <title>Start Trade Toolsmith</title>
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="/assets/site.css">
+<style>
+  /* Phones: the sign-in form comes first, the sales copy after it. */
+  .why .tick{color:#22c55e;font-weight:900;flex:none}
+  .trust-row{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 0;padding:0;list-style:none;font-size:13.5px;font-weight:700;color:#0f5132}
+  .trust-row .tick{color:#16a34a;font-weight:900}
+  .next-line{margin:10px 0 0;font-size:14px;font-weight:700;color:#0b1b2b}
+  #google-wrap{min-height:76px}
+  #google-btn{min-height:44px}
+  .signup-progress{height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden;margin:0 0 14px}
+  .signup-progress i{display:block;height:100%;width:25%;background:#16a34a;border-radius:99px;transition:width .3s}
+  .code-reward{margin:0 0 12px;padding:11px 13px;border-radius:11px;background:#f0f9f4;border:1px solid #b8e6cd;color:#0f5132;font-weight:800}
+  @media (max-width:980px){
+    .start{padding:28px 0 44px}
+    .start .wrap{display:flex;flex-direction:column;gap:30px}
+    .start form{order:-1;width:100%}
+    .start h1{font-size:32px!important}
+  }
+</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to sign up</a>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/"><span class="mark"><span class="lo">T</span></span><span>Trade<span class="lo">Toolsmith</span></span></a>
+  <a class="logo" href="/" aria-label="Trade Toolsmith home"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></span><span>Trade <span class="lo">Toolsmith</span></span></a>
   <a class="btn btn-sm btn-g" href="tel:+18443351865" aria-label="Call Trade Toolsmith at (844) 335-1865">Call</a>
 </div></header>
-<main>
+<main id="main" tabindex="-1">
   <section class="start"><div class="wrap">
     <div>
       <p class="kicker" style="color:#ffb68a">Start your account</p>
       <h1 style="font-size:44px">Your receptionist, set up for your shop.</h1>
-      <p class="intro">Enter your email for a 6-digit code, finish 90-second shop setup, test your AI live, and go live — <bdi data-price="founding_trial_price">$0</bdi> due today for founding spots.</p>
+      <p class="intro">Sign in, shop setup, hear test call, then card and forwarding to go live. Founding members pay <bdi data-price="founding_trial_price">$0</bdi> today.</p>
       <p id="signup-context" class="intro" hidden style="color:#ffb68a;font-weight:700"></p>
       <ul class="why">
-        <li><span>Eligible founding members: <bdi data-price="founding_trial_price">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation, then <bdi data-price="founding_monthly">$197</bdi>/month with no setup fee.</span></li>
-        <li style="opacity:0.78;font-size:14px"><span>Standard plan: <bdi data-price="standard_monthly">$297</bdi>/month plus a one-time <bdi data-price="standard_setup">$0</bdi> setup fee; no trial.</span></li>
-        <li><span>Your exact offer is confirmed before secure checkout.</span></li>
+        <li><span class="tick" aria-hidden="true">✓</span><span>Eligible founding members: <bdi data-price="founding_trial_price">$0</bdi> for <bdi data-price="founding_trial_days">30</bdi> days after activation, then <bdi data-price="founding_monthly">$197</bdi>/month with no setup fee, locked as long as you stay.</span></li>
+        <li style="opacity:0.85;font-size:14px"><span class="tick" aria-hidden="true">✓</span><span>Standard plan: <bdi data-price="standard_monthly">$297</bdi>/month with no setup fee; no trial.</span></li>
+        <li><span class="tick" aria-hidden="true">✓</span><span>We confirm your exact price before you enter a card.</span></li>
       </ul>
     </div>
     <form class="form" id="signup-form">
+      <ol class="step-rail" id="signup-rail" aria-label="Setup steps" style="margin-bottom:12px">
+        <li class="is-current"><span class="snum">1.</span><span>Sign in</span></li>
+        <li><span class="snum">2.</span><span>Shop setup</span></li>
+        <li><span class="snum">3.</span><span>Hear test call</span></li>
+        <li><span class="snum">4.</span><span>Card, then forwarding</span></li>
+      </ol>
+      <div class="signup-progress" role="progressbar" aria-label="Sign up progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1" id="signup-progress"><i id="signup-progress-fill"></i></div>
       <fieldset>
-        <ol aria-label="Setup steps" style="list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:11.5px;text-align:center">
-          <li style="padding:6px 4px;border-radius:8px;border:1.5px solid #f26a1b;background:#fff7ed;color:#9a3412;font-weight:700">1. Sign in</li>
-          <li style="padding:6px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:600">2. $0 trial</li>
-          <li style="padding:6px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:600">3. 4-field setup</li>
-          <li style="padding:6px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:600">4. Live test</li>
-        </ol>
-        <legend>Step 1: Sign in in seconds</legend>
-        <a href="/.netlify/functions/auth-google-callback" style="display:block;text-align:center;margin-bottom:12px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0b1b2b;font-weight:700;text-decoration:none">Continue with Google</a>
-        <p class="help" style="text-align:center;margin:0 0 12px">or</p>
+        <legend>Step 1 of 4: Sign in</legend>
+        <div id="google-wrap" hidden>
+          <div id="google-btn" style="display:flex;justify-content:center;margin-bottom:12px;min-height:44px"></div>
+          <p class="help" style="text-align:center;margin:0 0 12px">or</p>
+        </div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+/* Show Google only once its button has really rendered. If Google is
+   blocked or slow, the email form stands on its own: no blank gap,
+   no orphan "or". */
+(function(){
+  var wrap=document.getElementById('google-wrap');
+  var btn=document.getElementById('google-btn');
+  var tries=0;
+  function attempt(){
+    tries++;
+    if(window.google&&google.accounts&&google.accounts.id){
+      try{
+        google.accounts.id.initialize({client_id:'668875138017-4hvte4curhkbeem3kbpb6be0lbhqi12t.apps.googleusercontent.com',callback:function(r){fetch('/.netlify/functions/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'google',credential:r.credential,attribution:window.ttAttribution?window.ttAttribution():null})}).then(function(x){if(x.ok)location.href='/setup.html';else alert('Google sign-in failed. Use the email code below.');});}});
+        var w=Math.min(320,(btn.parentElement&&btn.parentElement.clientWidth)||320);
+        google.accounts.id.renderButton(btn,{theme:'outline',size:'large',width:w,text:'continue_with'});
+      }catch(e){return;}
+      var checks=0;
+      var iv=setInterval(function(){
+        checks++;
+        if(btn.childElementCount>0){
+          clearInterval(iv); wrap.hidden=false;
+          var help=document.getElementById('signup-help');
+          if(help)help.textContent='Use Google to sign in, or get a 6-digit code by email. No password to remember.';
+        }else if(checks>20){clearInterval(iv);}
+      },150);
+      return;
+    }
+    if(tries<24)setTimeout(attempt,150);
+  }
+  if(document.readyState==='complete')attempt();
+  else window.addEventListener('load',attempt);
+})();
+</script>
         <p id="signup-offer-pill" class="help" hidden style="background:#fff4ec;border:1px solid #ffd2b5;border-radius:8px;padding:8px 10px;color:#0b1b2b;font-weight:700"></p>
-        <p class="help">Use Google for instant sign-in, or get a 6-digit code by email. No password to remember.</p>
+        <p class="help" id="signup-help">Get a 6-digit code by email. No password to remember.</p>
         <div class="f">
           <label for="email">Business email</label>
-          <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@yourshop.com">
         </div>
         <div class="formerr" id="form-error" role="alert"></div>
-        <div class="nav"><button class="btn btn-p" id="signup-submit" type="submit">Continue</button></div>
+        <div class="nav"><button class="btn btn-p" id="signup-submit" type="submit">Email me my code</button></div>
+        <p class="next-line">Next: Shop setup, about 90 seconds.</p>
+        <ul class="trust-row"><li><span class="tick" aria-hidden="true">✓</span> Secure sign-in</li></ul>
         <p class="privacy-note">By continuing, you agree to our <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy policy</a>.</p>
       </fieldset>
       <div id="sent" class="help" hidden>
-        <p role="status">Check <b id="sent-email"></b> for your 6-digit code and one-time sign-in link (valid 15 minutes).</p>
+        <p class="code-reward" role="status">✓ Code sent — nice start. Check <b id="sent-email"></b> for your 6-digit code. Valid 15 minutes.</p>
         <div style="margin:12px 0 14px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">
           <label for="otp-code" style="display:block;font-size:13.5px;font-weight:700;color:#0b1b2b;margin-bottom:6px">Enter the 6-digit code from your email</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -56,15 +114,15 @@
           </div>
           <div class="formerr" id="otp-error" role="alert"></div>
         </div>
-        <p>If it does not arrive within a minute, check spam or promotions before requesting another code and link.</p>
+        <p>If it does not arrive within a minute, check spam or promotions before requesting another code.</p>
         <div id="inbox-shortcuts" class="nav" hidden style="flex-wrap:wrap;margin-bottom:10px"><a class="btn btn-g" id="open-gmail" href="https://mail.google.com/mail/u/0/#search/Trade+Toolsmith" target="_blank" rel="noopener noreferrer">Open Gmail</a><a class="btn btn-g" id="open-outlook" href="https://outlook.live.com/mail/" target="_blank" rel="noopener noreferrer">Open Outlook</a><a class="btn btn-g" id="open-yahoo" href="https://mail.yahoo.com/" target="_blank" rel="noopener noreferrer">Open Yahoo Mail</a></div>
-        <div class="nav" style="flex-wrap:wrap"><button class="btn btn-g" id="resend" type="button">Send another link</button><button class="btn btn-g" id="change-email" type="button">Use a different email</button></div>
+        <div class="nav" style="flex-wrap:wrap"><button class="btn btn-g" id="resend" type="button">Send another code</button><button class="btn btn-g" id="change-email" type="button">Use a different email</button></div>
         <p id="resend-cooldown" class="help" style="margin-top:6px" hidden></p><div class="formerr" id="resend-error" role="alert"></div>
       </div>
     </form>
   </div></section>
 </main>
-<footer class="ft"><div class="wrap"><span>Trade Toolsmith LLC</span><nav><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
+<footer class="ft"><div class="wrap"><span><b style="color:#fff">Trade Toolsmith</b><br>AI receptionist for trade and home-service businesses.</span><nav><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
 <script>
 (function () {
   'use strict';
@@ -92,7 +150,7 @@
   if (bizParam || mappedTrade) {
     var ctx = document.getElementById('signup-context');
     var label = tradeLabels[mappedTrade] || '';
-    if (bizParam && label) ctx.textContent = 'Setting up ' + bizParam + ' (' + label + ').';
+    if (bizParam && label) ctx.textContent = 'Setting up ' + bizParam + ' — ' + label + '.';
     else if (bizParam) ctx.textContent = 'Setting up ' + bizParam + '.';
     else ctx.textContent = 'Trade selected: ' + label + '.';
     ctx.hidden = false;
@@ -108,9 +166,9 @@
     clearInterval(resendCooldownTimer);
     var left = 30;
     resendBtn.disabled = true;
-    resendBtn.textContent = 'Link requested';
+    resendBtn.textContent = 'Code requested';
     if (resendCooldownEl) {
-      resendCooldownEl.textContent = 'You can request another link in ' + left + 's.';
+      resendCooldownEl.textContent = 'You can request another code in ' + left + 's.';
       resendCooldownEl.hidden = false;
     }
     resendCooldownTimer = setInterval(function () {
@@ -118,10 +176,10 @@
       if (left <= 0) {
         clearInterval(resendCooldownTimer);
         resendBtn.disabled = false;
-        resendBtn.textContent = 'Send another link';
+        resendBtn.textContent = 'Send another code';
         if (resendCooldownEl) { resendCooldownEl.hidden = true; resendCooldownEl.textContent = ''; }
       } else if (resendCooldownEl) {
-        resendCooldownEl.textContent = 'You can request another link in ' + left + 's.';
+        resendCooldownEl.textContent = 'You can request another code in ' + left + 's.';
       }
     }, 1000);
   }
@@ -157,10 +215,13 @@
       if (b) ctxPrefill.business_name = b;
       if (t) ctxPrefill.industry = t;
     } catch (e) {}
-    post({action:'request_link', email:lastEmail, prefill: ctxPrefill}).then(function (r) {
-      if (!r.ok) throw new Error('We could not send the link. Please try again.');
+    post({action:'request_link', email:lastEmail, prefill: ctxPrefill, attribution: window.ttAttribution ? window.ttAttribution() : null}).then(function (r) {
+      if (!r.ok) throw new Error('We could not send the code. Please try again.');
       document.getElementById('sent-email').textContent = lastEmail;
       form.querySelector('fieldset').hidden = true; sent.hidden = false;
+      var rail = document.getElementById('signup-rail');
+      if (rail && rail.children[0]) { rail.children[0].className = 'is-done'; rail.children[0].querySelector('.snum').textContent = '✓'; }
+      var fill = document.getElementById('signup-progress-fill'); if (fill) fill.style.width = '38%';
       if (otpInput) { otpInput.value = ''; setTimeout(function () { otpInput.focus(); }, 20); }
       var shortcuts = document.getElementById('inbox-shortcuts');
       if (shortcuts) {
@@ -175,7 +236,7 @@
         else if (domain.indexOf('yahoo') !== -1 || domain.indexOf('ymail') !== -1) { if (yh) yh.className = 'btn btn-p'; }
       }
     }).catch(function (e) {
-      submit.disabled = false; submit.textContent = 'Continue';
+      submit.disabled = false; submit.textContent = 'Email me my code';
       error.textContent = e.message; error.classList.add('show');
     });
   });
@@ -226,11 +287,11 @@
     resendError.classList.remove('show');
     resendError.textContent = '';
     post({action:'request_link', email:lastEmail}).then(function (r) {
-      if (!r.ok) throw new Error('We could not resend the link. Please try again.');
+      if (!r.ok) throw new Error('We could not resend the code. Please try again.');
       startCooldown();
     }).catch(function (e) {
       clearInterval(resendCooldownTimer);
-      resendBtn.disabled = false; resendBtn.textContent = 'Send another link';
+      resendBtn.disabled = false; resendBtn.textContent = 'Send another code';
       resendError.textContent = e.message;
       resendError.classList.add('show');
     });
@@ -241,12 +302,15 @@
     if (otpVerifyBtn) { otpVerifyBtn.disabled = false; otpVerifyBtn.textContent = 'Verify code'; }
     otpBusy = false;
     clearInterval(resendCooldownTimer);
-    resendBtn.disabled = false; resendBtn.textContent = 'Send another link';
+    resendBtn.disabled = false; resendBtn.textContent = 'Send another code';
     resendError.classList.remove('show');
     resendError.textContent = '';
     if (resendCooldownEl) { resendCooldownEl.hidden = true; resendCooldownEl.textContent = ''; }
     sent.hidden = true; form.querySelector('fieldset').hidden = false;
-    submit.disabled = false; submit.textContent = 'Continue';
+    var rail2 = document.getElementById('signup-rail');
+    if (rail2 && rail2.children[0]) { rail2.children[0].className = 'is-current'; rail2.children[0].querySelector('.snum').textContent = '1.'; }
+    var fill2 = document.getElementById('signup-progress-fill'); if (fill2) fill2.style.width = '25%';
+    submit.disabled = false; submit.textContent = 'Email me my code';
     form.email.focus(); form.email.select();
   });
   (function () {
@@ -258,15 +322,19 @@
       if (!r.ok) return null;
       return r.json();
     }).then(function (data) {
-      var o = data && data.offer;
+      var o = data && (data.offer || data);
       if (!o || typeof o.founding_remaining !== 'number') return;
       if (o.founding_remaining > 0) {
         var s = o.founding_remaining === 1 ? 'spot' : 'spots';
-        pill.textContent = o.founding_remaining + ' founding ' + s + ' open: $0 for 30 days · $0 setup fee';
+        pill.textContent = o.founding_remaining + ' founding ' + s + ' open: $0 for 30 days after you go live · no setup fee';
+        pill.hidden = false;
+      } else if (o.founding_remaining === 0) {
+        var std = o.offers && o.offers.standard; pill.textContent = 'Founding spots are filled.' + (std ? ' Standard plan: $' + (std.monthly_cents/100) + '/month · ' + (std.setup_cents ? '$' + (std.setup_cents/100) + ' one-time setup fee' : 'no setup fee') + ' · no trial' : '');
         pill.hidden = false;
       }
     }).catch(function () {});
   })();
 })();</script>
+<script src="/assets/analytics.js" defer></script>
 </body>
 </html>

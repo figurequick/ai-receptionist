@@ -6,21 +6,64 @@
   <title>Set up your receptionist | Trade Toolsmith</title>
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="/assets/site.css">
+<style>
+  .wizard-checks{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:10px 0 0;padding:0}
+  .wizard-checks li{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13.5px;font-weight:700;color:#64748b;background:#fff}
+  .wizard-checks li.is-done{border-color:#9fd5bf;background:#f0f9f4;color:#0f5132}
+  .wizard-checks li.is-current{border-color:#f26a1b;background:#fff7ed;color:#0b1b2b}
+  .wizard-checks .tick{color:#16a34a;font-weight:900}
+  .wizard-reward{margin:10px 0 0;padding:10px 12px;border-radius:11px;background:#f0f9f4;color:#0f5132;font-size:14px;font-weight:700}
+  .saved-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;background:#e7f6ee;border:1px solid #9fd5bf;color:#0f5132;font-size:13px;font-weight:800}
+  .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .quick-grid .f{margin:0}
+  @media (max-width:640px){.quick-grid{grid-template-columns:1fr}}
+  #step3-more{border:1px solid var(--line);border-radius:12px;padding:6px 16px;background:#fff;margin-bottom:18px}
+  #step3-more>summary{cursor:pointer;font-weight:800;min-height:48px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+  #step3-more>summary::-webkit-details-marker{display:none}
+  #step3-more>summary::after{content:"\203A";font-size:26px;line-height:1;color:#9a3412}
+  #step3-more[open]>summary::after{transform:rotate(90deg)}
+</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/"><span class="mark"><span class="lo">T</span></span><span>Trade<span class="lo">Toolsmith</span></span></a>
+  <a class="logo" href="/" aria-label="Trade Toolsmith home"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></span><span>Trade <span class="lo">Toolsmith</span></span></a>
   <a class="btn btn-sm btn-g" href="/account.html">Account</a>
 </div></header>
 <main>
   <section class="alt"><div class="wrap" style="max-width:900px">
     <p class="kicker">Business setup</p>
-    <h1>Configure your receptionist</h1>
-    <p class="intro">Takes about 90 seconds. Your receptionist uses these rules on every call — your progress saves automatically as you type.</p>
+    <h1>Set up your receptionist</h1>
+    <p class="intro">About 90 seconds. Saves as you type. No card until you go live.</p>
     <form class="form" id="setup-form" novalidate>
-      <div class="formerr" id="setup-error" role="alert"></div>
+      
+<div id="wizard-head" style="margin-bottom:18px">
+  <p id="wizard-label" style="font-weight:800;margin:0 0 8px">Your shop</p>
+  <div style="height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden"><div id="wizard-bar" style="height:100%;width:33%;background:#16a34a;border-radius:99px;transition:width .3s"></div></div>
+  <ol class="wizard-checks" id="wizard-checks" aria-label="Setup progress">
+    <li class="is-current"><span class="tick" aria-hidden="true">1</span> Your shop</li>
+    <li><span class="tick" aria-hidden="true">2</span> How we reach you</li>
+    <li><span class="tick" aria-hidden="true">3</span> When it's an emergency</li>
+  </ol>
+  <p class="wizard-reward" id="wizard-reward" role="status">Start with your shop.</p>
+</div>
+<div class="formerr" id="setup-error" role="alert"></div>
+      <div id="quick-start-wrap" class="f" style="padding:16px;border:1px solid #9fd5bf;border-radius:12px;background:#f4fbf7;margin-bottom:20px">
+        <p style="margin:0 0 4px;font-weight:800;font-size:17px">Quick shop setup</p>
+        <p class="help" style="margin:0 0 12px">Shop name, trade, and mobile. We fill in the rest. Next, you will hear a test call.</p>
+        <div class="quick-grid">
+        <div class="f"><label for="business_name">Business name</label><input id="business_name" name="business_name" type="text" autocomplete="organization" required maxlength="80"></div>
+        <div class="f"><label for="industry">Your trade</label><select id="industry" name="industry" required><option value="">Choose</option><option value="plumbing">Plumbing</option><option value="hvac">HVAC</option><option value="plumbing and hvac">Plumbing and HVAC</option><option value="appliance repair">Appliance repair</option><option value="cleaning">Cleaning</option><option value="concrete">Concrete</option><option value="electrical">Electrical</option><option value="fencing">Fencing</option><option value="flooring">Flooring</option><option value="garage door">Garage door</option><option value="gutters">Gutters</option><option value="handyman">Handyman</option><option value="junk removal">Junk removal</option><option value="lawn care">Lawn care</option><option value="moving">Moving</option><option value="painting">Painting</option><option value="pest control">Pest control</option><option value="pool service">Pool service</option><option value="pressure washing">Pressure washing</option><option value="remodeling">Remodeling</option><option value="roofing">Roofing</option><option value="tree service">Tree service</option><option value="windows">Windows</option><option value="other home service">Other home service</option></select></div>
+          <div class="f"><label for="quick-phone">Your mobile number</label><input id="quick-phone" type="tel" autocomplete="tel" maxlength="30" placeholder="(318) 555-0100"></div>
+          <div class="f" style="display:flex;align-items:flex-end"><button type="button" id="quick-start-btn" class="btn btn-p" style="width:100%">Start quick setup</button></div>
+        </div>
+        <p id="quick-start-status" class="help" role="status" aria-live="polite" style="margin:8px 0 0"></p>
+        <p class="help" style="margin:8px 0 0">Prefer to set every rule yourself? Keep going below.</p>
+      </div>
+      <details id="other-fill-methods" style="margin-bottom:20px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff">
+        <summary style="cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none">Other ways to fill this in<span aria-hidden="true" style="color:#9a3412;font-size:24px;line-height:1;padding-left:12px">&#8250;</span></summary>
+        <p class="help" style="margin:6px 0 14px">Only if you want. The fast launch above already works on its own. These just pre-fill more boxes for you to check.</p>
       <div id="places-lookup-wrap" class="f" style="padding:14px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;margin-bottom:20px" hidden>
-        <label for="places-query">Find your shop to auto-fill (optional)</label>
+        <label for="places-query">Find your shop and fill in the form</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <input id="places-query" type="text" maxlength="120" placeholder="e.g. Bayou Air &amp; Heat, Monroe LA" style="flex:1 1 220px">
           <button type="button" id="places-search-btn" class="btn btn-sm btn-g">Search Google</button>
@@ -28,45 +71,66 @@
         <p id="places-status" class="help" role="status" aria-live="polite" style="margin:6px 0 0"></p>
         <div id="places-results" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
       </div>
-      <div class="two">
-        <div class="f"><label for="business_name">Business name</label><input id="business_name" name="business_name" type="text" autocomplete="organization" required maxlength="80"></div>
-        <div class="f"><label for="industry">Industry</label><select id="industry" name="industry" required><option value="">Choose</option><option>plumbing</option><option>hvac</option><option>plumbing and hvac</option></select></div>
+
+      <div id="scrape-wrap" class="f" style="padding:14px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;margin-bottom:20px">
+        <p style="margin:0 0 4px;font-weight:800">Have a website? Let us fill this in for you</p>
+        <p class="help" style="margin:0 0 10px">Paste your website and we will pull your services, service area, and hours into the form. You just check them before you finish. Nothing you already typed gets replaced.</p>
+        <label for="website">Your website</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="website" name="website" type="url" maxlength="200" placeholder="https://yourshop.com" style="flex:1 1 220px">
+          <button type="button" id="scrape-btn" class="btn btn-sm btn-g">Fill from my website</button>
+        </div>
+        <p id="scrape-status" class="help" role="status" aria-live="polite" style="margin:6px 0 0"></p>
       </div>
+      </details>
       <div class="two">
         <div class="f"><label for="city">Business city</label><input id="city" name="city" type="text" autocomplete="address-level2" required maxlength="60"></div>
         <div class="f"><label for="owner_first_name">Your first name</label><input id="owner_first_name" name="owner_first_name" type="text" autocomplete="given-name" required maxlength="40"></div>
       </div>
       <div class="two">
-        <div class="f"><label for="owner_email">Notification email</label><input id="owner_email" name="owner_email" type="email" autocomplete="email" required maxlength="254" aria-describedby="owner-email-help"><p class="help" id="owner-email-help">Lead alerts go here. You can use a different business email.</p></div>
-        <div class="f"><label for="owner_phone">Your mobile number</label><input id="owner_phone" name="owner_phone" type="tel" autocomplete="tel" required maxlength="30"></div>
+        <div class="f"><label for="owner_email">Email for lead alerts</label><input id="owner_email" name="owner_email" type="email" autocomplete="email" required maxlength="254" aria-describedby="owner-email-help"><p class="help" id="owner-email-help">We email every new lead here. Your office email works fine.</p></div>
+        <div class="f" hidden><label for="owner_phone">Your mobile number</label><input id="owner_phone" name="owner_phone" type="tel" autocomplete="tel" required maxlength="30"></div>
       </div>
       <div class="two">
-        <div class="f"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><label for="business_phone" style="margin-bottom:7px">Business line to forward</label><button type="button" id="same-as-mobile-btn" style="background:none;border:0;padding:0;color:#9a3412;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline">Same as mobile</button></div><input id="business_phone" name="business_phone" type="tel" required maxlength="30" aria-describedby="business-phone-help"><p class="help" id="business-phone-help">Enter the number customers call now. You will forward it only when busy or unanswered.</p><p class="help" id="carrier-hint" role="status" aria-live="polite" style="margin:4px 0 0;color:#0f5132;font-weight:600" hidden></p><label for="use_dedicated_number" style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-weight:500;font-size:14px;cursor:pointer"><input id="use_dedicated_number" name="use_dedicated_number" type="checkbox" style="width:auto;margin-top:3px"><span>Give me a new dedicated AI business number (skip call forwarding).</span></label></div>
-        <div class="f"><label for="area_code">Receptionist area code</label><input id="area_code" name="area_code" type="text" inputmode="numeric" pattern="[2-9][0-9]{2}" required maxlength="3"></div>
+        <div class="f"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><label for="business_phone" style="margin-bottom:7px">Business line to forward</label><button type="button" id="same-as-mobile-btn" style="background:none;border:0;padding:0;color:#9a3412;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline">Same as mobile</button></div><input id="business_phone" name="business_phone" type="tel" required maxlength="30" aria-describedby="business-phone-help"><p class="help" id="business-phone-help">Enter the number customers call now. Later, you will forward only calls you miss. You still answer first.</p><p class="help" id="carrier-hint" role="status" aria-live="polite" style="margin:4px 0 0;color:#0f5132;font-weight:600" hidden></p><label for="use_dedicated_number" style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-weight:500;font-size:14px;cursor:pointer"><input id="use_dedicated_number" name="use_dedicated_number" type="checkbox" style="width:auto;margin-top:3px"><span>Give me a new business number for my receptionist. I do not want to forward calls.</span></label></div>
+        <div class="f"><label for="area_code">Area code for your receptionist number</label><input id="area_code" name="area_code" type="text" inputmode="numeric" pattern="[2-9][0-9]{2}" required maxlength="3"></div>
       </div>
-      <div class="f"><label for="transfer_number">Emergency transfer number</label><input id="transfer_number" name="transfer_number" type="tel" required maxlength="30" aria-describedby="transfer-number-help"><p class="help" id="transfer-number-help">Enter a different number that someone can answer for urgent calls. Do not use the same number being forwarded.</p><label for="solo_alert_only" style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-weight:500;font-size:14px;cursor:pointer"><input id="solo_alert_only" name="solo_alert_only" type="checkbox" style="width:auto;margin-top:3px"><span>I only use one phone — skip live transfers and send urgent alerts only.</span></label></div>
-      <div class="f"><label for="timezone">Time zone</label><select id="timezone" name="timezone" required>
-          <option>America/New_York</option><option>America/Chicago</option><option>America/Denver</option>
-          <option>America/Phoenix</option><option>America/Los_Angeles</option><option>America/Anchorage</option><option>Pacific/Honolulu</option>
-        </select></div>
+      <div class="f"><label for="transfer_number">Emergency transfer number</label><input id="transfer_number" name="transfer_number" type="tel" required maxlength="30" aria-describedby="transfer-number-help"><p class="help" id="transfer-number-help">Enter a different number that someone can answer for urgent calls. Do not use the same number being forwarded.</p><label for="solo_alert_only" style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-weight:500;font-size:14px;cursor:pointer"><input id="solo_alert_only" name="solo_alert_only" type="checkbox" style="width:auto;margin-top:3px"><span>I only use one phone — skip live transfers, send urgent alerts only.</span></label></div>
       <div class="f">
-        <label for="emergency_instructions">Emergency and escalation rules</label>
-        <div role="group" aria-label="Common emergency rule presets" style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px">
-          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Always transfer active leaks, gas smell, no heat, or no cooling right away. Capture name, address, issue, and callback preference for all other calls.">Transfer emergencies</button>
-          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Do not transfer calls live. Flag active leaks, gas smell, no heat, or no cooling as urgent so I see them immediately.">Urgent alert only</button>
-          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Only transfer if the caller has an active flooding or no-heat emergency; otherwise capture job details for a same-day callback.">After-hours urgent only</button>
+        <label for="emergency_instructions">What counts as an emergency</label>
+        <p class="help" style="margin:4px 0 8px">Emergencies break through right away, day or night. Urgent calls get one text. Routine calls wait for your morning summary text. You never have to reply to an alert.</p>
+        <div role="group" aria-label="Common choices for emergencies" style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px">
+          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Always transfer real emergencies right away, such as danger to people or property, active flooding, gas smell, sparking, or no heat in freezing weather. Capture name, address, issue, and callback preference for all other calls.">Transfer emergencies</button>
+          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Do not transfer calls live. Flag real emergencies, such as danger to people or property, active flooding, gas smell, or sparking, as urgent so I see them immediately.">Urgent alert only</button>
+          <button type="button" class="btn btn-sm btn-g" data-rule-preset="Only transfer if the caller has a real emergency, such as danger to people or property or active flooding; otherwise capture job details for a same-day callback.">After-hours urgent only</button>
         </div>
         <textarea id="emergency_instructions" name="emergency_instructions" required maxlength="600"></textarea>
       </div>
-      <div class="f"><label for="google_review_link">Google review link (optional)</label><input id="google_review_link" name="google_review_link" type="url" maxlength="300" placeholder="https://g.page/r/..." aria-describedby="google-review-link-help"><p class="help" id="google-review-link-help">Paste your HTTPS Google Business Profile review link to enable one-tap review requests from your Lead Board after a won job.</p></div>
-      <div class="nav"><button type="button" id="save" class="btn btn-g">Save progress</button><button type="submit" id="complete" class="btn btn-p">Continue</button></div>
-      <p id="save-status" class="help" role="status" aria-live="polite" style="margin-top:8px;min-height:1.25em"></p>
+
+      <details id="step3-more"><summary>More shop details — only if you want</summary><div style="padding:8px 0 4px">
+      <div class="f"><label for="timezone">Time zone</label><select id="timezone" name="timezone" required>
+          <option value="America/New_York">Eastern</option><option value="America/Chicago">Central</option><option value="America/Denver">Mountain</option>
+          <option value="America/Phoenix">Arizona</option><option value="America/Los_Angeles">Pacific</option><option value="America/Anchorage">Alaska</option><option value="Pacific/Honolulu">Hawaii</option>
+        </select></div>
+      <div class="f"><label for="services">What jobs do you take? Optional</label><textarea id="services" name="services" maxlength="600" placeholder="e.g. Roof repair, roof replacement, storm damage repair"></textarea><p class="help">Your receptionist uses this to understand callers. Filled from your website when we can.</p></div>
+      <div class="two">
+        <div class="f"><label for="service_area">Where do you work? Optional</label><input id="service_area" name="service_area" type="text" maxlength="300" placeholder="e.g. Monroe, West Monroe and Ruston"></div>
+        <div class="f"><label for="business_hours">Your hours. Optional</label><input id="business_hours" name="business_hours" type="text" maxlength="300" placeholder="e.g. Mon-Fri 7am-6pm"></div>
+      </div>
+      <div class="f"><label for="faqs">Answers callers ask for. Optional</label><textarea id="faqs" name="faqs" maxlength="1500" placeholder="e.g. Q: Do you offer free estimates? A: Yes, estimates are free."></textarea><p class="help">Only answers written here get repeated to callers. Nothing gets made up.</p></div>
+      <div class="f"><label for="booking_link">Booking link. Optional</label><input id="booking_link" name="booking_link" type="url" maxlength="300" placeholder="https://yourshop.com/book"><p class="help">If a caller agrees to texts, we can text them this link so they can pick a time.</p></div>
+      <div class="f"><label for="google_review_link">Google review link. Optional</label><input id="google_review_link" name="google_review_link" type="url" maxlength="300" placeholder="https://g.page/r/..." aria-describedby="google-review-link-help"><p class="help" id="google-review-link-help">Paste the link customers use to review you on Google. Then, after a won job, you can ask for a review from your Lead Board.</p></div>
+      </div></details>
+      <div class="nav" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="wizard-back" class="btn btn-g" hidden>Back</button><button type="button" id="wizard-next" class="btn btn-p">Continue</button><button type="submit" id="complete" class="btn btn-p" hidden>Finish setup</button></div>
+      <p style="margin-top:10px;min-height:1.25em"><span id="save-status" class="help" role="status" aria-live="polite"></span></p>
     </form>
   </div></section>
 </main>
+<script src="/assets/phone.js"></script>
 <script>
 (function () {
   'use strict';
+  window.ttFormatPhone=window.ttFormatPhone||function(v){return String(v||'');};
   var form = document.getElementById('setup-form');
   var error = document.getElementById('setup-error');
   var saveStatus = document.getElementById('save-status');
@@ -79,6 +143,11 @@
     if (event.target && event.target.name) edited[event.target.name] = true;
   }
   form.addEventListener('input', rememberEdit);
+  // Professional display: (318) 555-0142 once a full number is entered.
+  document.addEventListener('focusout', function (e) {
+    var el = e.target;
+    if (el && el.type === 'tel' && el.value.trim()) el.value = ttFormatPhone(el.value);
+  });
   form.addEventListener('change', rememberEdit);
   document.querySelectorAll('[data-rule-preset]').forEach(function (button) {
     button.addEventListener('click', function () {
@@ -98,7 +167,7 @@
   function fieldLabel(name) {
     var field = form.elements[name];
     var label = field && field.id ? form.querySelector('label[for="' + field.id + '"]') : null;
-    return label ? label.textContent.replace(' (optional)', '').trim() : name.replace(/_/g, ' ');
+    return label ? label.textContent.replace(/\.?\s*optional$/i, '').trim() : name.replace(/_/g, ' ');
   }
   function showError(body, options) {
     var missing = body && body.missing || [];
@@ -107,7 +176,12 @@
     var moveFocus = !!(options && options.focus);
     if (names.length) {
       error.textContent = (missing.length ? 'Complete: ' : 'Check: ') + names.map(fieldLabel).join(', ') + '.';
-      if (moveFocus && form.elements[names[0]]) form.elements[names[0]].focus();
+      if (moveFocus && form.elements[names[0]]) {
+        // The field may sit on another wizard step; jump there first so
+        // focus (and the owner) actually lands on it.
+        document.dispatchEvent(new CustomEvent('tt-show-field', { detail: names[0] }));
+        form.elements[names[0]].focus();
+      }
     } else {
       error.textContent = (body && body.error) || 'Something could not be saved.';
     }
@@ -140,7 +214,7 @@
     if (solo && applyPreset) {
       var rules = document.getElementById('emergency_instructions');
       if (rules && !rules.value.trim()) {
-        rules.value = 'Do not transfer calls live. Flag active leaks, gas smell, no heat, or no cooling as urgent so I see them immediately.';
+        rules.value = 'Do not transfer calls live. Flag real emergencies, such as danger to people or property, active flooding, gas smell, or sparking, as urgent so I see them immediately.';
         edited.emergency_instructions = true;
       }
     }
@@ -207,7 +281,7 @@
       if (carrierHint) {
         var bits = [res.label || res.carrier];
         if (res.line_type) bits.push(res.line_type);
-        carrierHint.textContent = 'Detected carrier: ' + bits.filter(Boolean).join(' · ') + ' — forwarding guide will match automatically.';
+        carrierHint.textContent = 'Phone company found: ' + bits.filter(Boolean).join(' · ') + '. We will show the right forwarding steps for it.';
         carrierHint.hidden = false;
       }
       queueSave();
@@ -218,7 +292,7 @@
     sameMobileBtn.addEventListener('click', function () {
       var mob = form.elements.owner_phone.value.trim();
       if (!mob) { form.elements.owner_phone.focus(); return; }
-      form.elements.business_phone.value = mob;
+      form.elements.business_phone.value = ttFormatPhone(mob);
       edited.business_phone = true;
       maybeAutoAreaCode(mob);
       detectCarrier(mob);
@@ -252,7 +326,7 @@
     if (p.city && form.elements.city) { form.elements.city.value = p.city; edited.city = true; }
     if (p.industry && form.elements.industry) { form.elements.industry.value = p.industry; edited.industry = true; }
     if (p.business_phone && form.elements.business_phone) {
-      form.elements.business_phone.value = p.business_phone;
+      form.elements.business_phone.value = ttFormatPhone(p.business_phone);
       edited.business_phone = true;
       maybeAutoAreaCode(p.business_phone);
       detectCarrier(p.business_phone);
@@ -261,12 +335,14 @@
       form.elements.area_code.value = p.area_code;
       areaAutoFilled = true;
     }
+    if (p.website && form.elements.website && !form.elements.website.value) { form.elements.website.value = p.website; edited.website = true; }
+    if (p.business_hours && form.elements.business_hours && !form.elements.business_hours.value) { form.elements.business_hours.value = p.business_hours; edited.business_hours = true; }
     if (p.google_review_link && form.elements.google_review_link) {
       form.elements.google_review_link.value = p.google_review_link;
       edited.google_review_link = true;
     }
     placesResults.innerHTML = '';
-    placesStatus.textContent = 'Filled from Google listing — double-check details below.';
+    placesStatus.textContent = 'Filled in from your Google listing. Please check the details below.';
     queueSave();
   }
   if (placesBtn && placesQuery) {
@@ -281,23 +357,77 @@
         body: JSON.stringify({ action: 'search_places', query: q })
       }).then(function (r) { return r.json(); }).then(function (res) {
         if (!res || res.configured === false) {
-          placesStatus.textContent = 'Automatic Google search is not enabled yet — fill in the fields below.';
+          if (placesWrap) placesWrap.hidden = true;
           return;
         }
         var list = Array.isArray(res.places) ? res.places : [];
         if (!list.length) { placesStatus.textContent = 'No matching listings found — fill in the fields below.'; return; }
-        placesStatus.textContent = 'Tap your shop to auto-fill:';
+        placesStatus.textContent = 'Tap your shop and we will fill in the form:';
         list.forEach(function (p) {
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'btn btn-sm btn-g';
           b.style.justifyContent = 'flex-start';
           b.style.textAlign = 'left';
-          b.textContent = [p.business_name, p.city, p.business_phone].filter(Boolean).join(' · ');
+          b.textContent = [p.business_name, p.city, p.business_phone ? ttFormatPhone(p.business_phone) : ''].filter(Boolean).join(' · ');
           b.addEventListener('click', function () { applyPlace(p); });
           placesResults.appendChild(b);
         });
       }).catch(function () { placesStatus.textContent = 'Search unavailable — fill in the fields below.'; });
+    });
+  }
+
+  // Fill from my website: reads the shop's own site (server side) and
+  // pre-fills empty fields only. Typed answers always win.
+  var scrapeBtn = document.getElementById('scrape-btn');
+  var scrapeStatus = document.getElementById('scrape-status');
+  function fillIfEmpty(name, value) {
+    var field = form.elements[name];
+    if (!field || !value || String(field.value || '').trim()) return 0;
+    field.value = value;
+    edited[name] = true;
+    return 1;
+  }
+  if (scrapeBtn) {
+    scrapeBtn.addEventListener('click', function () {
+      var site = form.elements.website ? form.elements.website.value.trim() : '';
+      if (!site) { scrapeStatus.textContent = 'Paste your website first, like https://yourshop.com — or just keep typing below.'; if (form.elements.website) form.elements.website.focus(); return; }
+      if (!/^https?:\/\//i.test(site)) site = 'https://' + site;
+      if (form.elements.website) form.elements.website.value = site;
+      scrapeBtn.disabled = true;
+      scrapeStatus.textContent = 'Reading your website… this takes a few seconds.';
+      fetch('/.netlify/functions/setup-autofill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'scrape_website', url: site })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        scrapeBtn.disabled = false;
+        var draft = res && res.ok && res.draft;
+        if (!draft) {
+          scrapeStatus.textContent = 'We could not read that website. No problem. Just fill in the boxes below.';
+          return;
+        }
+        var filled = 0;
+        filled += fillIfEmpty('services', draft.services);
+        filled += fillIfEmpty('service_area', draft.service_area);
+        filled += fillIfEmpty('business_hours', draft.business_hours);
+        filled += fillIfEmpty('faqs', draft.faqs);
+        filled += fillIfEmpty('emergency_instructions', draft.emergency_hint);
+        if (draft.business_phone && form.elements.business_phone && !form.elements.business_phone.value.trim()) {
+          form.elements.business_phone.value = ttFormatPhone(draft.business_phone);
+          edited.business_phone = true;
+          maybeAutoAreaCode(draft.business_phone);
+          filled += 1;
+        }
+        edited.website = true;
+        queueSave();
+        scrapeStatus.textContent = filled
+          ? 'Nice — that filled in ' + filled + (filled === 1 ? ' thing' : ' things') + ' for you, so you do not have to type ' + (filled === 1 ? 'it' : 'them') + '. Next, finish your shop details, then check what we found before you finish.'
+          : 'We read your website but did not find new details to add. Next, finish your shop details below. Your answers save as you type.';
+      }).catch(function () {
+        scrapeBtn.disabled = false;
+        scrapeStatus.textContent = 'We could not read that website right now. No problem — just fill in the boxes below.';
+      });
     });
   }
   fetch('/.netlify/functions/account').then(function (r) {
@@ -328,7 +458,16 @@
     if (value.setup.data.business_phone && !value.setup.data.area_code && !edited.area_code) {
       maybeAutoAreaCode(value.setup.data.business_phone);
     }
-    if (placesWrap) placesWrap.hidden = false;
+    ['owner_phone','business_phone','transfer_number'].forEach(function (name) {
+      var field = form.elements[name];
+      if (field && field.value.trim()) field.value = ttFormatPhone(field.value);
+    });
+    var qp = document.getElementById('quick-phone');
+    if (qp && !qp.value && form.elements.owner_phone.value) qp.value = ttFormatPhone(form.elements.owner_phone.value);
+    else if (qp && qp.value.trim()) qp.value = ttFormatPhone(qp.value);
+    // Find-your-shop stays hidden until Places is switched on for this shop.
+    var placesEnabled = value.places_enabled === true || (value.setup && value.setup.places_enabled === true) || (value.features && value.features.places === true);
+    if (placesWrap) placesWrap.hidden = !placesEnabled;
     if (Object.keys(edited).length) queueSave();
   }).catch(function (e) {
     location.replace(e.message === 'disabled' ? '/' : (e.message === 'sign_in' ? '/signup.html' : '/account.html?setup=error'));
@@ -344,7 +483,7 @@
           showError(saved.body);
         } else if (seq === saveSeq) {
           error.classList.remove('show');
-          saveStatus.textContent = 'Progress saved';
+          saveStatus.innerHTML = '<span class="saved-pill">✓ Saved</span>';
         }
       }).catch(function () {
         if (seq === saveSeq) saveStatus.textContent = '';
@@ -354,11 +493,6 @@
     });
     return saveChain;
   }
-  document.getElementById('save').addEventListener('click', function () {
-    error.classList.remove('show');
-    clearTimeout(saveTimer);
-    saveDraft();
-  });
   function queueSave() {
     if (!account) return;
     clearTimeout(saveTimer);
@@ -369,6 +503,100 @@
   form.addEventListener('change', function () {
     queueSave();
   });
+  var quickBtn = document.getElementById('quick-start-btn');
+  var quickPhone = document.getElementById('quick-phone');
+  var quickStatus = document.getElementById('quick-start-status');
+  if (quickPhone && form.elements.owner_phone) {
+    quickPhone.addEventListener('input', function () {
+      form.elements.owner_phone.value = quickPhone.value;
+      edited.owner_phone = true;
+    });
+    form.elements.owner_phone.addEventListener('input', function () {
+      if (document.activeElement !== quickPhone) quickPhone.value = form.elements.owner_phone.value;
+    });
+  }
+  if (quickBtn) {
+    quickBtn.addEventListener('click', function () {
+      error.classList.remove('show');
+      var business = form.elements.business_name;
+      var industry = form.elements.industry;
+      var phone = (quickPhone && quickPhone.value.trim()) || form.elements.owner_phone.value.trim();
+      function need(field, message) {
+        if (quickStatus) quickStatus.textContent = message;
+        if (field) { field.style.borderColor = '#dc2626'; field.focus(); }
+      }
+      if (!business.value.trim()) return need(business, 'Add your shop name, then launch.');
+      if (!industry.value) return need(industry, 'Pick your trade, then launch.');
+      if (phone.replace(/\D/g, '').length < 10) return need(quickPhone, 'Add your mobile number so we can text you leads.');
+      business.style.borderColor = ''; industry.style.borderColor = '';
+      if (quickPhone) quickPhone.style.borderColor = '';
+      form.elements.owner_phone.value = phone;
+      edited.owner_phone = true;
+      quickBtn.disabled = true;
+      if (quickStatus) quickStatus.textContent = 'Setting up your receptionist with good starting answers…';
+      clearTimeout(saveTimer);
+      var TRADE_DEFAULTS = {
+        'roofing': 'Roof repair, roof replacement, shingle and metal roofing, and storm damage repair',
+        'electrical': 'Electrical repair, panel upgrades, lighting, ceiling fans, and generator installation',
+        'pest control': 'Pest control, termite treatment, and recurring pest plans',
+        'lawn care': 'Lawn care, mowing, landscaping, and yard cleanups',
+        'tree service': 'Tree removal, tree trimming, and stump grinding',
+        'pool service': 'Pool cleaning, pool repair, and equipment service',
+        'garage door': 'Garage door repair, garage door installation, and opener service',
+        'appliance repair': 'Appliance repair for refrigerators, washers, dryers, and ovens',
+        'flooring': 'Flooring installation, hardwood, laminate, and tile',
+        'fencing': 'Fence installation and fence repair',
+        'concrete': 'Concrete driveways, patios, sidewalks, and slabs',
+        'handyman': 'Handyman repairs, mounting, patching, and small home projects',
+        'junk removal': 'Junk removal, furniture removal, and cleanouts',
+        'pressure washing': 'Pressure washing for homes, driveways, and siding',
+        'gutters': 'Gutter cleaning, gutter installation, and gutter repair',
+        'windows': 'Window replacement, window installation, and window repair',
+        'painting': 'Interior painting, exterior painting, and cabinet painting',
+        'moving': 'Moving services, packing, and local moves',
+        'cleaning': 'House cleaning, deep cleaning, and recurring cleaning',
+        'remodeling': 'Kitchen remodeling, bathroom remodeling, and home remodeling',
+        'other home service': 'Home services, repairs, and estimates'
+      };
+      var payload = {
+        business_name: business.value.trim(),
+        industry: industry.value,
+        city: form.elements.city.value.trim(),
+        owner_first_name: form.elements.owner_first_name.value.trim(),
+        owner_email: form.elements.owner_email.value.trim(),
+        owner_phone: phone,
+        business_phone: form.elements.business_phone.value.trim() || phone,
+        quick_start: true,
+        quick_start_auto_live: true,
+        use_dedicated_number: true
+      };
+      // Trade-aware starting answers; anything already filled (for example
+      // from the shop website) wins over these.
+      if (form.elements.services && form.elements.services.value.trim()) payload.services = form.elements.services.value.trim();
+      else if (TRADE_DEFAULTS[industry.value]) payload.services = TRADE_DEFAULTS[industry.value];
+      if (form.elements.service_area && form.elements.service_area.value.trim()) payload.service_area = form.elements.service_area.value.trim();
+      if (form.elements.business_hours && form.elements.business_hours.value.trim()) payload.business_hours = form.elements.business_hours.value.trim();
+      if (form.elements.faqs && form.elements.faqs.value.trim()) payload.faqs = form.elements.faqs.value.trim();
+      if (form.elements.emergency_instructions && form.elements.emergency_instructions.value.trim()) payload.emergency_instructions = form.elements.emergency_instructions.value.trim();
+      else if (TRADE_DEFAULTS[industry.value]) payload.emergency_instructions = 'Transfer real emergencies right away, such as danger to people or property. Capture name, address, issue, and callback preference for all other calls.';
+      if (form.elements.website && form.elements.website.value.trim()) payload.website = form.elements.website.value.trim();
+      if (form.elements.booking_link && form.elements.booking_link.value.trim()) payload.booking_link = form.elements.booking_link.value.trim();
+      try {
+        var btz2 = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (ALLOWED_TZ.indexOf(btz2) !== -1) payload.timezone = btz2;
+      } catch (e) {}
+      saveChain.catch(function () {}).then(function () {
+        return request('submit_setup', {data:payload});
+      }).then(function (saved) {
+        if (!saved.ok) throw saved.body;
+        location.assign('/account.html?setup=complete');
+      }).catch(function (failure) {
+        quickBtn.disabled = false;
+        if (quickStatus) quickStatus.textContent = '';
+        showError(failure, {focus:true});
+      });
+    });
+  }
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     error.classList.remove('show');
@@ -382,5 +610,59 @@
   });
 })();
 </script>
+
+<script>
+(function(){
+  var form=document.getElementById('setup-form'); if(!form) return;
+  var steps=[
+    {label:'Your shop', reward:'Start with your shop.', ids:['quick-start-wrap','other-fill-methods','places-lookup-wrap','scrape-wrap','business_name','industry','city','owner_first_name']},
+    {label:'How we reach you', reward:'✓ Shop done — nice work. Now how we reach you.', ids:['owner_email','owner_phone','business_phone','area_code']},
+    {label:'When it\'s an emergency', reward:'✓ Almost there. Emergencies first. The rest is only if you want it.', ids:['transfer_number','emergency_instructions','step3-more','timezone','services','service_area','business_hours','faqs','booking_link','google_review_link']}
+  ];
+  function wrap(id){var el=document.getElementById(id); if(!el) return null; return el.closest('.f')||el;}
+  var groups=steps.map(function(s){var seen=[]; s.ids.forEach(function(id){var w=wrap(id); if(w&&seen.indexOf(w)<0)seen.push(w);}); return seen;});
+  // .two rows: hide row if all children hidden
+  var rows=[].slice.call(form.querySelectorAll('.two'));
+  var cur=0;
+  var label=document.getElementById('wizard-label'), bar=document.getElementById('wizard-bar');
+  var back=document.getElementById('wizard-back'), next=document.getElementById('wizard-next'), finish=document.getElementById('complete');
+  function show(i){
+    cur=Math.max(0,Math.min(2,i));
+    groups.forEach(function(g,gi){g.forEach(function(w){ if(w.id==='places-lookup-wrap'&&w.hidden&&gi!==0) return; w.style.display=(gi===cur)?'':'none'; });});
+    rows.forEach(function(r){var vis=[].slice.call(r.children).some(function(c){return c.style.display!=='none';}); r.style.display=vis?'':'none';});
+    label.textContent=steps[cur].label; bar.style.width=((cur+1)/3*100)+'%';
+    var reward=document.getElementById('wizard-reward'); if(reward) reward.textContent=steps[cur].reward;
+    var checks=document.querySelectorAll('#wizard-checks li');
+    checks.forEach(function(li,i){
+      li.className=i<cur?'is-done':(i===cur?'is-current':'');
+      var tick=li.querySelector('.tick'); if(tick) tick.textContent=i<cur?'✓':String(i+1);
+      if(i===cur) li.setAttribute('aria-current','step'); else li.removeAttribute('aria-current');
+    });
+    back.hidden=cur===0; next.hidden=cur===2; finish.hidden=cur!==2;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function valid(){
+    var ok=true;
+    groups[cur].forEach(function(w){w.querySelectorAll('[required]').forEach(function(el){
+      if(el.offsetParent===null) return;
+      var bad=!String(el.value||'').trim();
+      el.style.borderColor=bad?'#dc2626':'';
+      if(bad&&ok){el.focus(); ok=false;}
+    });});
+    return ok;
+  }
+  document.addEventListener('tt-show-field',function(e){
+    var el=form.elements[e.detail]; if(!el) return;
+    var det=el.closest('details'); if(det) det.open=true;
+    for(var i=0;i<groups.length;i++){
+      if(groups[i].some(function(w){return w.contains(el);})){ if(i!==cur) show(i); return; }
+    }
+  });
+  next.addEventListener('click',function(){ if(valid()) show(cur+1); });
+  back.addEventListener('click',function(){ show(cur-1); });
+  show(0);
+})();
+</script>
+<script src="/assets/analytics.js" defer></script>
 </body>
 </html>

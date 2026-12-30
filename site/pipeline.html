@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>Outreach Pipeline</title>
+<title>Shops to call</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; padding-bottom: 90px; }
@@ -54,13 +54,13 @@
 </head>
 <body>
 <header>
-  <h1>Outreach Pipeline</h1>
+  <h1>Shops to call</h1>
   <div class="stats" id="stats"></div>
   <input class="search" id="search" type="text" placeholder="Search name, city, phone..." autocomplete="off">
 </header>
 <nav class="tabs" id="tabs"></nav>
 <div class="list" id="list"><div class="empty">Loading...</div></div>
-<button class="addbtn" id="addbtn" title="Add prospect">+</button>
+<button class="addbtn" id="addbtn" title="Add a shop">+</button>
 <div class="sheet-bg" id="sheetbg"></div>
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
@@ -72,10 +72,10 @@
     ['due', 'Due today'],
     ['new', 'New'],
     ['called', 'Called'],
-    ['demo', 'Demoed'],
+    ['demo', 'Saw demo'],
     ['followup', 'Follow-up'],
-    ['won', 'Won'],
-    ['lost', 'Lost'],
+    ['won', 'Signed up'],
+    ['lost', 'Not interested'],
     ['all', 'All']
   ];
   var prospects = [], curTab = 'due', curId = null, search = '';
@@ -124,9 +124,9 @@
     });
     var html = '<span><span class="due-badge">' + due + '</span> due today</span>';
     html += '<span><b>' + (counts['new']||0) + '</b> new</span>';
-    html += '<span><b>' + (counts['demo']||0) + '</b> demoed</span>';
-    html += '<span><b>' + (counts['won']||0) + '</b> won</span>';
-    html += '<span><b>' + prospects.length + '</b> total</span>';
+    html += '<span><b>' + (counts['demo']||0) + '</b> saw demo</span>';
+    html += '<span><b>' + (counts['won']||0) + '</b> signed up</span>';
+    html += '<span><b>' + prospects.length + '</b> shops</span>';
     document.getElementById('stats').innerHTML = html;
   }
 
@@ -182,14 +182,14 @@
       html += '<div class="meta">' + esc(p.city) + (p.parish ? ', ' + esc(p.parish) : '') + ' — ' + esc(p.trades) + '</div>';
       html += '<a class="phone-link" href="#" data-phone="' + esc(p.phone) + '" onclick="event.stopPropagation(); clickToCall(this.getAttribute(\'data-phone\')); return false;">' + esc(p.phone) + '</a>';
       html += '<div class="badges">';
-      if(icpTier(p)) html += '<span class="badge" style="background:' + ({A:'#1a7f37',B:'#9a6700'}[icpTier(p)] || '#6e7781') + ';color:#fff">ICP ' + icpTier(p) + '</span>';
+      if(icpTier(p)) html += '<span class="badge" style="background:' + ({A:'#1a7f37',B:'#9a6700'}[icpTier(p)] || '#6e7781') + ';color:#fff">Fit ' + icpTier(p) + '</span>';
       if(isDue(p)) html += '<span class="badge due">follow up ' + esc(p.follow_up) + '</span>';
       else if(p.follow_up) html += '<span class="badge soon">' + esc(p.follow_up) + '</span>';
-      if(p.touches && p.touches.length) html += '<span class="badge touch">' + p.touches.length + ' touch' + (p.touches.length>1?'es':'') + '</span>';
+      if(p.touches && p.touches.length) html += '<span class="badge touch">' + p.touches.length + ' contact' + (p.touches.length>1?'s':'') + '</span>';
       if(curTab === 'all') html += '<span class="badge touch">' + esc(p.stage) + '</span>';
       html += '</div></div>';
     });
-    if(list.length > 200) html += '<div class="empty">Showing first 200 — use search to narrow.</div>';
+    if(list.length > 200) html += '<div class="empty">Showing the first 200 shops. Use search to narrow the list.</div>';
     el.innerHTML = html;
     Array.prototype.forEach.call(document.querySelectorAll('.card'), function(c){
       c.onclick = function(){ openSheet(c.getAttribute('data-id')); };
@@ -203,24 +203,24 @@
     var html = '<span class="close-x" id="closex">&times;</span>';
     html += '<h2>' + esc(p.business) + '</h2>';
     html += '<div class="sub">' + esc(p.city) + (p.parish?', '+esc(p.parish):'') + ' — ' + esc(p.trades) + '</div>';
-    html += '<a class="bigcall" href="#" onclick="clickToCall(\'' + esc(p.phone) + '\'); return false;">Call ' + esc(p.phone) + ' — shows 318 caller ID</a>';
-    html += '<label>Log a touch</label><div class="row">';
-    [['called','Called'],['text','Texted'],['demo','Demoed'],['note','Note']].forEach(function(t){
+    html += '<a class="bigcall" href="#" onclick="clickToCall(\'' + esc(p.phone) + '\'); return false;">Call ' + esc(p.phone) + ' — shows your 318 number</a>';
+    html += '<label>Log what happened</label><div class="row">';
+    [['called','Called'],['text','Texted'],['demo','Saw demo'],['note','Note']].forEach(function(t){
       html += '<button class="btn touchbtn" data-type="' + t[0] + '">' + t[1] + '</button>';
     });
     html += '</div>';
-    html += '<label>Note (what happened)</label><textarea id="note" placeholder="e.g. no answer, voicemail left / spoke to Mike, try again Friday"></textarea>';
+    html += '<label>Note about what happened</label><textarea id="note" placeholder="e.g. no answer, voicemail left / spoke to Mike, try again Friday"></textarea>';
     html += '<label>Next follow-up date</label><input type="date" id="followup" value="' + esc(p.follow_up||'') + '">';
-    html += '<label>Stage</label><div class="row">';
-    [['new','New'],['called','Called'],['demo','Demoed'],['followup','Follow-up'],['won','Won'],['lost','Lost']].forEach(function(s){
+    html += '<label>Where this shop stands</label><div class="row">';
+    [['new','New'],['called','Called'],['demo','Saw demo'],['followup','Follow-up'],['won','Signed up'],['lost','Not interested']].forEach(function(s){
       html += '<button class="btn stagebtn' + (p.stage===s[0]?' sel':'') + '" data-stage="' + s[0] + '">' + s[1] + '</button>';
     });
     html += '</div>';
-    html += '<label>Notes (persistent)</label><textarea id="notes">' + esc(p.notes||'') + '</textarea>';
+    html += '<label>Notes that stay saved</label><textarea id="notes">' + esc(p.notes||'') + '</textarea>';
     if(p.touches && p.touches.length){
       html += '<div class="touches"><label>History</label>';
       p.touches.slice().reverse().slice(0, 12).forEach(function(t){
-        html += '<div class="tlog"><b>' + esc(t.type) + '</b> ' + esc((t.ts||'').slice(0,10)) + (t.note ? ' — ' + esc(t.note) : '') + '</div>';
+        html += '<div class="tlog"><b>' + esc({called:'Called',text:'Texted',demo:'Saw demo',note:'Note'}[t.type] || t.type) + '</b> ' + esc((t.ts||'').slice(0,10)) + (t.note ? ' — ' + esc(t.note) : '') + '</div>';
       });
       html += '</div>';
     }
@@ -295,7 +295,7 @@
 
   document.getElementById('addbtn').onclick = function(){
     var html = '<span class="close-x" id="closex">&times;</span>';
-    html += '<h2>Add prospect</h2><div class="sub">manual entry</div>';
+    html += '<h2>Add a shop</h2><div class="sub">Add it yourself</div>';
     html += '<label>Business name</label><input type="text" id="f-biz">';
     html += '<label>Phone</label><input type="text" id="f-phone" placeholder="(318) 555-0100">';
     html += '<label>City</label><input type="text" id="f-city">';
@@ -307,7 +307,7 @@
     document.getElementById('closex').onclick = closeSheet;
     document.getElementById('addsave').onclick = function(){
       var biz = document.getElementById('f-biz').value.trim();
-      if(!biz){ toast('Need a business name'); return; }
+      if(!biz){ toast('Enter the business name'); return; }
       api('POST', { action: 'add', prospect: {
         business: biz,
         phone: document.getElementById('f-phone').value.trim(),
@@ -321,12 +321,12 @@
   };
 
   if(!token){
-    document.getElementById('list').innerHTML = '<div class="empty">Missing token. Use your bookmarked link.</div>';
+    document.getElementById('list').innerHTML = '<div class="empty">This page needs your private link. Open it from your saved bookmark.</div>';
     return;
   }
   api('GET').then(function(d){
     if(!d.prospects){
-      document.getElementById('list').innerHTML = '<div class="empty">Access denied.</div>';
+      document.getElementById('list').innerHTML = '<div class="empty">That private link did not work. Open this page from your saved bookmark.</div>';
       return;
     }
     prospects = d.prospects;
