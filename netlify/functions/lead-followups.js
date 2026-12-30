@@ -1,9 +1,13 @@
 // Sends tenant-scoped owner reminders for Lead Board follow-ups that became due.
 const { listClients, listConvos, updateJson } = require('../lib/store');
+const { formatPhone } = require('../lib/phone');
 const { notifyOwner } = require('../lib/notify');
 const { boardShortUrl } = require('../lib/links');
+const { leadAlertEmail } = require('../lib/alerts');
+const { writeHeartbeat } = require('../lib/heartbeat');
 
 async function run({ now = Date.now() } = {}) {
+  try { await writeHeartbeat('lead-followups', now); } catch (e) {}
   let sent = 0;
   for (const client of await listClients()) {
     for (const convo of await listConvos(client.id)) {
@@ -21,17 +25,12 @@ async function run({ now = Date.now() } = {}) {
         return { ...current, followup_notifying_at: new Date(now).toISOString() };
       });
       if (!claimed) continue;
+      const rich = leadAlertEmail({ shop: client.business_name, heading: `Follow up now: ${convo.name || convo.customer_phone}`, name: convo.name || convo.customer_phone, job: convo.service || 'Not provided', urgency: convo.urgency || 'routine', phone: convo.customer_phone, address: convo.address || '', preferredServiceTime: convo.preferred_service_time || '', callbackTime: convo.callback_time || '', board: boardShortUrl(client) });
       const result = await notifyOwner(client, {
         kind: 'follow-up-reminder',
-        subject: `Follow up now: ${convo.name || convo.customer_phone}`,
-        text: [
-          `${convo.name || 'A caller'} is due for follow-up.`,
-          `Phone: ${convo.customer_phone}`,
-          `Service: ${convo.service || 'Not provided'}`,
-          ...(convo.preferred_service_time ? [`Preferred service time: ${convo.preferred_service_time}`] : []),
-          `Preferred callback time: ${convo.callback_time || 'Not provided'}`,
-          `Lead Board: ${boardShortUrl(client)}`
-        ].join('\n')
+        subject: `Follow up now: ${convo.name || formatPhone(convo.customer_phone)}`,
+        text: rich.text,
+        html: rich.html
       });
       await updateJson(key, current => current ? {
         ...current,

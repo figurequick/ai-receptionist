@@ -3,6 +3,7 @@
 // document is consistently branded. The AI writes words, not design.
 const MODEL = 'claude-haiku-5-5';
 const { fetchWithTimeout } = require('./http');
+const { formatPhone } = require('./phone');
 const { FOUNDING_CAP, OFFERS } = require('./offer');
 
 function formatMoney(cents) {
@@ -50,7 +51,7 @@ Return ONLY valid JSON, no markdown fences:
 - Name: ${lead.name || 'unknown'}
 - Business: ${lead.business || 'unknown'}
 - Trade: ${lead.trade || 'plumbing/HVAC'}
-- Phone: ${lead.phone || 'not given'}
+- Phone: ${formatPhone(lead.phone) || 'not given'}
 - How they handle leads today: ${lead.current_method || 'not specified'}
 - Leads missed per week: ${lead.hours_per_week || 'not specified'}
 - What they told us, verbatim: "${lead.problem || 'nothing'}"
@@ -61,7 +62,7 @@ Write the plan JSON for this specific owner. Their verbatim words are the most i
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 4000, system,
+      model: MODEL, max_tokens: 2000, system,
       messages: [{ role: 'user', content: user }]
     })
   }, 12000);

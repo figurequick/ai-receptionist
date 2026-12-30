@@ -1,7 +1,14 @@
 // Setup wizard fields. Partial saves are allowed; submission requires every required field.
 const TIMEZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix',
   'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu'];
-const INDUSTRIES = ['plumbing', 'hvac', 'plumbing and hvac'];
+// Every trade with a marketed page on the site (site/<trade>.html), plus the
+// original plumbing/HVAC values kept exactly so existing shops never break.
+const INDUSTRIES = ['plumbing', 'hvac', 'plumbing and hvac',
+  'appliance repair', 'cleaning', 'concrete', 'electrical', 'fencing',
+  'flooring', 'garage door', 'gutters', 'handyman', 'junk removal',
+  'lawn care', 'moving', 'painting', 'pest control', 'pool service',
+  'pressure washing', 'remodeling', 'roofing', 'tree service', 'windows',
+  'other home service'];
 
 const clean = value => String(value == null ? '' : value).replace(/[\u0000-\u0008\u000b-\u001f\u007f{}<>]/g, ' ').trim();
 
@@ -43,7 +50,27 @@ const FIELDS = {
   greeting_style: { check: oneOf(['standard', 'after_hours', 'direct']), required: false },
   custom_greeting: { check: text(0, 260), required: false },
   personality_tone: { check: oneOf(['warm', 'direct', 'calm']), required: false },
-  voice_choice: { check: oneOf(['cleo', 'marcus', 'sarah']), required: false }
+  voice_choice: { check: oneOf(['cleo', 'marcus', 'sarah']), required: false },
+  quick_start_auto_live: { check: v => v === true || v === 'true' || v === 'on' || v === '1', required: false, boolean: true },
+  service_area_zips: { check: v => { const z=v.split(/[\s,]+/).filter(Boolean); return z.length<=60 && z.every(x=>/^\d{5}$/.test(x)) ? [...new Set(z)].join(', ') : null; }, required: false },
+  spam_level: { check: oneOf(['low','standard','strict']), required: false },
+  recording_enabled: { check: v => v === true || v === 'true' || v === 'on' || v === '1', required: false, boolean: true },
+  recording_notice: { check: v => v === true || v === 'true' || v === 'on' || v === '1', required: false, boolean: true },
+  language_preference: { check: oneOf(['en','es','en_es']), required: false },
+  booking_link: { check: v => /^https:\/\/[^\s"'<>]{3,300}$/i.test(v) ? v : null, required: false },
+  // Customer texting is on for self-serve shops unless the owner turns it off
+  // here. Turning it on never texts anyone by itself: every customer text
+  // still needs that customer's own consent first (see retell-webhook).
+  customer_sms_enabled: { check: v => v === true || v === 'true' || v === 'on' || v === '1', required: false, boolean: true },
+  // Optional "send my leads to my other software" address (backend only for
+  // now, no setup-screen field). HTTPS only; the secret, if set, signs each
+  // lead so the receiving software can prove it came from us.
+  lead_webhook_url: { check: v => /^https:\/\/[^\s"'<>]{3,300}$/i.test(v) ? v : null, required: false },
+  lead_webhook_secret: { check: text(8, 200), required: false },
+  notification_email: { check: email, required: false },
+  lead_email: { check: email, required: false },
+  integration_request: { check: text(0, 120), required: false },
+  notification_phone: { check: usPhone, required: false }
 };
 
 function validate(input) {

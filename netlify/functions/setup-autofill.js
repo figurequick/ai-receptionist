@@ -19,19 +19,68 @@ const INDUSTRY_TYPES = {
   plumber: 'plumbing',
   hvac_contractor: 'hvac',
   air_conditioning_contractor: 'hvac',
-  heating_contractor: 'hvac'
+  heating_contractor: 'hvac',
+  electrician: 'electrical',
+  roofing_contractor: 'roofing',
+  general_contractor: 'remodeling',
+  painter: 'painting',
+  moving_company: 'moving',
+  house_cleaning_service: 'cleaning',
+  pest_control_service: 'pest control',
+  lawn_care_service: 'lawn care',
+  landscaping_service: 'lawn care',
+  tree_service: 'tree service',
+  pool_cleaning_service: 'pool service',
+  garage_door_supplier: 'garage door',
+  appliance_repair_service: 'appliance repair',
+  flooring_contractor: 'flooring',
+  fencing_contractor: 'fencing',
+  concrete_contractor: 'concrete',
+  handyman_service: 'handyman',
+  junk_removal_service: 'junk removal',
+  pressure_washing_service: 'pressure washing',
+  gutter_cleaning_service: 'gutters',
+  window_installation_service: 'windows'
 };
+
+// Plain words in the shop name, checked only when Google gives no clear type.
+const INDUSTRY_NAME_HINTS = [
+  [/\b(roof|roofing)\b/i, 'roofing'],
+  [/\b(electric|electrical)\b/i, 'electrical'],
+  [/\b(pest|exterminat)/i, 'pest control'],
+  [/\b(lawn|landscape|landscaping)\b/i, 'lawn care'],
+  [/\b(tree)\b/i, 'tree service'],
+  [/\b(pool)\b/i, 'pool service'],
+  [/\b(garage door)\b/i, 'garage door'],
+  [/\b(appliance)\b/i, 'appliance repair'],
+  [/\b(floor|flooring)\b/i, 'flooring'],
+  [/\b(fence|fencing)\b/i, 'fencing'],
+  [/\b(concrete)\b/i, 'concrete'],
+  [/\b(handyman)\b/i, 'handyman'],
+  [/\b(junk)\b/i, 'junk removal'],
+  [/\b(pressure wash|power wash)/i, 'pressure washing'],
+  [/\b(gutter)/i, 'gutters'],
+  [/\b(window)/i, 'windows'],
+  [/\b(paint|painting)\b/i, 'painting'],
+  [/\b(moving|movers)\b/i, 'moving'],
+  [/\b(cleaning|maid)\b/i, 'cleaning'],
+  [/\b(remodel)/i, 'remodeling']
+];
 
 function inferIndustry(place) {
   const primary = String(place.primaryType || '').toLowerCase();
   if (INDUSTRY_TYPES[primary]) return INDUSTRY_TYPES[primary];
   const types = Array.isArray(place.types) ? place.types.map(t => String(t).toLowerCase()) : [];
+  for (const t of types) if (INDUSTRY_TYPES[t]) return INDUSTRY_TYPES[t];
   const name = (place.displayName && place.displayName.text) || '';
   const hasPlumb = types.includes('plumber') || /plumb/i.test(name);
   const hasHvac = types.some(t => /hvac|air_condition|heating/.test(t)) || /\b(hvac|air|heat|cooling|ac)\b/i.test(name);
   if (hasPlumb && hasHvac) return 'plumbing and hvac';
   if (hasPlumb) return 'plumbing';
   if (hasHvac) return 'hvac';
+  for (const [pattern, industry] of INDUSTRY_NAME_HINTS) {
+    if (pattern.test(name)) return industry;
+  }
   return '';
 }
 
@@ -135,7 +184,19 @@ const SERVICE_KEYWORDS = [
   'heating repair', 'furnace repair', 'heat pump', 'duct cleaning',
   'ductwork', 'hvac maintenance', 'tune-up', 'thermostat', 'indoor air quality',
   'mini-split', 'boiler repair', 'plumbing repair', 'emergency plumbing',
-  'emergency hvac', 'commercial plumbing', 'commercial hvac'
+  'emergency hvac', 'commercial plumbing', 'commercial hvac',
+  'roof repair', 'roof replacement', 'shingle roofing', 'metal roofing',
+  'storm damage repair', 'electrical repair', 'panel upgrade', 'lighting installation',
+  'ceiling fan', 'generator installation', 'pest control', 'termite treatment',
+  'lawn care', 'lawn mowing', 'landscaping', 'tree removal', 'tree trimming',
+  'pool cleaning', 'pool repair', 'garage door repair', 'garage door installation',
+  'appliance repair', 'refrigerator repair', 'washer repair', 'flooring installation',
+  'hardwood flooring', 'fence installation', 'fence repair', 'concrete driveway',
+  'concrete patio', 'handyman services', 'junk removal', 'pressure washing',
+  'power washing', 'gutter cleaning', 'gutter installation', 'window replacement',
+  'window installation', 'interior painting', 'exterior painting', 'house painting',
+  'moving services', 'packing services', 'house cleaning', 'deep cleaning',
+  'kitchen remodeling', 'bathroom remodeling', 'home remodeling'
 ];
 
 function extractWebsiteSignals(html, sourceUrl) {
@@ -335,4 +396,4 @@ exports.handler = async event => {
   }
 };
 
-exports._internals = { isPrivateIp, assertSafePublicUrl, htmlToText, extractWebsiteSignals, handleScrapeWebsite };
+exports._internals = { isPrivateIp, assertSafePublicUrl, htmlToText, extractWebsiteSignals, handleScrapeWebsite, inferIndustry };

@@ -2,12 +2,13 @@
 // POST {secret, client:{id, business_name, trade, city, twilio_number, owner_email, owner_phone, owner_first_name, notes, booking_url, voice_greeting}}
 const { saveClient, listClients, listConvos, getConvo, getJson, putJson, deleteKey } = require('../lib/store');
 const crypto = require('crypto');
+const { safeEqual } = require('../lib/security');
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'method' };
   let d;
   try { d = JSON.parse(event.body || '{}'); } catch (e) { return { statusCode: 400, body: 'bad json' }; }
-  if (!process.env.ADMIN_SECRET || d.secret !== process.env.ADMIN_SECRET) return { statusCode: 403, body: 'forbidden' };
+  if (!safeEqual(d.secret, process.env.ADMIN_SECRET)) return { statusCode: 403, body: 'forbidden' };
 
   if (d.list) {
     const clients = await listClients();

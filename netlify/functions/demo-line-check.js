@@ -5,6 +5,7 @@ const { CHECK_FROM } = require('../lib/demo-check');
 const llmConfig = require('../../retell/llm_config.json');
 const agentConfig = require('../../retell/agent_config.json');
 const { fetchWithTimeout } = require('../lib/http');
+const { writeHeartbeat } = require('../lib/heartbeat');
 
 const DEMO = process.env.TT_DEMO_NUMBER;
 const EXPECTED_VOICE_URL = (process.env.SITE_URL || 'https://tradetoolsmith.com') + '/.netlify/functions/twilio-voice';
@@ -270,9 +271,12 @@ async function verify(today, placedAt) {
 }
 
 async function run(now = Date.now()) {
+  try { await writeHeartbeat('demo-line-check', now instanceof Date ? now : Number(now)); } catch (e) {}
   const timestamp = now instanceof Date ? now.getTime() : Number(now);
   const nowIso = new Date(timestamp).toISOString();
   const today = nowIso.slice(0, 10);
+  const utcDay = new Date(timestamp).getUTCDay();
+  if (utcDay === 0 || utcDay === 6) return result({ done: true, skipped: true, weekend: true });
   const key = `demo-line-check/${today}`;
   let state = await getJson(key, null);
 

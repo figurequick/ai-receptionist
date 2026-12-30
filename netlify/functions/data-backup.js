@@ -5,6 +5,7 @@
 // Self-contained: no external secrets, no manual runs.
 const { getStore } = require('@netlify/blobs');
 const { getJson, putJson } = require('../lib/store');
+const { writeHeartbeat } = require('../lib/heartbeat');
 
 const primary = () => {
   try { return getStore('lead-response'); }
@@ -19,9 +20,7 @@ exports.handler = async () => {
   const date = new Date().toISOString().slice(0, 10);
   const p = primary(), b = backup();
   let copied = 0, bytes = 0, errors = 0;
-  const beats = (await getJson('system/cron-heartbeats', {})) || {};
-  beats['data-backup'] = new Date().toISOString();
-  await putJson('system/cron-heartbeats', beats);
+  await writeHeartbeat('data-backup');
 
   // snapshot every key
   let cursor;

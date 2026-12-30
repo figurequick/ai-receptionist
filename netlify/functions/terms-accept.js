@@ -10,7 +10,7 @@ const headers = {
   'Content-Type': 'text/html; charset=utf-8'
 };
 
-const pricingSummary = "The first 10 shops pay $197/month, locked in as long as you stay. No setup fee. No minute limit and no per-minute charges. Your first 30 days are free after activation; after that, $197/month unless you cancel. Standard pricing after the first 10 spots is $297/month plus a $499 one-time setup fee. No contract, cancel anytime.";
+const pricingSummary = "The first 10 shops pay $197/month, locked in as long as you stay. No setup fee. No minute limit and no per-minute charges. Your first 30 days are free after activation; after that, $197/month unless you cancel. Standard pricing after the first 10 spots is $297/month with no setup fee. No contract, cancel anytime.";
 
 function escapeHtml(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({

@@ -3,6 +3,7 @@
 // POST { token, action, ... }                        -> same, after mutation
 // Actions: update {id, fields}, touch {id, type, note}, add {prospect}, seed {prospects} (only when empty)
 const { getJson, putJson } = require('../lib/store');
+const { safeEqual } = require('../lib/security');
 
 const KEY = 'pipeline/prospects';
 const ok = (prospects) => ({
@@ -21,7 +22,7 @@ function auth(event) {
   } else {
     try { token = JSON.parse(event.body || '{}').token; } catch (e) { token = null; }
   }
-  return token === secret;
+  return safeEqual(token, secret);
 }
 
 exports.handler = async (event) => {

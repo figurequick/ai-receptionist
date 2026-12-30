@@ -1,5 +1,7 @@
 const { listClients } = require('../lib/store');
-const { boardSlug, boardUrl } = require('../lib/links');
+const { boardSlugMatches, boardUrl } = require('../lib/links');
+const http = require('../lib/http');
+const session = require('../lib/session');
 
 function slugFromPath(value) {
   if (!value) return '';
@@ -22,9 +24,23 @@ function requestSlug(event) {
 
 exports.handler = async (event) => {
   const slug = requestSlug(event);
+  const ip = http.clientIp(event);
+  // Slow down slug guessing before the client scan. Fail open: a rate-limit
+  // store hiccup must never break an owner's saved board link.
+  try {
+    if (!await session.rateLimit('board-link-ip', ip, 240, 60e3)) {
+      return { statusCode: 429, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' }, body: 'Slow down' };
+    }
+  } catch (error) { /* fail open */ }
   const clients = await listClients();
-  const client = clients.find(candidate => boardSlug(candidate) === slug);
+  // Both the stronger slug and every legacy slug already sent keep working.
+  const client = clients.find(candidate => boardSlugMatches(candidate, slug));
   if (!client) {
+    let missAllowed = true;
+    try { missAllowed = await session.rateLimit('board-link-miss', ip, 30, 10 * 60e3); } catch (error) { /* fail open */ }
+    if (!missAllowed) {
+      return { statusCode: 429, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' }, body: 'Slow down' };
+    }
     return {
       statusCode: 404,
       headers: {

@@ -182,12 +182,12 @@ async function saveConvoUnlocked(clientId, phone, convo) {
     // BEFORE the owner tapped ack / marked an outcome must not silently erase that action —
     // a lost ack means nudges keep hammering an owner who already responded, and a lost
     // outcome means the payment-trigger reporting and board go wrong. (2026-12-14 audit)
-    for (const f of ['owner_ack_at', 'outcome', 'outcome_at', 'warm_sent_at', 'review_sent_at', 'review_request_at']) {
+    for (const f of ['owner_ack_at', 'outcome', 'outcome_at', 'warm_sent_at', 'review_sent_at', 'review_request_at', 'board_opened_at', 'callback_detected_at', 'alert_delivered_at', 'digest_sent_at']) {
       if (outcomeReset && (f === 'outcome' || f === 'outcome_at')) continue;
       if (existing[f] && !convo[f]) convo[f] = existing[f];
     }
-    // Lead Board edits are written separately; an older in-flight copy must not drop them.
-    for (const f of ['notes', 'follow_up_at', 'followup_reminded_at', 'lead_status', 'status_updated_at', 'callback_time']) {
+    // Lead Board & call media edits are written across separate paths; an older in-flight copy must not drop them.
+    for (const f of ['notes', 'follow_up_at', 'followup_reminded_at', 'lead_status', 'status_updated_at', 'callback_time', 'recording_url', 'transcript', 'duration_sec', 'retell_call_id', 'is_spam', 'alert_tier', 'digest_pending', 'qualified_at', 'assigned_to', 'assigned_at', 'written_consent_at', 'sms_consent']) {
       if (convo[f] === undefined && existing[f] !== undefined) convo[f] = existing[f];
     }
     if ((existing.notes || []).length > (convo.notes || []).length) convo.notes = existing.notes;
@@ -266,9 +266,32 @@ function convoToEntry(phone, convo, lead) {
     review_request_at: convo.review_request_at || null,
     review_sent_at: convo.review_sent_at || null,
     has_review_consent: !!convo.written_consent_at,
+    assigned_to: convo.assigned_to || null,
+    assigned_at: convo.assigned_at || null,
+    // Board texting permission, derived here so the board read stays one blob:
+    // consent on file or a real inbound text means we may reply in-board;
+    // a STOP (with no later START) always wins.
+    sms_has_consent: !!(convo.written_consent_at || convo.sms_consent ||
+      (convo.messages || []).some(m => m.direction === 'in' && !m.voice_only && !m.call_sid)),
+    sms_opted_out: (() => {
+      if (convo.sms_opted_out_at) return true;
+      let out = false;
+      for (const m of convo.messages || []) {
+        if (m.direction !== 'in' || m.voice_only) continue;
+        const body = String(m.body || '').trim();
+        if (/^(stop|unsubscribe|leave me alone)\b/i.test(body)) out = true;
+        else if (/^(start|unstop)\b/i.test(body)) out = false;
+      }
+      return out;
+    })(),
     outcome: explicitOutcome,
     outcome_history: Array.isArray(convo.outcome_history) ? convo.outcome_history : [],
     acked: !!convo.owner_ack_at,
+    is_spam: !!convo.is_spam,
+    recording_url: convo.recording_url || (lead && lead.recording_url) || null,
+    transcript: convo.transcript || (lead && lead.transcript) || null,
+    duration_sec: convo.duration_sec != null ? convo.duration_sec : (lead && lead.duration_sec != null ? lead.duration_sec : null),
+    retell_call_id: convo.retell_call_id || (lead && lead.retell_call_id) || null,
     messages: (convo.messages || []).slice(-30).map(m => ({ direction: m.direction, body: m.body, at: m.at }))
   };
 }

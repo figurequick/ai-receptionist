@@ -4,10 +4,12 @@
 // Hard rules: one per customer ever, only with the client's Google review link
 // configured, quiet hours 9pm-8am Central, never to anyone who went quiet badly.
 const store = require('../lib/store.js');
+const { writeHeartbeat } = require('../lib/heartbeat');
 const twilio = require('../lib/twilio.js');
 
 const { listClients, listConvos, saveConvo, getJson, putJson } = store;
 const { sendSms } = twilio;
+const { reviewText } = require('../lib/alerts');
 
 function localHour(timeZone) {
   const tz = timeZone || 'America/Chicago';
@@ -22,9 +24,7 @@ function localHour(timeZone) {
 
 async function run() {
   try {
-    const beats = (await getJson('system/cron-heartbeats', {})) || {};
-    beats['review-requests'] = new Date().toISOString();
-    await putJson('system/cron-heartbeats', beats);
+    await writeHeartbeat('review-requests');
   } catch (e) {}
 
   const clients = await listClients();
@@ -38,10 +38,7 @@ async function run() {
       if (!convo.review_request_at || convo.review_sent_at) { continue; }
       if (Date.now() < Date.parse(convo.review_request_at)) { continue; }
       if (!convo.written_consent_at) { skipped++; continue; }
-      const first = (convo.name || '').split(' ')[0];
-      const body = first
-        ? `Hi ${first} — thanks for choosing ${client.business_name}! If we earned it, a quick Google review means the world to a local business: ${client.google_review_link}`
-        : `Thanks for choosing ${client.business_name}! If we earned it, a quick Google review means the world to a local business: ${client.google_review_link}`;
+      const body = reviewText(convo.name, client.business_name, client.google_review_link);
       try {
         const result = await sendSms(client.twilio_number, convo.customer_phone, body);
         if (!result || result.ok !== true) {

@@ -54,7 +54,7 @@
     {
       "type": "enum",
       "name": "urgency",
-      "description": "emergency = gas, carbon monoxide, fire/smoke/sparking, active flooding or burst pipe, sewage in the home, no heat in freezing weather, no power with medical equipment. urgent = needs service today or tomorrow. routine = everything else.",
+      "description": "emergency = gas, carbon monoxide, fire/smoke/sparking, active flooding or burst pipe, sewage in the home, no heat in freezing weather, no power with medical equipment, or the shop's own emergency rules clearly say transfer for this exact situation. urgent = needs service today or tomorrow, or the caller asked for a person, was angry, or had a billing question. routine = everything else.",
       "choices": [
         "emergency",
         "urgent",
@@ -79,21 +79,31 @@
     {
       "type": "boolean",
       "name": "text_consent",
-      "description": "True ONLY if the assistant read the full text-consent question word for word (including message frequency, message and data rates, HELP, STOP, and the terms mention) and the caller clearly answered yes. False for no, unclear, maybe, a shortened or paraphrased question, or if the question was not asked."
+      "description": "True ONLY if the assistant read the full text-consent question word for word, in English or in the exact Spanish version (including message frequency, message and data rates, HELP, STOP, and the terms mention) and the caller clearly answered yes or sí. False for no, unclear, maybe, a shortened or paraphrased question, or if the question was not asked."
     },
     {
       "type": "boolean",
       "name": "is_spam",
       "description": "True for sales calls, robocalls, wrong numbers, or calls with no real service request."
+    },
+    {
+      "type": "boolean",
+      "name": "human_requested",
+      "description": "True if the caller asked for a person, human or owner, was angry or upset, or had a billing or payment question, whether or not the transfer connected."
+    },
+    {
+      "type": "string",
+      "name": "caller_language",
+      "description": "The language the caller mainly spoke: en for English, es for Spanish, or empty if unclear."
     }
   ],
-  "end_call_after_silence_ms": 20000,
+  "end_call_after_silence_ms": 10000,
   "max_call_duration_ms": 600000,
   "pronunciation_dictionary": [
     {
       "word": "Acadiana",
       "alphabet": "ipa",
-      "phoneme": "\u0259\u02ccke\u026adi\u02c8\u00e6n\u0259"
+      "phoneme": "əˌkeɪdiˈænə"
     }
   ]
 }

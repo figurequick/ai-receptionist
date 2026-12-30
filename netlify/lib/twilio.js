@@ -23,6 +23,9 @@ function withOptOut(convo, body, client) {
 const missedCallSmsEnabled = client => !!client && client.sms_disabled !== true && client.missed_call_sms === true;
 
 async function sendSms(from, to, body, { ownerAlert = false } = {}) {
+  // GSM-clean EVERY send (owner, caller, AI reply, prospect): one em dash or
+  // curly quote forces UCS-2 encoding and triples segment cost.
+  body = toGsm(body);
   let accountSid = process.env.TWILIO_ACCOUNT_SID;
   try {
     const client = await require('./store').getClientByNumber(from);
@@ -61,7 +64,9 @@ const xmlEscape = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&
 // Verify X-Twilio-Signature so only Twilio can invoke the webhooks.
 // Spec: HMAC-SHA1 of (url + sorted POST params concatenated) keyed with the auth token, base64.
 function validSignature(event, authToken = process.env.TWILIO_AUTH_TOKEN) {
-  if (!enabled()) return true; // local/dev only; production always has the token
+  // Fail closed: no token configured means nothing can be verified, so
+  // nothing is trusted. (Production must have TWILIO_AUTH_TOKEN set.)
+  if (!authToken) return false;
   const crypto = require('crypto');
   const headers = event.headers || {};
   const sig = headers['x-twilio-signature'] || headers['X-Twilio-Signature'];
@@ -93,8 +98,9 @@ function validSignature(event, authToken = process.env.TWILIO_AUTH_TOKEN) {
   for (const url of candidates) {
     let data = url;
     for (const k of keys) data += k + params.get(k);
-    const expected = crypto.createHmac('sha1', authToken).update(data).digest('base64');
-    if (expected === sig) return true;
+    const expected = crypto.createHmac('sha1', authToken).update(data).digest();
+    const received = Buffer.from(String(sig), 'base64');
+    if (received.length === expected.length && crypto.timingSafeEqual(received, expected)) return true;
   }
   return false;
 }
@@ -131,7 +137,7 @@ async function subaccountAuthToken(accountSid, { fresh = false } = {}) {
 }
 
 async function verifyTwilioRequest(event) {
-  if (!enabled()) return true;
+  if (!enabled()) return false; // fail closed when Twilio env is missing
   const body = event && event.isBase64Encoded
     ? Buffer.from(event.body || '', 'base64').toString('utf8')
     : (event && event.body) || '';

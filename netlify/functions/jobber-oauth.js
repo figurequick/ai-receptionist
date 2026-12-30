@@ -196,9 +196,14 @@ async function callback(params, event) {
     }
   }
 
+  // Only promise lead flow once it is switched on and proven; until then
+  // say plainly that leads still land on the Lead Board first.
+  const leadPushOn = process.env.JOBBER_LEAD_PUSH_ENABLED === 'true';
   return callbackResponse(200, renderPage(
     'Jobber connected',
-    'Jobber is connected. New calls will appear in Jobber as requests.'
+    leadPushOn
+      ? 'Jobber is connected. New leads will appear in Jobber as requests.'
+      : 'Jobber is connected. We are finishing the lead hand-off, so for now every lead still lands on your Lead Board and by text and email, exactly as before. Nothing is lost.'
   ));
 }
 

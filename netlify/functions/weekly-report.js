@@ -2,6 +2,8 @@
 // system caught for them last week. This is the proof-of-value artifact — renewal
 // insurance in writing — plus one-tap outcome links that feed the numbers.
 const store = require('../lib/store.js');
+const { formatPhone } = require('../lib/phone');
+const { writeHeartbeat } = require('../lib/heartbeat');
 const mail = require('../lib/mail.js');
 const links = require('../lib/links.js');
 
@@ -10,17 +12,11 @@ const { send, enabled } = mail;
 
 const WEEK = 7 * 24 * 3600e3;
 
-const fmtPhone = (p) => {
-  const d = String(p || '').replace(/\D/g, '');
-  const n = d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
-  return n.length === 10 ? `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}` : p;
-};
+const fmtPhone = formatPhone; // central display formatter
 
 async function run() {
   try {
-    const beats = (await getJson('system/cron-heartbeats', {})) || {};
-    beats['weekly-report'] = new Date().toISOString();
-    await putJson('system/cron-heartbeats', beats);
+    await writeHeartbeat('weekly-report');
   } catch (e) {}
   if (!enabled()) { console.log('mail not configured'); return new Response('off'); }
   const clients = await listClients();

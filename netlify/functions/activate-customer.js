@@ -3,12 +3,13 @@
 const tenants = require('../lib/tenants');
 const provisioning = require('../lib/provisioning');
 const store = require('../lib/store');
+const { safeEqual } = require('../lib/security');
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'method' };
   let d;
   try { d = JSON.parse(event.body || '{}'); } catch (e) { return { statusCode: 400, body: 'bad json' }; }
-  if (!process.env.ADMIN_SECRET || d.secret !== process.env.ADMIN_SECRET) return { statusCode: 403, body: 'forbidden' };
+  if (!safeEqual(d.secret, process.env.ADMIN_SECRET)) return { statusCode: 403, body: 'forbidden' };
 
   const tenantId = d.client_id;
   if (!tenantId) return { statusCode: 400, body: 'need client_id' };

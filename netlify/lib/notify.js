@@ -30,12 +30,12 @@ async function recordFailure(client, kind, reason) {
   }
 }
 
-async function notifyOwner(client, { subject, text, kind }) {
+async function notifyOwner(client, { subject, text, html, kind }) {
   let reason = null;
   if (!client.owner_email) reason = 'no owner email on file';
   else if (!mail.enabled()) reason = 'email is not configured';
   else {
-    const message = { to: client.owner_email, subject, text };
+    const message = { to: client.owner_email, subject, text, html };
     if (await attempt(message) || await attempt(message)) return { ok: true };
     reason = 'provider rejected the message twice';
   }

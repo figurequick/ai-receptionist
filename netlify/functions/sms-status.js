@@ -5,7 +5,7 @@
 // 30035 spam-filter blocks) — the exact failure modes that kill this product invisibly.
 const { verifyTwilioRequest } = require('../lib/twilio');
 const { incr } = require('../lib/metrics');
-const { getJson, putJson, deleteKey } = require('../lib/store');
+const { getJson, putJson, deleteKey, getConvo, saveConvo } = require('../lib/store');
 const { recordTestCall } = require('../lib/provisioning');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 
@@ -42,7 +42,20 @@ exports.handler = async (event) => {
         await deleteKey('test-call-pending/' + sid);
       }
     }
-    try { await deleteKey('alert-pending/' + sid); } catch (e) {}
+    try {
+      const pending = await getJson('alert-pending/' + sid, null);
+      if (pending && pending.client_id && pending.customer_phone) {
+        const convo = await getConvo(pending.client_id, pending.customer_phone);
+        if (convo && !convo.alert_delivered_at) {
+          convo.alert_delivered_at = new Date().toISOString();
+          await saveConvo(pending.client_id, pending.customer_phone, convo);
+        }
+      }
+      // Emergency pending stays: delivered != seen, voice escalation at
+      // 5 min still fires unless board-open/callback acked it.
+      if (!pending || pending.tier !== 'emergency') await deleteKey('alert-pending/' + sid);
+      else { pending.delivered_at = new Date().toISOString(); await putJson('alert-pending/' + sid, pending); }
+    } catch (e) {}
   }
 
   // Filtering-specific failures alert immediately — every minute of silent filtering is dead leads.

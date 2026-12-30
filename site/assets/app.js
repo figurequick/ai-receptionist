@@ -9,6 +9,7 @@ function track(ev,p){p=Object.assign({price_variant:window.TT_PV||(function(){tr
   if(window.uetq&&ev==='generate_lead')window.uetq.push('event','submit_lead_form',{});
   if(window.rdt&&ev==='generate_lead')rdt('track','Lead');}
 window.ttTrack=track;
+if(!document.querySelector('script[src="/assets/analytics.js"]')){var _as=document.createElement('script');_as.src='/assets/analytics.js';_as.defer=true;document.head.appendChild(_as);}
 
 function loadTags(){
   if(CFG.metaPixel){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',CFG.metaPixel);fbq('track','PageView');}
@@ -21,8 +22,10 @@ if(anyTag){var c=null;try{c=localStorage.getItem('tt_consent')}catch(e){}
   if(c==='yes')loadTags();
   else if(c!=='no'){var b=document.createElement('div');b.setAttribute('role','region');b.setAttribute('aria-label','Cookie choices');
     b.id='consent';
-    b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:80;max-width:560px;margin:0 auto;background:#0b1b2b;color:#dbe5ee;padding:16px 18px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:14.5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
-    b.innerHTML='<span style="flex:1 1 260px">We use cookies to measure our ads. <a href="/privacy.html" style="color:#ffb68a;text-decoration:underline">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes">Accept</button>';
+    var stickyCta=document.getElementById('mobile-cta')||document.getElementById('mcta');
+    var lift=(stickyCta&&innerWidth<768)?84:12;
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:'+lift+'px;z-index:80;max-width:640px;margin:0 auto;background:#0b1b2b;color:#dbe5ee;padding:9px 12px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.32);font-size:13.5px;display:flex;gap:8px;align-items:center;flex-wrap:nowrap';
+    b.innerHTML='<span style="flex:1 1 auto;min-width:0">Cookies measure our ads. <a href="/privacy.html" style="color:#ffb68a;text-decoration:underline">Privacy</a></span><button type="button" class="btn btn-g btn-sm" data-c="no" style="min-height:40px;padding:8px 14px">Decline</button><button type="button" class="btn btn-p btn-sm" data-c="yes" style="min-height:40px;padding:8px 14px">Accept</button>';
     b.addEventListener('click',function(e){var v=e.target.getAttribute('data-c');if(!v)return;try{localStorage.setItem('tt_consent',v)}catch(x){}b.remove();if(v==='yes')loadTags();track('consent_choice',{choice:v});dispatchEvent(new Event('scroll'));});
     document.body.appendChild(b);}}
 
@@ -32,6 +35,18 @@ var m=document.getElementById('mcta'),st=document.getElementById('start');
 if(m&&st){var upd=function(){var r=st.getBoundingClientRect(),inForm=r.top<innerHeight&&r.bottom>0;m.classList.toggle('show',scrollY>600&&!inForm&&!document.getElementById('consent'))};
   addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);}
 
+
+// ---- Live founding spots (trade pages) ----
+(function(){var els=document.querySelectorAll('[data-founding-spots]');if(!els.length)return;
+var local=/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&location.port!=='8888'&&!window.__TT_ENABLE_OFFER_FETCH;
+if(local)return;
+fetch('/.netlify/functions/account?offer=1').then(function(r){if(!r.ok)throw new Error('offer');return r.json()}).then(function(d){
+var o=d&&(d.offer||d);if(!o||typeof o.founding_remaining!=='number')return;
+var msg=o.founding_remaining>0?(o.founding_remaining+' of 10 founding spots left'):'Founding spots filled — standard plan available';
+els.forEach(function(el){el.textContent=msg});
+document.querySelectorAll('[data-spots-fill]').forEach(function(el){el.style.width=((10-Math.max(0,Math.min(10,o.founding_remaining)))*10)+'%'});
+document.querySelectorAll('[data-spots-bar]').forEach(function(el){el.setAttribute('aria-valuenow',String(10-Math.max(0,Math.min(10,o.founding_remaining))))});
+}).catch(function(){});})();
 
 // ---- Live demo + trade picker ----
 var DJ=document.getElementById('demos'),D=DJ?JSON.parse(DJ.textContent):null,demo=document.getElementById('demo');

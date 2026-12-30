@@ -16,18 +16,36 @@ function boardUrl(client) {
   return `${base()}/board.html?client=${encodeURIComponent(client.id)}&token=${encodeURIComponent(client.board_token)}`;
 }
 
-function boardSlug(client) {
+function slugParts(client) {
   const firstWord = String(client.business_name || '').trim().split(/\s+/)[0] || '';
   const business = firstWord.toLowerCase().replace(/[^a-z0-9]/g, '') ||
     String(client.id || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'client';
   const digest = crypto.createHash('sha256').update(`${client.id}:${client.board_token}`).digest('hex');
-  const code = BigInt(`0x${digest}`).toString(36).slice(0, 6);
-  return `${business}-${code}`;
+  return { business, code: BigInt(`0x${digest}`).toString(36) };
+}
+
+// Legacy short slug. Links already sent to owners use this and must keep
+// working forever, so board-link accepts it alongside the stronger slug.
+function boardSlug(client) {
+  const { business, code } = slugParts(client);
+  return `${business}-${code.slice(0, 6)}`;
+}
+
+// Stronger slug for every newly generated link: 12 base36 characters
+// (~62 bits) instead of 6 (~31 bits), so guessing a board link is not
+// practical even knowing the shop name.
+function boardSlugStrong(client) {
+  const { business, code } = slugParts(client);
+  return `${business}-${code.slice(0, 12)}`;
+}
+
+function boardSlugMatches(client, slug) {
+  return slug === boardSlugStrong(client) || slug === boardSlug(client);
 }
 
 function boardShortUrl(client) {
   if (typeof client.board_link === 'string' && client.board_link.trim()) return client.board_link;
-  return `${base()}/b/${boardSlug(client)}`;
+  return `${base()}/b/${boardSlugStrong(client)}`;
 }
 
-module.exports = { ackUrl, outcomeUrl, boardUrl, boardSlug, boardShortUrl };
+module.exports = { ackUrl, outcomeUrl, boardUrl, boardSlug, boardSlugStrong, boardSlugMatches, boardShortUrl };

@@ -17,6 +17,7 @@ const twilio = require('../lib/twilio.js');
 
 const { listClients, listConvos, saveConvo } = store;
 const { sendSms } = twilio;
+const { followupSms } = require('../lib/alerts');
 
 const HOUR = 3600e3;
 // Timing adapts to urgency: an emergency gone quiet compresses (someone in trouble
@@ -55,30 +56,14 @@ function lastFollowupAt(convo) {
 }
 
 function followupText(convo, client, n) {
-  const name = convo.name ? ` ${convo.name}` : '';
-  const svc = (convo.service || '').toLowerCase();
-  const biz = client.business_name || 'us';
-  if (n === 1) {
-    return svc
-      ? `Hi${name} — ${biz} again. Still happy to help with the ${svc}. Want the owner to give you a quick call?`
-      : `Hi${name} — ${biz} again. Still happy to help — want the owner to give you a quick call?`;
-  }
-  if (n === 2) {
-    const lead = client.business_name ? `${client.business_name} here — ` : '';
-    return svc
-      ? `Hi${name}, ${lead}just checking back about the ${svc}. If you still need it handled, reply here and we'll get you on the schedule.`
-      : `Hi${name}, ${lead}just checking back. If you still need a hand with anything, reply here and we'll get you taken care of.`;
-  }
-  return `Hi${name} — last note from ${biz}. If the timing wasn't right, no worries at all. If you still need help, just reply and we'll jump on it.`;
+  return followupSms(convo.name, client.business_name || 'us', convo.service, n);
 }
 
 async function run() {
   // heartbeat before anything else — proof of scheduler execution even in quiet hours
   try {
-    const { getJson, putJson } = store;
-    const beats = (await getJson('system/cron-heartbeats', {})) || {};
-    beats['followup-sequence'] = new Date().toISOString();
-    await putJson('system/cron-heartbeats', beats);
+    const { writeHeartbeat } = require('../lib/heartbeat');
+    await writeHeartbeat('followup-sequence');
   } catch (e) { /* heartbeat must never block the engine */ }
   const clients = await listClients();
   let sent = 0, held = 0, skipped = 0;

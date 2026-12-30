@@ -9,7 +9,7 @@ exports.handler = async event => {
   if (event.httpMethod === 'GET') {
     if ((event.queryStringParameters || {}).config) {
       const clientId = String(process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '').trim();
-      return http.json(200, { google_enabled: !!clientId, google_client_id: clientId });
+      return http.json(200, { google_enabled: !!clientId, google_client_id: clientId, posthog_key: String(process.env.POSTHOG_KEY || '').trim() || null });
     }
     const current = await session.getSession(event);
     const tenant = current && await tenants.get(current.tenant_id);
@@ -21,7 +21,7 @@ exports.handler = async event => {
 
   if (body.action === 'request_link') {
     if (!mail.enabled()) return http.json(503, { error: 'email_unavailable' });
-    const issued = await session.createLoginToken(body.email, http.clientIp(event), Date.now(), body.prefill);
+    const issued = await session.createLoginToken(body.email, http.clientIp(event), Date.now(), body.prefill, body.attribution);
     if (issued) {
       // The token sits in the URL fragment so it never reaches server logs, and is only
       // consumed by a POST so email link scanners cannot use it up.
@@ -75,7 +75,7 @@ exports.handler = async event => {
       if (!issuerOk || !audOk || !verifiedOk || !expOk || !email) {
         return http.json(401, { error: 'google_token_invalid' });
       }
-      const signedIn = await session.issueSessionForEmail(email);
+      const signedIn = await session.issueSessionForEmail(email, Date.now(), null, body.attribution);
       return http.json(200, { ok: true }, { 'Set-Cookie': session.sessionCookie(signedIn.session) });
     } catch (error) {
       console.error('google sign-in failed', error && error.message);

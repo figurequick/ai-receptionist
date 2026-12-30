@@ -1,5 +1,6 @@
 // Netlify runs this on every verified (non-spam) form submission.
 const { enabled, send, first } = require('../lib/mail');
+const { formatPhone } = require('../lib/phone');
 const { putJsonIfNew } = require('../lib/store');
 const { fetchWithTimeout } = require('../lib/http');
 
@@ -32,9 +33,8 @@ exports.handler = async (event) => {
   if (d.phone && d.sms_consent === 'yes' && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TT_MARKETING_NUMBER) {
     try {
       const twilio = require('../lib/twilio');
-      const hi = first(d.name);
       const prob = String(d.problem || '').split(/[.!\n]/)[0].slice(0, 90);
-      const formText = `Hi ${hi}, it's Jacob from Trade Toolsmith — just read your note${prob ? ` about "${prob}"` : ''}. I got your request and follow up same day to confirm your shop details. Quick question while it's in the works: roughly what percentage of your calls do you think you miss on a busy day? Reply here anytime. Reply STOP to opt out.`;
+      const formText = require('../lib/alerts').formTextBack(d.name, prob);
       const sent = await twilio.sendSms(process.env.TT_MARKETING_NUMBER, d.phone, formText);
       if (sent && sent.ok) {
         try {
@@ -58,7 +58,7 @@ exports.handler = async (event) => {
     } catch (e) { console.error('lead sms failed', e); }
   }
 
-  const summary = `${hot ? 'HOT ' : ''}Lead [intent: ${d.intent || '?'}]: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone || d.email || ''}. Misses/wk: ${d.hours_per_week || '?'}, today: ${d.current_method || '?'}. ${String(d.problem || '').slice(0, 90)}`;
+  const summary = `${hot ? 'HOT ' : ''}Lead [intent: ${d.intent || '?'}]: ${d.name || ''} (${d.business || d.trade || ''}) ${d.phone ? formatPhone(d.phone) : (d.email || '')}. Misses/wk: ${d.hours_per_week || '?'}, today: ${d.current_method || '?'}. ${String(d.problem || '').slice(0, 90)}`;
   if (process.env.OWNER_SMS_EMAIL) await send({ to: process.env.OWNER_SMS_EMAIL, subject: hot ? 'HOT lead' : 'New lead', text: summary.slice(0, 300) });
 
   // Kick off AI plan drafting in the background — the lead never waits on it.

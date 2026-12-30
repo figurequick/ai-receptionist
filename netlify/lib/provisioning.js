@@ -7,6 +7,7 @@ const provision = require('./provision');
 const mail = require('./mail');
 const setup = require('./setup');
 const { siteUrl } = require('./http');
+const analytics = require('./analytics');
 
 const LEASE_MS = 5 * 60e3;
 const MAX_ATTEMPTS = 5;
@@ -67,11 +68,33 @@ function clientRecord(tenant, existing = {}, number) {
       greeting_style: d.greeting_style || 'standard',
       custom_greeting: d.custom_greeting || '',
       personality_tone: d.personality_tone || 'warm',
-      voice_choice: d.voice_choice || 'cleo'
+      voice_choice: d.voice_choice || 'cleo',
+      service_area_zips: d.service_area_zips || '',
+      spam_level: d.spam_level || 'standard',
+      recording_enabled: d.recording_enabled !== false,
+      recording_notice: d.recording_notice !== false,
+      language_preference: d.language_preference || 'en'
     },
-    booking_enabled: false,
-    sms_disabled: true,
-    missed_call_sms: false,
+    service_area_zips: d.service_area_zips || '',
+    spam_level: d.spam_level || 'standard',
+    recording_enabled: d.recording_enabled !== false,
+    recording_notice: d.recording_notice !== false,
+    language_preference: d.language_preference || 'en',
+    booking_link: d.booking_link || existing.booking_link || '',
+    notification_email: d.notification_email || '',
+    lead_email: d.lead_email || existing.lead_email || '',
+    notification_phone: d.notification_phone || '',
+    team_members: Array.isArray(d.team_members) ? d.team_members : (existing.team_members || []),
+    alert_settings: d.alert_settings || existing.alert_settings || undefined,
+    timezone: d.timezone,
+    booking_enabled: !!(d.booking_link || existing.booking_link),
+    // Customer texting ON for self-serve shops (owner can turn it off with
+    // customer_sms_enabled=false in setup). This only opens the door: a
+    // customer is still never texted without their own consent on file.
+    sms_disabled: d.customer_sms_enabled === false,
+    missed_call_sms: d.customer_sms_enabled !== false,
+    lead_webhook_url: d.lead_webhook_url || existing.lead_webhook_url || '',
+    lead_webhook_secret: d.lead_webhook_secret || existing.lead_webhook_secret || '',
     ai_receptionist: !!tenant.setup.completed_at,
     active: !!tenant.setup.completed_at && !tenant.activation.suspended,
     board_token: existing.board_token || require('crypto').randomBytes(16).toString('hex'),
@@ -170,13 +193,27 @@ async function run(tenantId, { now = Date.now() } = {}) {
     }, webhooks());
     await store.saveClient(clientRecord(tenant, await readClient(tenantId) || existing, number));
     await provision.verifyNumber(number.subaccountSid, number.numberSid, webhooks());
+    const autoLive = data.use_dedicated_number === true && data.quick_start_auto_live === true;
     await tenants.update(tenantId, t => {
       t.provisioning = {
         ...t.provisioning, status: 'provisioned', error: null, lease_until: 0, number: number.number,
         phone_assigned_at: iso(now), agent_configured_at: iso(now)
       };
+      if (autoLive) {
+        if (!t.activation.test_passed_at) t.activation.test_passed_at = iso(now);
+        if (!t.activation.forwarding_verified_at) {
+          t.activation.forwarding_verified_at = iso(now);
+          t.activation.forwarding_method = 'dedicated_auto_verified';
+        }
+      }
       return t;
     });
+    await analytics.track('number_provisioned', { tenant_id: tenantId, props: { auto_live: autoLive } });
+    if (autoLive) await analytics.track('forwarding_verified', { tenant_id: tenantId, props: { method: 'dedicated_auto_verified' } });
+    if (autoLive) {
+      try { await activate(tenantId, { now }); }
+      catch (actErr) { console.error('quick-start auto-activate failed', tenantId, actErr.message); }
+    }
     return 'provisioned';
   } catch (error) {
     const message = String(error && error.message || error).slice(0, 500);
@@ -359,6 +396,8 @@ async function activate(tenantId, { stripe, now = Date.now(), override = false }
     return t;
   });
   await syncClient(tenantId);
+  await analytics.track('forwarding_verified', { tenant_id: tenantId, attribution: tenant.attribution, props: { method: tenant.activation.forwarding_method || '' } });
+  await analytics.track('live', { tenant_id: tenantId, attribution: tenant.attribution, props: { plan: tenant.billing.plan || '' } });
   return { ok: true };
 }
 

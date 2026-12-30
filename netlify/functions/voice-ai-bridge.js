@@ -1,5 +1,6 @@
 // Twilio callback endpoint for the Retell AI receptionist bridge.
 const { twiml, xmlEscape, verifyTwilioRequest, accountMatchesClient } = require('../lib/twilio');
+const { formatPhone } = require('../lib/phone');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
 const { notifyOwner } = require('../lib/notify');
@@ -79,9 +80,9 @@ exports.handler = async (event) => {
         try {
           const emailRes = await notifyOwner(client, {
             kind: 'emergency-transfer-missed',
-            subject: `URGENT: Unanswered emergency transfer from ${caller || 'caller'}`,
+            subject: `URGENT: Unanswered emergency transfer from ${formatPhone(caller) || 'caller'}`,
             text: `An emergency transfer call for ${client.business_name || client.id} could not reach you.
-Caller: ${caller || 'Unknown'}
+Caller: ${formatPhone(caller) || 'Unknown'}
 CallSid: ${callSid || 'n/a'}
 Please call back immediately.`
           });

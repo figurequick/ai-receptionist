@@ -5,6 +5,7 @@ const offer = require('./offer');
 const tenants = require('./tenants');
 const { siteUrl } = require('./http');
 const { updateJson, readStrict } = require('./store');
+const analytics = require('./analytics');
 
 const HOLD_SECONDS = 31 * 60;
 const CHECKOUT_CLAIM_MS = 5 * 60e3;
@@ -217,13 +218,17 @@ async function applySubscription(subscription) {
   const tenant = await tenants.get(tenantId);
   if (!tenant || tenant.billing.customer_id !== idOf(subscription.customer)) return null;
   if (tenant.billing.subscription_id && tenant.billing.subscription_id !== subscription.id) return null;
+  const status = statusFromSubscription(subscription.status);
   await tenants.update(tenantId, t => {
     t.billing.subscription_id = subscription.id;
-    t.billing.status = statusFromSubscription(subscription.status);
+    t.billing.status = status;
     t.billing.trial_ends_at = subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null;
     t.billing.cancel_at_period_end = !!subscription.cancel_at_period_end;
     return t;
   });
+  if (status === 'active') await analytics.track('paid', { tenant_id: tenantId, attribution: tenant.attribution, props: { plan: tenant.billing.plan || '' } });
+  else if (status === 'trialing') await analytics.track('trial_started', { tenant_id: tenantId, attribution: tenant.attribution, props: { plan: tenant.billing.plan || '' } });
+  else if (status === 'canceled') await analytics.track('canceled', { tenant_id: tenantId, attribution: tenant.attribution });
   return tenantId;
 }
 
@@ -244,6 +249,7 @@ async function applyCheckout(stripe, sessionId, expectedTenantId = null) {
       t.billing.payment_method_id = idOf(intent.payment_method);
       return t;
     });
+    if (member) await analytics.track('card_saved', { tenant_id: tenantId, attribution: tenant.attribution, props: { plan: 'founding' } });
     return tenantId;
   }
 

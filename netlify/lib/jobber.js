@@ -1,5 +1,9 @@
+const crypto = require('crypto');
+const { formatPhone } = require('./phone');
+const net = require('node:net');
 const { getJson, putJson } = require('./store');
 const { fetchWithTimeout } = require('./http');
+const mail = require('./mail');
 
 const JOBBER_REDIRECT_URI = 'https://tradetoolsmith.com/.netlify/functions/jobber-oauth';
 const TOKEN_URL = 'https://api.getjobber.com/api/oauth/token';
@@ -250,7 +254,7 @@ async function bookLead(client, lead, convo) {
     const note = [
       `Urgency: ${urgency || 'Not provided'}`,
       `Callback time: ${callbackValue(lead, convo, 'callback_time') || 'Not provided'}`,
-      `Phone: ${callbackValue(lead, convo, 'customer_phone', callbackValue(lead, convo, 'phone')) || 'Not provided'}`,
+      `Phone: ${formatPhone(callbackValue(lead, convo, 'customer_phone', callbackValue(lead, convo, 'phone'))) || 'Not provided'}`,
       `Address: ${callbackValue(lead, convo, 'address') || 'Not provided'}`,
       `Summary: ${callbackValue(lead, convo, 'summary') || 'Not provided'}`,
       'Created by the Trade Toolsmith AI receptionist'
@@ -281,6 +285,111 @@ async function bookLead(client, lead, convo) {
   }
 }
 
+// ---- Sending a qualified lead to the shop's other software ----
+// Two optional doors, both owner-chosen: Jobber (connected account) and a
+// plain lead webhook address the owner pasted in settings. Neither ever
+// blocks or loses the lead: the lead is saved and the owner alerted first,
+// then this runs, and any failure here is logged/reported, never thrown
+// back into the call or text flow.
+
+function leadPayload(client, lead) {
+  // Only the lead itself. No board links, tokens, owner details, transcript
+  // or recording ever leave through the webhook.
+  return {
+    event: 'lead.qualified',
+    client_id: client.id,
+    business_name: client.business_name || null,
+    lead: {
+      name: lead.name || null,
+      customer_phone: lead.customer_phone || null,
+      service: lead.service || null,
+      urgency: lead.urgency || null,
+      address: lead.address || null,
+      callback_time: lead.callback_time || null,
+      preferred_service_time: lead.preferred_service_time || null,
+      summary: lead.summary || null,
+      channel: lead.channel || null,
+      created_at: lead.created_at || null
+    }
+  };
+}
+
+function safeWebhookUrl(value) {
+  let url;
+  try { url = new URL(String(value || '').trim()); } catch (e) { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  const host = url.hostname.toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return null;
+  if (net.isIP(host)) {
+    const priv = host === '::1' || host.startsWith('fc') || host.startsWith('fd') ||
+      host.startsWith('fe80') || /^(0|10|127)\./.test(host) ||
+      /^169\.254\./.test(host) || /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host);
+    if (priv) return null;
+  }
+  return url.toString();
+}
+
+async function sendLeadWebhook(client, lead) {
+  const url = safeWebhookUrl(client && client.lead_webhook_url);
+  if (!url) return { skipped: true };
+  const body = JSON.stringify(leadPayload(client, lead));
+  const headers = { 'Content-Type': 'application/json' };
+  if (client.lead_webhook_secret) {
+    const sig = crypto.createHmac('sha256', String(client.lead_webhook_secret)).update(body).digest('hex');
+    headers['X-TradeToolsmith-Signature'] = `sha256=${sig}`;
+  }
+  const response = await fetchWithTimeout(url, { method: 'POST', headers, body }, 5000);
+  if (!response || !response.ok) throw new Error(`lead webhook returned HTTP ${response && response.status}`);
+  return { ok: true, status: response.status };
+}
+
+// Runs after the lead is saved and the owner alerted. Mutates convo with
+// Jobber ids / webhook markers; the caller saves the convo afterwards.
+async function pushQualifiedLead(client, lead, convo) {
+  const result = { jobber: null, webhook: null };
+  if (client.jobber_connected_at) {
+    try {
+      const booked = await bookLead(client, lead, convo);
+      Object.assign(convo, booked, { jobber_booked_at: new Date().toISOString() });
+      delete convo.jobber_error;
+      result.jobber = { ok: true, request_id: booked.jobber_request_id };
+    } catch (error) {
+      if (error && error.jobberPartial) Object.assign(convo, error.jobberPartial);
+      convo.jobber_error = String(error && error.message || error).slice(0, 300);
+      result.jobber = { ok: false, error: convo.jobber_error };
+      console.error('Jobber booking failed', client.id, convo.jobber_error);
+      if (process.env.OWNER_EMAIL && mail.enabled()) {
+        try {
+          await mail.send({
+            to: process.env.OWNER_EMAIL,
+            subject: `Jobber booking failed: ${client.business_name || client.id}`,
+            text: `Jobber did not accept a lead for ${client.business_name || client.id}.\nError: ${convo.jobber_error}\nThe lead is on their board and the owner was alerted.`
+          });
+        } catch (mailError) { console.error('Jobber failure email failed', mailError.message); }
+      }
+    }
+  }
+  if (client.lead_webhook_url) {
+    try {
+      const sent = await sendLeadWebhook(client, lead);
+      if (sent.ok) {
+        convo.lead_webhook_sent_at = new Date().toISOString();
+        delete convo.lead_webhook_error;
+        result.webhook = { ok: true };
+      } else {
+        convo.lead_webhook_error = 'webhook address is not a safe https address';
+        result.webhook = { ok: false, error: convo.lead_webhook_error };
+      }
+    } catch (error) {
+      convo.lead_webhook_error = String(error && error.message || error).slice(0, 300);
+      result.webhook = { ok: false, error: convo.lead_webhook_error };
+      console.error('lead webhook failed', client.id, convo.lead_webhook_error);
+    }
+  }
+  return result;
+}
+
 module.exports = {
   JOBBER_REDIRECT_URI,
   authorizeUrl,
@@ -289,5 +398,9 @@ module.exports = {
   graphql,
   graphqlWithToken,
   getAccountWithToken,
-  bookLead
+  bookLead,
+  leadPayload,
+  safeWebhookUrl,
+  sendLeadWebhook,
+  pushQualifiedLead
 };

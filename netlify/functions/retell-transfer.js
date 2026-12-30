@@ -26,6 +26,12 @@ exports.handler = async event => {
   try {
     const payload = JSON.parse(body);
     const call = payload && payload.call || {};
+    // Why the assistant is transferring: a real emergency, or the caller
+    // asked for a person / is angry / has a billing question. Older prompt
+    // versions send no reason; those transfers were emergencies only.
+    const args = (payload && (payload.args || payload.arguments)) || {};
+    const reason = ['emergency', 'human_request', 'angry_caller', 'billing'].includes(args.reason)
+      ? args.reason : 'emergency';
     const metadata = call.metadata || {};
     const callSid = metadata.call_sid;
     const toNumber = call.to_number;
@@ -38,15 +44,18 @@ exports.handler = async event => {
     }
 
     const client = await getClientByNumber(toNumber);
-    if (!client || client.id !== clientId || !client.owner_phone ||
-      !String(client.owner_phone).trim()) {
+    const destination = client && String(client.transfer_number || client.owner_phone || '').trim();
+    if (!client || client.id !== clientId || !destination) {
+      // No number to transfer to: say so plainly so the assistant collects
+      // the caller's details instead. The lead still saves after the call
+      // and the owner is still alerted (retell-webhook).
       try { await require('../lib/metrics').incr({ transfer_failures: 1 }); } catch (metricError) {}
       return response('transfer_failed');
     }
 
     const actionUrl = `${workerBaseUrl(event)}/.netlify/functions/voice-ai-bridge?step=transfer-done&to=${encodeURIComponent(toNumber)}`;
     const callTwiml = twiml(
-      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(actionUrl)}" method="POST">${xmlEscape(client.transfer_number || client.owner_phone)}</Dial>`
+      `<Dial callerId="${xmlEscape(toNumber)}" timeout="25" action="${xmlEscape(actionUrl)}" method="POST">${xmlEscape(destination)}</Dial>`
     );
     await new Promise(resolve => setTimeout(resolve, exports.transferDelayMs));
     const controller = new AbortController();
@@ -65,9 +74,7 @@ exports.handler = async event => {
         }
       );
       const ok = !!(twilioResponse && twilioResponse.ok);
-      if (!ok) {
-        try { await require('../lib/metrics').incr({ transfer_failures: 1 }); } catch (metricError) {}
-      }
+      try { await require('../lib/metrics').incr({ [`transfer_${reason}`]: 1, ...(ok ? {} : { transfer_failures: 1 }) }); } catch (metricError) {}
       return response(ok ? 'transferring' : 'transfer_failed');
     } finally {
       clearTimeout(timeout);

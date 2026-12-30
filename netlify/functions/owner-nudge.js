@@ -1,82 +1,87 @@
-// Every 15 minutes: if an owner hasn't acknowledged a qualified lead within 15 minutes,
-// nudge them again. The lead is perishable — this is the retention system's core loop.
-// Max 2 nudges per lead, only within 3 hours of qualifying (after that it's cold anyway).
+// Every 5 minutes: tiered passive-ack ladder (lib/alert-ladder).
+// Business hours 5/15/30 nudges; emergency same + voice escalation via
+// alert-escalation; urgent after-hours one morning nudge; routine
+// after-hours held for the 7am digest. Board-open / callback / delivery
+// stands the ladder down — contractor never replies or taps an ack link.
 const store = require('../lib/store.js');
+const { writeHeartbeat } = require('../lib/heartbeat');
 const mail = require('../lib/mail.js');
 const twilio = require('../lib/twilio.js');
 const links = require('../lib/links.js');
-const { sendOwnerAlert } = require('../lib/alerts');
+const ladder = require('../lib/alert-ladder');
+const { sendOwnerAlert, nudgeAlertSms, warmText: warmSms, leadAlertEmail } = require('../lib/alerts');
 
-const { listClients, listConvos, saveConvo, getJson, putJson } = store;
+const { listClients, listConvos, saveConvo } = store;
 const { send, enabled: mailEnabled } = mail;
 const { sendSms, withOptOut } = twilio;
 
-const MIN15 = 15 * 60e3;
-const MAX_AGE = 3 * 3600e3;
-const MAX_NUDGES = 2;
-
 async function run() {
-  try {
-    const beats = (await getJson('system/cron-heartbeats', {})) || {};
-    beats['owner-nudge'] = new Date().toISOString();
-    await putJson('system/cron-heartbeats', beats);
-  } catch (e) {}
+  try { await writeHeartbeat('owner-nudge'); } catch (e) {}
   const clients = await listClients();
-  let nudged = 0;
+  const now = new Date();
+  let nudged = 0, digests = 0;
   for (const client of clients) {
     if (client.demo || !client.owner_phone) continue;
     const convos = await listConvos(client.id);
-    for (const convo of convos) {
-      if (!convo.owner_alerted || convo.owner_ack_at) continue;
-      const qualifiedAt = Date.parse(convo.qualified_at || convo.updated_at || 0);
-      if (!qualifiedAt) continue;
-      const age = Date.now() - qualifiedAt;
-      if (age < MIN15 || age > MAX_AGE) continue;
-      const nudges = convo.nudge_count || 0;
-      if (nudges >= MAX_NUDGES) continue;
-      const lastNudge = Date.parse(convo.last_nudge_at || 0) || 0;
-      if (Date.now() - lastNudge < MIN15) continue;
 
-      const mins = Math.round(age / 60e3);
-      const ack = links.ackUrl(client, convo.customer_phone);
+    // Morning digest: routine overnight leads, one text total.
+    const digest = ladder.digestDue(client, convos, now);
+    if (digest) {
+      try {
+        await sendOwnerAlert(client, ladder.digestSms(digest.length, links.boardShortUrl(client), digest),
+          { kind: 'morning-digest' });
+        for (const convo of digest) {
+          convo.digest_sent_at = now.toISOString();
+          convo.digest_pending = false;
+          await saveConvo(client.id, convo.customer_phone, convo);
+        }
+        digests++;
+      } catch (e) { console.error('digest sms failed', e); }
+    }
+
+    for (const convo of convos) {
+      const due = ladder.nudgeDue(client, convo, now);
+      if (!due) continue;
       const who = convo.name || convo.customer_phone;
       const what = convo.service || 'new job';
       try {
         await sendOwnerAlert(client,
-          `Still waiting — ${who} (${what}) reached out ${mins} min ago and hasn't heard back. Every minute costs you the job.\nCustomer: ${convo.customer_phone}\nOn it? Tap: ${ack}`,
-          { kind: 'owner-nudge', customer_phone: convo.customer_phone });
+          nudgeAlertSms({ who, job: what, mins: due.ageMin, phone: convo.customer_phone, board: links.boardShortUrl(client) }),
+          { kind: 'owner-nudge', customer_phone: convo.customer_phone, urgency: convo.urgency, tier: due.tier });
       } catch (e) { console.error('nudge sms failed', e); }
-      if (mailEnabled() && client.owner_email) {
-        await send({
-          to: client.owner_email,
-          subject: `${mins} minutes and counting — ${who} is waiting`,
-          text: `${who} reached out about ${what} ${mins} minutes ago. Leads that get a call back within 15 minutes book. Leads that wait an hour usually don't.\n\nCustomer number: ${convo.customer_phone}\nNeed: ${what}\nUrgency: ${convo.urgency || 'unknown'}\n\nWhen you're on it, tap this link so the system knows:\n${ack}`
-        });
-      }
-      // Keeping-warm text to the CUSTOMER — once per lead, when the owner is slow.
-      // Silence in the callback window is where captured jobs die; this holds them.
-      if (!convo.warm_sent_at && !convo.outcome && convo.status !== 'closed') {
+      // On-call backup gets a copy once the owner has had 15 minutes
+      // (stage>=1) or on the morning nudge — never the first ping.
+      const oncall = ladder.settings(client).oncall_phone;
+      if (oncall && oncall !== ladder.normalizePhone(client.owner_phone) && (due.stage >= 1 || due.action === 'morning_nudge')) {
         try {
-          const first = (convo.name || '').split(' ')[0];
-          const warmText = withOptOut(convo,
-            `Hi${first ? ' ' + first : ''} — the owner is finishing up on a job right now but you're next in line. He'll call you back within the hour. Sorry for the wait. — ${client.business_name}`,
-            client);
+          await sendOwnerAlert(Object.assign({}, client, { owner_phone: oncall }),
+            nudgeAlertSms({ who, job: what, mins: due.ageMin, phone: convo.customer_phone, board: links.boardShortUrl(client) }),
+            { kind: 'owner-nudge-oncall', customer_phone: convo.customer_phone, tier: due.tier });
+        } catch (e) { console.error('oncall nudge failed', e); }
+      }
+      // 30-min stage (or morning) also emails — paper trail, not more texts.
+      if ((due.action === 'nudge_email' || due.action === 'morning_nudge') &&
+          mailEnabled() && client.owner_email) {
+        const rich = leadAlertEmail({ shop: client.business_name, heading: `Still waiting (${due.ageMin} min): ${who}`, name: who, job: what, urgency: convo.urgency || 'urgent', phone: convo.customer_phone, summary: `${who} reached out ${due.ageMin} minutes ago and has not heard back. Leads called back within 15 minutes book; leads that wait an hour usually do not.`, board: links.boardShortUrl(client) });
+        await send({ to: client.owner_email, subject: `${due.ageMin} minutes and counting - ${who} is waiting`, text: rich.text, html: rich.html });
+      }
+      // Keeping-warm text to the CUSTOMER — once, business/emergency only.
+      if ((due.tier === 'business' || due.tier === 'emergency') &&
+          !convo.warm_sent_at && !convo.outcome && convo.status !== 'closed') {
+        try {
+          const warmText = withOptOut(convo, warmSms(convo.name, client.business_name), client);
           const warmResult = await sendSms(client.twilio_number, convo.customer_phone, warmText);
-          if (warmResult && warmResult.ok === true) {
-            convo.warm_sent_at = new Date().toISOString();
-          }
+          if (warmResult && warmResult.ok === true) convo.warm_sent_at = now.toISOString();
         } catch (e) { console.error('warm text failed', e); }
       }
-      convo.nudge_count = nudges + 1;
-      convo.last_nudge_at = new Date().toISOString();
+      convo.nudge_count = (convo.nudge_count || 0) + 1;
+      convo.last_nudge_at = now.toISOString();
       await saveConvo(client.id, convo.customer_phone, convo);
       nudged++;
     }
   }
-  return new Response(`nudged ${nudged}`);
-};
+  return new Response(`nudged ${nudged}, digests ${digests}`);
+}
 
-// v1 classic format — required because Netlify cannot execute streaming-mode
-// (v2) functions on a schedule; v1 handlers run in buffered mode.
 exports.handler = run;
-exports.config = { schedule: '*/15 * * * *' };
+exports.config = { schedule: '*/5 * * * *' };

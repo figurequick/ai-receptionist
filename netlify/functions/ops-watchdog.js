@@ -9,26 +9,36 @@
 const { getJson, listClients, putJson } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { spendSince } = require('../lib/retell-spend');
+const { readHeartbeats, writeHeartbeat } = require('../lib/heartbeat');
 
 const OWNER_ALERT_EMAIL = process.env.OWNER_ALERT_EMAIL || 'pro.flowify@gmail.com';
 
 exports.handler = async () => {
+  try { await writeHeartbeat('ops-watchdog'); } catch (e) {}
   const today = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const t = (await getJson('metrics/' + today, {})) || {};
   const y = (await getJson('metrics/' + yesterday, {})) || {};
   const alerts = [];
-  const heartbeats = (await getJson('system/cron-heartbeats', {})) || {};
   const now = Date.now();
+  // All 13 scheduled functions in netlify.toml. Max age is a few missed
+  // runs, not one, so a single slow run never cries wolf.
   const expectedHeartbeats = {
-    'sms-recovery': 10 * 60e3,
-    'owner-nudge': 30 * 60e3,
-    'followup-sequence': 60 * 60e3,
-    'review-requests': 2 * 3600e3,
-    'weekly-report': 8 * 86400e3,
-    'call-reconcile': 26 * 3600e3,
-    'data-backup': 8 * 86400e3
+    'sms-recovery': 30 * 60e3,        // */5
+    'owner-nudge': 30 * 60e3,         // */5
+    'alert-escalation': 30 * 60e3,    // */5
+    'provision-sweep': 30 * 60e3,     // */5
+    'lead-followups': 60 * 60e3,      // */15
+    'followup-sequence': 2 * 3600e3,  // */30
+    'followup-partials': 3 * 3600e3,  // hourly
+    'review-requests': 3 * 3600e3,    // hourly
+    'ops-watchdog': 3 * 3600e3,       // hourly (self; proves the checker ran)
+    'demo-line-check': 4 * 86400e3,   // weekday mornings; weekend gap is normal
+    'call-reconcile': 26 * 3600e3,    // daily
+    'weekly-report': 8 * 86400e3,     // weekly
+    'data-backup': 8 * 86400e3        // weekly
   };
+  const heartbeats = await readHeartbeats(Object.keys(expectedHeartbeats));
   for (const [name, maxAge] of Object.entries(expectedHeartbeats)) {
     const at = Date.parse(heartbeats[name] || '');
     if (!Number.isFinite(at) || now - at > maxAge) {

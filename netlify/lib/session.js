@@ -5,6 +5,7 @@ const store = require('./store');
 const { header } = require('./http');
 const tenants = require('./tenants');
 const setup = require('./setup');
+const analytics = require('./analytics');
 
 const LINK_TTL_MS = 15 * 60e3;
 const SESSION_TTL_MS = 7 * 24 * 3600e3;
@@ -47,12 +48,16 @@ function sanitizePrefill(raw) {
   return Object.keys(out).length ? out : null;
 }
 
-async function issueSessionForEmail(email, now = Date.now(), prefill = null) {
+async function issueSessionForEmail(email, now = Date.now(), prefill = null, attribution = null) {
   const accountKey = `accounts/${sha(email)}`;
-  const account = await store.updateJson(accountKey, current => current ? undefined : {
-    email, tenant_id: 'shop-' + crypto.randomBytes(9).toString('hex'), created_at: new Date(now).toISOString()
+  let isNew = false;
+  const account = await store.updateJson(accountKey, current => {
+    if (current) return undefined;
+    isNew = true;
+    return { email, tenant_id: 'shop-' + crypto.randomBytes(9).toString('hex'), created_at: new Date(now).toISOString() };
   });
-  await tenants.ensure(account.tenant_id, email);
+  await tenants.ensure(account.tenant_id, email, attribution);
+  if (isNew) await analytics.track('signup', { tenant_id: account.tenant_id, attribution });
   const cleanPrefill = sanitizePrefill(prefill);
   if (cleanPrefill) {
     await tenants.update(account.tenant_id, t => {
@@ -73,7 +78,7 @@ async function issueSessionForEmail(email, now = Date.now(), prefill = null) {
 }
 
 // Returns the one-time token and 6-digit OTP to email, or null when the address is invalid or throttled.
-async function createLoginToken(email, ip, now = Date.now(), prefill = null) {
+async function createLoginToken(email, ip, now = Date.now(), prefill = null, attribution = null) {
   const address = normalizeEmail(email);
   if (!address) return null;
   if (!await rateLimit('link-ip', ip, 10, 15 * 60e3, now)) return null;
@@ -82,11 +87,13 @@ async function createLoginToken(email, ip, now = Date.now(), prefill = null) {
   const otp = newOtp();
   const tokenHash = sha(token);
   const cleanPrefill = sanitizePrefill(prefill);
-  await store.updateJson(`login-tokens/${tokenHash}`, () => ({ email: address, prefill: cleanPrefill, expires_at: now + LINK_TTL_MS }));
+  const cleanAttr = analytics.sanitizeAttribution(attribution);
+  await store.updateJson(`login-tokens/${tokenHash}`, () => ({ email: address, prefill: cleanPrefill, attribution: cleanAttr, expires_at: now + LINK_TTL_MS }));
   await store.updateJson(`login-otps/${sha(address)}`, () => ({
     otp_hash: sha(`${address}:${otp}`),
     token_hash: tokenHash,
     prefill: cleanPrefill,
+    attribution: cleanAttr,
     expires_at: now + LINK_TTL_MS,
     attempts: 0
   }));
@@ -97,18 +104,21 @@ async function redeemLoginToken(token, now = Date.now()) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
   let email = null;
   let prefill = null;
+  let attribution = null;
   await store.updateJson(`login-tokens/${sha(token)}`, current => {
     email = null;
     prefill = null;
+    attribution = null;
     if (!current || current.used_at || current.expires_at <= now) return undefined;
     email = current.email;
     prefill = current.prefill || null;
+    attribution = current.attribution || null;
     return { ...current, used_at: now };
   });
   if (!email) return null;
   // Invalidate any paired OTP for this address
   await store.updateJson(`login-otps/${sha(email)}`, current => (current && !current.used_at ? { ...current, used_at: now } : undefined));
-  return issueSessionForEmail(email, now, prefill);
+  return issueSessionForEmail(email, now, prefill, attribution);
 }
 
 async function redeemLoginOtp(email, code, ip = 'unknown', now = Date.now()) {
@@ -120,10 +130,12 @@ async function redeemLoginOtp(email, code, ip = 'unknown', now = Date.now()) {
   let ok = false;
   let tokenHash = null;
   let prefill = null;
+  let attribution = null;
   await store.updateJson(`login-otps/${sha(address)}`, current => {
     ok = false;
     tokenHash = null;
     prefill = null;
+    attribution = null;
     if (!current || current.used_at || current.expires_at <= now || (current.attempts || 0) >= MAX_OTP_ATTEMPTS) {
       return undefined;
     }
@@ -136,13 +148,14 @@ async function redeemLoginOtp(email, code, ip = 'unknown', now = Date.now()) {
     ok = true;
     tokenHash = current.token_hash || null;
     prefill = current.prefill || null;
+    attribution = current.attribution || null;
     return { ...current, used_at: now };
   });
   if (!ok) return null;
   if (tokenHash) {
     await store.updateJson(`login-tokens/${tokenHash}`, current => (current && !current.used_at ? { ...current, used_at: now } : undefined));
   }
-  return issueSessionForEmail(address, now, prefill);
+  return issueSessionForEmail(address, now, prefill, attribution);
 }
 
 function sessionToken(event) {

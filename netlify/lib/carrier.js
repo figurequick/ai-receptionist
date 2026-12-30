@@ -1,4 +1,5 @@
 // Carrier matching & conditional call forwarding helper.
+const { formatPhone } = require('./phone');
 // Uses combined **004*1[number]# for T-Mobile & AT&T Wireless so one tap sets busy,
 // no-answer, and unreachable forwarding together, plus **61*...**15# for the iOS ring-timer race.
 const VALID_RING_SECONDS = [10, 15, 20, 25, 30];
@@ -141,7 +142,7 @@ function forwardingCodes(provider, receptionistNumber, ringSeconds = 20) {
     portal_url: portalUrl,
     supports_ring_delay: false,
     codes: [],
-    note: `In your ${PROVIDER_LABELS[provider] || 'phone provider'} portal, forward busy/unanswered calls to ${receptionistNumber}. You can disable forwarding anytime in that same menu.`
+    note: `In your ${PROVIDER_LABELS[provider] || 'phone provider'} portal, forward busy/unanswered calls to ${formatPhone(receptionistNumber)}. You can disable forwarding anytime in that same menu.`
   };
 }
 
@@ -161,7 +162,7 @@ function describeCarrier(carrierName, lineType, receptionistNumber, ringSeconds 
 }
 
 function buildForwardingSms(desc, receptionistNumber, handoffUrl = '') {
-  const lines = ['Trade Toolsmith forwarding setup:'];
+  const lines = ['Forwarding setup - Trade Toolsmith'];
   if (desc.provider !== 'unknown' && desc.label) lines.push(`Provider: ${desc.label}`);
   if (desc.primary && desc.primary_tel) {
     lines.push(`One-tap setup: ${desc.primary}`);
@@ -170,7 +171,7 @@ function buildForwardingSms(desc, receptionistNumber, handoffUrl = '') {
     if (timer) lines.push(`iPhone ring-timer option: ${timer.code}`);
     if (desc.undo) lines.push(`Turn forwarding off anytime: ${desc.undo}`);
   } else {
-    lines.push(`Forward unanswered/busy calls to: ${receptionistNumber}`);
+    lines.push(`Forward unanswered/busy calls to: ${formatPhone(receptionistNumber)}`);
     if (desc.portal_url) lines.push(`Settings: ${desc.portal_url}`);
   }
   lines.push('iPhone tip: Settings > Apps > Phone > Live Voicemail > Off.');

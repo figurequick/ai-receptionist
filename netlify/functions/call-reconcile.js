@@ -5,7 +5,8 @@
 // inbound calls per client number straight from the Twilio call log (the carrier-side truth),
 // and compares each caller against our conversations. It recovers only calls with matching
 // call-bound consent; otherwise unhandled calls are alerted for manual recovery.
-const { listClients, listConvos } = require('../lib/store');
+const { listClients, listConvos, getJsonOrThrow } = require('../lib/store');
+const { formatPhone } = require('../lib/phone');
 const { sendSms, withOptOut, missedCallSmsEnabled, accountSidForClient } = require('../lib/twilio');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { fetchWithTimeout } = require('../lib/http');
@@ -31,10 +32,8 @@ exports.handler = async () => {
   let checked = 0;
   let eligible = 0;
 
-  const { getJson, getJsonOrThrow, putJson } = require('../lib/store');
-  const beats = (await getJson('system/cron-heartbeats', {})) || {};
-  beats['call-reconcile'] = new Date().toISOString();
-  await putJson('system/cron-heartbeats', beats);
+  const { writeHeartbeat } = require('../lib/heartbeat');
+  await writeHeartbeat('call-reconcile');
 
   for (const client of clients) {
     const number = client.twilio_number;
@@ -98,7 +97,7 @@ exports.handler = async () => {
         try {
           const recoveryText = withOptOut(
             convo,
-            `${client.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`,
+            require('../lib/alerts').missedCallTextBack(client.business_name),
             client
           );
           const r = await sendSms(number, call.from, recoveryText);
@@ -136,7 +135,7 @@ exports.handler = async () => {
 
   if (gaps.length && mailEnabled()) {
     const lines = gaps.map(g =>
-      `• ${g.caller} called ${g.business} (${g.number}) at ${g.at} — ${g.recovered ? 'AUTO-RECOVERED: late text-back sent by reconcile' : 'NOT RECOVERED — needs manual callback NOW'}`
+      `• ${formatPhone(g.caller)} called ${g.business} (${formatPhone(g.number)}) at ${g.at} — ${g.recovered ? 'AUTO-RECOVERED: late text-back sent by reconcile' : 'NOT RECOVERED — needs manual callback NOW'}`
     ).join('\n');
     await send({
       to: OWNER_ALERT_EMAIL,

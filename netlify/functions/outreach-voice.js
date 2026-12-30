@@ -1,11 +1,14 @@
 // Inbound calls to the outreach line forward straight to Jacob's cell.
 // Cold-called owners often hit redial — they must reach a human, not a dead end.
-const { twiml } = require('../lib/twilio');
+const { twiml, verifyTwilioRequest } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 
 const OWNER_PHONE = process.env.OWNER_PHONE || '+13373290173';
 
 exports.handler = async (event) => {
+  if (!await verifyTwilioRequest(event)) {
+    return { statusCode: 403, headers: { 'Content-Type': 'text/xml' }, body: twiml('<Hangup/>') };
+  }
   try {
     const params = new URLSearchParams(event.body || '');
     const from = params.get('From') || '';

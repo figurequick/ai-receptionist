@@ -1,6 +1,7 @@
 // Twilio voice webhook: fires when a missed call is forwarded to the system's number.
 // Plays a brief natural greeting and offers explicit keypad consent for a text.
 const { twiml, xmlEscape, validSignature, verifyTwilioRequest, accountMatchesClient, isTextableNumber } = require('../lib/twilio');
+const { formatPhone } = require('../lib/phone');
 const { pressTwoTwiml } = require('../lib/voice-fallback');
 const { registerPhoneCall } = require('../lib/retell');
 const { sendMissedCallAlert } = require('../lib/missed-call-alert');
@@ -51,7 +52,7 @@ async function handle(event, background) {
       minute: '2-digit'
     }).format(new Date());
     background.push(sendFounderText(
-      `Demo line call from ${/^\+\d{8,15}$/.test(caller) ? caller : 'a hidden number'} at ${time}.`
+      `Demo line call from ${/^\+\d{8,15}$/.test(caller) ? formatPhone(caller) : 'a hidden number'} at ${time}.`
     ).catch(error => console.error('demo line founder text failed', error && error.message)));
   }
 
@@ -97,9 +98,12 @@ async function handle(event, background) {
     return { statusCode: 200, headers: { 'Content-Type': 'text/xml' }, body };
   }
 
+  let callerOptedOut = false;
   if (!demoCheck && !personalDemo) {
     const now = new Date().toISOString();
     let convo = await getConvo(client.id, caller);
+    // A caller who texted STOP (closed thread) is never asked about texting again.
+    callerOptedOut = !!(convo && convo.status === 'closed');
     if (!convo) {
       convo = { client_id: client.id, customer_phone: caller, channel: 'sms', status: 'active', messages: [], created_at: now };
     }
@@ -110,10 +114,15 @@ async function handle(event, background) {
 
   if (client.ai_receptionist === true && process.env.RETELL_API_KEY && process.env.RETELL_AGENT_ID) {
     let retellCallId = null;
-    // Customer texting is retired; SMS is only used for owner alerts.
+    // Ask the text-consent question only when this shop allows customer
+    // texting, the caller's number can receive texts, and they have not
+    // opted out. Demo calls never ask. A clear yes is recorded after the
+    // call (retell-webhook) before any text is sent.
+    const textOk = !demoCheck && !personalDemo && client.demo !== true && callerTextable && !callerOptedOut &&
+      client.sms_disabled !== true && client.missed_call_sms === true;
     try {
       retellCallId = await registerPhoneCall({
-        client, caller, toNumber, callSid, textOk: false, hasCallerId: callerTextable, personalDemo
+        client, caller, toNumber, callSid, textOk, hasCallerId: callerTextable, personalDemo
       });
     }
     catch (error) { console.error('Retell call registration failed', error && error.message); }

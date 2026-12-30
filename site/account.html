@@ -8,49 +8,132 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0b1b2b">
   <link rel="stylesheet" href="/assets/site.css">
+<style>
+  #alert-pause{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+  #alert-pause:focus{outline:2px solid var(--accent,#c2410c);outline-offset:1px}
+  .preset-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 18px}
+  .preset-btn{text-align:left;min-height:56px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;cursor:pointer}
+  .preset-btn b{display:block;font-size:15px}
+  .preset-btn span{color:var(--muted);font-size:13px}
+  .preset-btn[aria-pressed="true"]{border-color:#c2410c;background:#fff7ed}
+  #settings-search{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff}
+  .setup-meter{height:8px;border-radius:999px;background:#eceef1;overflow:hidden;margin:8px 0 6px}
+  .setup-meter i{display:block;height:100%;background:#0e6f4c;border-radius:999px;transition:width .3s}
+  .btn-sm{min-height:44px}
+  nav.main a{display:inline-flex;align-items:center;min-height:44px}
+  #provider-override,#ring-seconds{min-height:44px}
+  .trial-banner{margin:14px 0 0;padding:13px 15px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:12px;color:#0f3d2a;font-size:14.5px;line-height:1.5}
+  .trial-banner b{display:block;font-size:16px;margin-bottom:2px}
+  .trial-banner.warn{border-color:#f2c94c;background:#fffaf0;color:#5c4300}
+  .trial-banner a{color:#9a3412;font-weight:700}
+  .help-link{display:inline-flex;align-items:center;min-height:44px;font-weight:650}
+  /* Settings groups must look tappable: clear chevron that turns when open. */
+  #shop-settings summary,#alert-settings summary,#connect summary{list-style:none;justify-content:space-between}
+  #shop-settings summary::-webkit-details-marker,#alert-settings summary::-webkit-details-marker,#connect summary::-webkit-details-marker{display:none}
+  #shop-settings summary::after,#alert-settings summary::after,#connect summary::after{content:"\203A";font-size:28px;line-height:1;font-weight:700;color:#9a3412;margin-left:auto;padding-left:14px;transition:transform .15s}
+  #shop-settings details[open]>summary::after,#alert-settings details[open]>summary::after,#connect details[open]>summary::after{transform:rotate(90deg)}
+  .recommended-card{border:2px solid #0e6f4c!important;background:#f4fbf7;box-shadow:0 6px 18px rgba(14,111,76,.12)}
+  .recommended-badge{display:inline-block;margin-left:8px;padding:3px 9px;border-radius:999px;background:#0e6f4c;color:#fff;font-size:12px;font-weight:800;vertical-align:2px}
+  /* Activation steps: brief labels, big checkmarks, one clear next step. */
+  .activation-progress{margin-top:14px;padding-top:14px;border-top:1px solid #e2e8f0}
+  .activation-progress-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .activation-progress-head b{font-size:15px}
+  .activation-progress-head span{font-size:13px;font-weight:800;color:#0e6f4c;white-space:nowrap}
+  .activation-bar{height:8px;border-radius:999px;background:#eceef1;overflow:hidden;margin:8px 0 4px}
+  .activation-bar i{display:block;height:100%;width:0;background:#0e6f4c;border-radius:999px;transition:width .3s}
+  #activation-steps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+  #activation-steps li{display:flex;align-items:center;gap:11px;font-size:15px;line-height:1.3;color:#64748b;padding:8px 10px;border-radius:11px}
+  .step-check{flex:0 0 27px;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:900;border:2px solid #cbd5e1;color:#94a3b8;background:#fff}
+  #activation-steps li.is-done{color:#0f172a;font-weight:650}
+  #activation-steps li.is-done .step-check{background:#0e6f4c;border-color:#0e6f4c;color:#fff;font-size:16px;box-shadow:0 3px 8px rgba(14,111,76,.35)}
+  #activation-steps li.is-next{color:#0f172a;font-weight:800;background:#fff7ed;outline:1px solid #fed7aa}
+  #activation-steps li.is-next .step-check{border-color:#c2410c;color:#c2410c}
+  .step-tag{margin-left:auto;padding:3px 9px;border-radius:999px;background:#c2410c;color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+  .activation-reward{margin:10px 0 0;padding:10px 12px;border-radius:11px;background:#f4fbf7;color:#0f5132;font-size:13.5px;font-weight:700;line-height:1.45}
+  @media (max-width:520px){#activation-steps li{font-size:14.5px;padding:8px}}
+
+  /* Premium batch A: flat status card, real Next button, saved badges, mobile chips. */
+  .mock.status-flat{transform:none}
+  .status-meta{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+  .status-meta b{color:var(--ink)}
+  button.step-tag{border:0;cursor:pointer;font:inherit;min-height:36px;padding:8px 16px}
+  button.step-tag:hover{background:#9a3412}
+  .saved-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;background:#e7f6ee;border:1px solid #9fd5bf;color:#0f5132;font-size:12.5px;font-weight:800;white-space:nowrap}
+  .preset-btn .preset-current{display:none;margin-left:8px;padding:2px 9px;border-radius:999px;background:#0e6f4c;color:#fff;font-size:11px;font-weight:800;vertical-align:2px}
+  .preset-btn[aria-pressed="true"] .preset-current{display:inline-block}
+  .zero-today{font-size:52px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:6px 0 2px}
+  .plan .amt.then{font-size:24px;color:#dbe5ee}
+  .plan .amt.then span{font-size:15px}
+  @media (max-width:980px){
+    header.top .wrap{flex-wrap:wrap;height:auto;gap:8px 12px;padding-top:10px;padding-bottom:10px}
+    header.top #logout{margin-left:auto}
+    nav.main{display:flex;order:3;flex:1 1 100%;margin:0;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+    nav.main::-webkit-scrollbar{display:none}
+    nav.main a:first-child{display:none}
+    nav.main a{flex:none;min-height:40px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13.5px;font-weight:700;color:var(--ink)}
+  }
+</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to your account</a>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/"><span class="mark"><span class="lo">T</span></span><span>Trade<span class="lo">Toolsmith</span></span></a>
-  <nav class="main"><a href="#status">Status</a><a href="#leads">Leads</a><a href="/setup.html">Business setup</a></nav>
+  <a class="logo" href="/" aria-label="Trade Toolsmith home"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></span><span>Trade <span class="lo">Toolsmith</span></span></a>
+  <nav class="main"><a href="#status">Status</a><a href="#alert-settings">Alerts</a><a href="#shop-settings">Settings</a><a href="#connect">Connect</a><a href="#leads">Leads</a><a href="/setup.html">Business setup</a><a href="/help.html" data-tt-event="help_opened">Help</a></nav>
   <button class="btn btn-sm btn-g" id="logout" type="button">Sign out</button>
 </div></header>
-<main>
+<main id="main" tabindex="-1">
   <section class="hero" style="padding:48px 0"><div class="wrap">
     <div>
       <p class="eyebrow">Trade Toolsmith account</p>
       <h1 id="title">Let's get your receptionist ready.</h1>
-      <p class="lead" id="summary">You're a few steps away from having your AI receptionist answer calls and capture leads for your business.</p>
+      <p class="lead" id="summary">Follow the steps below and your receptionist will start answering calls and capturing leads for your business.</p>
     </div>
-    <div class="mock"><div class="body" id="status">
-      <h3 aria-level="2">Activation status</h3><p class="sub" id="state">Loading</p>
-      <div class="mrow"><div class="mf">Subscription<b id="billing">—</b></div><div class="mf">Receptionist<b id="number">—</b></div></div>
-      <div class="mrow"><div class="mf">Test call<b id="test">—</b></div></div>
-      <p id="blockers"></p>
-      <ol id="activation-steps" aria-label="Activation progress" style="list-style:none;padding:10px 0 0;margin:10px 0 0;border-top:1px solid rgba(255,255,255,.14);display:grid;gap:4px;font-size:13px"></ol>
+    <div class="mock status-flat"><div class="body" id="status">
+      <h3 aria-level="2">Getting you live</h3><p class="sub" id="state">Loading</p>
+      <p class="status-meta" id="status-meta" hidden>Your receptionist number: <b id="number"></b></p>
+      <div class="trial-banner" id="trial-banner" role="status" hidden></div>
+      <div class="activation-progress">
+        <div class="activation-progress-head"><b id="activation-progress-title">Your progress</b><span id="activation-progress-count"></span></div>
+        <div class="activation-bar" role="progressbar" aria-label="Activation progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" id="activation-bar"><i id="activation-bar-fill"></i></div>
+        <ol id="activation-steps" aria-label="Activation steps"></ol>
+        <p class="activation-reward" id="activation-reward" role="status"></p>
+      </div>
     </div></div>
   </div></section>
 
-  <section id="checkout"><div class="wrap" style="max-width:900px">
-    <p class="kicker">Subscription</p><h2 id="checkout-heading">Checking your subscription options</h2>
+  <section id="setup-action" class="alt" hidden><div class="wrap"><p class="kicker">Next step</p><h2 id="next-heading">Tell us about your business</h2><p class="intro" id="next-copy"></p><a class="btn btn-p" id="next-link" href="/setup.html">Continue</a> <button type="button" class="btn btn-g" id="retry-provisioning" hidden>Refresh status</button>
+    <p class="help" style="margin-top:12px">Not sure what this step means? <a class="help-link" href="/help.html#getting-started" data-tt-event="help_opened">Read the plain-English guide</a></p></div></section>
+  <section id="test-before-card" class="alt" hidden><div class="wrap" style="max-width:900px">
+    <p class="kicker">Hear it first — no card yet</p><h2>Confirm your setup, then hear your receptionist</h2>
+    <p class="intro" id="setup-snapshot"></p>
+    <p class="help" style="margin:0 0 12px">Try a scenario: <b>burst pipe at 11pm</b> · <b>no heat</b> · <b>price shopper</b>. Call from your mobile and the demo line greets your shop by name.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <button type="button" class="btn btn-p" id="prepare-demo-btn">Prepare my test call</button>
+      <a class="btn btn-p" id="demo-call-link" href="#" hidden>Call my receptionist</a>
+      <button type="button" class="btn btn-g" id="confirm-demo-btn" hidden>I heard it — continue</button>
+    </div>
+    <p id="demo-test-status" class="help" role="status" aria-live="polite" style="margin-top:10px"></p>
+    <p class="help"><a href="/setup.html">Edit setup</a> · Your card is only needed after this, to get your own number and go live.</p>
+  </div></section>
+  <section id="checkout" hidden><div class="wrap" style="max-width:900px">
+    <p class="kicker">Your plan</p><h2 id="checkout-heading">Checking your price</h2>
     <div class="price">
-      <div class="plan"><span class="badge" id="plan-badge">Plan options</span><div class="zero-first" id="slots">Checking availability…</div><div class="amt" id="plan-amount">—</div><p id="plan-copy">Your secure checkout options are loading.</p><p class="fine" id="plan-fine">Final pricing is shown before checkout.</p></div>
-      <form class="form" id="checkout-form"><fieldset><legend id="checkout-legend">Terms and checkout</legend><label class="check"><input type="checkbox" id="terms-check" required><span id="terms-copy">I agree to the Terms of Use and the approved price.</span></label><div class="formerr" id="checkout-error" role="alert"></div><div class="nav"><button class="btn btn-p" id="checkout-button" type="submit">Continue securely</button></div></fieldset></form>
+      <div class="plan"><span class="badge" id="plan-badge">Plan options</span><div class="zero-first" id="slots">Checking availability…</div><div class="zero-today" id="plan-zero" hidden>$0 today</div><div class="amt" id="plan-amount">—</div><p id="plan-copy">Your price is loading.</p><p class="fine" id="plan-fine"></p></div>
+      <form class="form" id="checkout-form"><fieldset><legend id="checkout-legend">Your price</legend><label class="check"><input type="checkbox" id="terms-check" required><span id="terms-copy">I agree to the Terms of Use.</span></label><div class="formerr" id="checkout-error" role="alert"></div><p class="help" id="checkout-gate-note" hidden></p><div class="nav"><button class="btn btn-p" id="checkout-button" type="submit">Save your card</button> <button class="btn btn-g" id="skip-test-btn" type="button" hidden>Skip test call</button></div></fieldset></form>
     </div>
   </section>
 
-  <section id="setup-action" class="alt" hidden><div class="wrap"><p class="kicker">Next step</p><h2 id="next-heading">Configure your business</h2><p class="intro" id="next-copy"></p><a class="btn btn-p" id="next-link" href="/setup.html">Continue</a> <button type="button" class="btn btn-g" id="retry-provisioning" hidden>Refresh status</button></div></section>
   <section id="activation" hidden><div class="wrap" style="max-width:900px">
-    <p class="kicker">Activate</p><h2>Test the receptionist, then forward calls</h2>
-    <div class="steps">
-      <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p><p class="help" style="margin-top:8px">Verification checks that the lead alert text arrives on your phone. If the call finished and this step did not advance within a couple of minutes, your carrier may have filtered the alert text — email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> or call <a href="tel:+18443351865">(844) 335-1865</a> and we will verify it right away.</p></div>
-      <div class="step" data-forwarding-step><h3 id="forwarding-step-heading">Turn on forwarding</h3><p id="forwarding-step-desc">Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.</p>
-        <div id="dedicated-line-banner" style="margin:10px 0;padding:12px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:10px" hidden><p style="margin:0 0 8px;font-weight:700;font-size:14px;color:#0f5132">Dedicated business number mode active</p><p class="help" style="margin:0 0 8px">You chose a dedicated AI line — no carrier forwarding code is needed. Finish your test call above to go live.</p><button type="button" class="btn btn-sm btn-p" id="confirm-dedicated-btn" hidden>Confirm dedicated line &amp; Go Live</button></div>
+    <p class="kicker">Go live</p><h2>Forward only the calls you miss</h2>
+    <div class="steps" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))">
+      <div class="step"><h3>Call the test number</h3><p id="dial-copy">Waiting for your number.</p><p class="help" style="margin-top:8px">We check that the lead alert text reaches your phone. If the call ended and this step has not moved on after a couple of minutes, your phone company may have blocked the alert text. Email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> or call <a href="tel:+18443351865">(844) 335-1865</a> and we will verify it right away.</p></div>
+      <div class="step" data-forwarding-step><h3 id="forwarding-step-heading">Turn on forwarding</h3><p id="forwarding-step-desc">Forward only calls you miss, when you are busy or do not answer. You still answer first.</p>
+        <div id="dedicated-line-banner" style="margin:10px 0;padding:12px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:10px" hidden><p style="margin:0 0 8px;font-weight:700;font-size:14px;color:#0f5132">Your new business number is ready</p><p class="help" style="margin:0 0 8px">No forwarding code is needed. Customers call this new number and your receptionist answers. Finish your test call above to go live.</p><button type="button" class="btn btn-sm btn-p" id="confirm-dedicated-btn" hidden>Confirm this number and go live</button></div>
         <div id="forwarding-carrier-controls">
         <div style="margin:10px 0">
-          <label for="provider-override" style="display:block;font-size:13.5px;font-weight:700;margin-bottom:6px">Your phone carrier / system</label>
+          <label for="provider-override" style="display:block;font-size:13.5px;font-weight:700;margin-bottom:6px">Your phone company or phone system</label>
           <select id="provider-override" style="max-width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);font:inherit;font-size:14px;background:#fff">
-            <option value="">Auto-detect from business number</option>
+            <option value="">Find it from my business number</option>
             <option value="verizon">Verizon Wireless</option>
             <option value="att_wireless">AT&amp;T Wireless</option>
             <option value="tmobile">T-Mobile</option>
@@ -71,11 +154,11 @@
           </div>
           <p id="carrier-callout-note" class="help" style="margin:6px 0 0"></p>
           <div id="iphone-visual-guide" hidden style="margin:10px 0 6px;padding:10px;border:1px solid #cbd5e1;background:#fff;border-radius:8px">
-            <p style="margin:0 0 8px;font-size:12.5px;font-weight:700;color:#0b1b2b">iPhone visual checklist (30 seconds)</p>
+            <p style="margin:0 0 8px;font-size:12.5px;font-weight:700;color:#0b1b2b">iPhone checklist</p>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;font-size:12px;line-height:1.35;color:#1e293b">
               <div style="padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f5132" stroke-width="2" aria-hidden="true" style="display:block;margin-bottom:4px"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
-                <b>1. iPhone setting</b><br>Settings → Phone → Live Voicemail: <b>Off</b>
+                <b>1. Before you start</b><br>Keep this page open on your iPhone
               </div>
               <div style="padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f5132" stroke-width="2" aria-hidden="true" style="display:block;margin-bottom:4px"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
@@ -92,10 +175,10 @@
         <div id="ring-delay-row" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 12px">
           <label for="ring-seconds" style="font-size:14px;font-weight:600;margin:0">Forward after</label>
           <select id="ring-seconds" style="width:auto;max-width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--line);font:inherit;font-size:14px;background:#fff">
-            <option value="15">3 rings (~15s)</option>
-            <option value="20" selected>4 rings (~20s, recommended)</option>
-            <option value="25">5 rings (~25s)</option>
-            <option value="30">6 rings (~30s)</option>
+            <option value="15">3 rings, about 15 seconds</option>
+            <option value="20" selected>4 rings, about 20 seconds. Recommended</option>
+            <option value="25">5 rings, about 25 seconds</option>
+            <option value="30">6 rings, about 30 seconds</option>
           </select>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 10px">
@@ -103,13 +186,13 @@
           <button type="button" class="btn btn-sm btn-g" id="mobile-qr-btn">Show QR code for phone</button>
         </div>
         <div id="mobile-qr-wrap" style="margin:8px 0 12px;padding:12px;border:1px solid var(--line);background:#fff;border-radius:10px" hidden>
-          <p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Scan with your phone camera to open this exact page logged in (expires in 15 min):</p>
+          <p style="margin:0 0 8px;font-size:13.5px;font-weight:600">Scan with your phone camera to open this page already signed in. The code works for 15 minutes.</p>
           <div id="mobile-qr-svg" style="display:inline-block;padding:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;max-width:100%"></div>
         </div>
-        <p class="help" style="margin:0 0 10px;padding:8px 10px;border-left:3px solid #ea580c;background:#fff7ed;border-radius:6px"><strong>iPhone owners:</strong> Turn off <strong>Live Voicemail</strong> (Settings → Phone → Live Voicemail) so missed calls forward to your AI instead of Apple's voicemail.</p>
+        <p class="help" style="margin:0 0 10px;padding:8px 10px;border-left:3px solid #ea580c;background:#fff7ed;border-radius:6px"><strong>iPhone owners:</strong> Turn off <strong>Live Voicemail</strong> in Settings, then Phone, then Live Voicemail. That way, calls you miss forward to your receptionist instead of Apple's voicemail.</p>
         <p id="forward-sms-status" class="help" role="status" aria-live="polite" style="margin:0 0 10px"></p></div>
         <details id="forwarding-guides">
-          <summary>Provider-specific instructions</summary>
+          <summary>Steps for your phone system</summary>
           <details data-provider="att_phone">
             <summary>AT&amp;T Phone / Phone Advanced</summary>
             <p>For a busy line, dial <code>*90</code>, enter <code><span data-forward-number></span></code>, then dial <code>#</code>. Repeat with <code>*92</code> for unanswered calls. These codes are for AT&amp;T Phone services, not AT&amp;T Wireless. <a href="https://www.att.com/support/article/u-verse-voice/KM1000459/">AT&amp;T instructions</a></p>
@@ -132,39 +215,229 @@
           </details>
           <details data-provider="vonage">
             <summary>Vonage Enterprise</summary>
-            <p>In the Enterprise Portal, open Voice Settings, then Call Forwarding. Enter <code><span data-forward-number></span></code> and enable Busy and/or No Answer forwarding. Set the number of rings for No Answer if needed. <a href="https://businesssupport.vonage.com/articles/answer/Configure-Call-Forwarding">Vonage instructions</a></p>
+            <p>In the Enterprise Portal, open Voice Settings, then Call Forwarding. Enter <code><span data-forward-number></span></code> and turn on forwarding for busy calls and calls you do not answer. Set the number of rings for No Answer if needed. <a href="https://businesssupport.vonage.com/articles/answer/Configure-Call-Forwarding">Vonage instructions</a></p>
           </details>
                   <details data-provider="att_wireless">
             <summary>AT&amp;T Wireless</summary>
-            <p>Turn off Wi-Fi Calling briefly if the codes fail. For unanswered calls, dial <code>**61*1<span data-forward-number></span>#</code>. For busy calls, dial <code>**67*1<span data-forward-number></span>#</code>. For unreachable or off, dial <code>**62*1<span data-forward-number></span>#</code>. <a href="#" data-forward-href="tel:**61*1{n}%23">Tap unanswered code</a> · <a href="#" data-forward-href="tel:**67*1{n}%23">Tap busy code</a> · <a href="#" data-forward-href="tel:**62*1{n}%23">Tap unreachable code</a>. Some prepaid or business plans require enabling conditional forwarding with AT&amp;T support.</p>
+            <p>Turn off Wi-Fi Calling briefly if the codes fail. For unanswered calls, dial <code>**61*1<span data-forward-number></span>#</code>. For busy calls, dial <code>**67*1<span data-forward-number></span>#</code>. For unreachable or off, dial <code>**62*1<span data-forward-number></span>#</code>. <a href="#" data-forward-href="tel:**61*1{n}%23">Tap unanswered code</a> · <a href="#" data-forward-href="tel:**67*1{n}%23">Tap busy code</a> · <a href="#" data-forward-href="tel:**62*1{n}%23">Tap unreachable code</a>. On some prepaid or business plans, AT&amp;T support must turn on forwarding for calls you miss.</p>
           </details>
           <details data-provider="openphone">
             <summary>OpenPhone / Quo</summary>
-            <p>Open Settings, choose Phone Numbers, select your business line, and open Call Flow. Under unanswered or busy calls, choose Forward to an external number and enter <code><span data-forward-number></span></code>. Menu labels can vary slightly by plan.</p>
+            <p>Open Settings, choose Phone Numbers, select your business line, and open Call Flow. Under calls you do not answer or are too busy to take, choose Forward to an external number and enter <code><span data-forward-number></span></code>. Menu labels can vary slightly by plan.</p>
           </details>
         </details>
-        <p class="help" style="margin:10px 0 12px">Using Google Voice, Ooma, or another system? Read the <a href="/guide.html">Owner Guide</a>, email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a>, or call <a href="tel:+18443351865">(844) 335-1865</a> for a quick routing check.</p>
-        <label for="auto-activate-toggle" style="display:flex;align-items:flex-start;gap:8px;font-size:13.5px;font-weight:600;margin:8px 0 8px;cursor:pointer"><input id="auto-activate-toggle" type="checkbox" checked style="width:auto;margin-top:3px"><span>Go live automatically as soon as forwarding is verified</span></label><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px"><button class="btn btn-p" id="forward-auto-test" type="button">Ring my line to test forwarding</button><button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div><p id="forwarding-status" class="help" role="status" aria-live="polite" style="margin-top:8px"></p></div>
+        <p class="help" style="margin:10px 0 12px">Using Google Voice, Ooma, or another phone system? Read the <a href="/help.html#forwarding" data-tt-event="help_opened">forwarding help</a> or the <a href="/guide.html">Owner Guide</a>, email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a>, or call <a href="tel:+18443351865">(844) 335-1865</a> and we will check your forwarding with you.</p>
+        <label for="auto-activate-toggle" style="display:flex;align-items:flex-start;gap:8px;font-size:13.5px;font-weight:600;margin:8px 0 8px;cursor:pointer"><input id="auto-activate-toggle" type="checkbox" checked style="width:auto;margin-top:3px"><span>Go live automatically as soon as forwarding is verified</span></label><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px"><button class="btn btn-g" id="forward-auto-test" type="button">Then ring my line to test</button><button class="btn btn-g" id="forward-start" type="button">Start 10-minute check</button></div><p id="forwarding-status" class="help" role="status" aria-live="polite" style="margin-top:8px"></p></div>
       <div class="step" data-forwarding-step><h3>Place one forwarded call</h3><p>Then confirm. A normal call received during the check is sufficient.</p><button class="btn btn-g" id="forward-confirm" type="button">Confirm forwarded call</button></div>
       <div class="step" data-final-activation-step><h3>Activate</h3><p id="activate-copy">Activation starts your receptionist service.</p><button class="btn btn-p" id="activate" type="button">Activate service</button></div>
     </div>
   </div></section>
   <div class="wrap" style="max-width:900px;padding-top:12px"><div class="formerr" id="notification-warning" role="status" hidden></div><div class="formerr" id="action-error" role="alert"></div></div>
-  <section id="active-summary" hidden><div class="wrap" style="max-width:900px"><div class="card" style="padding:20px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:14px"><p class="kicker" style="margin-top:0">Live configuration</p><p id="active-summary-body" style="margin:6px 0 0"></p><p class="help" style="margin:8px 0 0">Voice answering, owner lead alerts, and your Lead Board are active now. Caller SMS auto-replies and online booking stay off by default until enabled.</p><p class="help" style="margin:8px 0 0"><a href="/guide.html">Owner Guide</a> · Need help? <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> · <a href="tel:+18443351865">(844) 335-1865</a></p></div></div></section>
-  <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your captured callers</h2><div class="card" id="lead-list"><p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you'll see caller details, service requests, and follow-up information here.</p></div><p id="board-cta-wrap" hidden style="margin-top:14px"><a class="btn btn-p" id="board-link" href="#">Open full Lead Board →</a></p></div></section>
-  <section id="billing-tools" class="alt" hidden><div class="wrap"><button class="btn btn-g" id="portal" type="button">Manage billing</button></div></section>
+  <section id="active-summary" hidden><div class="wrap" style="max-width:900px"><div class="card" style="padding:20px;border:1px solid #9fd5bf;background:#f4fbf7;border-radius:14px"><p class="kicker" style="margin-top:0">You are live</p><p id="active-summary-body" style="margin:6px 0 0"></p><p class="help" style="margin:8px 0 0">Your receptionist answers calls, texts and emails you each lead, and saves leads on your Lead Board. Automatic texts to callers and online booking stay off until you turn them on.</p><p class="help" style="margin:8px 0 0"><a href="/help.html" data-tt-event="help_opened">Help center</a> · <a href="/guide.html">Owner Guide</a> · Need help? <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> · <a href="tel:+18443351865">(844) 335-1865</a></p></div></div></section>
+
+  <section id="alert-settings" hidden><div class="wrap" style="max-width:900px">
+    <p class="kicker">Alert settings</p><h2>How we wake you up</h2>
+    <p class="intro">Emergencies break through right away, day or night. Urgent leads get one text. Routine leads wait for your morning summary text. You never have to reply to an alert.</p>
+    <div class="card" style="padding:24px">
+      <div class="f" style="margin:0 0 18px"><label for="settings-search">Find a setting</label>
+        <input id="settings-search" type="search" placeholder="Try: backup, vacation, robocall, team" autocomplete="off">
+        <p class="help" id="settings-search-status" role="status" aria-live="polite" style="margin:6px 0 0"></p></div>
+      <div style="margin-bottom:20px">
+        <b id="setup-meter-label" style="font-size:15px">Your setup</b>
+        <div class="setup-meter" role="progressbar" aria-label="Setup completeness" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" id="setup-meter-bar"><i id="setup-meter-fill" style="width:0%"></i></div>
+        <p class="help" id="setup-meter-next" style="margin:0"></p>
+      </div>
+      <b style="display:block;font-size:15px;margin-bottom:8px">Start with a setup that fits your shop</b>
+      <div class="preset-row" role="group" aria-label="One-tap setups">
+        <button type="button" class="preset-btn" data-preset="solo" aria-pressed="false"><b>Just me<span class="preset-current">✓ Current</span></b><span>Weekdays 8–5. Nights stay quiet.</span></button>
+        <button type="button" class="preset-btn" data-preset="team" aria-pressed="false"><b>Me and my team<span class="preset-current">✓ Current</span></b><span>Mon–Sat 7–6. We can text lead alerts to your team too.</span></button>
+        <button type="button" class="preset-btn" data-preset="always" aria-pressed="false"><b>Open 24/7<span class="preset-current">✓ Current</span></b><span>Every day, all hours. Nothing waits.</span></button>
+      </div>
+      <p class="help" id="preset-status" role="status" aria-live="polite" style="margin:-8px 0 18px">One tap sets everything below and saves it. Change anything after.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px">
+        <b id="alert-summary" style="font-size:16px">Mon–Fri · 8 AM–5 PM · Morning summary 7 AM · Reminders on</b>
+        <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#b42318;background:#fef3f2;border:1px solid #fecdca;border-radius:999px;padding:5px 11px">Emergencies always on</span>
+      </div>
+      <fieldset data-setting="business days hours open close schedule" style="border:0;padding:0;margin:0 0 18px">
+        <legend style="font-weight:700;font-size:15px;margin-bottom:8px">Business days</legend>
+        <div id="alert-days" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+      </fieldset>
+      <div data-setting="business hours morning summary digest time" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px">
+        <div class="f" style="margin:0"><label for="alert-start">Business starts</label><select id="alert-start"></select></div>
+        <div class="f" style="margin:0"><label for="alert-end">Business ends</label><select id="alert-end"></select></div>
+        <div class="f" style="margin:0"><label for="alert-digest">Morning summary text at</label><select id="alert-digest"></select></div>
+      </div>
+      <label class="check" data-setting="reminders missed lead escalation remind" for="alert-escalation" style="margin-bottom:18px"><input type="checkbox" id="alert-escalation" checked><span><b>Remind me if I miss a lead</b><br><span style="color:var(--muted)">During business hours, if you don't see a new lead, we text you again after 5, 15 and 30 minutes. For an emergency, we also call you after 5 minutes. As soon as you open your Lead Board or call the customer back, the reminders stop on their own.</span></span></label>
+      <div data-setting="after hours night emergency urgent quiet" style="display:grid;gap:10px;margin-bottom:20px" aria-label="After-hours alert rules">
+        <div style="display:flex;gap:12px;padding:13px 15px;border:1px solid #fecdca;background:#fff8f6;border-radius:12px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#d92d20;flex:none;margin-top:7px"></span><p style="margin:0;color:var(--ink2)"><b>Emergency — any hour.</b> We text you right away, day or night. If you haven't seen it in 5 minutes, we call you. This cannot be turned off.</p></div>
+        <div style="display:flex;gap:12px;padding:13px 15px;border:1px solid #fde6c8;background:#fffaf2;border-radius:12px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#dc6803;flex:none;margin-top:7px"></span><p style="margin:0;color:var(--ink2)"><b>Urgent, after hours.</b> We send one text, then leave you alone overnight. We remind you once when you open for business.</p></div>
+        <div style="display:flex;gap:12px;padding:13px 15px;border:1px solid var(--line);background:var(--bg);border-radius:12px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#98a2b3;flex:none;margin-top:7px"></span><p style="margin:0;color:var(--ink2)"><b>Not urgent, after hours.</b> No text at night. It's saved on your Lead Board, sent by email, and included in your morning summary text.</p></div>
+      </div>
+      <details data-setting="backup vacation pause missed calls test alert history" id="alert-advanced" style="border-top:1px solid var(--line);padding-top:14px;margin-bottom:18px">
+        <summary style="cursor:pointer;font-weight:700;font-size:15px;min-height:44px;display:flex;align-items:center">More alert options</summary>
+        <div style="display:grid;gap:16px;padding-top:10px">
+          <div class="f" style="margin:0"><label for="alert-oncall">Backup person's phone number <span style="color:var(--muted);font-weight:400">— optional</span></label>
+            <input id="alert-oncall" type="tel" inputmode="tel" autocomplete="tel" placeholder="(318) 555-0142">
+            <p class="help" style="margin:6px 0 0">If you don't see a lead within 15 minutes, we text your backup person too. They also get the emergency call. We always text you first.</p></div>
+          <div class="f" style="margin:0"><label for="alert-pause">Going on vacation? Pause alerts until</label>
+            <input id="alert-pause" type="date">
+            <p class="help" style="margin:6px 0 0">Leads are still saved and emailed to you, but we won't text you about them until this date. Emergencies still come through right away — those cannot be paused.</p></div>
+          <label class="check" for="alert-missed-gating"><input type="checkbox" id="alert-missed-gating" checked><span><b>Quiet missed calls after hours</b><br><span style="color:var(--muted)">If someone calls and hangs up without leaving a message, we won't text you at 2 AM. It waits for your email and morning summary.</span></span></label>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+            <button type="button" class="btn btn-g" id="alert-test-btn">Send me a test alert</button>
+            <span id="alert-test-status" class="help" role="status" aria-live="polite" style="margin:0"></span>
+          </div>
+          <p class="help" id="alert-history" style="margin:0">Once leads start coming in, you'll see here how quickly you usually spot them.</p>
+        </div>
+      </details>
+      <div class="formerr" id="alert-settings-error" role="alert" style="margin:0 0 14px"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <button type="button" class="btn btn-p" id="alert-settings-save">Save alert settings</button>
+        <span class="saved-badge" id="alert-saved-badge" hidden>✓ Saved</span>
+        <span id="alert-settings-status" class="help" role="status" aria-live="polite" style="margin:0"></span>
+      </div>
+    </div>
+  </div></section>
+  <section id="shop-settings" hidden><div class="wrap" style="max-width:900px">
+    <p class="kicker">Shop settings</p><h2>Your shop, your rules</h2>
+    <p class="intro">The basics are set. Tap a group with an arrow only if you want to change something.</p>
+    <div class="card" style="padding:24px">
+      <b id="shop-summary" style="font-size:16px;display:block;margin-bottom:6px">Central time · Standard robocall blocking · Calls recorded · English</b>
+      <p class="help" style="margin:0 0 18px">Spanish answers are being turned on shop by shop. English keeps working meanwhile. To save your choice, pick Spanish under Calls below.</p>
+      <details data-setting="time zone towns zip codes service area where" style="border-top:1px solid var(--line);padding:6px 0">
+        <summary style="cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center">Where you work</summary>
+        <div style="display:grid;gap:16px;padding:8px 0 16px">
+          <div class="f" style="margin:0"><label for="shop-timezone">Your time zone</label>
+            <select id="shop-timezone">
+              <option value="America/New_York">Eastern</option><option value="America/Chicago">Central</option>
+              <option value="America/Denver">Mountain</option><option value="America/Phoenix">Arizona</option>
+              <option value="America/Los_Angeles">Pacific</option><option value="America/Anchorage">Alaska</option>
+              <option value="Pacific/Honolulu">Hawaii</option>
+            </select><p class="help" id="shop-tz-detected" style="margin:6px 0 0"></p></div>
+          <div class="f" style="margin:0"><label for="shop-area">Towns you serve</label>
+            <input id="shop-area" type="text" placeholder="Monroe, West Monroe, Ruston">
+            <p class="help" style="margin:6px 0 0">Your receptionist uses this to tell callers if you cover their town.</p></div>
+          <div class="f" style="margin:0"><label for="shop-zips">ZIP codes you serve <span style="color:var(--muted);font-weight:400">— optional</span></label>
+            <input id="shop-zips" type="text" inputmode="numeric" placeholder="71201, 71202, 71203">
+            <p class="help" style="margin:6px 0 0">Separate with commas. Leave blank if you serve your whole area.</p></div>
+        </div>
+      </details>
+      <details data-setting="robocall spam recording language spanish calls" style="border-top:1px solid var(--line);padding:6px 0">
+        <summary style="cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center">Calls</summary>
+        <div style="display:grid;gap:16px;padding:8px 0 16px">
+          <div class="f" style="margin:0"><label for="shop-spam">Robocall blocking</label>
+            <select id="shop-spam"><option value="low">Light — keep suspected robocalls, email only, no text</option>
+            <option value="standard">Standard — recommended</option>
+            <option value="strict">Strict — suspected robocalls wait for email and morning summary</option></select></div>
+          <label class="check" for="shop-recording"><input type="checkbox" id="shop-recording" checked><span><b>Record calls</b><br><span style="color:var(--muted)">Hear exactly what the caller said, from your Lead Board.</span></span></label>
+          <label class="check" for="shop-recording-notice"><input type="checkbox" id="shop-recording-notice" checked><span><b>Tell callers the call may be recorded</b><br><span style="color:var(--muted)">Recommended. Some states require it.</span></span></label>
+          <div class="f" style="margin:0"><label for="shop-language">Language</label>
+            <select id="shop-language"><option value="en">English</option>
+            <option value="en_es">English and Spanish</option><option value="es">Spanish first</option></select>
+            <p class="help" style="margin:6px 0 0">Picking Spanish saves your choice for when it is turned on for your shop.</p></div>
+        </div>
+      </details>
+      <details data-setting="team people staff" style="border-top:1px solid var(--line);padding:6px 0">
+        <summary style="cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center">Your team</summary>
+        <div style="display:grid;gap:16px;padding:8px 0 16px">
+          <div>
+            <b style="display:block;margin-bottom:8px">Your team</b>
+            <div id="shop-team" style="display:grid;gap:10px"></div>
+            <button type="button" class="btn btn-g" id="shop-team-add" style="margin-top:10px">Add a person</button>
+            <p class="help" style="margin:8px 0 0">Check “Text them new leads” and they get the same lead text and email as you, at the same time. Your backup person is different: they only hear about a lead if you have not seen it within 15 minutes.</p>
+          </div>
+        </div>
+      </details>
+      <details data-setting="who gets alerts phone email second contact" style="border-top:1px solid var(--line);padding:6px 0">
+        <summary style="cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center">Who gets alerts</summary>
+        <div style="display:grid;gap:16px;padding:8px 0 16px">
+          <div class="f" style="margin:0"><label for="shop-owner-phone">Your mobile for lead texts</label>
+            <input id="shop-owner-phone" type="tel" inputmode="tel" autocomplete="tel"></div>
+          <div class="f" style="margin:0"><label for="shop-owner-email">Email for lead alerts</label>
+            <input id="shop-owner-email" type="email" inputmode="email" autocomplete="email"></div>
+          <div class="f" style="margin:0"><label for="shop-notify-phone">Second phone for alerts <span style="color:var(--muted);font-weight:400">— optional</span></label>
+            <input id="shop-notify-phone" type="tel" inputmode="tel"></div>
+          <div class="f" style="margin:0"><label for="shop-notify-email">Second email for alerts <span style="color:var(--muted);font-weight:400">— optional</span></label>
+            <input id="shop-notify-email" type="email" inputmode="email"></div>
+        </div>
+      </details>
+      <div class="formerr" id="shop-settings-error" role="alert" style="margin:14px 0"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:16px">
+        <button type="button" class="btn btn-p" id="shop-settings-save">Save shop settings</button>
+        <span class="saved-badge" id="shop-saved-badge" hidden>✓ Saved</span>
+        <span id="shop-settings-status" class="help" role="status" aria-live="polite" style="margin:0"></span>
+      </div>
+    </div>
+  </div></section>
+
+  <section id="connect" hidden><div class="wrap" style="max-width:900px">
+    <p class="kicker">Connect your tools</p><h2>Leads where you already work</h2>
+    <p class="intro" id="connect-next">Jobber is being switched on. Meanwhile, your leads land on your Lead Board, by text and by email. You can also add a booking link or an office email below.</p>
+    <div class="card" style="padding:24px">
+      <b id="connect-progress" style="font-size:15px;display:block;margin-bottom:14px">Nothing connected yet. That is fine. Your next step is to add a booking link or an office email, only if you want one.</b>
+      <div style="display:grid;gap:12px">
+        <div data-setting="jobber connect crm" class="recommended-card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:14px;padding:16px">
+          <div style="min-width:220px;flex:1"><b>Jobber</b><span class="recommended-badge" id="jobber-badge" hidden>Recommended</span><p class="help" id="connect-jobber-status" style="margin:4px 0 0">Jobber is being switched on. Your leads still land on your Lead Board, by text and by email.</p></div>
+          <button type="button" class="btn btn-p" id="connect-jobber-btn">Connect Jobber</button>
+        </div>
+        <div data-setting="google calendar booking link schedule" style="border:1px solid var(--line);border-radius:14px;padding:16px">
+          <b>Booking link</b>
+          <p class="help" style="margin:4px 0 10px">Use your Google Calendar booking page, or any booking link. Callers who want to book get it by text. We never promise a time we cannot see.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px"><input id="connect-booking" type="url" inputmode="url" placeholder="https://calendar.google.com/..." style="flex:1;min-width:220px;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font:inherit">
+          <button type="button" class="btn btn-g" id="connect-booking-save">Save booking link</button></div>
+        </div>
+        <div data-setting="lead email crm fallback inbox" style="border:1px solid var(--line);border-radius:14px;padding:16px">
+          <b>Send each lead to your office email</b>
+          <p class="help" style="margin:4px 0 10px">Send every lead to your office email as well. Nothing else to set up.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px"><input id="connect-lead-email" type="email" inputmode="email" placeholder="office@yourshop.com" style="flex:1;min-width:220px;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font:inherit">
+          <button type="button" class="btn btn-g" id="connect-lead-email-save">Save office email</button></div>
+        </div>
+        <div data-setting="tell us what you use software request" style="border:1px solid var(--line);border-radius:14px;padding:16px">
+          <b>Use something else?</b>
+          <p class="help" style="margin:4px 0 10px">Tell us what you use. We build what shops ask for most. Sending leads to your office email above works with almost everything today.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px"><input id="connect-request" type="text" placeholder="e.g. Housecall Pro" style="flex:1;min-width:220px;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font:inherit">
+          <button type="button" class="btn btn-g" id="connect-request-save">Tell us</button></div>
+          <p class="help" id="connect-request-status" style="margin:8px 0 0"></p>
+        </div>
+        <details data-setting="webhook zapier advanced developer" style="border-top:1px solid var(--line);padding-top:10px">
+          <summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center">Send leads to other software</summary>
+          <p class="help" style="margin:6px 0 10px">Only if your software gave you a web address for new leads. Most shops never need this.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px"><input id="connect-webhook" type="url" inputmode="url" placeholder="https://..." style="flex:1;min-width:220px;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font:inherit">
+          <button type="button" class="btn btn-g" id="connect-webhook-save">Save</button></div>
+          <p class="help" id="connect-webhook-status" style="margin:8px 0 0"></p>
+        </details>
+      </div>
+      <p style="margin:14px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="saved-badge" id="connect-saved-badge" hidden>✓ Saved</span><span class="help" id="connect-status" role="status" aria-live="polite" style="margin:0"></span></p>
+    </div>
+  </div></section>
+  <section id="leads" class="alt"><div class="wrap"><p class="kicker">Leads</p><h2>Your leads</h2><div id="lead-stats" hidden style="display:none;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 18px"><div style="background:#fff;border:1px solid #dce3ea;border-radius:12px;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#475569">Calls answered</div><b id="stat-calls" style="display:block;font-size:24px;color:#0b1b2b;margin-top:2px">0</b></div><div style="background:#fff;border:1px solid #dce3ea;border-radius:12px;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#475569">Emergencies caught</div><b id="stat-emergencies" style="display:block;font-size:24px;color:#b45309;margin-top:2px">0</b></div><div style="background:#fff;border:1px solid #dce3ea;border-radius:12px;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#475569">Robocalls blocked</div><b id="stat-spam" style="display:block;font-size:24px;color:#0b1b2b;margin-top:2px">0</b></div><div style="background:#fff;border:1px solid #dce3ea;border-radius:12px;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#475569">Jobs won</div><b id="stat-booked" style="display:block;font-size:24px;color:#0e6f4c;margin-top:2px">0</b></div></div><div class="card" id="lead-list"><p><b>Your leads will appear here.</b><br>Once your receptionist starts answering calls, you will see who called, what they need, and how to follow up.</p></div><p id="board-cta-wrap" hidden style="margin-top:14px"><a class="btn btn-p" id="board-link" href="#">Open your Lead Board →</a></p>
+  <p class="help" style="margin-top:10px">Assign leads to your team and text customers from the board. <a class="help-link" href="/help.html#leads" data-tt-event="help_opened">How leads &amp; texts work</a></p></div></section>
+  <section id="billing-tools" class="alt" hidden><div class="wrap" style="max-width:900px">
+    <p class="kicker">Billing</p><h2>Your plan, in plain words</h2>
+    <p class="intro" id="billing-next-copy">Your plan details appear here once your account loads.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+      <button class="btn btn-p" id="portal" type="button">Manage billing</button>
+      </div>
+    <p class="help" style="margin-top:12px">Manage billing opens our secure billing page. There you can update your card, see invoices, check your next payment date, or cancel. No contract, no cancellation fee.</p>
+  </div></section>
 </main>
-<script src="/assets/qr.js"></script>
+<script src="/assets/phone.js"></script><script src="/assets/qr.js"></script>
 <script>
 (function () {
   'use strict';
+  window.ttFormatPhone=window.ttFormatPhone||function(v){return String(v||'');};
   var data;
   var statusTimer;
   var autoActivateSessionRequested = false;
   var autoActivating = false;
+  var testSkipped = false;
   var checkout = document.getElementById('checkout');
   var actionError = document.getElementById('action-error');
   function esc(value) { return String(value || '').replace(/[&<>\"']/g, function (x) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
+  document.addEventListener('focusout', function (e) {
+    var el = e.target;
+    if (el && el.type === 'tel' && el.value.trim()) el.value = ttFormatPhone(el.value);
+  });
   function moneyFromCents(cents) {
     return '$' + (Number(cents) / 100).toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:2});
   }
@@ -210,24 +483,144 @@
       if (e.message !== 'signed out' && e.message !== 'disabled') setActionError({error:'Could not load account.'});
     });
   }
+  function track(event, props) {
+    try {
+      if (window.ttCapture) window.ttCapture(event, props || {});
+      else (window.ttPendingEvents = window.ttPendingEvents || []).push([event, props || {}]);
+    } catch (e) {}
+  }
+  var identifiedFor = '';
+  function identifyOnce(value) {
+    var key = [value.billing && value.billing.plan, value.billing && value.billing.status, value.state].join('|');
+    if (key === identifiedFor) return;
+    identifiedFor = key;
+    var props = { plan: (value.billing && value.billing.plan) || 'none', account_state: value.state || '' };
+    try {
+      if (window.ttIdentify) window.ttIdentify(null, props);
+      else window.ttPendingIdentify = [null, props];
+    } catch (e) {}
+  }
+  function fmtDate(d) {
+    return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+  // Trial countdown + billing next step, defensive about which fields the
+  // status API sends. The client should never have to guess what happens next.
+  function renderTrial(value) {
+    var banner = document.getElementById('trial-banner');
+    var billingCopy = document.getElementById('billing-next-copy');
+    if (!banner) return;
+    var billing = value.billing || {};
+    var offers = (value.offer && value.offer.offers) || {};
+    var offer = billing.plan === 'standard' ? offers.standard : offers.founding;
+    var monthly = offer && offer.monthly_cents ? moneyFromCents(offer.monthly_cents) : null;
+    var planName = billing.plan === 'founding' ? 'Founding plan'
+      : billing.plan === 'standard' ? 'Standard plan' : 'Your plan';
+    var trialEnd = billing.trial_ends_at ? new Date(billing.trial_ends_at) : null;
+    if (trialEnd && isNaN(trialEnd.getTime())) trialEnd = null;
+    var periodEndRaw = billing.current_period_end || billing.next_billing_at || null;
+    var periodEnd = periodEndRaw ? new Date(periodEndRaw) : null;
+    if (periodEnd && isNaN(periodEnd.getTime())) periodEnd = null;
+    var daysLeft = trialEnd ? Math.ceil((trialEnd.getTime() - Date.now()) / 864e5) : null;
+    var title = '', body = '', warn = false;
+
+    if (value.state === 'PAST_DUE' || billing.status === 'past_due') {
+      warn = true;
+      title = 'Next step: update your card';
+      body = 'Your last payment did not go through. Tap Manage billing below and update your card — that is the only step. Your leads keep coming in meanwhile.';
+    } else if (value.state === 'SUSPENDED' || billing.status === 'suspended') {
+      warn = true;
+      title = 'Next step: check your billing';
+      body = 'Your service is paused over billing. Tap Manage billing below to fix the card and switch back on, or contact us and we will walk through it.';
+    } else if (billing.cancel_at_period_end) {
+      var until = trialEnd && daysLeft > 0 ? trialEnd : periodEnd;
+      title = 'Your plan is set to cancel';
+      body = until
+        ? 'You keep your receptionist until ' + fmtDate(until) + ', and nothing more is charged. Changed your mind? You can undo this in Manage billing below.'
+        : 'You keep your receptionist until the end of the period you have covered, and nothing more is charged. Changed your mind? You can undo this in Manage billing below.';
+    } else if (billing.status === 'trialing' && trialEnd && daysLeft > 0) {
+      warn = daysLeft <= 3;
+      title = '✓ You are in your free trial — ' + daysLeft + (daysLeft === 1 ? ' day' : ' days') + ' left';
+      body = '$0 until ' + fmtDate(trialEnd) + '.'
+        + (monthly ? ' After that, ' + planName.toLowerCase() + ' is ' + monthly + '/month, charged to the card you saved.' : '')
+        + (daysLeft <= 3
+          ? ' Next step: make sure that card is the one you want charged — check it in Manage billing below. Cancel before ' + fmtDate(trialEnd) + ' and you pay nothing.'
+          : ' Nothing to do now. Next step: watch your Lead Board and call new leads back fast.');
+    } else if (billing.status === 'trialing' && !trialEnd) {
+      title = '✓ You are in your free trial';
+      body = '$0 during your trial.'
+        + (monthly ? ' After it ends, ' + planName.toLowerCase() + ' is ' + monthly + '/month, charged to the card you saved.' : '')
+        + ' Your exact trial end date is in Manage billing below. Nothing to do now — next step: watch your Lead Board and call new leads back fast.';
+    } else if (billing.status === 'trialing' && trialEnd && daysLeft <= 0) {
+      title = 'Your free trial has ended';
+      body = (monthly ? 'Your ' + planName.toLowerCase() + ' is ' + monthly + '/month from here. ' : '')
+        + 'Tap Manage billing below to see your first invoice and next payment date.';
+    } else if (['none', 'founding_unavailable', 'payment_pending'].indexOf(billing.status) !== -1) {
+      title = 'No charge yet';
+      body = 'Your card is only asked for when you go live. '
+        + (billing.plan !== 'standard' && offers.founding
+          ? 'Founding members then get ' + offers.founding.trial_days + ' free days, and that clock starts at activation — not today.'
+          : (offers.standard ? 'The standard plan is ' + moneyFromCents(offers.standard.monthly_cents) + '/month.' : ''));
+    } else if (value.state !== 'ACTIVE' && billing.plan === 'founding' && !trialEnd) {
+      title = '✓ Card saved — $0 today';
+      body = 'Your free trial has not started yet. The ' + ((offers.founding && offers.founding.trial_days) || 30)
+        + '-day clock starts only when your receptionist is activated and live, so finish the steps on this page whenever you are ready.';
+    } else if (billing.plan || billing.status === 'active') {
+      title = '✓ ' + planName + ' is active';
+      body = (monthly ? monthly + '/month. ' : '')
+        + (periodEnd
+          ? 'Your next payment date is ' + fmtDate(periodEnd) + '.'
+          : 'Tap Manage billing below to see your next payment date and invoices.')
+        + ' Nice work getting here. Nothing else to do — next step: keep calling new leads back fast.';
+    }
+    if (!title) {
+      title = value.state === 'ACTIVE' ? '✓ Your receptionist is active' : 'Your plan';
+      body = value.state === 'ACTIVE'
+        ? 'Nice work — it is answering calls and capturing leads. Next step: watch your Lead Board and call new leads back fast. Billing details are in Manage billing below.'
+        : 'No charge has been made. Your next step and your exact price are shown on this page.';
+    }
+    banner.className = 'trial-banner' + (warn ? ' warn' : '');
+    banner.textContent = '';
+    var b = document.createElement('b'); b.textContent = title; banner.appendChild(b);
+    banner.appendChild(document.createTextNode(body + ' '));
+    var link = document.createElement('a');
+    link.href = '/help.html#billing';
+    link.setAttribute('data-tt-event', 'help_opened');
+    link.textContent = 'Trial & billing help';
+    banner.appendChild(link);
+    banner.hidden = false;
+    if (billingCopy) billingCopy.textContent = title + '. ' + body;
+    // Human billing label in the status card, not raw codes.
+    var billingEl = document.getElementById('billing');
+    if (billingEl && billing.status === 'trialing' && daysLeft != null && daysLeft > 0) {
+      billingEl.textContent = planName + ' · Free trial, ' + daysLeft + (daysLeft === 1 ? ' day' : ' days') + ' left';
+    } else if (billingEl && billing.plan) {
+      billingEl.textContent = planName + (billing.status === 'active' ? ' · Active' : '');
+    }
+  }
   function render(value) {
     data = value;
-    document.getElementById('state').textContent = ({
-      ACCOUNT_CREATED: 'CURRENT — Secure your offer',
-      PAYMENT_PENDING: 'CURRENT — Secure your offer',
-      PAYMENT_VERIFIED: 'CURRENT — Tell us about your business',
-      SETUP_IN_PROGRESS: 'CURRENT — Tell us about your business',
-      SETUP_COMPLETE: 'WAITING — We\'re preparing your receptionist',
-      PROVISIONING_QUEUED: 'WAITING — We\'re preparing your receptionist',
-      PROVISIONING_RUNNING: 'WAITING — We\'re preparing your receptionist',
-      TEST_READY: 'CURRENT — Test your receptionist',
-      ACTIVATION_READY: 'CURRENT — Connect your business calls',
-      ACTIVE: 'COMPLETE — Your receptionist is active',
-      NEEDS_INPUT: 'NEEDS ATTENTION — Setup needs review',
-      FAILED_NEEDS_ADMIN: 'NEEDS ATTENTION — Provisioning needs review',
-      PAST_DUE: 'NEEDS ATTENTION — Payment is past due',
-      SUSPENDED: 'NEEDS ATTENTION — Service is suspended'
-    })[value.state] || ('WAITING — ' + value.state.replace(/_/g,' '));
+    var paidNow = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
+    var heardTest = !!(value.activation.demo_test_at || value.activation.test_passed_at);
+    document.getElementById('state').textContent = (!paidNow && value.state !== 'ACTIVE')
+      ? (!value.setup.completed ? 'Tell us about your business'
+        : !heardTest ? 'Hear your receptionist'
+        : 'Save your card to go live')
+      : ({
+      ACCOUNT_CREATED: 'Tell us about your business',
+      PAYMENT_PENDING: 'Save your card to go live',
+      PAYMENT_VERIFIED: 'Tell us about your business',
+      SETUP_IN_PROGRESS: 'Tell us about your business',
+      SETUP_COMPLETE: 'We\'re preparing your receptionist',
+      PROVISIONING_QUEUED: 'We\'re preparing your receptionist',
+      PROVISIONING_RUNNING: 'We\'re preparing your receptionist',
+      TEST_READY: 'Test your receptionist',
+      ACTIVATION_READY: 'Connect your business calls',
+      ACTIVE: 'Your receptionist is active',
+      NEEDS_INPUT: 'Setup needs review',
+      FAILED_NEEDS_ADMIN: 'Setup needs review',
+      PAST_DUE: 'Payment is past due',
+      SUSPENDED: 'Service is suspended'
+    })[value.state] || value.state.replace(/_/g,' ').toLowerCase();
     var business = value.setup.data.business_name || 'your business';
     var active = value.state === 'ACTIVE';
     var activeSetupPending = active &&
@@ -238,38 +631,56 @@
       : 'Let\'s get your receptionist ready.';
     document.getElementById('summary').textContent = active
       ? 'Your AI receptionist is answering calls and capturing leads. Signed in as ' + value.email + '.'
-      : 'You\'re a few steps away from having your AI receptionist answer calls and capture leads for ' + business + '. Signed in as ' + value.email + '.';
-    document.getElementById('billing').textContent = value.billing.plan ? value.billing.plan + ' · ' + value.billing.status : value.billing.status;
-    document.getElementById('number').textContent = value.number || 'Not assigned';
+      : 'Follow the steps below and your receptionist will start answering calls and capturing leads for ' + business + '. Signed in as ' + value.email + '.';
+    document.getElementById('number').textContent = value.number ? ttFormatPhone(value.number) : '';
+    document.getElementById('status-meta').hidden = !value.number;
     setForwardNumbers(value.number);
-    document.getElementById('test').textContent = value.activation.test_passed_at ? 'Passed' : 'Not passed';
     document.getElementById('activate-copy').textContent = value.billing.plan === 'founding'
       ? 'The ' + value.offer.offers.founding.trial_days + '-day trial starts now.'
       : 'Activation starts your receptionist service.';
-    document.getElementById('blockers').textContent = value.blockers.length ? 'Waiting for: ' + value.blockers.join(', ').replace(/_/g,' ') : 'Ready';
-    checkout.hidden = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
+    renderTrial(value);
+    identifyOnce(value);
+    var billingStatus = (value.billing && value.billing.status) || '';
+    checkout.hidden = paidNow || active || billingStatus === 'trialing' || billingStatus === 'active';
+    var gateNote = document.getElementById('checkout-gate-note');
+    var skipBtn = document.getElementById('skip-test-btn');
+    var checkoutBtn = document.getElementById('checkout-button');
+    var cardGated = !paidNow && (!value.setup.completed || (!heardTest && !testSkipped));
+    if (checkoutBtn) checkoutBtn.disabled = cardGated;
+    if (gateNote) {
+      gateNote.hidden = !cardGated;
+      gateNote.textContent = !value.setup.completed
+        ? 'Finish setup and hear a test call first — no card until you go live.'
+        : 'Hear your receptionist first. Then save your card to go live.';
+    }
+    if (skipBtn) skipBtn.hidden = !(cardGated && value.setup.completed);
     var founding = value.offer.founding_remaining > 0;
     var foundingOffer = value.offer.offers.founding;
     var standardOffer = value.offer.offers.standard;
-    document.getElementById('checkout-heading').textContent = founding
-      ? 'Activate your ' + foundingOffer.trial_days + '-day free trial.'
-      : 'Secure your standard plan.';
+    document.getElementById('checkout-heading').textContent = 'Save your card to go live';
     document.getElementById('plan-badge').textContent = founding ? 'Founding member' : 'Standard plan';
     document.getElementById('slots').textContent = founding ? value.offer.founding_remaining + ' founding spots remain' : 'Founding spots are filled';
-    document.getElementById('plan-amount').innerHTML = moneyFromCents(
+    var planZero = document.getElementById('plan-zero');
+    var planAmount = document.getElementById('plan-amount');
+    if (planZero) planZero.hidden = !founding;
+    planAmount.className = founding ? 'amt then' : 'amt';
+    planAmount.innerHTML = (founding ? 'then ' : '') + moneyFromCents(
       founding ? foundingOffer.monthly_cents : standardOffer.monthly_cents
     ) + ' <span>/month</span>';
+    if (checkoutBtn) checkoutBtn.textContent = founding
+      ? 'Save card - $0 today'
+      : 'Pay ' + moneyFromCents(standardOffer.monthly_cents) + ' today';
     document.getElementById('plan-copy').textContent = founding
-      ? 'Securely save your payment method today. Your ' + foundingOffer.trial_days + ' free days begin only after your receptionist is activated.'
-      : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.';
+      ? 'Free for ' + foundingOffer.trial_days + ' days after you go live. Your trial clock starts only when your receptionist is activated, not today.'
+      : (standardOffer.setup_cents === 0 ? 'No setup fee. No trial.' : moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee. No trial.');
     document.getElementById('plan-fine').textContent = founding
       ? (foundingOffer.setup_cents === 0 ? 'No setup fee.' : moneyFromCents(foundingOffer.setup_cents) + ' one-time setup fee.') +
         ' Founding rate retained. No charge today.'
-      : 'Your first month and one-time setup fee are collected now.';
-    document.getElementById('checkout-legend').textContent = founding ? 'Secure your founding-member offer.' : 'Terms and checkout';
+      : (standardOffer.setup_cents === 0 ? 'Your first month is collected now. No setup fee.' : 'Your first month and one-time setup fee are collected now.');
+    document.getElementById('checkout-legend').textContent = 'Your price';
     document.getElementById('terms-copy').textContent = founding
-      ? 'I agree to the Terms of Use and the approved founding-member price.'
-      : 'I agree to the Terms of Use and the approved standard price.';
+      ? 'I agree to the Terms of Use and ' + moneyFromCents(foundingOffer.monthly_cents) + '/month after my ' + foundingOffer.trial_days + ' free days. $0 today' + (foundingOffer.setup_cents === 0 ? ', no setup fee.' : ', plus a ' + moneyFromCents(foundingOffer.setup_cents) + ' one-time setup fee.')
+      : 'I agree to the Terms of Use and ' + moneyFromCents(standardOffer.monthly_cents) + '/month, charged today' + (standardOffer.setup_cents === 0 ? '. No setup fee.' : ', plus a ' + moneyFromCents(standardOffer.setup_cents) + ' one-time setup fee.');
     var forwardStart = document.getElementById('forward-start');
     var forwardConfirm = document.getElementById('forward-confirm');
     var activate = document.getElementById('activate');
@@ -286,15 +697,37 @@
 
     var stepsEl = document.getElementById('activation-steps');
     if (stepsEl) {
-      var paid = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) === -1;
+      var dedicated = !!(value.setup.data && value.setup.data.use_dedicated_number);
+      var liveDone = value.state === 'ACTIVE' && (!!value.activation.forwarding_verified_at || dedicated);
       var stepItems = [
-        { done: !!value.setup.completed, label: '1. Business setup finished (no card needed)' },
-        { done: paid, label: '2. Card saved — gets your receptionist number ($0 today on founding)' },
-        { done: !!value.activation.test_passed_at, label: '3. Receptionist test call passed' },
-        { done: !!value.activation.forwarding_verified_at && value.state === 'ACTIVE', label: '4. Call forwarding verified & live' }
+        { done: !!value.setup.completed, label: value.setup.completed ? 'Shop setup done' : 'Finish shop setup' },
+        { done: heardTest, label: heardTest ? 'Test call heard' : 'Hear a test call' },
+        { done: paidNow, label: paidNow ? 'Card saved' : 'Save your card' },
+        { done: liveDone, label: dedicated ? 'Your number is live' : (liveDone ? 'Forwarding is on' : 'Turn on forwarding') }
       ];
-      stepsEl.innerHTML = stepItems.map(function (item) {
-        return '<li style="opacity:' + (item.done ? '1' : '.75') + '">' + (item.done ? '✓ ' : '○ ') + esc(item.label) + '</li>';
+      var doneCount = stepItems.filter(function (item) { return item.done; }).length;
+      var nextIndex = stepItems.findIndex(function (item) { return !item.done; });
+      var allDone = nextIndex === -1;
+      document.getElementById('activation-progress-title').textContent =
+        allDone ? 'All done — nice work' : (doneCount ? 'Great progress' : 'Let’s get you live');
+      document.getElementById('activation-progress-count').textContent = doneCount + ' of 4 done';
+      var bar = document.getElementById('activation-bar');
+      bar.setAttribute('aria-valuenow', String(doneCount));
+      document.getElementById('activation-bar-fill').style.width = (doneCount * 25) + '%';
+      document.getElementById('activation-reward').textContent = allDone
+        ? 'All done — nice work. Next: open your Lead Board and call new leads back fast.'
+        : (doneCount
+          ? 'Nice work — ' + (4 - doneCount) + (4 - doneCount === 1 ? ' step' : ' steps') + ' to go. Next: ' + stepItems[nextIndex].label + '.'
+          : 'One step at a time. Next: ' + stepItems[nextIndex].label + '.');
+      var nextTargets = ['setup-action', 'test-before-card', 'checkout', 'activation'];
+      stepsEl.innerHTML = stepItems.map(function (item, index) {
+        var isNext = index === nextIndex;
+        return '<li class="' + (item.done ? 'is-done' : (isNext ? 'is-next' : '')) + '"'
+          + (isNext ? ' aria-current="step"' : '') + '>'
+          + '<span class="step-check" aria-hidden="true">' + (item.done ? '✓' : (index + 1)) + '</span>'
+          + '<span>' + esc(item.label) + '</span>'
+          + (isNext ? '<button type="button" class="step-tag" data-next-target="' + nextTargets[index] + '">Next \u2192</button>' : '')
+          + '</li>';
       }).join('');
     }
     var fwStatus = document.getElementById('forwarding-status');
@@ -307,7 +740,7 @@
     }
     var billingTools = document.getElementById('billing-tools');
     if (billingTools) {
-      billingTools.hidden = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) !== -1;
+      billingTools.hidden = ['none', 'founding_unavailable', 'payment_pending'].indexOf(value.billing.status) !== -1 && value.state !== 'ACTIVE';
     }
     var warnEl = document.getElementById('notification-warning');
     if (warnEl) {
@@ -316,11 +749,11 @@
       if (!hasEmail || warnList.length) {
         warnEl.textContent = '';
         warnEl.appendChild(document.createTextNode(!hasEmail
-          ? 'No notification email is saved yet. Add one so you do not miss lead alerts: '
-          : 'Recent notification issue (' + String(warnList[0] && (warnList[0].reason || warnList[0].channel) || 'check settings') + '). Verify your alert address: '));
+          ? 'No email for lead alerts is saved yet. Add one so you do not miss a lead: '
+          : 'A recent lead alert did not go through. Please check your email for lead alerts: '));
         var fixLink = document.createElement('a');
         fixLink.href = '/setup.html#owner_email';
-        fixLink.textContent = 'Update notification email';
+        fixLink.textContent = 'Update email for lead alerts';
         warnEl.appendChild(fixLink);
         warnEl.hidden = false;
         warnEl.classList.add('show');
@@ -338,7 +771,7 @@
         if (value.number) {
           var numLink = document.createElement('a');
           numLink.href = 'tel:' + value.number;
-          numLink.textContent = value.number;
+          numLink.textContent = ttFormatPhone(value.number);
           activeSummaryBody.appendChild(numLink);
         } else {
           activeSummaryBody.appendChild(document.createTextNode('Assigned'));
@@ -357,28 +790,56 @@
       if (value.board_url) {
         boardLink.href = safeHref(value.board_url);
         boardWrap.hidden = false;
+        if (!boardLink.dataset.ttWired) {
+          boardLink.dataset.ttWired = '1';
+          boardLink.addEventListener('click', function () { track('account_board_opened', {}); });
+        }
       } else {
         boardWrap.hidden = true;
       }
     }
 
+    renderAlertSettings(value);
+    renderShopSettings(value);
+    renderConnect(value);
     var retryProvBtn = document.getElementById('retry-provisioning');
     if (retryProvBtn) retryProvBtn.hidden = true;
     var action = document.getElementById('setup-action'), heading = document.getElementById('next-heading'), copy = document.getElementById('next-copy'), link = document.getElementById('next-link');
     action.hidden = true; document.getElementById('activation').hidden = true;
     link.hidden = false; link.textContent = 'Continue'; link.href = '/setup.html';
-    if (value.state === 'ACCOUNT_CREATED' || value.state === 'PAYMENT_PENDING') return;
+    var testSection = document.getElementById('test-before-card');
+    if (testSection) {
+      var showTest = !!value.setup.completed && !paidNow && value.state !== 'ACTIVE';
+      testSection.hidden = !showTest;
+      if (showTest) {
+        var sd = value.setup.data || {};
+        var tradeLabel = String(sd.industry || '').replace(/\bhvac\b/gi, 'HVAC');
+        if (tradeLabel) tradeLabel = tradeLabel.charAt(0).toUpperCase() + tradeLabel.slice(1);
+        var snap = [sd.business_name, tradeLabel, sd.city].filter(Boolean).join(' · ');
+        if (sd.owner_phone) snap += ' · alerts to ' + ttFormatPhone(sd.owner_phone);
+        if (sd.use_dedicated_number) snap += ' · new business number after you save your card';
+        document.getElementById('setup-snapshot').textContent = snap;
+        var demoStatus = document.getElementById('demo-test-status');
+        var prepBtn = document.getElementById('prepare-demo-btn');
+        var confirmBtn = document.getElementById('confirm-demo-btn');
+        if (value.activation.demo_test_at) {
+          if (demoStatus) demoStatus.textContent = '✓ Test call heard. Save your card below to get your own number and go live.';
+          if (prepBtn) prepBtn.textContent = 'Prepare another test call';
+          if (confirmBtn) confirmBtn.hidden = true;
+        }
+      }
+    }
     var searchParams = new URLSearchParams(location.search);
     if (searchParams.get('checkout') === 'done' && value.state === 'PAYMENT_VERIFIED' && !value.setup.completed) {
       location.replace('/setup.html');
       return;
     }
     if (value.state === 'ACTIVE') {
-      action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Your captured leads are below.'; link.textContent = 'View your leads'; link.href = '#leads';
+      action.hidden = false; heading.textContent = 'Your receptionist is active'; copy.textContent = 'Nice work — it is answering missed calls and capturing leads. Your next step: open your Lead Board, assign new leads, and call them back fast.'; link.textContent = 'View your leads'; link.href = '#leads';
       if (activeSetupPending) {
         document.getElementById('activation').hidden = false;
         if (value.number) {
-          document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(value.number) + '</a> and complete a service request.';
+          document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(ttFormatPhone(value.number)) + '</a> and complete a service request.';
         }
       }
     } else if (value.state === 'PAST_DUE') {
@@ -386,19 +847,34 @@
     } else if (value.state === 'SUSPENDED') {
       action.hidden = false; heading.textContent = 'Service is suspended'; copy.textContent = 'Open billing to review recovery options.'; link.textContent = 'Manage billing'; link.href = '#billing-tools';
     } else if (!value.setup.completed) {
-      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'Enter your business details, phone numbers and emergency rules.';
+      action.hidden = false; heading.textContent = 'Tell us about your business.'; copy.textContent = 'About 90 seconds. We fill in smart starting answers for you. No card needed yet.';
     } else if (value.state === 'NEEDS_INPUT' || value.state === 'FAILED_NEEDS_ADMIN') {
-      action.hidden = false; heading.textContent = 'Provisioning needs attention'; copy.textContent = 'Open setup to verify the service area code and business information. Trade Toolsmith has also received the failure.'; link.textContent = 'Review setup';
+      action.hidden = false; heading.textContent = 'Your setup needs a quick check'; copy.textContent = 'Open setup and check your area code and business details. We have also been told about the problem and will help if it does not clear.'; link.textContent = 'Review setup';
     } else if (value.number) {
       document.getElementById('activation').hidden = false;
-      document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(value.number) + '</a> and complete a service request.';
+      document.getElementById('dial-copy').innerHTML = 'Call <a href=\"tel:' + esc(value.number) + '\">' + esc(ttFormatPhone(value.number)) + '</a> and complete a service request.';
+    } else if (!paidNow) {
+      // Setup done, test call next, card after — sections above carry the flow.
+      action.hidden = true;
     } else {
-      action.hidden = false; heading.textContent = 'We\'re preparing your receptionist.'; copy.textContent = searchParams.get('setup') === 'complete' ? 'Business setup saved! Assigning your local AI receptionist number now (usually 5–10 seconds).' : 'Your setup is complete. Number assignment and readiness checks are running.'; link.hidden = true;
+      action.hidden = false; heading.textContent = 'We\'re preparing your receptionist.'; copy.textContent = searchParams.get('setup') === 'complete' ? 'Business setup saved. We are getting your local receptionist number ready now.' : 'Your setup is complete. We are getting your number ready and checking it works.'; link.hidden = true;
       if (retryProvBtn) retryProvBtn.hidden = false;
     }
+    var _st = value.stats || {}; var _se = document.getElementById('lead-stats');
+    if (_se) { var _show = value.leads.length > 0 || _st.calls_answered > 0 || _st.spam_blocked > 0;
+      _se.hidden = !_show; _se.style.display = _show ? 'grid' : 'none';
+      if (_show) { document.getElementById('stat-calls').textContent = String(_st.calls_answered||0);
+        document.getElementById('stat-emergencies').textContent = String(_st.emergencies||0);
+        document.getElementById('stat-spam').textContent = String(_st.spam_blocked||0);
+        document.getElementById('stat-booked').textContent = String(_st.booked_count||0); } }
     document.getElementById('lead-list').innerHTML = value.leads.length ? value.leads.map(function (lead) {
-      return '<p><b>' + esc(lead.name || lead.phone) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(lead.urgency) + ' · ' + esc(lead.updated_at) + '</small></p>';
-    }).join('') : '<p><b>Your captured leads will appear here.</b><br>Once your receptionist starts answering calls, you\'ll see caller details, service requests, and follow-up information here.</p>';
+      var rec = typeof lead.recording_url === 'string' && /^https:\/\/[^\s"'<>]{8,600}$/i.test(lead.recording_url) ? lead.recording_url : '';
+      var urgLabel = String(lead.urgency || 'routine'); urgLabel = urgLabel.charAt(0).toUpperCase() + urgLabel.slice(1);
+      var whenLabel = lead.updated_at ? new Date(lead.updated_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      return '<p><b>' + esc(lead.name || ttFormatPhone(lead.phone)) + '</b> — ' + esc(lead.service || 'Service request') + '<br><small>' + esc(urgLabel) + (whenLabel && whenLabel !== 'Invalid Date' ? ' · ' + esc(whenLabel) : '') + '</small>' +
+        (rec ? '<br><audio controls preload="none" src="' + esc(rec) + '" style="width:100%;margin-top:6px"></audio>' : '') +
+        (lead.transcript ? '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Full call transcript</summary><p style="white-space:pre-wrap">' + esc(lead.transcript) + '</p></details>' : '') + '</p>';
+    }).join('') : '<p><b>Your leads will appear here.</b><br>Once your receptionist starts answering calls, you will see who called, what they need, and how to follow up.</p>';
     clearTimeout(statusTimer);
     var fastPoll = !!(value.activation.forwarding_test_call_at && value.activation.forwarding_check_active && !value.activation.forwarding_verified_at) ||
       ['PROVISIONING_QUEUED','PROVISIONING_RUNNING'].indexOf(value.state) !== -1;
@@ -409,10 +885,10 @@
     var fwdHeading = document.getElementById('forwarding-step-heading');
     var fwdDesc = document.getElementById('forwarding-step-desc');
     if (fwdHeading && fwdDesc) {
-      fwdHeading.textContent = isDedicated ? 'Confirm dedicated number' : 'Turn on forwarding';
+      fwdHeading.textContent = isDedicated ? 'Confirm your new number' : 'Turn on forwarding';
       fwdDesc.textContent = isDedicated
-        ? 'Optional forwarding skipped — your customers dial your new receptionist number directly.'
-        : 'Use conditional forwarding only for busy or unanswered calls. Keep normal answering enabled.';
+        ? 'No forwarding is needed. Customers call your new receptionist number directly.'
+        : 'Forward only calls you miss, when you are busy or do not answer. You still answer first.';
     }
     var stepsDom = document.querySelectorAll('#activation .step');
     if (stepsDom.length >= 4) {
@@ -440,12 +916,548 @@
       statusTimer = setTimeout(load, fastPoll ? 2000 : 5000);
     }
   }
+
+  document.addEventListener('click', function (event) {
+    var btn = event.target && event.target.closest ? event.target.closest('[data-next-target]') : null;
+    if (!btn) return;
+    var ids = [btn.getAttribute('data-next-target'), 'setup-action', 'test-before-card', 'checkout', 'activation', 'leads'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && !el.hidden && el.offsetParent !== null) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+  });
+
+  // ---- Alert settings card ----
+  var alertSettingsDirty = false;
+  var ALERT_DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  function alertHourLabel(h) {
+    h = Number(h) % 24;
+    if (h === 0) return '12 AM';
+    if (h === 12) return '12 PM';
+    return h < 12 ? h + ' AM' : (h - 12) + ' PM';
+  }
+  function fillAlertHourSelect(id, value) {
+    var sel = document.getElementById(id);
+    if (!sel) return;
+    if (!sel.options.length) {
+      var last = id === 'alert-end' ? 24 : 23;
+      for (var h = 0; h <= last; h++) {
+        var opt = document.createElement('option');
+        opt.value = String(h); opt.textContent = h === 24 ? 'Midnight' : alertHourLabel(h);
+        sel.appendChild(opt);
+      }
+    }
+    sel.value = String(value);
+  }
+  function readAlertSettingsForm() {
+    var days = [];
+    document.querySelectorAll('#alert-days input[type=checkbox]').forEach(function (box) {
+      if (box.checked) days.push(Number(box.value));
+    });
+    return {
+      business_days: days,
+      business_start_hour: Number(document.getElementById('alert-start').value),
+      business_end_hour: Number(document.getElementById('alert-end').value),
+      digest_hour: Number(document.getElementById('alert-digest').value),
+      escalation_enabled: document.getElementById('alert-escalation').checked,
+      oncall_phone: document.getElementById('alert-oncall').value.trim(),
+      pause_until: document.getElementById('alert-pause').value || null,
+      missed_call_tier_gating: document.getElementById('alert-missed-gating').checked
+    };
+  }
+  function alertDaysLabel(days) {
+    var sorted = days.slice().sort(function (a,b){return a-b;});
+    if (sorted.join(',') === '1,2,3,4,5') return 'Mon–Fri';
+    if (sorted.join(',') === '0,1,2,3,4,5,6') return 'Every day';
+    if (sorted.join(',') === '0,6') return 'Weekends';
+    return sorted.map(function (d){return ALERT_DAY_NAMES[d];}).join(', ') || 'No days';
+  }
+  function refreshAlertSummary() {
+    var el = document.getElementById('alert-summary');
+    if (!el) return;
+    var v = readAlertSettingsForm();
+    el.textContent = alertDaysLabel(v.business_days) + ' · ' + alertHourLabel(v.business_start_hour) +
+      '–' + (v.business_end_hour === 24 ? 'Midnight' : alertHourLabel(v.business_end_hour)) + ' · Morning summary ' + alertHourLabel(v.digest_hour) +
+      ' · Reminders ' + (v.escalation_enabled ? 'on' : 'off') +
+      (v.pause_until ? ' · Paused until ' + v.pause_until : '');
+  }
+  function applyAlertSettings(settings) {
+    var v = settings || {};
+    var days = Array.isArray(v.business_days) && v.business_days.length ? v.business_days : [1,2,3,4,5];
+    var wrap = document.getElementById('alert-days');
+    if (wrap && !wrap.children.length) {
+      // Mon-first order for shop owners; values stay JS weekday numbers.
+      [1,2,3,4,5,6,0].forEach(function (d) {
+        var label = document.createElement('label');
+        label.className = 'chip';
+        var box = document.createElement('input');
+        box.type = 'checkbox'; box.value = String(d);
+        box.setAttribute('aria-label', ALERT_DAY_NAMES[d]);
+        var span = document.createElement('span');
+        span.textContent = ALERT_DAY_NAMES[d];
+        span.style.minHeight = '48px'; span.style.padding = '10px 16px';
+        label.appendChild(box); label.appendChild(span);
+        wrap.appendChild(label);
+      });
+    }
+    document.querySelectorAll('#alert-days input[type=checkbox]').forEach(function (box) {
+      box.checked = days.indexOf(Number(box.value)) !== -1;
+    });
+    fillAlertHourSelect('alert-start', Number.isInteger(v.business_start_hour) ? v.business_start_hour : 8);
+    fillAlertHourSelect('alert-end', Number.isInteger(v.business_end_hour) ? v.business_end_hour : 17);
+    fillAlertHourSelect('alert-digest', Number.isInteger(v.digest_hour) ? v.digest_hour : 7);
+    document.getElementById('alert-escalation').checked = v.escalation_enabled !== false;
+    document.getElementById('alert-oncall').value = ttFormatPhone(v.oncall_phone || '');
+    document.getElementById('alert-pause').value = v.pause_until ? String(v.pause_until).slice(0, 10) : '';
+    document.getElementById('alert-missed-gating').checked = v.missed_call_tier_gating !== false;
+    refreshAlertSummary();
+    var presetMatch = { '1,2,3,4,5|8|17': 'solo', '1,2,3,4,5,6|7|18': 'team', '0,1,2,3,4,5,6|0|24': 'always' };
+    var presetKey = days.slice().sort(function(a,b){return a-b;}).join(',') + '|' +
+      (Number.isInteger(v.business_start_hour) ? v.business_start_hour : 8) + '|' +
+      (Number.isInteger(v.business_end_hour) ? v.business_end_hour : 17);
+    document.querySelectorAll('[data-preset]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-preset') === presetMatch[presetKey] ? 'true' : 'false');
+    });
+    if (typeof refreshSetupMeter === 'function') refreshSetupMeter();
+  }
+  function renderAlertSettings(value) {
+    var section = document.getElementById('alert-settings');
+    if (!section) return;
+    section.hidden = !(value.setup && value.setup.completed);
+    // Polling re-renders must never clobber unsaved edits.
+    if (!alertSettingsDirty) {
+      applyAlertSettings(value.setup && value.setup.data && value.setup.data.alert_settings);
+    }
+    var hist = document.getElementById('alert-history');
+    if (hist && value.alert_history) {
+      var h = value.alert_history;
+      hist.textContent = h.alerted
+        ? 'You saw ' + h.seen + ' of your last ' + h.alerted + ' leads' +
+          (h.median_ack_min != null ? ' · usually within ' + h.median_ack_min + ' minutes' : '')
+        : 'Once leads start coming in, you will see here how quickly you usually spot them.';
+    }
+  }
+  applyAlertSettings(null);
+  var shopSettingsDirty = false;
+  var TZ_LABELS = {'America/New_York':'Eastern time','America/Chicago':'Central time','America/Denver':'Mountain time','America/Phoenix':'Arizona time','America/Los_Angeles':'Pacific time','America/Anchorage':'Alaska time','Pacific/Honolulu':'Hawaii time'};
+  function teamRow(member) {
+    var m = member || {};
+    var row = document.createElement('div');
+    row.className = 'team-row';
+    row.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end;padding:12px;border:1px solid var(--line);border-radius:12px';
+    row.innerHTML = '<div class="f" style="margin:0"><label>Name</label><input class="team-name" type="text" placeholder="Sam Rivera"></div>' +
+      '<div class="f" style="margin:0"><label>Job</label><select class="team-role"><option value="owner">Owner</option><option value="manager">Manager</option><option value="office">Office</option><option value="tech">Technician</option></select></div>' +
+      '<div class="f" style="margin:0"><label>Mobile</label><input class="team-phone" type="tel" inputmode="tel" placeholder="(318) 555-0142"></div>' +
+      '<label class="check" style="margin:0"><input type="checkbox" class="team-notify"><span>Text them new leads</span></label>' +
+      '<button type="button" class="btn btn-g team-remove">Remove</button>';
+    row.querySelector('.team-name').value = m.name || '';
+    row.querySelector('.team-role').value = m.role || 'tech';
+    row.querySelector('.team-phone').value = ttFormatPhone(m.phone || '');
+    row.querySelector('.team-notify').checked = m.notify === true;
+    row.querySelector('.team-remove').addEventListener('click', function () { row.remove(); shopSettingsDirty = true; });
+    return row;
+  }
+  function refreshShopSummary() {
+    var tz = document.getElementById('shop-timezone').value;
+    var spam = document.getElementById('shop-spam').value;
+    var lang = document.getElementById('shop-language').value;
+    document.getElementById('shop-summary').textContent =
+      (TZ_LABELS[tz] || tz) + ' · ' + (spam === 'strict' ? 'Strict' : spam === 'low' ? 'Light' : 'Standard') +
+      ' robocall blocking · ' + (document.getElementById('shop-recording').checked ? 'Calls recorded' : 'Recording off') +
+      ' · ' + (lang === 'en_es' ? 'English and Spanish' : lang === 'es' ? 'Spanish first' : 'English');
+  }
+  function renderShopSettings(value) {
+    var section = document.getElementById('shop-settings');
+    if (!section) return;
+    section.hidden = !(value.setup && value.setup.completed);
+    if (shopSettingsDirty) return;
+    var d = (value.setup && value.setup.data) || {};
+    document.getElementById('shop-timezone').value = d.timezone || 'America/Chicago';
+    var detected = '';
+    try { detected = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    document.getElementById('shop-tz-detected').textContent = detected && TZ_LABELS[detected]
+      ? 'This device is on ' + TZ_LABELS[detected] + (detected === document.getElementById('shop-timezone').value ? ' — that matches.' : '. Change it above if your shop is elsewhere.')
+      : 'Pick the time zone your shop runs on. Alert times use this.';
+    document.getElementById('shop-area').value = d.service_area || '';
+    document.getElementById('shop-zips').value = d.service_area_zips || '';
+    document.getElementById('shop-spam').value = d.spam_level || 'standard';
+    document.getElementById('shop-recording').checked = d.recording_enabled !== false;
+    document.getElementById('shop-recording-notice').checked = d.recording_notice !== false;
+    document.getElementById('shop-language').value = d.language_preference || 'en';
+    document.getElementById('shop-owner-phone').value = ttFormatPhone(d.owner_phone || '');
+    document.getElementById('shop-owner-email').value = d.owner_email || '';
+    document.getElementById('shop-notify-phone').value = ttFormatPhone(d.notification_phone || '');
+    document.getElementById('shop-notify-email').value = d.notification_email || '';
+    var team = document.getElementById('shop-team');
+    team.innerHTML = '';
+    (Array.isArray(d.team_members) ? d.team_members : []).forEach(function (m) { team.appendChild(teamRow(m)); });
+    refreshShopSummary();
+    if (typeof refreshSetupMeter === 'function') refreshSetupMeter();
+  }
+
+  // ---- Connect card ----
+  var connectDirty = false;
+  function renderConnect(value) {
+    var section = document.getElementById('connect');
+    if (!section) return;
+    section.hidden = !(value.setup && value.setup.completed);
+    if (connectDirty) return;
+    var c = value.connections || {};
+    var jobber = c.jobber || {};
+    var btn = document.getElementById('connect-jobber-btn');
+    var st = document.getElementById('connect-jobber-status');
+    var jobberBadge = document.getElementById('jobber-badge');
+    if (jobberBadge) {
+      jobberBadge.hidden = !jobber.connected;
+      jobberBadge.textContent = '✓ Connected';
+    }
+    var connectNext = document.getElementById('connect-next');
+    if (jobber.connected) {
+      btn.disabled = false; btn.textContent = 'Reconnect Jobber';
+      st.textContent = 'Connected' + (jobber.account_name ? ' to ' + jobber.account_name : '') + '. Nice work. New leads go to Jobber and your Lead Board.';
+      if (connectNext) connectNext.textContent = 'Jobber is connected. Your Lead Board, texts, and emails keep working too.';
+    } else {
+      btn.disabled = !jobber.configured; btn.textContent = 'Connect Jobber';
+      st.textContent = 'Jobber is being switched on. Your leads still land on your Lead Board, by text and by email.';
+      if (connectNext) connectNext.textContent = 'Jobber is being switched on. Meanwhile, your leads land on your Lead Board, by text and by email. You can also add a booking link or an office email below.';
+    }
+    document.getElementById('connect-booking').value = c.booking_link || '';
+    document.getElementById('connect-lead-email').value = c.lead_email || '';
+    document.getElementById('connect-request').value = c.integration_request || '';
+    document.getElementById('connect-request-status').textContent = c.integration_request ? 'Thanks — we have it noted: ' + c.integration_request : '';
+    document.getElementById('connect-webhook-status').textContent = c.webhook_set ? 'A lead address is saved.' : '';
+    var done = [];
+    if (jobber.connected) done.push('Jobber connected');
+    if (c.booking_link) done.push('booking link saved');
+    if (c.lead_email) done.push('office email saved');
+    var connectBadge = document.getElementById('connect-saved-badge');
+    if (connectBadge) connectBadge.hidden = !done.length;
+    document.getElementById('connect-progress').textContent = done.length
+      ? 'Nice work — ' + done.join(', ') + '. Next step: nothing required. Add another only if you use it.'
+      : 'Nothing connected yet. That is fine. Your next step is to add a booking link or an office email, only if you want one.';
+  }
+  document.getElementById('connect').addEventListener('input', function () { connectDirty = true; });
+  document.getElementById('connect-jobber-btn').addEventListener('click', function () {
+    var btn = this; btn.disabled = true;
+    request('jobber_connect_link').then(function (r) {
+      if (r.ok && r.body && r.body.url) { location.href = r.body.url; return; }
+      btn.disabled = false;
+      document.getElementById('connect-status').textContent = (r.body && r.body.error) || 'Jobber is being switched on. Your leads still land on your Lead Board, by text and by email.';
+    });
+  });
+  function connectSave(field, inputId, doneCopy) {
+    var v = document.getElementById(inputId).value.trim();
+    var payload = {}; payload[field] = v;
+    request('save_customization', payload).then(function (r) {
+      document.getElementById('connect-status').textContent = r.ok ? doneCopy : 'Please check that and try again.';
+      if (r.ok) { connectDirty = false; track('account_connect_saved', { field: field }); load(); }
+    });
+  }
+  document.getElementById('connect-booking-save').addEventListener('click', function () { connectSave('booking_link', 'connect-booking', 'Saved. Callers who want to book will get your link by text.'); });
+  document.getElementById('connect-lead-email-save').addEventListener('click', function () { connectSave('lead_email', 'connect-lead-email', 'Saved. Every new lead will also go to that email.'); });
+  document.getElementById('connect-request-save').addEventListener('click', function () { connectSave('integration_request', 'connect-request', 'Thanks — noted. We build what shops ask for most.'); });
+  document.getElementById('connect-webhook-save').addEventListener('click', function () { connectSave('lead_webhook_url', 'connect-webhook', 'Saved. New leads will be sent to that address.'); });
+
+  document.getElementById('shop-settings').addEventListener('change', function () {
+    shopSettingsDirty = true; refreshShopSummary(); refreshSetupMeter();
+    var shopBadge2 = document.getElementById('shop-saved-badge'); if (shopBadge2) shopBadge2.hidden = true;
+    var st = document.getElementById('shop-settings-status');
+    if (st) st.textContent = 'Unsaved changes';
+  });
+  document.getElementById('shop-team-add').addEventListener('click', function () {
+    var team = document.getElementById('shop-team');
+    if (team.children.length >= 10) return;
+    team.appendChild(teamRow(null)); shopSettingsDirty = true;
+  });
+  document.getElementById('shop-settings-save').addEventListener('click', function () {
+    var btn = this;
+    var err = document.getElementById('shop-settings-error');
+    var st = document.getElementById('shop-settings-status');
+    err.classList.remove('show'); err.textContent = '';
+    var bookingEl = document.getElementById('connect-booking');
+    var booking = bookingEl ? bookingEl.value.trim() : ((data && data.setup && data.setup.data && data.setup.data.booking_link) || '');
+    var zips = document.getElementById('shop-zips').value.trim();
+    if (zips && !zips.split(/[\s,]+/).filter(Boolean).every(function (z) { return /^\d{5}$/.test(z); })) {
+      err.textContent = 'ZIP codes are 5 numbers each, separated by commas.';
+      err.classList.add('show'); return;
+    }
+    var members = [];
+    document.querySelectorAll('#shop-team .team-row').forEach(function (row) {
+      var name = row.querySelector('.team-name').value.trim();
+      if (!name) return;
+      members.push({ name: name, role: row.querySelector('.team-role').value,
+        phone: row.querySelector('.team-phone').value.trim(),
+        notify: row.querySelector('.team-notify').checked });
+    });
+    var payload = {
+      timezone: document.getElementById('shop-timezone').value,
+      service_area: document.getElementById('shop-area').value.trim(),
+      service_area_zips: zips,
+      spam_level: document.getElementById('shop-spam').value,
+      recording_enabled: document.getElementById('shop-recording').checked,
+      recording_notice: document.getElementById('shop-recording-notice').checked,
+      language_preference: document.getElementById('shop-language').value,
+      booking_link: booking,
+      owner_phone: document.getElementById('shop-owner-phone').value.trim(),
+      owner_email: document.getElementById('shop-owner-email').value.trim(),
+      notification_phone: document.getElementById('shop-notify-phone').value.trim(),
+      notification_email: document.getElementById('shop-notify-email').value.trim(),
+      team_members: members
+    };
+    btn.disabled = true;
+    if (st) st.textContent = 'Saving…';
+    request('save_customization', payload).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) throw r.body;
+      shopSettingsDirty = false;
+      if (data && data.setup && data.setup.data) Object.assign(data.setup.data, payload);
+      if (st) st.textContent = '✓ Saved.';
+      var shopBadge = document.getElementById('shop-saved-badge'); if (shopBadge) shopBadge.hidden = false;
+      track('account_shop_settings_saved', {});
+    }).catch(function (e) {
+      btn.disabled = false;
+      if (st) st.textContent = '';
+      err.textContent = 'Could not save. Check phone numbers, emails and links, then try again.';
+      err.classList.add('show');
+    });
+  });
+
+  document.getElementById('alert-settings').addEventListener('change', function () {
+    alertSettingsDirty = true;
+    var alertBadge2 = document.getElementById('alert-saved-badge'); if (alertBadge2) alertBadge2.hidden = true;
+    refreshAlertSummary(); refreshSetupMeter();
+    var st = document.getElementById('alert-settings-status');
+    if (st) st.textContent = 'Unsaved changes';
+  });
+  document.getElementById('alert-settings-save').addEventListener('click', function () {
+    var btn = this;
+    var err = document.getElementById('alert-settings-error');
+    var st = document.getElementById('alert-settings-status');
+    err.classList.remove('show'); err.textContent = '';
+    var v = readAlertSettingsForm();
+    if (!v.business_days.length) {
+      err.textContent = 'Pick at least one business day.';
+      err.classList.add('show'); return;
+    }
+    if (v.oncall_phone && v.oncall_phone.replace(/\D/g, '').length < 10) {
+      err.textContent = 'Backup person phone number needs 10 digits, or leave it blank.';
+      err.classList.add('show'); return;
+    }
+    if (v.business_end_hour <= v.business_start_hour) {
+      err.textContent = 'Business end must be after business start.';
+      err.classList.add('show'); return;
+    }
+    btn.disabled = true;
+    if (st) st.textContent = 'Saving…';
+    request('save_customization', { alert_settings: v }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) throw r.body;
+      alertSettingsDirty = false;
+      if (data && data.setup && data.setup.data) data.setup.data.alert_settings = v;
+      if (st) st.textContent = '✓ Saved. New alert rules apply to the next lead.';
+      var alertBadge = document.getElementById('alert-saved-badge'); if (alertBadge) alertBadge.hidden = false;
+      track('account_alert_settings_saved', {});
+    }).catch(function (e) {
+      btn.disabled = false;
+      if (st) st.textContent = '';
+      err.textContent = (e && (e.message || e.error)) || 'Could not save alert settings. Try again.';
+      err.classList.add('show');
+    });
+  });
+  document.getElementById('alert-test-btn').addEventListener('click', function () {
+    var btn = this;
+    var st = document.getElementById('alert-test-status');
+    btn.disabled = true;
+    if (st) st.textContent = 'Sending test alert…';
+    request('send_test_alert').then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) throw r.body;
+      if (st) st.textContent = '✓ Test alert sent to your phone.';
+    }).catch(function (e) {
+      btn.disabled = false;
+      if (st) st.textContent = (e && (e.message || e.error)) || 'Could not send test alert.';
+    });
+  });
+
+  // ---- Presets, search, setup meter ----
+  function readShopSettingsForm() {
+    var members = [];
+    document.querySelectorAll('#shop-team .team-row').forEach(function (row) {
+      var name = row.querySelector('.team-name').value.trim();
+      if (!name) return;
+      members.push({ name: name, role: row.querySelector('.team-role').value,
+        phone: row.querySelector('.team-phone').value.trim(),
+        notify: row.querySelector('.team-notify').checked });
+    });
+    return {
+      timezone: document.getElementById('shop-timezone').value,
+      service_area: document.getElementById('shop-area').value.trim(),
+      service_area_zips: document.getElementById('shop-zips').value.trim(),
+      spam_level: document.getElementById('shop-spam').value,
+      recording_enabled: document.getElementById('shop-recording').checked,
+      recording_notice: document.getElementById('shop-recording-notice').checked,
+      language_preference: document.getElementById('shop-language').value,
+      booking_link: (document.getElementById('connect-booking') ? document.getElementById('connect-booking').value.trim() : ((data && data.setup && data.setup.data && data.setup.data.booking_link) || '')),
+      owner_phone: document.getElementById('shop-owner-phone').value.trim(),
+      owner_email: document.getElementById('shop-owner-email').value.trim(),
+      notification_phone: document.getElementById('shop-notify-phone').value.trim(),
+      notification_email: document.getElementById('shop-notify-email').value.trim(),
+      team_members: members
+    };
+  }
+  function refreshSetupMeter() {
+    var a = readAlertSettingsForm(), d = readShopSettingsForm();
+    var teamTexts = d.team_members.some(function (m) { return m.notify && m.phone; });
+    // Only true essentials count toward the bar. Defaults we picked for the
+    // shop and optional extras must not inflate or block "done".
+    var essentials = [
+      [a.business_days.length > 0 && a.business_end_hour > a.business_start_hour, 'Pick your business days and hours'],
+      [!!d.owner_phone, 'Add your mobile for lead texts'],
+      [!!d.owner_email, 'Add your email for lead alerts'],
+      [!!d.timezone, 'Confirm your time zone']
+    ];
+    var extras = [
+      [!!d.service_area, 'add the towns you serve'],
+      [!!a.oncall_phone || teamTexts, 'add a backup person'],
+      [!!d.booking_link, 'add your booking link under Connect your tools']
+    ];
+    var done = essentials.filter(function (i) { return i[0]; }).length;
+    var missing = essentials.filter(function (i) { return !i[0]; });
+    var extrasDone = extras.filter(function (i) { return i[0]; }).length;
+    var extrasMissing = extras.filter(function (i) { return !i[0]; });
+    document.getElementById('setup-meter-label').textContent = 'Essentials: ' + done + ' of ' + essentials.length + ' done';
+    document.getElementById('setup-meter-fill').style.width = (done / essentials.length * 100) + '%';
+    document.getElementById('setup-meter-bar').setAttribute('aria-valuemax', String(essentials.length));
+    document.getElementById('setup-meter-bar').setAttribute('aria-valuenow', String(done));
+    document.getElementById('setup-meter-next').textContent = missing.length
+      ? 'Next essential: ' + missing[0][1] + '.'
+      : '✓ Essentials complete — nice work. Optional extras: ' + extrasDone + ' of ' + extras.length + ' added'
+        + (extrasMissing.length ? '. Only if you want: ' + extrasMissing[0][1] + '. Nothing else is required.' : '. Nothing else to do here.');
+  }
+  var PRESETS = {
+    solo: { label: 'Just me', days: [1,2,3,4,5], start: 8, end: 17, digest: 7, reminders: true, quietMissed: true, spam: 'standard' },
+    team: { label: 'Me and my team', days: [1,2,3,4,5,6], start: 7, end: 18, digest: 6, reminders: true, quietMissed: true, spam: 'standard' },
+    always: { label: 'Open 24/7', days: [0,1,2,3,4,5,6], start: 0, end: 24, digest: 7, reminders: true, quietMissed: false, spam: 'strict' }
+  };
+  document.querySelectorAll('[data-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var preset = PRESETS[btn.getAttribute('data-preset')];
+      var status = document.getElementById('preset-status');
+      document.querySelectorAll('[data-preset]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      document.querySelectorAll('#alert-days input[type=checkbox]').forEach(function (box) {
+        box.checked = preset.days.indexOf(Number(box.value)) !== -1;
+      });
+      fillAlertHourSelect('alert-start', preset.start);
+      fillAlertHourSelect('alert-end', preset.end);
+      fillAlertHourSelect('alert-digest', preset.digest);
+      document.getElementById('alert-escalation').checked = preset.reminders;
+      document.getElementById('alert-missed-gating').checked = preset.quietMissed;
+      document.getElementById('shop-spam').value = preset.spam;
+      refreshAlertSummary(); refreshShopSummary(); refreshSetupMeter();
+      status.textContent = 'Saving the ' + preset.label + ' setup…';
+      var alertPayload = readAlertSettingsForm();
+      var shopPayload = readShopSettingsForm();
+      Promise.all([
+        request('save_customization', { alert_settings: alertPayload }),
+        request('save_customization', shopPayload)
+      ]).then(function (results) {
+        if (!results[0].ok || !results[1].ok) throw new Error('save');
+        alertSettingsDirty = false; shopSettingsDirty = false;
+        if (data && data.setup && data.setup.data) {
+          data.setup.data.alert_settings = alertPayload;
+          Object.assign(data.setup.data, shopPayload);
+        }
+        status.textContent = '✓ ' + preset.label + ' setup saved. Emergencies still break through at any hour.';
+        track('account_preset_applied', { preset: btn.getAttribute('data-preset') });
+      }).catch(function () {
+        alertSettingsDirty = true; shopSettingsDirty = true;
+        status.textContent = 'That setup is filled in below but could not save. Check your connection, then tap Save on each card.';
+      });
+    });
+  });
+  var settingsSearch = document.getElementById('settings-search');
+  if (settingsSearch) settingsSearch.addEventListener('input', function () {
+    var q = settingsSearch.value.trim().toLowerCase();
+    var status = document.getElementById('settings-search-status');
+    var blocks = document.querySelectorAll('#alert-settings [data-setting], #shop-settings [data-setting], #connect [data-setting]');
+    if (!q) {
+      blocks.forEach(function (b) { b.hidden = false; if (b.tagName === 'DETAILS') b.open = false; });
+      status.textContent = '';
+      return;
+    }
+    var shown = 0;
+    blocks.forEach(function (b) {
+      var hit = (b.getAttribute('data-setting') + ' ' + b.textContent).toLowerCase().indexOf(q) !== -1;
+      b.hidden = !hit;
+      if (hit) { shown++; if (b.tagName === 'DETAILS') b.open = true; }
+    });
+    status.textContent = shown
+      ? 'Showing ' + shown + (shown === 1 ? ' matching group.' : ' matching groups.') + ' Clear the search to see everything.'
+      : 'Nothing matches that. Try backup, vacation, robocall or team.';
+  });
+  refreshSetupMeter();
+  var prepareDemoBtn = document.getElementById('prepare-demo-btn');
+  if (prepareDemoBtn) {
+    prepareDemoBtn.addEventListener('click', function () {
+      actionError.classList.remove('show');
+      prepareDemoBtn.disabled = true;
+      var status = document.getElementById('demo-test-status');
+      if (status) status.textContent = 'Preparing your personalized test call…';
+      request('prepare_demo_test').then(function (r) {
+        prepareDemoBtn.disabled = false;
+        if (!r.ok) throw r.body;
+        var link = document.getElementById('demo-call-link');
+        if (link && r.body.demo_number) {
+          link.href = 'tel:' + r.body.demo_number;
+          link.textContent = 'Call my receptionist: ' + ttFormatPhone(r.body.demo_number);
+          link.hidden = false;
+        }
+        var confirmBtn = document.getElementById('confirm-demo-btn');
+        if (confirmBtn) confirmBtn.hidden = false;
+        if (status) status.textContent = 'Ready for 15 minutes. Call from your mobile ending ' + (r.body.call_from_last4 || '') + ' so it greets your shop by name.';
+        track('account_test_call_prepared', {});
+      }).catch(function (err) {
+        prepareDemoBtn.disabled = false;
+        if (status) status.textContent = '';
+        setActionError(err && err.error === 'demo_unavailable'
+          ? { error: 'Test line is unavailable right now. You can skip the test call below.' } : err);
+      });
+    });
+  }
+  var confirmDemoBtn = document.getElementById('confirm-demo-btn');
+  if (confirmDemoBtn) {
+    confirmDemoBtn.addEventListener('click', function () {
+      actionError.classList.remove('show');
+      confirmDemoBtn.disabled = true;
+      request('confirm_demo_test').then(function (r) {
+        confirmDemoBtn.disabled = false;
+        if (!r.ok) throw r.body;
+        track('account_test_call_confirmed', {});
+        load().then(function () {
+          var co = document.getElementById('checkout');
+          if (co) co.scrollIntoView({ behavior: 'smooth' });
+        });
+      }).catch(function (err) { confirmDemoBtn.disabled = false; setActionError(err); });
+    });
+  }
+  var skipTestBtn = document.getElementById('skip-test-btn');
+  if (skipTestBtn) {
+    skipTestBtn.addEventListener('click', function () {
+      track('account_test_call_skipped', {});
+      testSkipped = true;
+      if (data) render(data);
+    });
+  }
   document.getElementById('checkout-form').addEventListener('submit', function (event) {
     event.preventDefault(); var error = document.getElementById('checkout-error'); error.classList.remove('show');
     if (!data) {
       error.textContent = 'Your account is still loading. Try again in a moment.'; error.classList.add('show'); return;
     }
     var plan = data.offer.founding_remaining ? 'founding' : 'standard';
+    track('account_checkout_started', { plan: plan });
     request('checkout', {plan:plan, accept_terms:document.getElementById('terms-check').checked ? data.terms.version : ''}).then(function (r) {
       if (!r.ok) throw r.body; location.assign(r.body.url);
     }).catch(function (r) { error.textContent = r.error || 'Checkout is temporarily unavailable.'; error.classList.add('show'); });
@@ -453,14 +1465,14 @@
   var lastCarrierCode = '';
   var selectedProvider = '';
   var PROVIDER_META = {
-    verizon: { label: 'Verizon Wireless', delay: false, undo: '*73', undoTel: 'tel:*73', note: 'Verizon uses its built-in ring delay (about 4–5 rings). Dial from your Verizon phone and press Call.' },
-    att_wireless: { label: 'AT&T Wireless', delay: true, undo: '##004#', undoTel: 'tel:%23%23004%23', note: 'Turn off Wi-Fi Calling briefly if codes fail. On iPhone, turn off Live Voicemail so missed calls forward.' },
-    tmobile: { label: 'T-Mobile', delay: true, undo: '##004#', undoTel: 'tel:%23%23004%23', note: 'On iPhone, turn off Live Voicemail (Settings → Phone → Live Voicemail) so missed calls forward.' },
-    att_phone: { label: 'AT&T Phone / Phone Advanced', delay: false, undo: '*93#', undoTel: 'tel:*93%23', note: 'For AT&T Phone / Phone Advanced landlines (not AT&T Wireless).' },
-    openphone: { label: 'OpenPhone / Quo', delay: false, portal: 'https://my.openphone.com/settings/phone-numbers', note: 'In Phone Numbers → Call Flow, forward busy/unanswered calls to your receptionist number.' },
-    ringcentral: { label: 'RingCentral', delay: false, portal: 'https://service.ringcentral.com/', note: 'In Admin Portal → Call Handling, forward busy/unanswered calls to your receptionist number.' },
-    grasshopper: { label: 'Grasshopper', delay: false, portal: 'https://app.grasshopper.com/', note: 'Add your receptionist number after your usual answering number (In order, just once).' },
-    vonage: { label: 'Vonage Enterprise', delay: false, portal: 'https://admin.vonage.com/', note: 'In Voice Settings → Call Forwarding, enable Busy/No Answer forwarding to your receptionist number.' }
+    verizon: { label: 'Verizon Wireless', delay: false, undo: '*73', undoTel: 'tel:*73', note: 'Verizon rings about 4 to 5 times before forwarding. Dial from your Verizon phone and press Call.' },
+    att_wireless: { label: 'AT&T Wireless', delay: true, undo: '##004#', undoTel: 'tel:%23%23004%23', note: 'Turn off Wi-Fi Calling briefly if the code does not work.' },
+    tmobile: { label: 'T-Mobile', delay: true, undo: '##004#', undoTel: 'tel:%23%23004%23', note: 'Dial the code from your T-Mobile phone and press Call.' },
+    att_phone: { label: 'AT&T Phone / Phone Advanced', delay: false, undo: '*93#', undoTel: 'tel:*93%23', note: 'For AT&T Phone and Phone Advanced landlines. This is not for AT&T Wireless.' },
+    openphone: { label: 'OpenPhone / Quo', delay: false, portal: 'https://my.openphone.com/settings/phone-numbers', note: 'In Phone Numbers → Call Flow, forward calls you are too busy to answer or do not answer to your receptionist number.' },
+    ringcentral: { label: 'RingCentral', delay: false, portal: 'https://service.ringcentral.com/', note: 'In Admin Portal → Call Handling, forward calls you are too busy to answer or do not answer to your receptionist number.' },
+    grasshopper: { label: 'Grasshopper', delay: false, portal: 'https://app.grasshopper.com/', note: 'Add your receptionist number after your usual answering number. Choose “In order, just once.”' },
+    vonage: { label: 'Vonage Enterprise', delay: false, portal: 'https://admin.vonage.com/', note: 'In Voice Settings, then Call Forwarding, turn on forwarding for busy calls and calls you do not answer. Send them to your receptionist number.' }
   };
   function computeCarrierSpec(provider, number, sec) {
     var d = String(number || '').replace(/\D/g, '');
@@ -516,7 +1528,7 @@
     }
     var spec = computeCarrierSpec(activeProvider, value && value.number, sec);
     lastCarrierCode = spec.code || (value && value.number) || '';
-    lbl.textContent = (selectedProvider ? 'Selected provider: ' : 'Detected provider: ') + (spec.label || (c && c.label) || activeProvider);
+    lbl.textContent = (selectedProvider ? 'Phone company you picked: ' : 'Phone company we found: ') + (spec.label || (c && c.label) || activeProvider);
     codeEl.textContent = lastCarrierCode || 'Waiting for number';
     if (dialEl) {
       if (spec.tel) { dialEl.href = spec.tel; dialEl.hidden = false; }
@@ -627,6 +1639,7 @@
       autoActivateSessionRequested = wantAuto;
       request('auto_test_forwarding', { auto_activate: wantAuto }).then(function (r) {
         if (!r.ok) { autoTestBtn.disabled = false; if (fwStatus) fwStatus.textContent = ''; throw r.body; }
+        track('account_forwarding_test_started', {});
         load();
       }).catch(function (err) { autoTestBtn.disabled = false; setActionError(err); });
     });
@@ -678,10 +1691,12 @@
     fetch('/.netlify/functions/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})}).then(function () { location.assign('/'); });
   });
   document.getElementById('portal').addEventListener('click', function () {
+    track('account_billing_portal_opened', {});
     request('portal').then(function (r) { if (r.ok) location.assign(r.body.url); else setActionError(r.body); });
   });
   load();
 })();
 </script>
+<script src="/assets/analytics.js" defer></script>
 </body>
 </html>

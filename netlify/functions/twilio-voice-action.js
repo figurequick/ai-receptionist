@@ -1,6 +1,8 @@
 // Handles Gather results: emergency connection, explicit press-2 consent, or a voice-only note.
 const { twiml, xmlEscape, verifyTwilioRequest, accountMatchesClient, missedCallSmsEnabled } = require('../lib/twilio');
-const { sendOwnerAlert } = require('../lib/alerts');
+const { formatPhone } = require('../lib/phone');
+const { sendOwnerAlert, missedCallAlertSms, leadAlertEmail } = require('../lib/alerts');
+const { boardShortUrl } = require('../lib/links');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 const { send, enabled: mailEnabled } = require('../lib/mail');
 const { workerBaseUrl } = require('../lib/worker-url');
@@ -41,6 +43,13 @@ exports.handler = async (event) => {
       method: 'ivr-keypress', digits: '2', call_sid: callSid, number: toNumber,
       at: now, script_version: 'ivr-2026-12-14'
     };
+    // Pressing 2 after the full spoken disclosure is the consent basis for
+    // the text-back and later follow-up/review texts about this request.
+    if (!convo.written_consent_at) {
+      convo.written_consent_at = now;
+      convo.written_consent_source = 'voice-keypress';
+      convo.written_consent_call_sid = callSid;
+    }
     convo.messages.push({
       direction: 'in', body: '[pressed 2 — asked for a text]', at: now,
       call_sid: callSid, voice_only: true
@@ -88,9 +97,7 @@ exports.handler = async (event) => {
       voice_only: true
     });
     await saveConvo(client.id, caller, convo);
-    const alertBody = missedCallSms
-      ? `Missed call from ${caller} to ${client.business_name} — caller said "${speech.slice(0, 120)}". Please call them back.`
-      : `Missed call from ${caller} to ${client.business_name}. Automatic text-back is OFF — caller said "${speech.slice(0, 120)}". Please call them back.`;
+    const alertBody = missedCallAlertSms({ caller, shop: client.business_name, textBack: missedCallSms, message: speech, board: boardShortUrl(client) });
     if (client.owner_phone) {
       try {
         await sendOwnerAlert(
@@ -102,12 +109,12 @@ exports.handler = async (event) => {
     }
     if (mailEnabled() && client.owner_email) {
       try {
+        const rich = leadAlertEmail({ shop: client.business_name, heading: 'Missed voice message', name: caller, phone: caller, urgency: 'urgent', summary: `Caller said: "${speech.slice(0, 300)}" ${missedCallSms ? 'Text-back sent.' : 'Text-back is OFF.'} Please call back.`, board: boardShortUrl(client) });
         await send({
           to: client.owner_email,
-          subject: `Missed voice message — ${caller}`,
-          text: missedCallSms
-            ? `${alertBody}\n\nCustomer: ${caller}`
-            : `${alertBody}\n\nCustomer: ${caller}\nMessage: ${speech.slice(0, 120)}`
+          subject: `Missed voice message — ${formatPhone(caller)}`,
+          text: rich.text,
+          html: rich.html
         });
       } catch (e) { console.error('missed voice email failed', e); }
     }

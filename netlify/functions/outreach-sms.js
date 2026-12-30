@@ -1,6 +1,7 @@
 // Inbound texts to the outreach line are warm leads replying to a cold call.
 // The line can't text, so record replies on the board and forward them by email only.
 const { verifyTwilioRequest, twiml } = require('../lib/twilio');
+const { formatPhone } = require('../lib/phone');
 const mail = require('../lib/mail');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
 
@@ -18,7 +19,7 @@ exports.handler = async (event) => {
   const outreachNumber = params.get('To') || process.env.OUTREACH_NUMBER || '';
   console.log('outreach inbound from', from, body.slice(0, 80));
 
-  const summary = `REPLY on outreach line ${outreachNumber}\nFrom: ${from}\n\n${body}\n\n-- call or text them back from the outreach line, not your personal cell.`;
+  const summary = `REPLY on outreach line ${formatPhone(outreachNumber)}\nFrom: ${formatPhone(from)}\n\n${body}\n\n-- call or text them back from the outreach line, not your personal cell.`;
   try {
     const client = await getClientByNumber(outreachNumber);
     if (client) {
@@ -37,7 +38,7 @@ exports.handler = async (event) => {
   try {
     await mail.send({
       to: process.env.OWNER_EMAIL,
-      subject: `Outreach reply from ${from}`,
+      subject: `Outreach reply from ${formatPhone(from)}`,
       text: summary
     });
   } catch (e) { console.error('outreach email forward failed', e); }

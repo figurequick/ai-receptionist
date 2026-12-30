@@ -4,6 +4,7 @@
 // never Jacob's personal cell.
 // POST { token, to } -> { ok: true } or error
 const { fetchWithTimeout } = require('../lib/http');
+const { safeEqual } = require('../lib/security');
 const OWNER_CELL = process.env.PIPELINE_OWNER_CELL || '+13373290173';
 const CALLER_ID = process.env.PIPELINE_CALLER_ID || '+13185158267';
 
@@ -11,7 +12,7 @@ exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'method not allowed' };
   let d;
   try { d = JSON.parse(event.body || '{}'); } catch (e) { return { statusCode: 400, body: 'bad json' }; }
-  if (!process.env.ADMIN_SECRET || d.token !== process.env.ADMIN_SECRET) return { statusCode: 403, body: 'forbidden' };
+  if (!safeEqual(d.token, process.env.ADMIN_SECRET)) return { statusCode: 403, body: 'forbidden' };
 
   // Strict E.164 validation — this endpoint spends real money, so the target must be a plain US number.
   const to = String(d.to || '').replace(/[^\d+]/g, '');

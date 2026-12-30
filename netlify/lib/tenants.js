@@ -16,9 +16,11 @@ async function update(id, mutate) {
   });
 }
 
-async function ensure(id, email) {
+async function ensure(id, email, attribution) {
+  const cleanAttr = require('./analytics').sanitizeAttribution(attribution);
   await updateJson(key(id), current => current ? undefined : {
     id, account_email: email, created_at: new Date().toISOString(),
+    ...(cleanAttr ? { attribution: cleanAttr } : {}),
     setup: { data: {} }, billing: { status: 'none' }, provisioning: {}, activation: {}
   });
   await updateJson('tenants-ids', ids => (ids || []).includes(id) ? undefined : [...(ids || []), id]);

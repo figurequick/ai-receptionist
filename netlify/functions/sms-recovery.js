@@ -1,4 +1,5 @@
 const { enabled: twilioEnabled } = require('../lib/twilio');
+const { writeHeartbeat } = require('../lib/heartbeat');
 const { getJson, putJson, getConvo, saveConvo } = require('../lib/store');
 const { alertInterrupted } = require('../lib/alerts');
 const { fetchWithTimeout } = require('../lib/http');
@@ -43,9 +44,7 @@ async function run(now = Date.now()) {
   if (!twilioEnabled()) return response(counts);
 
   try {
-    const beats = (await getJson('system/cron-heartbeats', {})) || {};
-    beats['sms-recovery'] = new Date(timestamp).toISOString();
-    await putJson('system/cron-heartbeats', beats);
+    await writeHeartbeat('sms-recovery', timestamp);
   } catch (e) {
     console.error('sms recovery heartbeat failed', e && e.message);
   }

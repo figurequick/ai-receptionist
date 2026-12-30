@@ -1,7 +1,8 @@
 // Background worker for the consented voice-call confirmation text.
 const { sendSms, withOptOut, missedCallSmsEnabled } = require('../lib/twilio');
 const { getClientByNumber, getConvo, saveConvo } = require('../lib/store');
-const { sendOwnerAlert } = require('../lib/alerts');
+const { sendOwnerAlert, missedCallTextBack, confirmationText, needsYouSms } = require('../lib/alerts');
+const { boardShortUrl } = require('../lib/links');
 
 exports.handler = async (event) => {
   // internal-only: shared secret, since Twilio signature validation can't apply here
@@ -39,26 +40,17 @@ exports.handler = async (event) => {
   convo.opener_call_sid = callSid || convo.opener_call_sid || null;
   await saveConvo(client.id, caller, convo);
 
-  const aiPrefix = `${client.business_name}: Thanks for calling! We got your request`;
-  const aiSuffix = ' and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
   const rawJob = String(convo.service || '').trim().replace(/[.!?,;:\s]+$/g, '');
-  const secondChar = rawJob[1] || '';
-  const job = secondChar === secondChar.toLowerCase() && secondChar !== secondChar.toUpperCase()
-    ? rawJob[0].toLowerCase() + rawJob.slice(1)
-    : rawJob;
-  const maxServiceLength = Math.max(0, 425 - aiPrefix.length - aiSuffix.length - (job ? 5 : 0));
-  const aiJob = job.slice(0, maxServiceLength);
-  const firstText = convo.sms_consent.method === 'verbal-ai'
-    ? withOptOut(
-      convo,
-      `${aiPrefix}${aiJob ? ` for ${aiJob}` : ''}${aiSuffix}`,
-      client
-    )
-    : withOptOut(
-      convo,
-      `${client.business_name}: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.`,
-      client
-    );
+  // This text only goes out on recorded consent (checked above), so the
+  // shop's booking link can ride along when they have set one. It is an
+  // invitation to pick a time, never a claim that anything is booked.
+  const bookingLink = client.booking_enabled === true && /^https:\/\/[^\s"'<>]+$/i.test(String(client.booking_link || ''))
+    ? String(client.booking_link).trim().slice(0, 300) : '';
+  const baseText = convo.sms_consent.method === 'verbal-ai'
+    ? confirmationText(client.business_name, rawJob)
+    : missedCallTextBack(client.business_name);
+  const firstText = withOptOut(convo,
+    bookingLink ? `${baseText}\nWant to pick a time? Book here: ${bookingLink}` : baseText, client);
   // If the text-back itself fails to send, the customer is heading toward silence —
   // the one unforgivable outcome. Escalate straight to the owner so a HUMAN fills the gap.
   let sent = { ok: false };
@@ -67,7 +59,7 @@ exports.handler = async (event) => {
     console.error('TEXT-BACK FAILED for caller', caller);
     try { require('../lib/metrics').incr({ degraded_events: 1 }); } catch (e) {}
     if (client.owner_phone) {
-      try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), `URGENT: the automatic text-back to ${caller} FAILED to send. They just called and got nothing — call them back yourself RIGHT NOW.`, { kind: 'text-back-failed', customer_phone: caller }); } catch (e) { console.error('owner escalation also failed', e); }
+      try { await sendOwnerAlert(Object.assign({}, client, { twilio_number: toNumber }), needsYouSms({ heading: 'URGENT', who: caller, detail: 'Text-back FAILED - call them now', phone: caller, board: boardShortUrl(client) }), { kind: 'text-back-failed', customer_phone: caller }); } catch (e) { console.error('owner escalation also failed', e); }
     }
   }
   convo.messages.push({ direction: 'out', body: firstText, at: now, auto: true, ...(callSid ? { call_sid: callSid } : {}), ...(!sent || sent.ok === false ? { failed: true } : {}) });
