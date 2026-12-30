@@ -24,38 +24,57 @@ pre{background:#f6f7f9;padding:14px;border-radius:8px;overflow-x:auto;font-size:
 .brand{display:flex;align-items:center;gap:10px;padding:16px 0 0}
 .brand img{width:28px;height:28px}
 .brand span{font-weight:700;font-size:17px}
-.back{display:inline-block;margin-top:22px;color:#1a7f37;text-decoration:none;font-size:15px}
+.back{display:inline-flex;align-items:center;min-height:44px;margin-top:22px;color:#1a7f37;text-decoration:none;font-size:15px}
 em{color:#5c6470}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to guide</a>
 <div class="docwrap">
-<div class="brand"><img src="/assets/favicon.svg" alt=""><span>Trade Toolsmith</span></div>
-<div class="doccard">
+<a class="brand" href="/" aria-label="Trade Toolsmith home" style="text-decoration:none;color:inherit"><img src="/assets/favicon.svg" alt=""><span>Trade Toolsmith</span></a>
+<main class="doccard" id="main" tabindex="-1">
 <h1>Your System — Quick Owner Guide</h1>
-<p><em>Everything here takes under a minute. Written for the truck, not the desk.</em></p>
+<p><em>Written for the truck, not the desk.</em></p>
+<div class="check-card">
+<h2 style="font-size:19px">You're covered — here's the whole job</h2>
+<ul class="check-rows">
+<li><span class="ck" aria-hidden="true">✓</span><span>Calls you miss are answered in your shop's name</span></li>
+<li><span class="ck" aria-hidden="true">✓</span><span>Every lead is saved to your Lead Board</span></li>
+<li><span class="ck" aria-hidden="true">✓</span><span>Emergencies reach you right away, any hour. Urgent leads get one text after hours, and routine leads wait for your morning summary</span></li>
+<li><span class="ck" aria-hidden="true">✓</span><span>You just call back fast — that's your one job</span></li>
+</ul>
+<p class="reward">✓ That's it. The phone handles itself.</p>
+</div>
+<p style="margin:0 0 4px"><strong>Need a person?</strong> Call or text <a href="tel:+18443351865">(844) 335-1865</a>. You can also email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a>.</p>
 <hr />
 <h2>What it does</h2>
 <p>A customer calls. You can't answer. Here's what happens:</p>
 <ol>
 <li><strong>Your AI receptionist answers right away.</strong> Calls forward only when you're busy or cannot pick up.</li>
-<li><strong>It speaks with them on the phone.</strong> Answers in your company's name and figures out what they need.</li>
+<li><strong>It talks with them.</strong> It answers in your company's name and figures out what they need.</li>
 <li><strong>It captures their details.</strong> Name, address, the job, urgency, and preferred callback time.</li>
-<li><strong>You get an alert fast.</strong> A text and email with everything you need, plus a saved card on your Lead Board.</li>
+<li><strong>The lead is saved to your Lead Board.</strong> Emergencies reach you right away. After hours, an urgent lead gets one text and a routine lead waits for your morning summary.</li>
 </ol>
 <p>You keep doing the work. It handles the phone.</p>
 <hr />
-<h2>The alert you'll get</h2>
-<p>Looks like this:</p>
-<blockquote>
-<p><strong>URGENT lead — Jimmy</strong>
-Water heater leaking bad · 1140 Pecan St, West Monroe
-Customer number: +1…</p>
-</blockquote>
-<p>You also get an email with the full call summary and transcript.</p>
-<p>Real emergencies (leak spraying, no heat in the cold, gas smell) transfer live or hit your phone right away.
-Normal stuff gets qualified first — you're not getting interrupted for tire-kickers.</p>
-<p><strong>One alert per lead. That's it.</strong> It never blows up your phone.</p>
+<h2>How lead alerts work</h2>
+<p>Every lead is saved to your Lead Board. An urgent lead text looks like this:</p>
+<div class="text-bubble" role="img" aria-label="Example lead alert text: Urgent, Jimmy, water heater leaking bad, call back number, address, and Lead Board link">
+<span class="from">Text · Trade Toolsmith</span>
+<strong>URGENT: Jimmy</strong><br>
+Water heater leaking bad<br>
+Call (318) 555-0142<br>
+1140 Pecan St, West Monroe<br>
+Board: tradetoolsmith.com/b/your-shop
+</div>
+<p><em>Example only. The name, number, address, and board link are made up.</em></p>
+<p>You also get an email with the full call summary and a written record of the call.</p>
+<ul>
+<li><strong>Emergency:</strong> it reaches you right away, any hour. A real emergency — like a spraying leak, no heat in the cold, or a gas smell — transfers live or hits your phone right away.</li>
+<li><strong>Urgent after hours:</strong> you get one text, then quiet until you open.</li>
+<li><strong>Routine after hours:</strong> no night text. The lead is saved to your Lead Board and included in your morning summary.</li>
+</ul>
+<p>Reminder texts follow the rules you set in Alert settings.</p>
 <hr />
 <h2>Your lead board</h2>
 <p>It's one link. Save it to your phone's home screen.</p>
@@ -64,43 +83,43 @@ Bookmark your private board link and <strong>don't share it.</strong></p>
 <p>Board's empty? That means you answered every call yourself. Good problem.</p>
 <hr />
 <h2>Following up fast</h2>
-<p>Tap Call or Text straight from your Lead Board to follow up right from your phone.
+<p>Tap Call or Text on your Lead Board to follow up from your phone.
 Once you connect, mark the lead Contacted, Follow-up, or Won.</p>
-<p><strong>When to jump in fast:</strong>
-- Emergency — pick up the live transfer or call them back right away
-- Anything unusual or commercial
-- They ask for you by name</p>
+<p><strong>When to jump in fast:</strong></p>
+<ul>
+<li>Emergency — pick up the live transfer or call them back right away</li>
+<li>Anything unusual or commercial</li>
+<li>They ask for you by name</li>
+</ul>
 <p>It kicks things to you on its own when it needs to. Emergencies, upset customers,
 anything it shouldn't handle.</p>
 <hr />
-<h2>What it won't do</h2>
-<ul>
-<li><strong>Won't quote prices.</strong> Unless you told it to.</li>
-<li><strong>Won't make up appointment times.</strong> It tells them you'll confirm the time. Only you know your real schedule.</li>
-<li><strong>Won't act like a robot.</strong> It answers as your office. If someone straight-up asks, it's honest — then back to business.</li>
-<li><strong>Won't confirm jobs outside your service area.</strong></li>
-<li><strong>Won't text anyone who said STOP.</strong> Ever.</li>
+<h2>Promises you can count on</h2>
+<ul class="check-rows">
+<li><span class="ck" aria-hidden="true">✓</span><span><strong>Never quotes a price</strong> you didn't set.</span></li>
+<li><span class="ck" aria-hidden="true">✓</span><span><strong>Never promises an appointment time.</strong> It captures their preferred time — you confirm it.</span></li>
+<li><span class="ck" aria-hidden="true">✓</span><span><strong>Answers as your office</strong> and is honest if asked directly.</span></li>
+<li><span class="ck" aria-hidden="true">✓</span><span><strong>Stays inside your service area</strong> — no jobs you can't take.</span></li>
+<li><span class="ck" aria-hidden="true">✓</span><span><strong>Never texts anyone who said STOP.</strong> Ever.</span></li>
 </ul>
 <hr />
-<h2>The one thing you gotta do</h2>
-<p><strong>When you get the alert, move fast.</strong></p>
+<h2>The one thing you need to do</h2>
+<p><strong>When a lead needs you, move fast.</strong></p>
 <p>It caught the customer. But minutes matter — not hours.
-Call back in 10 minutes, you are more likely to win the job. Call back tomorrow, they're already
-on someone else's schedule.</p>
+If you call back within 10 minutes, you are more likely to win the job. If you wait until tomorrow, they may already be on someone else's schedule.</p>
 <p>It catches them. You close them.</p>
 <hr />
 <h2>Life happens</h2>
 <ul>
 <li><strong>Going on vacation?</strong> Text us. We'll change what it says.</li>
-<li><strong>Changed your services or area?</strong> One text, updated same day.</li>
-<li><strong>Something looks off?</strong> Text us. We can see every conversation and fix it fast.</li>
+<li><strong>Changed your services or area?</strong> Text us and we will update it.</li>
+<li><strong>Something looks off?</strong> Text us. We can look at the conversation with you.</li>
 <li><strong>Want out?</strong> Cancel anytime. No contract. No hassle. Founding members get <bdi data-price="founding_trial_days">30</bdi> free days after activation, then pay <bdi data-price="founding_monthly">$197</bdi>/month.</li>
 </ul>
 <hr />
-<h2>Questions?</h2>
-<p>Email <a href="mailto:jacob@tradetoolsmith.com">jacob@tradetoolsmith.com</a> or call/text <a href="tel:+18443351865">(844) 335-1865</a>. A real person answers same day.</p>
-</div>
-<div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:22px"><a class="back" style="margin-top:0" href="/account.html">&larr; Back to your account</a><a class="back" style="margin-top:0" href="/">Homepage</a></div>
+<p style="margin:22px 0 4px"><a class="next-btn" href="/account.html">Go to your account →</a></p>
+</main>
+<div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:22px"><a class="back" style="margin-top:0" href="/account.html">&larr; Back to your account</a><a class="back" style="margin-top:0" href="/help.html">Help center</a><a class="back" style="margin-top:0" href="/">Homepage</a></div>
 </div>
 </body>
 </html>

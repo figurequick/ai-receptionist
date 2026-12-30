@@ -1,117 +1,300 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1b2b"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><title>Lead Board | Trade Toolsmith</title><style>
-:root{--ink:#0b1b2b;--ink2:#13293f;--muted:#475569;--line:#dce3ea;--bg:#eef1f5;--card:#fff;--orange:#c24e0c;--green:#0b6645;--red:#b91c1c;--blue:#1d4ed8}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1b2b"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><title>Lead Board | Trade Toolsmith</title><script src="/assets/phone.js"></script><style>
+:root{--canvas:#F4F5F7;--well:#ECEEF1;--card:#fff;--chrome:#fff;--ink:#17202B;--ink2:#5B6774;--ink3:#54626F;--line:#DFE3E8;--accent:#2563EB;--accent-soft:#E8EFFE;--danger:#D92D20;--danger-soft:#FDECEA;--warn:#B54708;--warn-soft:#FEF3E2;--ok:#067647;--ok-soft:#E6F4EA;--spam:#6941C6;--spam-soft:#F0EBFA;--orange:#c24e0c}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-button,input,select,textarea{font:inherit}
-button,a{touch-action:manipulation}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.lead:focus-visible{outline:3px solid #f26a1b;outline-offset:2px}
-.shell{max-width:1180px;margin:auto;padding:18px}
-.top{background:var(--ink);color:#fff;border-radius:20px;padding:20px 22px}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.lead:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.shell{max-width:1180px;margin:auto;padding:18px 18px 96px}
+.top{background:var(--chrome);border:1px solid var(--line);border-radius:12px 12px 0 0;padding:16px 20px 0}
 .brand{display:flex;align-items:center;gap:10px}
-.mark{width:34px;height:34px;border-radius:9px;background:#f26a1b;color:#0b1b2b;display:grid;place-items:center;font-weight:900;flex-shrink:0}
-.brand h1{font-size:21px;margin:0}
-.sub{color:#cbd5e1;margin:5px 0 0;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:18px}
-.stat{background:#142b41;border:1px solid #284258;border-radius:12px;padding:12px;text-align:left;color:#fff;cursor:pointer}
-.stat[aria-pressed="true"]{border-color:#ff8a45;background:#1b3854}
-.stat b{display:block;font-size:22px;line-height:1.15}
-.stat span{color:#cbd5e1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.mark{width:34px;height:34px;border-radius:9px;background:#0b1b2b;color:#17202B;display:grid;place-items:center;font-weight:900;flex-shrink:0}
+.brand h1{font-size:18px;margin:0;font-weight:650}
+.sub{color:var(--ink2);margin:3px 0 0;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:14px;border-top:1px solid var(--line)}
+.stat{background:none;border:0;border-right:1px solid var(--line);padding:12px 14px;text-align:left;color:var(--ink);cursor:pointer;min-height:44px}
+.stat:last-child{border-right:0}
+.stat b{display:block;font-size:28px;line-height:32px;font-weight:650}
+.stat span{color:var(--ink3);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.stat[aria-pressed="true"]{box-shadow:inset 0 -3px 0 var(--accent);background:var(--accent-soft)}
+.stat[data-preset="attention"] b{color:var(--ink)}
 .stat.rev{cursor:default}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
-.chip{border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);padding:8px 14px;min-height:38px;font-size:13px;font-weight:700;cursor:pointer}
+.roi{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);padding:14px 2px 16px}
+.roi-label{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.roi-value{font-size:28px;line-height:32px;font-weight:650;font-variant-numeric:tabular-nums}
+.roi-multiple{background:var(--ok-soft);color:var(--ok);border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.roi-meta{color:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums}
+.roi-empty{color:var(--ink2);font-size:13px}
+.roi-est{background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.won-prompt{margin-top:12px;border:1px solid var(--line);background:var(--canvas);border-radius:12px;padding:14px}
+.won-prompt h3{margin:0;font-size:14px;font-weight:650}
+.won-prompt p{margin:4px 0 0;color:var(--ink2);font-size:13px;line-height:18px}
+.won-chip[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.won-custom{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.won-custom .field{flex:1;min-width:120px;width:auto}
+.won-note{color:var(--ink3)!important;font-size:12px!important}
+@media(max-width:640px){.roi{gap:10px}.roi-value{font-size:24px}.won-custom .btn{flex:1}}
+.controls{background:var(--chrome);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:12px 20px 16px;margin-bottom:20px}
+.section-label{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);padding:8px 14px;min-height:44px;font-size:13px;font-weight:600;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
-.toolbar{display:grid;grid-template-columns:minmax(200px,1fr) repeat(3,minmax(145px,auto));gap:9px;margin:12px 0 16px}
+.toolbar{display:grid;grid-template-columns:minmax(200px,1fr) repeat(4,minmax(130px,auto));gap:8px;margin-top:12px}
 .field{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:11px 12px;min-height:44px}
-.field:focus{outline:3px solid rgba(194,78,12,.22);border-color:var(--orange)}
-.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,400px);gap:16px}
-.list{display:grid;gap:11px;align-content:start}
-.lead{border:1px solid var(--line);border-left:5px solid #94a3b8;background:var(--card);border-radius:14px;padding:15px;box-shadow:0 2px 10px rgba(11,27,43,.05);cursor:pointer}
-.lead.selected{border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.14)}
-.lead.emergency{border-left-color:var(--red)}
-.lead.urgent{border-left-color:#ea580c}
-.lead.overdue{border-left-color:#dc2626}
-.lead.won{border-left-color:var(--green)}
+.field:focus{outline:3px solid rgba(37,99,235,.25);border-color:var(--accent)}
+#saved-views{margin-top:12px}
+#report-panel{margin-top:12px;background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+#report-panel summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center}
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,440px);gap:16px;align-items:start}
+.queue{background:var(--well);border-radius:12px;padding:14px}
+.queue-head{display:flex;align-items:center;gap:8px;margin:0 2px 12px}
+.queue-head h2{font-size:13px;font-weight:650;margin:0}
+.queue-head .count{background:#fff;color:var(--ink2);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:650}
+.list{display:grid;gap:8px;align-content:start}
+.lead{position:relative;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 12px 12px 16px;box-shadow:0 1px 2px rgba(16,24,40,.05);cursor:pointer}
+.lead:hover{box-shadow:0 6px 16px rgba(16,24,40,.12)}
+.lead.selected{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+.lead.rotting{box-shadow:inset 3px 0 0 var(--danger),0 1px 2px rgba(16,24,40,.05)}
+.lead.at-risk{box-shadow:inset 3px 0 0 var(--warn),0 1px 2px rgba(16,24,40,.05)}
+.lead.spam{opacity:.78}
 .leadtop{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.lead h2{font-size:17px;margin:0}
-.lead p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.4}
-.pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;letter-spacing:.03em;background:#e8eefb;color:var(--blue);white-space:nowrap}
-.pill.WON{background:#e6f7f0;color:var(--green)}
-.pill.LOST{background:#eceff3;color:#475569}
-.pill.FOLLOW_UP{background:#fdf0e4;color:#9a3412}
-.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;color:var(--muted);font-size:12.5px}
-.detail{position:sticky;top:16px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 3px 18px rgba(11,27,43,.07)}
-.detail h2{margin:0;font-size:20px}
-.detail .service{color:var(--muted);margin:4px 0 14px}
-.facts{display:grid;gap:8px}
-.fact{background:#f7f9fb;border-radius:9px;padding:9px 11px;font-size:14px}
-.fact b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+.lead h2{font-size:14px;line-height:18px;margin:0;font-weight:600}
+.lead p{margin:4px 0 0;color:var(--ink2);font-size:13px;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600;background:#fff;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:#2563EB;flex-shrink:0}
+.pill.CONTACTED .dot{background:#7C5CFC}.pill.FOLLOW_UP .dot{background:#0E9384}.pill.WON .dot{background:#067647}.pill.LOST .dot{background:#D0D5DD}
+.signal{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600}
+.signal.rotting{background:var(--danger-soft);color:var(--danger)}
+.signal.at-risk{background:var(--warn-soft);color:var(--warn)}
+.signal.spam{background:var(--spam-soft);color:var(--spam)}
+.signal.next{background:var(--accent-soft);color:var(--accent)}
+.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;color:var(--ink2);font-size:12px}
+.detail{position:sticky;top:16px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:0 12px 32px rgba(16,24,40,.14)}
+.detail h2{margin:0;font-size:18px;font-weight:650}
+.detail .service{color:var(--ink2);margin:4px 0 12px;font-size:13px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 -4px 14px;overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 10px;min-height:44px;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .n{background:var(--well);border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px}
+.facts{display:grid;gap:0}
+.fact{padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.fact b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);margin-bottom:3px;font-weight:600}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:700;cursor:pointer;text-align:center}
-.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
-.btn.won{background:#0b6645;color:#fff;border-color:#0b6645}
-.btn.sm{min-height:36px;padding:5px 10px;font-size:13px;border-radius:8px}
-.btn:hover{filter:brightness(.97)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:600;cursor:pointer;text-align:center}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.won{background:var(--ok);color:#fff;border-color:var(--ok)}
+.btn.sm{min-height:44px;padding:5px 12px;font-size:13px;border-radius:999px}
 .btn:disabled{opacity:.6;cursor:wait}
 .quickrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .formrow{display:grid;gap:6px;margin-top:12px}
-.formrow label{font-weight:700;font-size:13px}
+.formrow label{font-weight:600;font-size:13px}
 .detail textarea{resize:vertical;min-height:82px}
 .notes{display:grid;gap:8px;margin-top:10px}
-.note{background:#fff8f1;border-left:3px solid #f26a1b;padding:9px 10px;border-radius:8px;font-size:13px}
-.note time{display:block;color:var(--muted);font-size:11px;margin-top:4px}
-.empty,.error{padding:44px 18px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:14px}
-.error{color:var(--red)}
-.save{color:var(--muted);font-size:13px;min-height:20px;margin-top:8px;font-weight:600}
+.note{border-left:2px solid var(--line);padding:8px 10px;font-size:13px;color:var(--ink2)}
+.note time{display:block;color:var(--ink3);font-size:11px;margin-top:4px}
+.audit-row{font-family:ui-monospace,monospace;font-size:12px;color:var(--ink2);padding:8px 2px;border-bottom:1px solid var(--line)}
+.empty,.error{padding:40px 18px;text-align:center;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:10px}
+.error{color:var(--danger)}
+.save{color:var(--ink2);font-size:13px;min-height:20px;margin-top:8px;font-weight:600}
+#bulk-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:50;background:var(--ink);color:#fff;border-radius:14px;box-shadow:0 12px 32px rgba(16,24,40,.28);padding:8px 14px;align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
+#bulk-bar .field{width:auto;min-height:44px}
+#bulk-bar .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+#undo-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:50;background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;box-shadow:0 12px 32px rgba(16,24,40,.28)}
 @media(max-width:900px){.stats{grid-template-columns:repeat(3,1fr)}.board{grid-template-columns:1fr}.detail{position:static}}
-@media(max-width:640px){.shell{padding:10px}.toolbar{grid-template-columns:1fr 1fr}.lead{padding:14px}}
-@media(max-width:460px){.stats{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr}.top{border-radius:14px;padding:16px}.brand h1{font-size:19px}}
-</style></head><body><main class="shell">
+@media(max-width:640px){.shell{padding:10px 10px 96px}.toolbar{grid-template-columns:1fr 1fr}.top,.controls{padding-left:14px;padding-right:14px}}
+@media(max-width:460px){.stats{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr}.brand h1{font-size:17px}.stat b{font-size:24px}}
+.skip{position:absolute;left:-9999px;top:0;background:#fff;color:var(--ink);padding:12px 16px;border-radius:0 0 10px 0;font-weight:700;z-index:100}
+.skip:focus{left:0}
+.signal.assigned{background:#E6F4EA;color:#05603A}
+.me-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.me-row label{font-weight:650;font-size:13.5px}
+.me-row select{width:auto;min-width:170px}
+.me-row .help-link{color:#9a3412;font-weight:650;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.thread{display:grid;gap:8px;margin:6px 0 14px;max-height:380px;overflow-y:auto;padding:2px}
+.bubble{max-width:88%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.bubble.in{background:var(--well);color:var(--ink);border-bottom-left-radius:4px;justify-self:start}
+.bubble.out{background:var(--accent);color:#fff;border-bottom-right-radius:4px;justify-self:end}
+.bubble.failed{background:var(--danger-soft);color:var(--danger)}
+.bubble time{display:block;font-size:11px;margin-top:5px;opacity:.85}
+.thread-empty{color:var(--ink2);background:var(--canvas);border:1px dashed var(--line);border-radius:12px;padding:16px;font-size:14px}
+.composer{display:grid;gap:8px}
+.composer textarea{min-height:76px}
+.sms-note{font-size:13px;color:var(--ink2);margin:0}
+.sms-note.blocked{background:var(--warn-soft);color:#7A3A06;border-radius:10px;padding:10px 12px}
+.bulk-check{width:20px;height:20px;flex:none}
+.assign-row{display:grid;gap:6px;margin-top:12px}
+.assign-row label{font-weight:600;font-size:13px}
+.board>*{min-width:0}.detail{min-width:0;overflow:hidden}.tabs{max-width:100%}.thread,.bubble{min-width:0}
+/* Leads-first: compact chrome, collapsed controls, leads in first screen */
+.shell{padding:14px 18px 80px}
+.top{padding:12px 20px 0}
+.stats{margin-top:10px}
+.stat{padding:8px 14px}
+.stat b{font-size:22px;line-height:26px}
+.roi{padding:9px 2px 11px;gap:12px}
+.roi-value{font-size:22px;line-height:26px}
+.controls{padding:0;margin-bottom:14px}
+.controls-panel>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 20px;font-weight:650;font-size:14px}
+.controls-panel>summary::-webkit-details-marker{display:none}
+.controls-panel>summary .chev{margin-left:auto;color:var(--ink2);font-size:13px;white-space:nowrap}
+.controls-panel>summary .chev::after{content:"Show ▾"}
+.controls-panel[open]>summary .chev::after{content:"Hide ▴"}
+#controls-summary{color:var(--ink2);font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.controls-body{padding:4px 20px 16px;border-top:1px solid var(--line)}
+.queue{padding:12px}
+.queue-head{margin-bottom:4px}
+.next-line{margin:0 2px 10px;color:var(--ink2);font-size:13px;line-height:18px}
+.next-line b{color:var(--ink)}
+.signal.start{background:var(--ink);color:#fff}
+.signal.urg-emergency{background:var(--danger-soft);color:var(--danger)}
+.signal.urg-urgent{background:var(--warn-soft);color:var(--warn)}
+.signal.urg-routine{background:var(--well);color:var(--ink2)}
+.select-lead{display:inline-flex;gap:6px;align-items:center;min-height:32px;cursor:pointer}
+.primary-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.primary-actions .btn{min-height:52px;font-size:16px}
+.btn.text-primary{border-color:var(--accent);color:var(--accent);font-weight:700}
+.next-banner{background:var(--accent-soft);border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:19px;margin:0 0 12px}
+.next-banner b{color:var(--accent)}
+.tabs{flex-wrap:wrap;overflow-x:visible}
+.tab{padding:10px 5px;font-size:12px}
+@media(max-width:640px){
+  .shell{padding:10px 10px 80px}
+  .top{padding:10px 14px 0}
+  .sub{display:none}
+  .brand h1{font-size:16px;line-height:20px}
+  .stats{grid-template-columns:repeat(3,1fr);margin-top:8px}
+  .stat{padding:6px 10px;min-height:44px}
+  .stat b{font-size:19px;line-height:22px}
+  .stat span{font-size:10px;letter-spacing:.02em}
+  .roi{padding:8px 2px 10px;gap:8px}
+  .roi-label{display:none}
+  .roi-value{font-size:20px;line-height:24px}
+  .roi-meta{font-size:12px}
+  .controls-panel>summary{padding:8px 14px}
+  .controls-body{padding:4px 14px 14px}
+  .detail{padding:16px 14px}
+}
+
+/* Premium batch B */
+.hero{padding:12px 2px 2px}
+.hero-line{font-size:19px;line-height:25px;font-weight:700;margin:0}
+.hero-sub{color:var(--ink2);font-size:13px;margin:3px 0 0}
+.progress{height:8px;background:var(--well);border-radius:999px;margin-top:10px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .4s ease}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-size:12px;font-weight:600;white-space:nowrap}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.card-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.card-actions .btn{min-height:46px}
+.waiting{font-weight:650;color:var(--ink)}
+.waiting.late{color:var(--danger)}
+.empty-check{width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;font-size:26px;font-weight:800;margin:0 auto 12px}
+.stepper{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:0 0 14px}
+.step{position:relative;background:none;border:0;padding:22px 2px 6px;min-height:52px;font-size:12px;font-weight:650;color:var(--ink2);cursor:pointer;text-align:center}
+.step::before{content:"";position:absolute;top:7px;left:50%;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--line);z-index:1}
+.step::after{content:"";position:absolute;top:14px;left:calc(-50% + 10px);right:calc(50% + 10px);height:2px;background:var(--line)}
+.step:first-child::after{display:none}
+.step.done{color:var(--ok)}.step.done::before{background:var(--ok);border-color:var(--ok)}
+.step.done::after{background:var(--ok)}
+.step.now{color:var(--accent)}.step.now::before{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.step.won-now{color:var(--ok)}.step.won-now::before{background:var(--ok);border-color:var(--ok);box-shadow:0 0 0 4px var(--ok-soft)}
+.sticky-save{position:sticky;bottom:12px;z-index:20;display:flex;gap:8px;align-items:center;background:var(--ink);color:#fff;border-radius:14px;padding:10px 12px;margin-top:14px;box-shadow:0 12px 32px rgba(16,24,40,.28)}
+.sticky-save b{flex:1;font-size:13px}
+.sticky-save .btn{min-height:44px}
+.sticky-save .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+#win-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;background:var(--ok);color:#fff;border-radius:14px;padding:14px 18px;box-shadow:0 12px 32px rgba(16,24,40,.3);font-weight:700;max-width:calc(100vw - 24px);text-align:center}
+.view-name-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.view-name-row .field{width:auto;flex:1;min-width:160px}
+@media(max-width:640px){.hero-line{font-size:17px;line-height:23px}.brand{flex-wrap:wrap}.brand>div:nth-child(2){flex:1;min-width:0}.brand>a{order:2}.live{order:3;width:100%}}
+</style></head><body><a class="skip" href="#main">Skip to leads</a><main class="shell" id="main" tabindex="-1">
   <header class="top">
-    <div class="brand"><div class="mark" aria-hidden="true">T</div><div><h1 id="business">Lead Board</h1><p class="sub">Review, tap to call or text, and log won jobs from your phone.</p></div></div>
+    <div class="brand"><div class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="7 8 52 43"><path d="M9 27H51C55 27 57 29 57 32.5H45.5C42.5 32.5 40.5 35 40.5 38V41H46V49H18V41H23.5V38C23.5 35 21.5 32.5 18.5 32.5C13 32.5 9 31 9 27Z" fill="#fff"/><g stroke="#f26a1b" stroke-width="3.6" stroke-linecap="round"><path d="M32 20V11"/><path d="M24 21l-4-6"/><path d="M40 21l4-6"/></g></svg></div><div><h1 id="business">Lead Board</h1><p class="sub">Your leads, ready to call or text. Log jobs you win from your phone.</p></div>
+    <span class="live" id="live-indicator" style="margin-left:auto" role="status"><i aria-hidden="true"></i><span id="live-text">Live</span></span><a href="/help.html#leads" data-tt-event="help_opened" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;color:var(--ink);font-weight:650;text-decoration:none;font-size:14px">Help</a></div>
+    <div class="hero" id="hero" hidden><p class="hero-line" id="hero-line"></p><p class="hero-sub" id="hero-sub"></p><div class="progress" role="progressbar" aria-label="Progress to caught up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hero-progress"><i id="hero-progress-bar" style="width:0%"></i></div></div>
     <div class="stats" id="stats" hidden>
-      <button type="button" class="stat" data-preset="needs_callback" aria-pressed="false"><b id="s-callback">0</b><span>Needs Callback</span></button>
-      <button type="button" class="stat" data-preset="new" aria-pressed="false"><b id="s-new">0</b><span>New</span></button>
-      <button type="button" class="stat" data-preset="attention" aria-pressed="false"><b id="s-attention">0</b><span>Urgent</span></button>
-      <button type="button" class="stat" data-preset="follow" aria-pressed="false"><b id="s-follow">0</b><span>Follow-ups</span></button>
-      <button type="button" class="stat" data-preset="won" aria-pressed="false"><b id="s-won">0</b><span>Won</span></button>
-      <button type="button" class="stat" data-preset="all" aria-pressed="true"><b id="s-total">0</b><span>Total</span></button>
-      <div class="stat rev" id="rev-tile" hidden><b id="s-revenue">$0</b><span>Logged Won</span></div>
+      <button type="button" class="stat" data-preset="needs_callback" aria-pressed="false" title="Open leads that are new, urgent/emergency, or have an overdue follow-up" aria-label="Needs Callback: open leads that are new, urgent or emergency, or have an overdue follow-up"><b id="s-callback">0</b><span>Needs Callback</span></button>
+      <button type="button" class="stat" data-preset="new" aria-pressed="false" title="Leads not contacted yet" aria-label="New: leads not contacted yet"><b id="s-new">0</b><span>New</span></button>
+      <button type="button" class="stat" data-preset="attention" aria-pressed="false" title="Open emergency or urgent leads" aria-label="Urgent: open emergency or urgent leads"><b id="s-attention">0</b><span>Urgent</span></button>
+      <button type="button" class="stat" data-preset="follow" aria-pressed="false" title="Leads marked Follow-up" aria-label="Follow-ups: leads marked Follow-up"><b id="s-follow">0</b><span>Follow-ups</span></button>
+      <button type="button" class="stat" data-preset="won" aria-pressed="false" title="Jobs you won" aria-label="Jobs won"><b id="s-won">0</b><span>Jobs won</span></button>
+      <button type="button" class="stat" data-preset="all" aria-pressed="true" title="Every lead on this board" aria-label="All leads"><b id="s-total">0</b><span>All leads</span></button>
+      <div class="stat rev" id="rev-tile" hidden><b id="s-revenue">$0</b><span>Won jobs logged</span></div>
     </div>
+    <div class="roi" id="roi-tile" hidden aria-label="See what your plan earns"></div>
   </header>
-  <div class="chips" id="chips" role="group" aria-label="Quick queue filters" hidden>
+  <details class="controls controls-panel" id="controls-panel"><summary><span>More filters, search &amp; views</span><span id="controls-summary">All leads</span><span class="chev" aria-hidden="true"></span></summary><div class="controls-body"><p class="section-label">Views &amp; filters</p><div class="chips" id="chips" role="group" aria-label="Quick queue filters" hidden>
     <button type="button" class="chip" data-preset="all" aria-pressed="true">All leads</button>
     <button type="button" class="chip" data-preset="needs_callback" aria-pressed="false">Needs Callback</button>
     <button type="button" class="chip" data-preset="follow" aria-pressed="false">Follow-ups</button>
-    <button type="button" class="chip" data-preset="won" aria-pressed="false">Won / Closed</button>
+    <button type="button" class="chip" data-preset="closed" aria-pressed="false">Won / Lost</button>
+    <button type="button" class="chip" data-preset="spam" aria-pressed="false">Spam</button>
+    <button type="button" class="chip" data-preset="mine" aria-pressed="false">Mine</button>
+  </div>
+  <div class="me-row" id="me-row" hidden>
+    <label for="me-select">I am</label>
+    <select class="field" id="me-select" aria-label="Your name, for the Mine view"></select>
+    <button class="btn sm" id="me-add" type="button">Add my name</button>
+    <span class="sms-note" id="me-status" role="status" aria-live="polite"></span>
+    <a class="help-link" href="/help.html#leads" data-tt-event="help_opened" style="margin-left:auto">How assignment &amp; texts work</a>
   </div>
   <div class="toolbar" id="toolbar" hidden>
     <input class="field" id="search" type="search" placeholder="Search caller, job, or phone" aria-label="Search leads">
-    <select class="field" id="status" aria-label="Filter by status"><option value="">All statuses</option><option>NEW</option><option>CONTACTED</option><option>FOLLOW_UP</option><option>WON</option><option>LOST</option></select>
+    <select class="field" id="status" aria-label="Filter by status"><option value="">All statuses</option><option value="NEW">New</option><option value="CONTACTED">Contacted</option><option value="FOLLOW_UP">Follow-up</option><option value="WON">Won</option><option value="LOST">Lost</option></select>
     <select class="field" id="urgency" aria-label="Filter by urgency"><option value="">All priorities</option><option value="emergency">Emergency</option><option value="urgent">Urgent</option><option value="routine">Routine</option></select>
     <input class="field" id="date" type="date" aria-label="Filter by call date">
-    <button class="field" type="button" id="export-csv" style="cursor:pointer;font-weight:700;background:#fff">Export CSV</button>
+    <button class="field" type="button" id="export-csv" style="cursor:pointer;font-weight:700;background:#fff">Download leads</button>
   </div>
-  <div class="board">
-    <details id="report-panel" hidden style="margin:0 0 12px"><summary style="cursor:pointer;font-weight:700">Performance report</summary><div id="report-body" style="margin-top:8px"></div></details>
-    <div id="saved-views" hidden style="gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
-      <button class="btn sm" id="save-view" type="button">Save current view</button>
+  <p class="section-label" style="margin-top:14px">Saved views</p>    <div id="saved-views" hidden style="gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="view-name-row"><input class="field" id="view-name" maxlength="40" placeholder="Name this view, e.g. Urgent plumbing" aria-label="Name for this saved view"><button class="btn sm" id="save-view" type="button">Save view</button></span><span class="sms-note" id="view-status" role="status" aria-live="polite"></span>
       <span id="view-chips" style="display:flex;gap:6px;flex-wrap:wrap"></span>
     </div>
-    <div id="bulk-bar" hidden style="gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap">
+    <details id="report-panel" hidden ><summary>How your leads are doing</summary><div id="report-body" style="margin-top:8px"></div></details>
+  </div></details>
+    <div id="bulk-bar" hidden style="display:none">
       <b id="bulk-count"></b>
-      <select class="field" id="bulk-status" aria-label="Bulk status"><option value="">Set status…</option><option>NEW</option><option>CONTACTED</option><option>FOLLOW_UP</option><option>WON</option><option>LOST</option></select>
+      <select class="field" id="bulk-status" aria-label="Bulk status"><option value="">Choose a status</option><option value="NEW">New</option><option value="CONTACTED">Contacted</option><option value="FOLLOW_UP">Follow-up</option><option value="WON">Won</option><option value="LOST">Lost</option></select>
       <button class="btn sm" id="bulk-apply" type="button">Apply to selected</button>
       <button class="btn sm" id="bulk-clear" type="button">Clear</button>
       <span id="bulk-state" role="status" aria-live="polite"></span>
     </div>
-    <div id="undo-toast" hidden role="status" style="margin:0 0 12px"></div>
-    <section class="list" id="list" aria-live="polite"><p class="empty">Loading leads…</p></section>
-    <aside class="detail" id="detail"><p class="empty">Select a lead to review and update it.</p></aside>
+    <div id="undo-toast" hidden role="status"></div><div id="win-toast" hidden role="status" aria-live="polite"></div>
+  <div class="board">
+    <section class="queue" aria-label="Your leads"><div class="queue-head"><h2>Your leads</h2><span class="count" id="queue-count"></span></div><p class="next-line" id="next-line" role="status"></p><section class="list" id="list" aria-live="polite"><p class="empty">Loading leads…</p></section></section>
+    <aside class="detail" aria-label="Lead detail" id="detail"><p class="empty">Tap a lead to see the details.</p></aside>
   </div>
-</main><footer style="max-width:1280px;margin:28px auto 0;padding:16px 18px 36px;border-top:1px solid #d9e2ec;font-size:13.5px;color:#52606d;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><a href="/account.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Account &amp; billing</a> &middot; <a href="/guide.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Owner Guide</a></div><div>Need help? <a href="mailto:jacob@tradetoolsmith.com" style="color:#9a3412;font-weight:600;text-decoration:none">jacob@tradetoolsmith.com</a> &middot; <a href="tel:+18443351865" style="color:#9a3412;font-weight:600;text-decoration:none">(844) 335-1865</a></div></footer><script>(function(){
+</main><footer style="max-width:1280px;margin:28px auto 0;padding:16px 18px 36px;border-top:1px solid #d9e2ec;font-size:13.5px;color:#52606d;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><a href="/account.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Account &amp; billing</a> &middot; <a href="/help.html" data-tt-event="help_opened" style="color:#0b1b2b;font-weight:700;text-decoration:none">Help center</a> &middot; <a href="/guide.html" style="color:#0b1b2b;font-weight:700;text-decoration:none">Owner Guide</a></div><div>Need help? <a href="mailto:jacob@tradetoolsmith.com" style="color:#9a3412;font-weight:600;text-decoration:none">jacob@tradetoolsmith.com</a> &middot; <a href="tel:+18443351865" style="color:#9a3412;font-weight:600;text-decoration:none">(844) 335-1865</a></div></footer><script>(function(){
   'use strict';
+  window.ttFormatPhone=window.ttFormatPhone||function(v){return String(v||'');};
   var query = new URLSearchParams(location.search);
-  var state = { leads: [], business: 'Lead Board', hasReviewLink: false, selectedKey: null, preset: 'all', dirty: false, checked: {} };
+  var state = { leads: [], business: 'Lead Board', hasReviewLink: false, selectedKey: null, preset: 'all', presetChosen: false, firstLoad: true, lastUpdated: null, dirty: false, checked: {}, team: [], ownerName: null, me: '' };
+  try { state.me = localStorage.getItem('tt-board-me') || ''; } catch (e) {}
+  function track(event, props) {
+    try {
+      if (window.ttCapture) window.ttCapture(event, props || {});
+      else (window.ttPendingEvents = window.ttPendingEvents || []).push([event, props || {}]);
+    } catch (e) {}
+  }
+  function teamNames() {
+    var names = [];
+    var add = function(n) { n = String(n || '').trim(); if (n && names.indexOf(n) === -1) names.push(n); };
+    add(state.ownerName);
+    (state.team || []).forEach(function(m) { add(m && m.name); });
+    state.leads.forEach(function(l) { add(l.assigned_to); });
+    add(state.me);
+    return names;
+  }
+  function renderMeRow() {
+    var row = document.getElementById('me-row');
+    var sel = document.getElementById('me-select');
+    if (!row || !sel) return;
+    row.hidden = false;
+    var names = teamNames();
+    sel.innerHTML = '<option value="">Pick your name</option>' + names.map(function(n) {
+      return '<option' + (n === state.me ? ' selected' : '') + '>' + esc(n) + '</option>';
+    }).join('');
+    var status = document.getElementById('me-status');
+    if (status) status.textContent = state.me
+      ? 'Tap Mine to see only leads assigned to ' + state.me + '.'
+      : 'Pick your name, then tap Mine to see your leads.';
+  }
   var list = document.getElementById('list');
   var detail = document.getElementById('detail');
   var endpoint = '/.netlify/functions/board?client=' + encodeURIComponent(query.get('client') || '') + '&token=' + encodeURIComponent(query.get('token') || '');
@@ -133,6 +316,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     var shifted = new Date(dateObj.getTime() - dateObj.getTimezoneOffset() * 60000);
     return shifted.toISOString().slice(0, 16);
   }
+  document.addEventListener('click', function(ev){
+    var a = ev.target.closest && ev.target.closest('[data-passive-ack]');
+    if (!a) return;
+    var phone = a.getAttribute('data-phone') || (state.selected && state.selected.phone);
+    var clientId = a.getAttribute('data-client-id') || (state.selected && state.selected.client_id);
+    if (!phone) return;
+    try { navigator.sendBeacon(endpoint, new Blob([JSON.stringify({phone:phone, client_id:clientId, passive_ack:'callback'})], {type:'application/json'})); } catch(e){}
+  });
   function api(body) {
     return fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(response) {
       return response.json().then(function(value) { if (!response.ok) throw value; return value; });
@@ -145,6 +336,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   }
   function resetFilters() {
     state.preset = 'all';
+    state.presetChosen = true;
     document.getElementById('search').value = '';
     document.getElementById('status').value = '';
     document.getElementById('urgency').value = '';
@@ -152,38 +344,149 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     syncPresetUi();
     renderList();
   }
+  var PRESET_DEFS = {
+    all: 'Every lead on this board',
+    needs_callback: 'Open leads that are new, urgent/emergency, or have an overdue follow-up',
+    new: 'Leads not contacted yet',
+    attention: 'Open emergency or urgent leads',
+    follow: 'Leads marked Follow-up',
+    won: 'Jobs you won',
+    closed: 'Jobs won or lost',
+    spam: 'Leads flagged as spam',
+    mine: 'Leads assigned to you'
+  };
+  var PRESET_NAMES = { all:'All leads', needs_callback:'Needs Callback', new:'New', attention:'Urgent',
+    follow:'Follow-ups', won:'Jobs won', closed:'Won / Lost', spam:'Spam', mine:'Mine' };
+  function isOpen(lead) { return lead.lead_status !== 'WON' && lead.lead_status !== 'LOST'; }
+  function isUrgent(lead) { return lead.urgency === 'emergency' || lead.urgency === 'urgent'; }
+  function followOverdue(lead) { return !!lead.follow_up_at && Date.parse(lead.follow_up_at) <= Date.now(); }
+  // Single source of truth: KPI counts, queue filtering and explanations all use this.
+  function presetMatch(lead, preset) {
+    if (preset === 'needs_callback') return isOpen(lead) && (lead.lead_status === 'NEW' || isUrgent(lead) || followOverdue(lead));
+    if (preset === 'new') return lead.lead_status === 'NEW';
+    if (preset === 'attention') return isOpen(lead) && isUrgent(lead);
+    if (preset === 'follow') return lead.lead_status === 'FOLLOW_UP';
+    if (preset === 'won') return lead.lead_status === 'WON';
+    if (preset === 'closed') return lead.lead_status === 'WON' || lead.lead_status === 'LOST';
+    if (preset === 'spam') return !!lead.is_spam;
+    if (preset === 'mine') return !!state.me && lead.assigned_to === state.me;
+    return true;
+  }
+  function labelUrgency(value) {
+    var v = String(value || 'routine').toLowerCase();
+    return v.charAt(0).toUpperCase() + v.slice(1);
+  }
+  function labelStatus(value) {
+    return { NEW:'New', CONTACTED:'Contacted', FOLLOW_UP:'Follow-up', WON:'Won', LOST:'Lost' }[value] || String(value || '').replace('_', ' ');
+  }
+  function ageHours(lead) {
+    var t = Date.parse(lead.created_at || lead.updated_at || '');
+    return isNaN(t) ? 0 : Math.max(0, (Date.now() - t) / 36e5);
+  }
+  function waitingLabel(lead) {
+    var hrs = ageHours(lead);
+    if (hrs < 1) { var m = Math.max(1, Math.round(hrs * 60)); return 'waiting ' + m + (m === 1 ? ' minute' : ' minutes'); }
+    if (hrs < 48) { var h = Math.floor(hrs); return 'waiting ' + h + (h === 1 ? ' hour' : ' hours'); }
+    var d = Math.floor(hrs / 24); return 'waiting ' + d + (d === 1 ? ' day' : ' days');
+  }
+  function isToday(value) {
+    var t = Date.parse(value || ''); if (isNaN(t)) return false;
+    var a = new Date(t), b = new Date();
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  function handledTodayCount() {
+    return state.leads.filter(function(l) {
+      if (l.lead_status === 'NEW') return false;
+      return isToday(l.status_updated_at) || isToday(l.owner_ack_at) ||
+        (isToday(l.updated_at) && isToday(l.created_at));
+    }).length;
+  }
+  function renderHero() {
+    var hero = document.getElementById('hero'); if (!hero) return;
+    var need = state.leads.filter(function(l) { return presetMatch(l, 'needs_callback'); }).length;
+    var handled = handledTodayCount();
+    hero.hidden = false;
+    document.getElementById('hero-line').textContent =
+      handled + ' handled today \u00b7 ' + need + (need === 1 ? ' needs' : ' need') + ' a callback';
+    var total = handled + need;
+    var pct = need === 0 ? 100 : (total ? Math.round(handled / total * 100) : 0);
+    document.getElementById('hero-sub').textContent = need === 0
+      ? 'All caught up. New calls will show here right away.'
+      : 'Start at the top of the list \u2014 ' + pct + '% of the way to caught up.';
+    document.getElementById('hero-progress').setAttribute('aria-valuenow', String(pct));
+    document.getElementById('hero-progress-bar').style.width = pct + '%';
+  }
+  function renderLive() {
+    var el = document.getElementById('live-text'); if (!el || !state.lastUpdated) return;
+    var secs = Math.round((Date.now() - state.lastUpdated) / 1000);
+    el.textContent = 'Live \u00b7 updated ' + (secs < 45 ? 'just now' : Math.max(1, Math.round(secs / 60)) + 'm ago');
+  }
+  // Which lead first: emergencies, then urgent, overdue follow-ups, then
+  // longest-waiting new leads. Closed jobs sink to the bottom.
+  function priorityRank(lead) {
+    if (lead.is_spam) return 90;
+    if (lead.lead_status === 'WON') return 80;
+    if (lead.lead_status === 'LOST') return 81;
+    if (lead.urgency === 'emergency') return 0;
+    if (lead.urgency === 'urgent') return 1;
+    if (followOverdue(lead)) return 2;
+    if (lead.lead_status === 'NEW' && ageHours(lead) > 24) return 3;
+    if (lead.lead_status === 'NEW') return 4;
+    if (lead.lead_status === 'FOLLOW_UP' || lead.follow_up_at) return 5;
+    if (lead.lead_status === 'CONTACTED') return 6;
+    return 7;
+  }
+  function nextReason(lead) {
+    if (lead.urgency === 'emergency') return 'Emergency · ' + waitingLabel(lead);
+    if (lead.urgency === 'urgent') return 'Urgent · ' + waitingLabel(lead);
+    if (followOverdue(lead)) return 'Follow-up overdue · was due ' + relative(lead.follow_up_at);
+    if (lead.lead_status === 'NEW') return 'New lead · ' + waitingLabel(lead);
+    if (lead.lead_status === 'FOLLOW_UP') return 'Follow-up' + (lead.follow_up_at ? ' due ' + relative(lead.follow_up_at) : '');
+    return labelStatus(lead.lead_status) + ' · ' + waitingLabel(lead);
+  }
   function filtered() {
     var term = document.getElementById('search').value.trim().toLowerCase();
     var status = document.getElementById('status').value;
     var urgency = document.getElementById('urgency').value;
     var date = document.getElementById('date').value;
     return state.leads.filter(function(lead) {
-      if (state.preset === 'needs_callback') {
-        if (lead.lead_status === 'WON' || lead.lead_status === 'LOST') return false;
-      } else if (state.preset === 'new') {
-        if (lead.lead_status !== 'NEW') return false;
-      } else if (state.preset === 'attention') {
-        if ((lead.urgency !== 'emergency' && lead.urgency !== 'urgent') || lead.lead_status === 'WON' || lead.lead_status === 'LOST') return false;
-      } else if (state.preset === 'follow') {
-        if (lead.lead_status !== 'FOLLOW_UP' && !lead.follow_up_at) return false;
-      } else if (state.preset === 'won') {
-        if (lead.lead_status !== 'WON' && lead.lead_status !== 'LOST') return false;
-      }
-      var haystack = [lead.name, lead.phone, lead.service, lead.address, lead.summary].join(' ').toLowerCase();
+      if (!presetMatch(lead, state.preset)) return false;
+      var haystack = [lead.name, lead.phone, lead.service, lead.address, lead.summary, lead.assigned_to].join(' ').toLowerCase();
       return (!term || haystack.indexOf(term) >= 0) &&
         (!status || lead.lead_status === status) &&
         (!urgency || lead.urgency === urgency) &&
         (!date || String(lead.created_at || lead.updated_at || '').slice(0,10) === date);
+    }).sort(function(a, b) {
+      var rank = priorityRank(a) - priorityRank(b);
+      if (rank) return rank;
+      var at = Date.parse(a.created_at || a.updated_at || '') || 0;
+      var bt = Date.parse(b.created_at || b.updated_at || '') || 0;
+      return priorityRank(a) >= 80 ? bt - at : at - bt; // open: longest waiting first; closed: newest first
     });
   }
   function renderList() {
+    renderHero();
     var leads = filtered();
+    var qc=document.getElementById('queue-count'); if(qc) qc.textContent=leads.length+' shown';
+    var cs=document.getElementById('controls-summary');
+    if (cs) cs.textContent = (PRESET_NAMES[state.preset] || 'All leads') + ' · ' + leads.length + ' shown';
+    var nl=document.getElementById('next-line');
+    if (nl) {
+      var firstOpen = leads.filter(isOpen)[0];
+      var def = state.preset !== 'all' ? ' Showing ' + (PRESET_NAMES[state.preset] || state.preset) + ': ' + (PRESET_DEFS[state.preset] || '') + '.' : '';
+      nl.innerHTML = firstOpen
+        ? '<b>Start with ' + esc(firstOpen.name || ttFormatPhone(firstOpen.phone)) + '</b> — ' + esc(nextReason(firstOpen)) + '. Sorted by urgency, then longest waiting.' + esc(def)
+        : (leads.length ? 'No open leads in this view.' + esc(def) : esc(def.trim()));
+    }
     if (!state.leads.length) {
-      list.innerHTML = '<p class="empty"><b>All caught up — no leads right now.</b><br>New qualified calls and emergency transfers will appear here right away.</p>';
+      list.innerHTML = '<div class="empty"><div class="empty-check" aria-hidden="true">\u2713</div><p style="margin:0 0 6px"><b>All caught up \u2014 no leads right now.</b></p><p style="margin:0">Next: nothing to do. New calls and emergency transfers will appear here right away, and we will text you.</p></div>';
       return;
     }
     if (!leads.length) {
-      list.innerHTML = '<div class="empty"><p style="margin:0 0 12px"><b>Caught up — no leads match this filter.</b></p><button class="btn sm" id="reset-filters" type="button">Show all leads</button></div>';
+      list.innerHTML = '<div class="empty"><div class="empty-check" aria-hidden="true">\u2713</div><p style="margin:0 0 6px"><b>' + (state.preset === 'mine'
+        ? 'Nothing assigned to you right now. Nice and clear.'
+        : state.preset === 'needs_callback' ? 'All caught up \u2014 nobody is waiting on a callback.'
+        : 'Caught up \u2014 no leads match this filter.') + '</b></p><p style="margin:0 0 12px">Next: new calls will appear here right away.</p><button class="btn sm" id="reset-filters" type="button">Show all leads</button></div>';
       var resetBtn = document.getElementById('reset-filters');
       if (resetBtn) resetBtn.onclick = resetFilters;
       return;
@@ -191,29 +494,53 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     list.innerHTML = leads.map(function(lead, index) {
       var overdue = lead.follow_up_at && Date.parse(lead.follow_up_at) <= Date.now();
       var key = leadKey(lead);
-      var classes = ['lead', lead.urgency || 'routine', lead.lead_status === 'WON' ? 'won' : '', overdue ? 'overdue' : '', state.selectedKey === key ? 'selected' : ''].join(' ');
-      var valueBadge = (lead.lead_status === 'WON' && Number(lead.won_amount) > 0)
-        ? '<span>· $' + Number(lead.won_amount).toLocaleString() + '</span>' : '';
       var ageH = (Date.now() - Date.parse(lead.created_at || lead.updated_at || '')) / 36e5;
-      var rotting = (lead.lead_status === 'NEW' && ageH > 24) ? '<span style="color:#b91c1c;font-weight:700">· Waiting ' + Math.floor(ageH / 24) + 'd — call now</span>'
-        : (lead.lead_status === 'NEW' && ageH > 1) ? '<span style="color:#b45309;font-weight:700">· Waiting ' + Math.floor(ageH) + 'h</span>' : '';
-      var mapLink = lead.address ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lead.address) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">Map</a>' : '';
-      return '<article class="' + classes + '" data-index="' + index + '" tabindex="0" role="button">' +
-        '<label style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" class="bulk-check" data-key="' + esc(key) + '"' + (state.checked[key] ? ' checked' : '') + ' aria-label="Select lead"> Select</label>' +
-        '<div class="leadtop"><div><h2>' + esc(lead.name || lead.phone) + '</h2><p>' + esc(lead.service || 'Service request') + '</p></div>' +
-        '<span class="pill ' + esc(lead.lead_status) + '">' + esc(lead.lead_status.replace('_',' ')) + '</span></div>' +
-        '<div class="meta"><span>' + esc(lead.phone) + '</span><span>·</span><span>' + esc(relative(lead.updated_at)) + '</span>' +
-        (lead.follow_up_at ? '<span>· Follow-up ' + esc(relative(lead.follow_up_at)) + '</span>' : '') + valueBadge + rotting + (mapLink ? '<span>·</span>' + mapLink : '') + '</div>' +
-        (lead.summary ? '<p>' + esc(lead.summary) + '</p>' : '') + '</article>';
+      var classes = ['lead', lead.urgency || 'routine', (lead.lead_status==='NEW'&&ageH>24)?'rotting':(lead.lead_status==='NEW'&&ageH>1)?'at-risk':'', lead.is_spam?'spam':'', state.selectedKey === key ? 'selected' : ''].join(' ');
+      var valueBadge = lead.lead_status !== 'WON' ? ''
+        : (Number(lead.won_amount) > 0
+          ? '<span>\u00b7 $' + Number(lead.won_amount).toLocaleString() + ' won job logged</span>'
+          : '<span>\u00b7 No job value entered yet</span>');
+      var late = isOpen(lead) && lead.lead_status === 'NEW' && ageH > 24;
+      var waitLine = isOpen(lead)
+        ? '<span class="waiting' + (late ? ' late' : '') + '">' + esc(waitingLabel(lead).replace(/^waiting/, 'Waiting')) + (late ? ' \u2014 call soon' : '') + '</span>'
+        : '';
+      var spamChip = lead.is_spam ? '<span class="signal spam">Spam</span>' : '';
+      var nextChip = lead.next_step ? '<span class="signal next">Next: ' + esc(lead.next_step) + '</span>' : '';
+      var assignedChip = lead.assigned_to ? '<span class="signal assigned">' + esc(lead.assigned_to) + '</span>' : '';
+      var startChip = (index === 0 && isOpen(lead)) ? '<span class="signal start">Start here</span>' : '';
+      var urgChip = (lead.urgency === 'emergency' || lead.urgency === 'urgent')
+        ? '<span class="signal urg-' + esc(lead.urgency) + '">' + esc(labelUrgency(lead.urgency)) + '</span>' : '';
+      var cardFirst = String(lead.name || '').trim().split(/\s+/)[0] || '';
+      var cardSms = 'sms:' + encodeURIComponent(lead.phone || '') + '?&body=' +
+        encodeURIComponent('Hi' + (cardFirst ? ' ' + cardFirst : '') + ', this is ' + (state.business || 'our team') + ' following up on your call.');
+      var chips = startChip + urgChip + spamChip + assignedChip + nextChip;
+      return '<article class="' + classes + '" data-index="' + index + '" tabindex="0" role="button" aria-label="' + esc((lead.name || ttFormatPhone(lead.phone)) + ', ' + labelUrgency(lead.urgency) + ', ' + labelStatus(lead.lead_status)) + '">' +
+        '<div class="leadtop"><div><h2>' + esc(lead.name || ttFormatPhone(lead.phone)) + '</h2><p>' + esc(lead.service || 'Service request') + '</p></div>' +
+        '<span class="pill ' + esc(lead.lead_status) + '"><span class="dot" aria-hidden="true"></span>' + esc(labelStatus(lead.lead_status)) + '</span></div>' +
+        '<div class="meta"><label class="select-lead"><input type="checkbox" class="bulk-check" data-key="' + esc(key) + '"' + (state.checked[key] ? ' checked' : '') + ' aria-label="Select lead"></label>' +
+        (waitLine ? waitLine + '<span>\u00b7</span>' : '') + '<span>' + esc(ttFormatPhone(lead.phone)) + '</span>' + valueBadge +
+        (lead.follow_up_at && isOpen(lead) ? '<span>\u00b7 Follow-up ' + esc(relative(lead.follow_up_at)) + '</span>' : '') + '</div>' +
+        (chips ? '<div class="meta">' + chips + '</div>' : '') +
+        (lead.summary ? '<p>' + esc(lead.summary) + '</p>' : '') +
+        (isOpen(lead) && lead.phone ? '<div class="card-actions">' +
+          '<a class="btn primary" data-passive-ack="callback" data-phone="' + esc(lead.phone) + '" data-client-id="' + esc(lead.client_id || '') + '" href="tel:' + esc(lead.phone) + '" aria-label="Call ' + esc(lead.name || ttFormatPhone(lead.phone)) + '">Call</a>' +
+          '<a class="btn text-primary" data-passive-ack="callback" data-phone="' + esc(lead.phone) + '" data-client-id="' + esc(lead.client_id || '') + '" href="' + esc(cardSms) + '" aria-label="Text ' + esc(lead.name || ttFormatPhone(lead.phone)) + '">Text</a></div>' : '') +
+        '</article>';
     }).join('');
+    list.querySelectorAll('.card-actions a').forEach(function(a) {
+      a.addEventListener('click', function(event) { event.stopPropagation(); });
+    });
     list.querySelectorAll('.lead').forEach(function(card) {
       var select = function() {
         var picked = leads[Number(card.dataset.index)];
         if (!picked) return;
+        if (state.dirty && leadKey(picked) !== state.selectedKey &&
+            !window.confirm('You have unsaved changes on the open lead. Discard them and open this lead?')) return;
         state.selectedKey = leadKey(picked);
         state.dirty = false;
         renderList();
         renderDetail(picked);
+        if (window.innerWidth <= 900) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
       };
       card.addEventListener('click', select);
       card.addEventListener('keydown', function(event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } });
@@ -241,8 +568,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     var events = [];
     if (lead.created_at) events.push({ at: lead.created_at, label: 'Lead captured' + (lead.summary ? ': ' + lead.summary : '') });
     if (lead.warm_sent_at) events.push({ at: lead.warm_sent_at, label: 'Auto follow-up text sent' });
-    if (lead.owner_ack_at) events.push({ at: lead.owner_ack_at, label: 'Owner acknowledged' });
-    if (lead.status_updated_at) events.push({ at: lead.status_updated_at, label: 'Status: ' + String(lead.lead_status || '').replace('_', ' ') });
+    if (lead.owner_ack_at) events.push({ at: lead.owner_ack_at, label: 'You saw this lead' });
+    if (lead.status_updated_at) events.push({ at: lead.status_updated_at, label: 'Status: ' + labelStatus(lead.lead_status) });
     if (lead.follow_up_at) events.push({ at: lead.follow_up_at, label: 'Follow-up scheduled' });
     if (lead.review_sent_at) events.push({ at: lead.review_sent_at, label: 'Google review request sent' });
     (lead.notes || []).forEach(function(note) { events.push({ at: note.at, label: note.text }); });
@@ -261,27 +588,93 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     if (prefCallback && prefCallback !== prefService) timeFacts += '<div class="fact"><b>Preferred callback time</b>' + esc(prefCallback) + '</div>';
     else if (!prefService && prefCallback) timeFacts += '<div class="fact"><b>Preferred callback time</b>' + esc(prefCallback) + '</div>';
     var showReviewBtn = lead.lead_status === 'WON' && state.hasReviewLink && lead.has_review_consent && !lead.review_sent_at;
+    var safeRec = typeof lead.recording_url === 'string' && /^https:\/\/[^\s"'<>]{8,600}$/i.test(lead.recording_url) ? lead.recording_url : '';
+    var durLabel = (typeof lead.duration_sec === 'number' && lead.duration_sec > 0) ? (Math.floor(lead.duration_sec/60) ? Math.floor(lead.duration_sec/60)+'m '+(lead.duration_sec%60)+'s' : (lead.duration_sec%60)+'s') : '';
     var wonVal = (lead.won_amount !== null && lead.won_amount !== undefined && lead.won_amount !== '') ? String(lead.won_amount) : '';
 
-    detail.innerHTML = '<h2>' + esc(lead.name || lead.phone) + '</h2><p class="service">' + esc(lead.service || 'Service request') + '</p>' +
-      '<div class="facts"><div class="fact"><b>Phone</b>' + esc(lead.phone) + '</div>' +
+    var auditEvents = events.filter(function(ev){return /Status:|You saw this lead|review request|follow-up text/i.test(ev.label);});
+    var threadMsgs = (Array.isArray(lead.messages) ? lead.messages : []).filter(function(m) { return m && m.body; });
+    var canText = lead.sms_can_send !== false;
+    var threadHtml = threadMsgs.length
+      ? '<div class="thread" aria-label="Text thread">' + threadMsgs.map(function(m) {
+          var out = m.direction === 'out';
+          return '<div class="bubble ' + (out ? 'out' : 'in') + (m.failed ? ' failed' : '') + '">' +
+            esc(m.body) + '<time>' + (out ? 'You · ' : 'Customer · ') + esc(relative(m.at)) + (m.failed ? ' · did not send' : '') + '</time></div>';
+        }).join('') + '</div>'
+      : '<p class="thread-empty">No texts yet. Send the first one below and the thread will live here.</p>';
+    var smsPanel = '<div data-panel="messages" id="panel-messages" role="tabpanel" aria-labelledby="tab-messages" hidden>' +
+      threadHtml +
+      (canText
+        ? '<p class="sms-note">Texts go from your business number. We check permission before sending, and never text anyone who replied STOP.</p>'
+        : '<p class="sms-note blocked">' + esc(lead.sms_block_reason || 'Texting this customer from the board is not available. Call them instead.') + '</p>') +
+      '<div class="composer" style="margin-top:10px">' +
+      '<label for="sms-body" style="font-weight:600;font-size:13px">Text ' + esc(firstName || 'this customer') + '</label>' +
+      '<textarea class="field" id="sms-body" maxlength="480" placeholder="Hi, this is ' + esc(state.business || 'our team') + ' — following up on your call."' + (canText ? '' : ' disabled') + '></textarea>' +
+      '<button class="btn primary" id="sms-send" type="button"' + (canText ? '' : ' disabled') + '>Send text</button>' +
+      '<div class="save" id="sms-state" role="status" aria-live="polite"></div></div></div>';
+    var assignOptions = ['<option value="">Not assigned yet</option>'].concat(teamNames().map(function(n) {
+      return '<option' + (n === lead.assigned_to ? ' selected' : '') + '>' + esc(n) + '</option>';
+    })).join('');
+    var tabDefs = [
+      ['overview', 'Overview', ''],
+      ['messages', 'Messages', threadMsgs.length ? '<span class="n">' + threadMsgs.length + '</span>' : '']
+    ];
+    if (events.length) tabDefs.push(['history', 'History', '<span class="n">' + events.length + '</span>']);
+    var stepDefs = [['NEW','New'],['CONTACTED','Contacted'],['FOLLOW_UP','Follow-up'],['WON','Won']];
+    var stepIdx = stepDefs.map(function(x){return x[0];}).indexOf(lead.lead_status);
+    var stepper = '<div class="stepper" role="group" aria-label="Lead status: tap to change">' + stepDefs.map(function(st, i) {
+      var cls = 'step' + (stepIdx > i ? ' done' : '') + (stepIdx === i ? (st[0] === 'WON' ? ' won-now' : ' now') : '');
+      return '<button type="button" class="' + cls + '" data-step="' + st[0] + '"' +
+        (stepIdx === i ? ' aria-current="step"' : '') + ' aria-label="Mark ' + st[1] + '">' +
+        (stepIdx > i || (stepIdx === i && st[0] === 'WON') ? '\u2713 ' : '') + st[1] + '</button>';
+    }).join('') + '</div>' +
+      (lead.lead_status === 'LOST' ? '<p class="sms-note" style="margin:-6px 0 12px">Marked Lost. Tap a step above to reopen it.</p>' : '');
+    var tabBar = '<div class="tabs" role="tablist" aria-label="Lead detail sections">' + tabDefs.map(function(t, i) {
+      return '<button type="button" class="tab" role="tab" id="tab-' + t[0] + '" data-tab="' + t[0] +
+        '" aria-selected="' + (i === 0 ? 'true' : 'false') + '" aria-controls="panel-' + t[0] +
+        '" tabindex="' + (i === 0 ? '0' : '-1') + '">' + t[1] + t[2] + '</button>';
+    }).join('') + '</div>';
+    var suggestedNext = lead.next_step ? lead.next_step
+      : (isOpen(lead) ? 'Call ' + (firstName || 'them') + ' now — ' + nextReason(lead).toLowerCase() + '.' : 'No action needed — this job is ' + labelStatus(lead.lead_status).toLowerCase() + '.');
+    detail.innerHTML = '<p class="section-label">Lead details</p><h2>' + esc(lead.name || ttFormatPhone(lead.phone)) + '</h2><p class="service">' + esc(lead.service || 'Service request') + ' · ' + esc(ttFormatPhone(lead.phone)) + '</p>' +
+      '<p class="next-banner"><b>Next step:</b> ' + esc(suggestedNext) + '</p>' + stepper +
+      '<div class="primary-actions">' +
+      '<a class="btn primary" data-passive-ack="callback" href="tel:' + esc(lead.phone) + '" aria-label="Call ' + esc(lead.name || ttFormatPhone(lead.phone)) + '">Call</a>' +
+      '<a class="btn text-primary" data-passive-ack="callback" href="' + esc(smsHref) + '" aria-label="Text ' + esc(lead.name || ttFormatPhone(lead.phone)) + ' from my phone">Text</a>' +
+      '</div>' + tabBar + '<div data-panel="overview" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">' +
+      '<div class="facts"><div class="fact"><b>Phone</b>' + esc(ttFormatPhone(lead.phone)) + '</div>' +
       (lead.address ? '<div class="fact"><b>Service location</b>' + esc(lead.address) + '</div>' : '') +
-      '<div class="fact"><b>Urgency</b>' + esc(lead.urgency || 'routine') + '</div>' +
+      '<div class="fact"><b>Urgency</b>' + esc(labelUrgency(lead.urgency)) + '</div>' +
+      '<div class="fact"><b>Assigned to</b>' + esc(lead.assigned_to || 'Not assigned yet') + '</div>' +
       timeFacts +
+      (durLabel ? '<div class="fact"><b>Call duration</b>' + esc(durLabel) + '</div>' : '') +
       '<div class="fact"><b>Call summary</b>' + esc(lead.summary || 'No summary available') + '</div>' +
+      (safeRec ? '<div class="fact"><b>Call recording' + (durLabel ? ' \u00b7 ' + esc(durLabel) : '') + '</b><audio controls preload="none" src="' + esc(safeRec) + '" style="width:100%;margin-top:4px"></audio></div>' : '') +
+      (lead.transcript ? '<details class="fact"><summary style="cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center">Full call transcript</summary><span style="white-space:pre-wrap">' + esc(lead.transcript) + '</span></details>' : '') +
+      '</div></div>' + smsPanel + '<div data-panel="overview-rest">' +
       (lead.warm_sent_at ? '<div class="fact"><b>Auto follow-up text</b>Sent ' + esc(relative(lead.warm_sent_at)) + '</div>' : '') +
       (lead.review_sent_at ? '<div class="fact"><b>Google review request</b>Sent ' + esc(relative(lead.review_sent_at)) + '</div>' : '') +
-      '</div>' +
       '<div class="actions">' +
-      '<a class="btn primary" href="tel:' + esc(lead.phone) + '">Call</a>' +
-      '<a class="btn" href="' + esc(smsHref) + '">Text</a>' +
       '<button class="btn" id="copy" type="button">Copy number</button>' +
       '<button class="btn won" id="quick-won" type="button">Mark Won</button>' +
       '</div>' +
+      '<div class="won-prompt" id="won-prompt" hidden role="group" aria-label="Job value">' +
+      '<h3>Job won \u2014 nice work.</h3><p>What was it worth? Tap an amount to log this win, or enter your own.</p>' +
+      '<div class="quickrow" role="group" aria-label="Quick job values">' +
+      [250, 500, 1000].map(function(v) { return '<button class="btn sm won-chip" type="button" data-won-value="' + v + '" aria-pressed="false">$' + v.toLocaleString() + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="won-custom"><input class="field" id="won-custom" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="Custom $" aria-label="Custom job value in dollars">' +
+      '<button class="btn won" id="won-confirm" type="button">Mark Won</button>' +
+      '<button class="btn" id="won-skip" type="button">Skip</button></div>' +
+      '<p class="won-note">Skipping still marks it won. No job value entered yet means this job is not counted in your totals. Add the value any time.</p>' +
+      '</div>' +
       (showReviewBtn ? '<div class="formrow"><button class="btn" id="send-review" type="button">Send Google Review Request</button></div>' : '') +
+      '<div class="assign-row"><label for="lead-assignee">Assign to</label>' +
+      '<select class="field" id="lead-assignee">' + assignOptions + '</select>' +
+      '<div class="save" id="assign-state" role="status" aria-live="polite"></div></div>' +
       '<div class="formrow"><label for="lead-status">Lead status</label><select class="field" id="lead-status">' +
-      ['NEW','CONTACTED','FOLLOW_UP','WON','LOST'].map(function(status) { return '<option' + (status === lead.lead_status ? ' selected' : '') + '>' + status + '</option>'; }).join('') + '</select></div>' +
-      '<div class="formrow"><label for="won-amount">Job value ($ optional)</label><input class="field" id="won-amount" type="number" min="0" max="1000000" step="1" placeholder="e.g. 450" value="' + esc(wonVal) + '"></div>' +
+      ['NEW','CONTACTED','FOLLOW_UP','WON','LOST'].map(function(status) { return '<option value="' + status + '"' + (status === lead.lead_status ? ' selected' : '') + '>' + labelStatus(status) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="formrow"><label for="won-amount">Job value in dollars, optional</label><input class="field" id="won-amount" type="number" min="0" max="1000000" step="1" placeholder="e.g. 500" value="' + esc(wonVal) + '"></div>' +
       '<div class="formrow"><label for="follow">Follow-up reminder</label><input class="field" id="follow" type="datetime-local" value="' + esc(localFollow) + '">' +
       '<div class="quickrow" role="group" aria-label="Quick reminder presets">' +
       '<button class="btn sm" type="button" data-snooze="2h">+2h</button>' +
@@ -289,7 +682,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       '<button class="btn sm" type="button" data-snooze="mon8">Mon 8 AM</button>' +
       '<button class="btn sm" id="clear-follow" type="button">Clear reminder</button>' +
       '</div></div>' +
-      '<div class="formrow"><label for="next-step">Next step</label><input class="field" id="next-step" maxlength="120" placeholder="e.g. Call back Thu 9 AM with quote"></div>' +
+      '<div class="formrow"><label for="next-step">Next step</label><input class="field" id="next-step" maxlength="120" placeholder="e.g. Call back Thu 9 AM with quote" value="' + esc(lead.next_step || '') + '"></div>' +
       '<div class="formrow"><label for="note">Add note</label>' +
       '<div class="quickrow" role="group" aria-label="Quick outcome notes">' +
       '<button class="btn sm" type="button" data-note-tag="Left VM">Left VM</button>' +
@@ -300,19 +693,136 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       '</div>' +
       '<textarea class="field" id="note" maxlength="1000" placeholder="What happened?"></textarea>' +
       '<button class="btn primary" id="save" type="button">Save updates</button></div>' +
-      '<div class="save" id="save-state" role="status"></div><div class="notes">' + notes + '</div>';
+      '<div class="save" id="save-state" role="status"></div>' +
+      '<div class="sticky-save" id="sticky-save" hidden><b>Unsaved changes</b>' +
+      '<button class="btn ghost" id="discard-sticky" type="button">Discard</button>' +
+      '<button class="btn primary" id="save-sticky" type="button">Save</button></div></div>' +
+      (events.length ? '<div data-panel="history" id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden><div class="notes">' + notes + '</div>' +
+      (auditEvents.length ? '<h3 style="margin:16px 0 8px">Record</h3>' + auditEvents.map(function(ev){return '<div class="audit-row">' + esc(relative(ev.at)) + ' \u00b7 ' + esc(ev.label) + '</div>';}).join('') : '') + '</div>' : '');
+    var tabs = Array.prototype.slice.call(detail.querySelectorAll('.tab'));
+    function activateTab(tab, focus) {
+      tabs.forEach(function(x) {
+        var on = x === tab;
+        x.setAttribute('aria-selected', on ? 'true' : 'false');
+        x.tabIndex = on ? 0 : -1;
+      });
+      var name = tab.getAttribute('data-tab');
+      detail.querySelectorAll('[data-panel]').forEach(function(panel) {
+        var pn = panel.getAttribute('data-panel');
+        panel.hidden = !(pn === name || (name === 'overview' && pn === 'overview-rest'));
+      });
+      if (focus) tab.focus();
+      if (name === 'messages') {
+        var thread = detail.querySelector('.thread');
+        if (thread) thread.scrollTop = thread.scrollHeight;
+      }
+    }
+    tabs.forEach(function(tab, i) {
+      tab.onclick = function() { activateTab(tab, false); };
+      tab.addEventListener('keydown', function(ev) {
+        var next = null;
+        if (ev.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+        else if (ev.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+        else if (ev.key === 'Home') next = tabs[0];
+        else if (ev.key === 'End') next = tabs[tabs.length - 1];
+        if (next) { ev.preventDefault(); activateTab(next, true); }
+      });
+    });
+    var assigneeSel = document.getElementById('lead-assignee');
+    if (assigneeSel) {
+      assigneeSel.addEventListener('change', function() {
+        var who = assigneeSel.value || null;
+        var st = document.getElementById('assign-state');
+        assigneeSel.disabled = true;
+        if (st) st.textContent = 'Saving…';
+        api({ client_id: lead.client_id, phone: lead.phone, expected_created_at: lead.created_at || '', assigned_to: who })
+          .then(function() {
+            lead.assigned_to = who;
+            assigneeSel.disabled = false;
+            if (st) st.textContent = who
+              ? '✓ Assigned to ' + who + '. They will see it under Mine.'
+              : '✓ Assignment cleared.';
+            track('board_lead_assigned', { assigned: !!who });
+            renderList();
+          })
+          .catch(function(error) {
+            assigneeSel.disabled = false;
+            assigneeSel.value = lead.assigned_to || '';
+            if (st) st.textContent = (error && (error.message || error.error)) || 'Could not save the assignment. Try again.';
+          });
+      });
+    }
+    var smsSend = document.getElementById('sms-send');
+    if (smsSend) {
+      smsSend.onclick = function() {
+        var box = document.getElementById('sms-body');
+        var st = document.getElementById('sms-state');
+        var text = box.value.trim();
+        if (!text) { if (st) st.textContent = 'Write a message first.'; box.focus(); return; }
+        smsSend.disabled = true;
+        if (st) st.textContent = 'Sending…';
+        api({ action: 'send_sms', client_id: lead.client_id, phone: lead.phone, expected_created_at: lead.created_at || '', body: text })
+          .then(function(result) {
+            smsSend.disabled = false;
+            box.value = '';
+            var record = (result && result.message) || { direction: 'out', body: text, at: new Date().toISOString() };
+            lead.messages = (Array.isArray(lead.messages) ? lead.messages : []).concat([record]);
+            if (st) st.textContent = '✓ Text sent.';
+            track('board_sms_sent', {});
+            var keepTab = 'messages';
+            renderDetail(lead);
+            var tab = detail.querySelector('[data-tab="' + keepTab + '"]');
+            if (tab) tab.click();
+            var st2 = document.getElementById('sms-state');
+            if (st2) st2.textContent = '✓ Text sent.';
+          })
+          .catch(function(error) {
+            smsSend.disabled = false;
+            if (st) st.textContent = (error && (error.message || error.error)) || 'That text did not go through. Try again, or call them.';
+            if (error && error.error === 'lead_mismatch') load();
+          });
+      };
+    }
 
-    var markDirty = function() { state.dirty = true; };
+    var markDirty = function() {
+      state.dirty = true;
+      var bar = document.getElementById('sticky-save');
+      if (bar) bar.hidden = false;
+    };
+    detail.querySelectorAll('[data-step]').forEach(function(btn) {
+      btn.onclick = function() {
+        var target = btn.getAttribute('data-step');
+        if (target === lead.lead_status) return;
+        if (target === 'WON') { requestWonSave('WON'); return; }
+        var sel = document.getElementById('lead-status');
+        if (sel) sel.value = target;
+        detail.querySelectorAll('[data-step]').forEach(function(b) {
+          b.classList.toggle('now', b === btn);
+          if (b === btn) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+        });
+        markDirty();
+        var msg = document.getElementById('save-state');
+        if (msg) msg.textContent = 'Marked ' + labelStatus(target) + ' \u2014 tap Save below to keep it.';
+      };
+    });
+    var stickySave = document.getElementById('save-sticky');
+    if (stickySave) stickySave.onclick = function() { document.getElementById('save').click(); };
+    var stickyDiscard = document.getElementById('discard-sticky');
+    if (stickyDiscard) stickyDiscard.onclick = function() {
+      state.dirty = false;
+      renderDetail(lead);
+      renderList();
+    };
     ['lead-status','won-amount','follow','note','next-step'].forEach(function(id) {
       var el = document.getElementById(id);
       if (el) { el.addEventListener('input', markDirty); el.addEventListener('change', markDirty); }
     });
     document.getElementById('copy').onclick = function() {
-      navigator.clipboard.writeText(lead.phone).then(function(){ document.getElementById('copy').textContent = 'Copied'; });
+      navigator.clipboard.writeText(ttFormatPhone(lead.phone)).then(function(){ document.getElementById('copy').textContent = 'Copied'; });
     };
     document.getElementById('clear-follow').onclick = function() {
       document.getElementById('follow').value = '';
-      state.dirty = true;
+      markDirty();
     };
     detail.querySelectorAll('[data-snooze]').forEach(function(btn) {
       btn.onclick = function() {
@@ -333,7 +843,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
         document.getElementById('follow').value = localDatetimeInput(target);
         var st = document.getElementById('lead-status');
         if (st && st.value !== 'WON' && st.value !== 'LOST') st.value = 'FOLLOW_UP';
-        state.dirty = true;
+        markDirty();
       };
     });
     detail.querySelectorAll('[data-note-tag]').forEach(function(btn) {
@@ -341,7 +851,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
         var box = document.getElementById('note');
         var tag = btn.getAttribute('data-note-tag') || '';
         box.value = box.value.trim() ? (box.value.trim() + ' · ' + tag) : tag;
-        state.dirty = true;
+        markDirty();
       };
     });
     function submitSave(overrideStatus) {
@@ -362,8 +872,19 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       if (rawWon !== '') payload.won_amount = Number(rawWon);
       api(payload).then(function() {
         state.dirty = false;
-        message.textContent = 'Saved.';
-        return load();
+        message.textContent = '\u2713 Saved.';
+        track('board_lead_saved', { status: payload.status || '' });
+        var wonNow = payload.status === 'WON';
+        var wonAmt = Number(payload.won_amount) || 0;
+        return load().then(function() {
+          if (!wonNow) return;
+          var toast = document.getElementById('win-toast');
+          if (!toast) return;
+          toast.textContent = '\u2713 Job won \u2014 nice work!' +
+            (wonAmt > 0 ? ' $' + wonAmt.toLocaleString() + ' won job logged.' : ' No job value entered yet. Add it any time to count this job in your totals.');
+          toast.hidden = false;
+          setTimeout(function() { toast.hidden = true; }, 6000);
+        });
       }).catch(function(error) {
         if (error && error.error === 'lead_mismatch') {
           state.dirty = false;
@@ -375,8 +896,39 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
         button.disabled = false;
       });
     }
-    document.getElementById('save').onclick = function() { submitSave(); };
-    document.getElementById('quick-won').onclick = function() { submitSave('WON'); };
+    var pendingWonOverride = null;
+    function requestWonSave(overrideStatus) {
+      var rawWon = document.getElementById('won-amount').value.trim();
+      if (Number(rawWon) > 0) { submitSave(overrideStatus); return; }
+      pendingWonOverride = overrideStatus || null;
+      var prompt = document.getElementById('won-prompt');
+      prompt.hidden = false;
+      prompt.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      var firstChip = prompt.querySelector('.won-chip');
+      if (firstChip) firstChip.focus({ preventScroll: true });
+    }
+    function finishWonPrompt(amount) {
+      document.getElementById('won-amount').value = amount > 0 ? String(amount) : '';
+      document.getElementById('won-prompt').hidden = true;
+      state.dirty = true;
+      submitSave(pendingWonOverride || 'WON');
+      pendingWonOverride = null;
+    }
+    detail.querySelectorAll('.won-chip').forEach(function(chip) {
+      chip.onclick = function() {
+        detail.querySelectorAll('.won-chip').forEach(function(c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+        finishWonPrompt(Number(chip.getAttribute('data-won-value')) || 0);
+      };
+    });
+    document.getElementById('won-confirm').onclick = function() {
+      finishWonPrompt(Number(document.getElementById('won-custom').value) || 0);
+    };
+    document.getElementById('won-skip').onclick = function() { finishWonPrompt(0); };
+    document.getElementById('save').onclick = function() {
+      if (document.getElementById('lead-status').value === 'WON') requestWonSave();
+      else submitSave();
+    };
+    document.getElementById('quick-won').onclick = function() { requestWonSave('WON'); };
     var reviewBtn = document.getElementById('send-review');
     if (reviewBtn) {
       reviewBtn.onclick = function() {
@@ -398,19 +950,77 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       };
     }
   }
+
+  function planCost(data) {
+    var cents = data && (data.plan_monthly_cents || (data.stats && data.stats.plan_monthly_cents));
+    var dollars = Number(cents) > 0 ? Number(cents) / 100 : 197;
+    return dollars === 297 ? 297 : 197;
+  }
+  function roiFigures(data) {
+    var leads = state.leads || [];
+    var won = leads.filter(function(l){return l.lead_status==='WON';});
+    var realRevenue = Number(data && data.stats && data.stats.won_revenue) ||
+      won.reduce(function(s,l){return s+(Number(l.won_amount)||0);},0);
+    // Won jobs with no value entered are never guessed at and never counted.
+    var unloggedJobs = won.filter(function(l){return !(Number(l.won_amount) > 0);}).length;
+    var revenue = realRevenue;
+    var afterHours = won.filter(function(l){
+      var d = new Date(l.created_at || '');
+      if (isNaN(d)) return false;
+      var h = d.getHours();
+      return h < 7 || h >= 18;
+    }).length;
+    var cost = planCost(data);
+    return { revenue: revenue, realRevenue: realRevenue, unloggedJobs: unloggedJobs,
+      jobs: won.length, leads: leads.length, afterHours: afterHours, cost: cost,
+      multiple: realRevenue > 0 ? realRevenue / cost : 0 };
+  }
+  function fmtMultiple(m) {
+    return (m >= 10 ? Math.round(m) : Math.round(m * 10) / 10) + 'x';
+  }
+  function renderRoi(data) {
+    var tile = document.getElementById('roi-tile');
+    if (!tile) return;
+    var r = roiFigures(data);
+    tile.hidden = false;
+    if (!(r.jobs > 0)) {
+      tile.innerHTML = '<span class="roi-label">See what your plan earns</span>' +
+        '<span class="roi-empty">Win a job and enter its value to see what your plan earns.</span>';
+      return;
+    }
+    var meta = r.jobs + (r.jobs === 1 ? ' job won' : ' jobs won') + ' out of ' + r.leads + (r.leads === 1 ? ' lead' : ' leads');
+    if (r.afterHours > 0) meta += ' \u00b7 ' + r.afterHours + ' saved after hours';
+    if (!(r.realRevenue > 0)) {
+      tile.innerHTML = '<span class="roi-label">See what your plan earns</span>' +
+        '<span class="roi-empty">No job value entered yet</span>' +
+        '<span class="roi-meta">' + meta + '. Add a job value and it will count here. Nothing is guessed.</span>';
+      return;
+    }
+    if (r.unloggedJobs > 0) meta += ' \u00b7 ' + r.unloggedJobs + (r.unloggedJobs === 1 ? ' won job has' : ' won jobs have') + ' no value entered yet and ' + (r.unloggedJobs === 1 ? 'is' : 'are') + ' not counted';
+    tile.innerHTML = '<span class="roi-label">See what your plan earns</span>' +
+      '<span class="roi-value">$' + Math.round(r.realRevenue).toLocaleString() + '</span>' +
+      '<span class="roi-multiple">' + fmtMultiple(r.multiple) + ' your $' + r.cost + '/month plan</span>' +
+      '<span class="roi-meta">' + meta + ' \u00b7 won jobs logged only</span>';
+  }
   function renderReport() {
     var body = document.getElementById('report-body');
     if (!body) return;
     var leads = state.leads || [];
     var won = leads.filter(function(l){return l.lead_status==='WON';});
     var lost = leads.filter(function(l){return l.lead_status==='LOST';});
-    var urgent = leads.filter(function(l){return l.urgency==='emergency'||l.urgency==='urgent';});
-    var wonValue = won.reduce(function(s,l){return s+(Number(l.won_amount)||0);},0);
+    var urgent = leads.filter(function(l){return presetMatch(l, 'attention');});
+    var roi = roiFigures(state.boardData);
     var closed = won.length + lost.length;
     var conv = closed ? Math.round(won.length/closed*100) : 0;
-    body.innerHTML = '<p>Total leads: <b>'+leads.length+'</b> · Urgent/emergency: <b>'+urgent.length+'</b></p>' +
-      '<p>Won: <b>'+won.length+'</b> · Lost: <b>'+lost.length+'</b> · Close rate: <b>'+conv+'%</b></p>' +
-      '<p>Won job value: <b>$'+wonValue.toLocaleString()+'</b></p>';
+    body.innerHTML = '<p><b>'+leads.length+'</b> '+(leads.length===1?'lead':'leads')+' in all. <b>'+urgent.length+'</b> urgent '+(urgent.length===1?'lead is':'leads are')+' still open.</p>' +
+      '<p><b>'+won.length+'</b> '+(won.length===1?'job':'jobs')+' won out of <b>'+leads.length+'</b> '+(leads.length===1?'lead':'leads')+'. <b>'+lost.length+'</b> lost.'+(closed?' Of the jobs you closed, <b>'+conv+'%</b> were won.':'')+'</p>' +
+      (roi.realRevenue > 0
+        ? '<p>Won jobs logged: <b>$'+Math.round(roi.realRevenue).toLocaleString()+'</b>' +
+          (roi.unloggedJobs > 0 ? '. '+roi.unloggedJobs+' won '+(roi.unloggedJobs===1?'job has':'jobs have')+' no value entered yet and '+(roi.unloggedJobs===1?'is':'are')+' not counted.' : '') + '</p>' +
+          '<p>See what your plan earns: <b>' + fmtMultiple(roi.multiple) + '</b> your $' + roi.cost + '/month plan, counting won jobs logged only.</p>'
+        : won.length > 0
+          ? '<p>No job value entered yet, so no money total is shown. Add a value to a won job and it will count here.</p>'
+          : '<p>Win a job and enter its value to see what your plan earns.</p>');
   }
   function renderViews() {
     var views = [];
@@ -423,7 +1033,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       btn.onclick = function() {
         var v = views[Number(btn.dataset.view)];
         if (!v) return;
-        state.preset = v.preset || 'all';
+        state.preset = (!v.v && v.preset === 'won') ? 'closed' : (v.preset || 'all'); // pre-split saved views meant Won / Closed
+        state.presetChosen = true;
+        if (v.me) { state.me = v.me; try { localStorage.setItem('tt-board-me', state.me); } catch (e) {} renderMeRow(); }
         document.getElementById('search').value = v.search || '';
         document.getElementById('status').value = v.status || '';
         document.getElementById('urgency').value = v.urgency || '';
@@ -433,16 +1045,24 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     });
   }
   document.getElementById('save-view').onclick = function() {
-    var name = window.prompt('Name this view');
-    if (!name) return;
+    var nameInput = document.getElementById('view-name');
+    var name = nameInput ? nameInput.value.trim() : '';
+    var viewStatus = document.getElementById('view-status');
+    if (!name) {
+      if (viewStatus) viewStatus.textContent = 'Type a name first, then tap Save view.';
+      if (nameInput) nameInput.focus();
+      return;
+    }
     var views = [];
     try { views = JSON.parse(localStorage.getItem('tt-board-views') || '[]'); } catch (e) { views = []; }
-    views.push({ name: name.slice(0, 40), preset: state.preset,
+    views.push({ v: 2, name: name.slice(0, 40), preset: state.preset, me: state.me,
       search: document.getElementById('search').value,
       status: document.getElementById('status').value,
       urgency: document.getElementById('urgency').value,
       date: document.getElementById('date').value });
     try { localStorage.setItem('tt-board-views', JSON.stringify(views.slice(-8))); } catch (e) {}
+    if (nameInput) nameInput.value = '';
+    if (viewStatus) viewStatus.textContent = '\u2713 Saved view \u201c' + name.slice(0, 40) + '\u201d.';
     renderViews();
   };
   renderViews();
@@ -450,10 +1070,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   document.getElementById('bulk-apply').onclick = function() {
     var status = document.getElementById('bulk-status').value;
     var msg = document.getElementById('bulk-state');
-    if (!status) { msg.textContent = 'Pick a status first.'; return; }
+    if (!status) { msg.textContent = 'Choose a status first.'; return; }
     var targets = state.leads.filter(function(lead) { return state.checked[leadKey(lead)]; });
     if (!targets.length) return;
-    if (!window.confirm('Set ' + targets.length + ' lead(s) to ' + status + '?')) return;
+    if (!window.confirm('Set ' + targets.length + (targets.length === 1 ? ' lead' : ' leads') + ' to ' + labelStatus(status) + '?')) return;
     msg.textContent = 'Updating ' + targets.length + '…';
     var prior = targets.map(function(lead) { return { lead: lead, status: lead.lead_status }; });
     Promise.allSettled(targets.map(function(lead) {
@@ -464,7 +1084,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       state.checked = {};
       var toast = document.getElementById('undo-toast');
       toast.hidden = false;
-      toast.innerHTML = ok + ' lead(s) set to ' + esc(status) + '. <button class="btn sm" id="undo-bulk" type="button">Undo</button>';
+      toast.innerHTML = ok + (ok === 1 ? ' lead' : ' leads') + ' set to ' + esc(labelStatus(status)) + '. <button class="btn sm" id="undo-bulk" type="button">Undo</button>';
       document.getElementById('undo-bulk').onclick = function() {
         Promise.allSettled(prior.map(function(entry) {
           return api({ client_id: entry.lead.client_id, phone: entry.lead.phone, expected_created_at: entry.lead.created_at || '', status: entry.status });
@@ -480,37 +1100,48 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       return response.json();
     }).then(function(data) {
       state.leads = data.leads || [];
+      state.boardData = data;
       state.business = data.business || 'Lead Board';
       state.hasReviewLink = !!data.has_review_link;
+      state.team = Array.isArray(data.team) ? data.team : [];
+      state.ownerName = data.owner_name || null;
+      renderMeRow();
       document.getElementById('business').textContent = state.business + ' · Lead Board';
       document.title = state.business + ' · Lead Board';
-      var stats = data.stats || {};
+      var countPreset = function(preset) {
+        return state.leads.filter(function(lead) { return presetMatch(lead, preset); }).length;
+      };
       var map = {
-        callback: stats.needs_callback != null ? stats.needs_callback : ((stats.new || 0) + (stats.follow_up || 0)),
-        new: stats.new || 0,
-        attention: stats.attention || 0,
-        follow: stats.follow_up || 0,
-        won: stats.won || 0,
-        total: stats.total || 0
+        callback: countPreset('needs_callback'),
+        new: countPreset('new'),
+        attention: countPreset('attention'),
+        follow: countPreset('follow'),
+        won: countPreset('won'),
+        total: state.leads.length
       };
       Object.keys(map).forEach(function(name) {
         var el = document.getElementById('s-' + name);
         if (el) el.textContent = map[name];
       });
       var revTile = document.getElementById('rev-tile');
-      var revVal = document.getElementById('s-revenue');
-      if (revTile && revVal && Number(stats.won_revenue) > 0) {
-        revVal.textContent = '$' + Number(stats.won_revenue).toLocaleString();
-        revTile.hidden = false;
-      } else if (revTile) {
-        revTile.hidden = true;
-      }
+      if (revTile) revTile.hidden = true;
+      renderRoi(data);
       document.getElementById('stats').hidden = false;
       document.getElementById('chips').hidden = false;
       document.getElementById('toolbar').hidden = false;
       var sv=document.getElementById('saved-views'); if(sv){sv.hidden=false;sv.style.display='flex';}
       var rp=document.getElementById('report-panel'); if(rp) rp.hidden=false; renderReport();
 
+      state.lastUpdated = Date.now(); renderLive();
+      if (state.firstLoad) {
+        state.firstLoad = false;
+        if (!state.presetChosen && countPreset('needs_callback') > 0) {
+          state.preset = 'needs_callback';
+          syncPresetUi();
+          var firstWaiting = filtered()[0];
+          if (firstWaiting) state.selectedKey = leadKey(firstWaiting);
+        }
+      }
       var activeInDetail = detail.contains(document.activeElement);
       var matchingSelected = state.leads.find(function(item) { return leadKey(item) === state.selectedKey; });
       if (!matchingSelected && state.leads.length) state.selectedKey = leadKey(state.leads[0]);
@@ -519,10 +1150,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       if (!state.dirty && !activeInDetail) {
         var target = state.leads.find(function(item) { return leadKey(item) === state.selectedKey; }) || state.leads[0];
         if (target) renderDetail(target);
-        else detail.innerHTML = '<p class="empty">No leads to review yet.</p>';
+        else detail.innerHTML = '<p class="empty">No leads yet.</p>';
       }
     }).catch(function() {
-      list.innerHTML = '<p class="error"><b>This Lead Board link is invalid.</b><br>Open your newest dashboard link or contact Trade Toolsmith.</p>';
+      list.innerHTML = '<p class="error"><b>This Lead Board link does not work.</b><br>Open your newest Lead Board link, or contact Trade Toolsmith.</p>';
       ['search','status','urgency','date'].forEach(function(id) { var el = document.getElementById(id); if (el) el.disabled = true; });
       document.querySelectorAll('[data-preset]').forEach(function(btn) { btn.disabled = true; });
       var toolbar = document.getElementById('toolbar'); if (toolbar) toolbar.setAttribute('aria-disabled', 'true');
@@ -530,14 +1161,54 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   }
   document.querySelectorAll('[data-preset]').forEach(function(btn) {
     btn.addEventListener('click', function() {
-      state.preset = btn.getAttribute('data-preset') || 'all';
+      var preset = btn.getAttribute('data-preset') || 'all';
+      if (preset === 'mine' && !state.me) {
+        var panel = document.getElementById('controls-panel');
+        if (panel) panel.open = true;
+        var sel = document.getElementById('me-select');
+        var st = document.getElementById('me-status');
+        if (st) st.textContent = 'Pick your name first, then tap Mine.';
+        if (sel) sel.focus();
+        return;
+      }
+      state.preset = preset;
+      state.presetChosen = true;
+      ['search','status','urgency','date'].forEach(function(id) {
+        var el = document.getElementById(id); if (el) el.value = '';
+      });
+      if (preset === 'mine') track('board_mine_view_used', {});
       syncPresetUi();
       renderList();
     });
   });
+  var meSelect = document.getElementById('me-select');
+  if (meSelect) meSelect.addEventListener('change', function() {
+    state.me = meSelect.value || '';
+    try {
+      if (state.me) localStorage.setItem('tt-board-me', state.me);
+      else localStorage.removeItem('tt-board-me');
+    } catch (e) {}
+    renderMeRow();
+    if (state.preset === 'mine') renderList();
+  });
+  var meAdd = document.getElementById('me-add');
+  if (meAdd) meAdd.onclick = function() {
+    var name = window.prompt('Your name (as it should appear on leads)');
+    if (!name || !name.trim()) return;
+    state.me = name.trim().slice(0, 60);
+    try { localStorage.setItem('tt-board-me', state.me); } catch (e) {}
+    renderMeRow();
+    if (state.preset === 'mine') renderList();
+  };
   ['search','status','urgency','date'].forEach(function(id) { document.getElementById(id).addEventListener('input', renderList); });
   load();
   setInterval(function() { if (!document.hidden) load(); }, 30000);
+  setInterval(renderLive, 15000);
+  window.addEventListener('beforeunload', function(ev) {
+    if (!state.dirty) return;
+    ev.preventDefault();
+    ev.returnValue = '';
+  });
   document.addEventListener('visibilitychange', function() { if (!document.hidden) load(); });
   function csvCell(v) {
     var s = String(v == null ? '' : v);
@@ -552,9 +1223,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       var lines = [headers.map(csvCell).join(',')];
       rows.forEach(function (l) {
         lines.push([
-          l.created_at || '', l.name || '', l.phone || '', l.service || '',
-          l.urgency || '', l.status || '', l.won_amount != null ? l.won_amount : '',
-          l.address || '', l.summary || '', l.notes || ''
+          l.created_at || '', l.name || '', ttFormatPhone(l.phone), l.service || '',
+          labelUrgency(l.urgency), labelStatus(l.lead_status), l.won_amount != null ? l.won_amount : '',
+          l.address || '', l.summary || '',
+          Array.isArray(l.notes) ? l.notes.map(function(n) { return n && n.text ? n.text : ''; }).filter(Boolean).join(' | ') : (l.notes || '')
         ].map(csvCell).join(','));
       });
       var blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -569,4 +1241,4 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     });
   }
 })();
-</script></body></html>
+</script><script src="/assets/analytics.js" defer></script></body></html>
