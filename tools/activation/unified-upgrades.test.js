@@ -1,4 +1,6 @@
 const h = require('./harness');
+process.env.TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || 'ACmain';
+process.env.TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || 'maintoken';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -10,6 +12,14 @@ const ownerAck = require('../../netlify/functions/owner-ack');
 const leadOutcome = require('../../netlify/functions/lead-outcome');
 const boardFn = require('../../netlify/functions/board');
 const boardLink = require('../../netlify/functions/board-link');
+const crypto = require('node:crypto');
+function signedBridge(params) {
+  const rawUrl = 'https://app.test/.netlify/functions/voice-ai-bridge?step=transfer-done&to=%2B13185550199';
+  const all = { ...params };
+  const data = rawUrl + Object.keys(all).sort().map(k => k + all[k]).join('');
+  const signature = crypto.createHmac('sha1', process.env.TWILIO_AUTH_TOKEN).update(data).digest('base64');
+  return { httpMethod: 'POST', rawUrl, headers: { host: 'app.test', 'x-twilio-signature': signature }, body: new URLSearchParams(all).toString() };
+}
 
 test.beforeEach(() => h.reset());
 
@@ -18,18 +28,12 @@ test('voice-ai-bridge transfer-done verifies AccountSid and does not falsely say
     id: 'shop-1',
     business_name: 'Acadiana Plumbing',
     twilio_number: '+13185550199',
-    twilio_subaccount_sid: 'AC_EXPECTED',
-    owner_phone: '+13185550101',
+        owner_phone: '+13185550101',
     owner_email: 'owner@acadiana.test'
   });
 
   // 1) Cross-tenant AccountSid mismatch rejected before side effects
-  const badRes = await voiceBridge.handler({
-    httpMethod: 'POST',
-    rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=transfer-done&to=%2B13185550199',
-    headers: {},
-    body: new URLSearchParams({ AccountSid: 'AC_WRONG', DialCallStatus: 'no-answer', From: '+13185550222', CallSid: 'CA_BAD' }).toString()
-  });
+  const badRes = await voiceBridge.handler(signedBridge({ AccountSid: 'AC_WRONG', DialCallStatus: 'no-answer', From: '+13185550222', CallSid: 'CA_BAD' }));
   assert.equal(badRes.statusCode, 403);
   assert.equal(h.peek('transfer-alert-seen/CA_BAD'), null);
 
@@ -38,17 +42,10 @@ test('voice-ai-bridge transfer-done verifies AccountSid and does not falsely say
   const prevTok = process.env.TWILIO_AUTH_TOKEN;
   const prevResend = process.env.RESEND_API_KEY;
   const prevLeadFrom = process.env.LEAD_FROM;
-  delete process.env.TWILIO_ACCOUNT_SID;
-  delete process.env.TWILIO_AUTH_TOKEN;
   delete process.env.RESEND_API_KEY;
   delete process.env.LEAD_FROM;
   try {
-    const res = await voiceBridge.handler({
-      httpMethod: 'POST',
-      rawUrl: 'https://example.test/.netlify/functions/voice-ai-bridge?step=transfer-done&to=%2B13185550199',
-      headers: {},
-      body: new URLSearchParams({ AccountSid: 'AC_EXPECTED', DialCallStatus: 'no-answer', From: '+13185550222', CallSid: 'CA_FAIL' }).toString()
-    });
+    const res = await voiceBridge.handler(signedBridge({ AccountSid: process.env.TWILIO_ACCOUNT_SID, DialCallStatus: 'no-answer', From: '+13185550222', CallSid: 'CA_FAIL' }));
     assert.equal(res.statusCode, 200);
     assert.doesNotMatch(res.body, /the owner has been alerted/);
     assert.match(res.body, /Please try calling again shortly/);

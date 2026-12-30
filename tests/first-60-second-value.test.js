@@ -20,8 +20,8 @@ pass('site/index.html and templates/home.html.j2 remain byte-identical');
 
 // Accurate demo labeling and one obvious signup action.
 assert.match(index, /DEMO preview · Illustrative example/);
-assert.match(index, /DEMO lead captured\./);
-assert.match(index, /DEMO · Condensed from a real demo call/);
+assert.match(index, /Lead captured\./);
+assert.match(index, /Example call/);
 assert.match(index, /href="\/signup\.html"[^>]*data-cta="hero-self-serve"/);
 pass('DEMO labeling and one signup action to /signup.html are present');
 

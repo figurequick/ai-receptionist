@@ -88,6 +88,17 @@ async function openSetup(data = fixture(), options = {}) {
   return { context, page, errors, posts };
 }
 
+// Wizard steps hide later fields; set them the way typing would (input event
+// included) when a test only cares about save/error behavior.
+async function setField(page, selector, value) {
+  await page.evaluate(([sel, val]) => {
+    const el = document.querySelector(sel);
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [selector, value]);
+}
+
 async function closeOpened(opened) {
   await opened.context.close();
   assert.deepEqual(opened.errors, []);
@@ -125,9 +136,9 @@ test('verified saved setup data and account email prefill editable empty fields'
   assert.equal(await page.inputValue('#city'), 'Monroe');
   assert.equal(await page.inputValue('#owner_first_name'), 'Sam');
   assert.equal(await page.inputValue('#owner_email'), 'alerts@example.com');
-  assert.equal(await page.inputValue('#owner_phone'), '+13185550101');
-  assert.equal(await page.inputValue('#business_phone'), '+13185550102');
-  assert.equal(await page.inputValue('#transfer_number'), '+13185550103');
+  assert.equal(await page.inputValue('#owner_phone'), '(318) 555-0101');
+  assert.equal(await page.inputValue('#business_phone'), '(318) 555-0102');
+  assert.equal(await page.inputValue('#transfer_number'), '(318) 555-0103');
   await closeOpened(opened);
 });
 
@@ -168,7 +179,7 @@ test('customer edits made before account data finishes loading are never overwri
   }), { delay: 400, skipLoadWait: true });
   const { page, posts } = opened;
   await page.fill('#business_name', 'Customer Typed LLC');
-  await page.fill('#owner_email', 'typed@example.com');
+  await setField(page, '#owner_email', 'typed@example.com');
   await page.selectOption('#industry', 'hvac');
   await page.waitForFunction(() => document.querySelector('#owner_email').value !== '');
   assert.equal(await page.inputValue('#business_name'), 'Customer Typed LLC');
@@ -186,30 +197,27 @@ test('customer edits made before account data finishes loading are never overwri
   await closeOpened(opened);
 });
 
-test('service details fields are absent and the industry selector offers the supported industries', async () => {
+test('service details fields exist for website fill and the trade selector offers every marketed trade', async () => {
   const opened = await openSetup(fixture());
   const { page } = opened;
-  for (const id of ['services', 'service_area', 'business_hours', 'faqs']) {
-    assert.equal(await page.locator(`#${id}`).count(), 0, `#${id} should be absent`);
+  for (const id of ['services', 'service_area', 'business_hours', 'faqs', 'website', 'booking_link']) {
+    assert.equal(await page.locator(`#${id}`).count(), 1, `#${id} should exist`);
   }
   const industries = await page.locator('#industry option').evaluateAll(options =>
     options.map(option => option.value).filter(Boolean));
-  assert.deepEqual(industries, ['plumbing', 'hvac', 'plumbing and hvac']);
+  assert.deepEqual(industries, require('../netlify/lib/setup').INDUSTRIES);
   await closeOpened(opened);
 });
 
-test('removed service details stay absent and emergency guidance keeps the approved safety copy', async () => {
+test('emergency guidance keeps the approved safety copy', async () => {
   const opened = await openSetup(fixture());
-  const text = await opened.page.locator('#setup-form').innerText();
+  const text = await opened.page.locator('#setup-form').evaluate(el => el.textContent);
   assert.match(text, /Enter a different number that someone can answer for urgent calls\. Do not use the same number being forwarded\./);
   assert.equal(await opened.page.locator('#transfer_number').evaluate(input => input.required), true);
-  for (const id of ['services', 'service_area', 'business_hours', 'faqs']) {
-    assert.equal(await opened.page.locator(`#${id}`).count(), 0, `#${id} should be absent`);
-  }
   await closeOpened(opened);
 });
 
-test('manual save preserves partial setup across reload using the existing payload contract', async () => {
+test('autosave preserves partial setup across reload using the existing payload contract', async () => {
   let saved = {};
   const opened = await openSetup(() => fixture({
     setup: { data: saved, completed: false, missing: [] }
@@ -224,10 +232,11 @@ test('manual save preserves partial setup across reload using the existing paylo
   await page.fill('#owner_first_name', 'Pat');
   await page.locator('#owner_first_name').press('Tab');
   await page.waitForTimeout(800);
-  posts.length = 0;
-  const savedResponse = page.waitForResponse('**/.netlify/functions/account');
-  await page.locator('#save').click();
-  await savedResponse;
+  assert.equal(await page.locator('#save').count(), 0);
+  assert.match(await page.locator('#save-status').innerText(), /✓ Saved/);
+  await page.fill('#city', 'Monroe');
+  await page.locator('#city').press('Tab');
+  for (let attempt = 0; attempt < 30 && posts.length < 1; attempt++) await page.waitForTimeout(100);
   assert.equal(posts[0].action, 'save_setup');
   for (const name of ['business_name', 'industry', 'city', 'owner_first_name', 'owner_email', 'owner_phone', 'business_phone', 'area_code', 'transfer_number', 'timezone', 'emergency_instructions']) {
     assert.ok(Object.hasOwn(posts[0].data, name), `${name} missing from payload`);
@@ -240,7 +249,7 @@ test('manual save preserves partial setup across reload using the existing paylo
   await closeOpened(opened);
 });
 
-test('existing optional setup values are ignored by the form and omitted from autosaves', async () => {
+test('existing optional setup values load into the form and survive autosaves', async () => {
   const setupData = {
     business_name: 'Saved Plumbing', industry: 'plumbing', city: 'Monroe',
     owner_first_name: 'Sam', owner_email: 'owner@example.com', owner_phone: '+13185550101',
@@ -265,7 +274,7 @@ test('existing optional setup values are ignored by the form and omitted from au
   assert.ok(save, 'existing customer city edit was not autosaved');
   assert.equal(save.data.city, 'West Monroe');
   for (const name of ['services', 'service_area', 'business_hours', 'faqs']) {
-    assert.equal(Object.hasOwn(save.data, name), false, `${name} should not be sent by the form`);
+    assert.equal(save.data[name], setupData[name], `${name} should be preserved by the form`);
   }
   await closeOpened(opened);
 });
@@ -321,10 +330,12 @@ test('complete setup submission succeeds through the existing lead-board path', 
     setup: { data: setupData, completed: false, missing: [] }
   }));
   const { page, posts } = opened;
+  await page.locator('#wizard-next').click();
+  await page.locator('#wizard-next').click();
   await page.locator('#complete').click();
   await page.waitForURL('**/account.html?setup=complete');
   assert.deepEqual(posts.map(post => post.action), ['submit_setup']);
-  assert.equal(posts[0].data.transfer_number, setupData.transfer_number);
+  assert.equal(posts[0].data.transfer_number, '(318) 555-0103'); // display format; server normalizes to +1
   await closeOpened(opened);
 });
 
@@ -342,13 +353,13 @@ test('background autosave errors are shown without moving customer focus', async
   await page.locator('#business_name').press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'industry');
   await page.waitForFunction(() => document.getElementById('setup-error').classList.contains('show'));
-  assert.equal(await page.locator('#setup-error').textContent(), 'Check: Notification email.');
+  assert.equal(await page.locator('#setup-error').textContent(), 'Check: Email for lead alerts.');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'industry');
   assert.equal(await page.inputValue('#business_name'), 'Focus Preserve Plumbing');
   await closeOpened(opened);
 });
 
-test('manual save errors are shown without moving focus from Save progress', async () => {
+test('autosave errors are shown without moving focus', async () => {
   const opened = await openSetup(fixture(), {
     post(body) {
       if (body.action === 'save_setup') {
@@ -358,12 +369,11 @@ test('manual save errors are shown without moving focus from Save progress', asy
     }
   });
   const { page } = opened;
-  await page.fill('#owner_email', 'owner@example.com');
-  await page.locator('#save').click();
+  await page.fill('#business_name', 'Error Plumbing');
+  await page.locator('#business_name').press('Tab');
   await page.waitForFunction(() => document.getElementById('setup-error').classList.contains('show'));
-  assert.equal(await page.locator('#setup-error').textContent(), 'Check: Notification email.');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'save');
-  assert.equal(await page.inputValue('#owner_email'), 'owner@example.com');
+  assert.equal(await page.locator('#setup-error').textContent(), 'Check: Email for lead alerts.');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'industry');
   await closeOpened(opened);
 });
 
@@ -373,7 +383,7 @@ test('missing and invalid field errors use customer-readable labels and focus th
       return { status: 400, body: { error: 'missing', missing: ['owner_first_name', 'transfer_number'] } };
     }
   });
-  await missingOpened.page.locator('#complete').click();
+  await missingOpened.page.evaluate(() => document.getElementById('complete').click());
   await missingOpened.page.waitForFunction(() => document.getElementById('setup-error').classList.contains('show'));
   assert.equal(await missingOpened.page.locator('#setup-error').textContent(), 'Complete: Your first name, Emergency transfer number.');
   assert.equal(await missingOpened.page.evaluate(() => document.activeElement.id), 'owner_first_name');
@@ -385,9 +395,9 @@ test('missing and invalid field errors use customer-readable labels and focus th
     }
   });
   await invalidOpened.page.fill('#business_name', 'Still Saved Plumbing');
-  await invalidOpened.page.locator('#complete').click();
+  await invalidOpened.page.evaluate(() => document.getElementById('complete').click());
   await invalidOpened.page.waitForFunction(() => document.getElementById('setup-error').classList.contains('show'));
-  assert.equal(await invalidOpened.page.locator('#setup-error').textContent(), 'Check: Notification email.');
+  assert.equal(await invalidOpened.page.locator('#setup-error').textContent(), 'Check: Email for lead alerts.');
   assert.equal(await invalidOpened.page.evaluate(() => document.activeElement.id), 'owner_email');
   assert.equal(await invalidOpened.page.inputValue('#business_name'), 'Still Saved Plumbing');
   await closeOpened(invalidOpened);
@@ -410,7 +420,7 @@ test('required fields, autocomplete attributes, and notification editability rem
 
 test('text inputs use the existing full-size control styling at mobile width', async () => {
   const opened = await openSetup(fixture(), { viewport: { width: 320, height: 844 } });
-  const heights = await opened.page.evaluate(() => Object.fromEntries(['business_name', 'city', 'owner_first_name', 'area_code'].map(id => [id, document.getElementById(id).getBoundingClientRect().height])));
+  const heights = await opened.page.evaluate(() => Object.fromEntries(['business_name', 'city', 'owner_first_name', 'website'].map(id => [id, document.getElementById(id).getBoundingClientRect().height])));
   for (const [id, height] of Object.entries(heights)) assert.ok(height >= 48, `${id} height ${height}`);
   await closeOpened(opened);
 });
@@ -428,13 +438,13 @@ test('setup form remains usable without horizontal overflow at required viewport
     const metrics = await opened.page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
-      saveVisible: !!document.getElementById('save').offsetParent,
-      completeVisible: !!document.getElementById('complete').offsetParent,
+      saveVisible: !document.getElementById('save') && !!document.getElementById('save-status'),
+      completeVisible: !!document.getElementById('wizard-next').offsetParent,
       firstInputVisible: !!document.getElementById('business_name').offsetParent,
-      heights: Object.fromEntries(['business_name', 'city', 'owner_first_name', 'owner_email'].map(id => [id, document.getElementById(id).getBoundingClientRect().height]))
+      heights: Object.fromEntries(['business_name', 'city', 'owner_first_name', 'website'].map(id => [id, document.getElementById(id).getBoundingClientRect().height]))
     }));
     assert.ok(metrics.scrollWidth <= metrics.clientWidth + 1, `${width}px overflowed: ${JSON.stringify(metrics)}`);
-    assert.equal(metrics.saveVisible, true, `${width}px save hidden`);
+    assert.equal(metrics.saveVisible, true, `${width}px saved status missing`);
     assert.equal(metrics.completeVisible, true, `${width}px continue hidden`);
     assert.equal(metrics.firstInputVisible, true, `${width}px first input hidden`);
     for (const [id, height] of Object.entries(metrics.heights)) assert.ok(height >= 48, `${width}px ${id} height ${height}`);
@@ -445,9 +455,10 @@ test('setup form remains usable without horizontal overflow at required viewport
 test('static setup HTML does not invent hours, territory, services, or emergency policy', () => {
   const html = fs.readFileSync(path.join(root, 'site/setup.html'), 'utf8');
   assert.doesNotMatch(html, /24\/7/);
-  assert.equal((html.match(/<textarea id="services"[^>]*><\/textarea>/) || []).length, 0);
-  assert.equal((html.match(/<textarea id="service_area"[^>]*><\/textarea>/) || []).length, 0);
-  assert.equal((html.match(/<textarea id="business_hours"[^>]*><\/textarea>/) || []).length, 0);
+  // Knowledge fields exist but start empty: no invented shop facts.
+  assert.equal((html.match(/<textarea id="services"[^>]*><\/textarea>/) || []).length, 1);
+  assert.equal((html.match(/<input id="service_area"[^>]*>/) || []).length, 1);
+  assert.equal((html.match(/<input id="business_hours"[^>]*>/) || []).length, 1);
   assert.equal((html.match(/<textarea id="emergency_instructions"[^>]*><\/textarea>/) || []).length, 1);
   assert.match(html, /\}, 650\);/);
 });
@@ -475,3 +486,24 @@ if (process.env.SETUP_SCREENSHOT_DIR) {
     }
   });
 }
+
+test('one primary launch path, other fill methods collapsed, prefilled phones formatted', async () => {
+  const opened = await openSetup(fixture({
+    setup: { data: {
+      business_name: 'Bayou Plumbing', industry: 'plumbing', city: 'Monroe', owner_first_name: 'Sam',
+      owner_email: 'alerts@example.com', owner_phone: '+13185550100', business_phone: '+13185550102',
+      transfer_number: '+13185550103'
+    }, completed: false }
+  }));
+  const { page } = opened;
+  assert.equal(await page.locator('#quick-start-wrap').isVisible(), true);
+  assert.equal(await page.locator('#other-fill-methods').evaluate(el => el.open), false);
+  assert.equal(await page.locator('#places-lookup-wrap').isVisible(), false);
+  assert.equal(await page.locator('#scrape-wrap').isVisible(), false);
+  assert.equal(await page.inputValue('#quick-phone'), '(318) 555-0100');
+  assert.equal(await page.inputValue('#owner_phone'), '(318) 555-0100');
+  // Expanding the collapsed group still exposes both fill methods (no feature loss).
+  await page.locator('#other-fill-methods > summary').click();
+  assert.equal(await page.locator('#scrape-wrap').isVisible(), true);
+  await closeOpened(opened);
+});

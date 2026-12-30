@@ -49,7 +49,7 @@ function assertMessages(messages) {
     "Got it. What's your name and the address?",
     'Mike Daigle, 412 Oak Street. Today please.',
     'Flagged as urgent. The team will call you back right away.',
-    'DEMO lead captured. Emergency · Mike Daigle · 412 Oak St'
+    "DEMO lead captured. Emergency · Mike Daigle · 412 Oak St Alert texted to you, saved to your Lead Board →Next: tap Call back while they're still waiting"
   ];
   assert.deepEqual(messages.map(text => text.trim().replace(/\s+/g, ' ')), expected);
 }
@@ -169,7 +169,7 @@ async function verifyPage(browser, base) {
   assert.ok((await page.evaluate(() => window.dataLayer.some(event => event.event === 'roi_use'))));
   pass('ROI calculator updates outputs from all three controls');
 
-  assert.equal(await page.locator('#faq details').count(), 7);
+  assert.equal(await page.locator('#faq details').count(), 8);
   const faq = page.locator('#faq details').nth(1);
   await faq.locator('summary').click();
   assert.equal(await faq.getAttribute('open'), '');

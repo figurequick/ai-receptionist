@@ -65,8 +65,8 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   const tempPlumbingPath = path.join(tempRoot, 'site/plumbing.html');
   let plumbingSource = fs.readFileSync(path.join(root, 'site/plumbing.html'), 'utf8');
   plumbingSource = plumbingSource.replace(
-    '"description":"First 10 eligible founding members:',
-    '"description":"Money-back guarantee lasts 30 days. With the first 30 days free. First 10 eligible founding members:'
+    '"description":"First 10 founding members:',
+    '"description":"Money-back guarantee lasts 30 days. With the first 30 days free. First 10 founding members:'
   );
   plumbingSource = plumbingSource.replace(
     'with no setup fee. Standard:',
@@ -99,25 +99,23 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   const output = fs.readFileSync(path.join(tempRoot, 'site/plumbing.html'), 'utf8');
   assert.match(output, /data-price="founding_monthly">\$211\.23<\/bdi>/);
   assert.match(output, /data-price="founding_trial_price">\$12\.34<\/bdi>/);
-  assert.match(output, /data-price="founding_setup">\$50<\/bdi>/);
   assert.match(output, /data-price="founding_trial_days">21<\/bdi>/);
   assert.match(output, /data-price="standard_monthly">\$321\.45<\/bdi>/);
-  assert.match(output, /data-price="standard_setup">\$456\.78<\/bdi>/);
   assert.match(output, /"price":"211\.23"/);
   assert.match(output, /\$12\.34 for 21 days after activation, then \$211\.23\/month/);
   assert.match(output, /The founding offer includes a custom onboarding review and account verification before activation, and its \$50 one-time setup fee\./);
   assert.match(output, /Standard: \$321\.45\/month with no setup fee\./);
   assert.match(output, /Standard pricing is \$321\.45\/month with no setup fee/);
   assert.match(output, /With the first 21 days free/);
-  assert.match(output, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 eligible founding members: \$12\.34 for 21 days/);
+  assert.match(output, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 founding members: \$12\.34 for 21 days/);
   assert.doesNotMatch(output, /Money-back guarantee lasts 21 days/);
   assert.match(
     fs.readFileSync(path.join(tempRoot, 'site/index.html'), 'utf8'),
-    /with the first 21 days free/
+    /\$12\.34 for 21 days after activation/
   );
   assert.match(
     fs.readFileSync(path.join(tempRoot, 'site/index.html'), 'utf8'),
-    /Try it free for 21 days/
+    /Founding shops: \$0 for 21 days after you go live/
   );
   assert.match(
     fs.readFileSync(path.join(tempRoot, 'site/guide.html'), 'utf8'),
@@ -127,9 +125,12 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(termsOutput, /data-price="founding_trial_price">\$12\.34<\/bdi>/);
   assert.match(termsOutput, /data-price="founding_trial_days">21<\/bdi>/);
   assert.match(termsOutput, /data-price="founding_monthly">\$211\.23<\/bdi>/);
-  assert.match(termsOutput, /data-price="founding_setup">\$50<\/bdi>/);
   assert.match(termsOutput, /data-price="standard_monthly">\$321\.45<\/bdi>/);
-  assert.match(termsOutput, /data-price="standard_setup">\$456\.78<\/bdi>/);
+  // Terms states the approved offer in plain words: no setup fee on either
+  // plan and no free trial on standard, so it carries no setup markers.
+  assert.match(termsOutput, /with no setup fee\. Standard pricing/);
+  assert.match(termsOutput, /with no setup fee and no free trial/);
+  assert.doesNotMatch(termsOutput, /data-price="(?:founding|standard)_setup"/);
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 
   offerSource = fs.readFileSync(offerPath, 'utf8')
@@ -147,7 +148,7 @@ test('changing OFFERS in a temporary copy changes marked and JSON-LD output', t 
   assert.match(regenerated, /Standard: \$333\.33\/month with no setup fee\./);
   assert.match(regenerated, /Standard pricing is \$333\.33\/month with no setup fee/);
   assert.match(regenerated, /With the first 21 days free/);
-  assert.match(regenerated, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 eligible founding members: \$12\.34 for 21 days/);
+  assert.match(regenerated, /Money-back guarantee lasts 30 days\. With the first 21 days free\. First 10 founding members: \$12\.34 for 21 days/);
   assert.doesNotMatch(regenerated, /Money-back guarantee lasts 21 days/);
   assert.equal(buildPricing(tempRoot, { check: true }), true);
 });

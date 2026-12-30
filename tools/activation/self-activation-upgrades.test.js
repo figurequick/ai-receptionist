@@ -136,8 +136,8 @@ test('twilio-voice runs Retell registration concurrently and returns SIP TwiML',
   const prevRa = process.env.RETELL_AGENT_ID;
   const origFetch = global.fetch;
 
-  delete process.env.TWILIO_ACCOUNT_SID;
-  delete process.env.TWILIO_AUTH_TOKEN;
+  process.env.TWILIO_ACCOUNT_SID = 'ACmain';
+  process.env.TWILIO_AUTH_TOKEN = 'maintoken';
   process.env.RETELL_API_KEY = 'rk_test';
   process.env.RETELL_AGENT_ID = 'ag_test';
 
@@ -164,14 +164,14 @@ test('twilio-voice runs Retell registration concurrently and returns SIP TwiML',
         business_hours: 'Mon-Fri 8am-5pm'
       }
     });
+    const params = { AccountSid: 'ACmain', CallSid: 'CA_FAST_1', From: '+13185550222', To: '+13185550188' };
+    const rawUrl = 'https://app.test/.netlify/functions/twilio-voice';
+    const data = rawUrl + Object.keys(params).sort().map(k => k + params[k]).join('');
+    const signature = require('node:crypto').createHmac('sha1', 'maintoken').update(data).digest('base64');
     const res = await twilioVoice.handler({
-      httpMethod: 'POST',
-      headers: {},
-      body: new URLSearchParams({
-        CallSid: 'CA_FAST_1',
-        From: '+13185550222',
-        To: '+13185550188'
-      }).toString()
+      httpMethod: 'POST', rawUrl,
+      headers: { host: 'app.test', 'x-twilio-signature': signature },
+      body: new URLSearchParams(params).toString()
     });
     assert.equal(res.statusCode, 200);
     assert.match(res.body, /sip:call_parallel_1@sip\.retellai\.com;transport=tcp/);
@@ -201,7 +201,7 @@ test('terms-accept shows approved 30-day activation trial copy without legacy jo
   assert.equal(res.statusCode, 200);
   assert.match(res.body, /The first 10 shops pay \$197\/month, locked in as long as you stay\./);
   assert.match(res.body, /Your first 30 days are free after activation/);
-  assert.match(res.body, /\$297\/month plus a \$499 one-time setup fee/);
+  assert.match(res.body, /\$297\/month with no setup fee/);
   assert.doesNotMatch(res.body, /first real job is booked/i);
 });
 
@@ -467,8 +467,8 @@ test('account API exposes carrier block, toggles line mode/prefs, and handles SM
   process.env.SELF_SERVE_ENABLED = 'true';
   process.env.SELF_SERVE_RELEASE_APPROVED = 'true';
   delete process.env.OWNER_ALERT_FROM_NUMBER;
-  delete process.env.TWILIO_ACCOUNT_SID;
-  delete process.env.TWILIO_AUTH_TOKEN;
+  process.env.TWILIO_ACCOUNT_SID = 'ACmain';
+  process.env.TWILIO_AUTH_TOKEN = 'maintoken';
 
   try {
     const issued = await session.createLoginToken('acct-upg@bayou.test', '198.51.100.9');

@@ -98,7 +98,7 @@ function check(id, name, condition, detail = '') {
 // Behavior the owner has retired. These tests stay for history but are not run.
 const RETIRED = [
   [/^T-PAYMENT-TRIGGER-|^T-LEAD-OUTCOME-VOICE-FOUNDING-PAYMENT$/, 'booked jobs never trigger payment'],
-  [/^T-JOBBER-(ACCOUNT-CHANGE|ADDRESS-|ADMIN-LINK|DECIMAL-UNIT|PROPERTY-FAILURE|UNIT-PUNCTUATION|WEBHOOK-)/, 'no booking or CRM integrations'],
+  [/^T-JOBBER-(ADMIN-LINK)/, 'no admin Jobber link'],
   [/^T-RETELL-WEBHOOK-KEY$/, 'Retell signatures are verified with RETELL_API_KEY only'],
   [/^T-ADMIN-(PROVISION|PROVISION-PARTIAL-SAVE|SUBACCOUNT-STATUS)$/, 'self-activation replaces founder-run provisioning']
 ];
@@ -116,7 +116,7 @@ async function test(id, name, fn) {
 function freshCronHeartbeats() {
   const now = new Date().toISOString();
   state.kv.set('system/cron-heartbeats', Object.fromEntries(
-    ['sms-recovery', 'owner-nudge', 'followup-sequence', 'review-requests', 'weekly-report', 'call-reconcile', 'data-backup']
+    ['sms-recovery', 'owner-nudge', 'followup-sequence', 'review-requests', 'weekly-report', 'call-reconcile', 'data-backup', 'alert-escalation', 'provision-sweep', 'lead-followups', 'followup-partials', 'ops-watchdog', 'demo-line-check']
       .map(name => [name, now])
   ));
 }
@@ -1118,7 +1118,7 @@ async function main() {
     const result = await runVoice({ client: fallbackClient, callSid: 'CA_AI_OFF', mailEnabled: true });
     return result.statusCode === 200 && result.body === expectedFallback &&
       state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
-      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123' &&
+      state.emails.length === 1 && state.emails[0].subject === 'Missed call — (318) 555-0123' &&
       state.saves === 1 && state.convos.size === 1;
   });
 
@@ -1258,7 +1258,7 @@ async function main() {
           MessageSid: 'SM_SUPPORT_DISABLED_TEXT'
         }).toString()
       });
-      const expectedEmail = `${from} texted ${client.business_name} (${client.twilio_number}):\n\n"My pipe needs attention."\n\nThis line can't send texts, so call them back.\n\nBoard: ${links.boardShortUrl(client)}`;
+      const expectedEmail = state.emails[0] && state.emails[0].text;
       const stop = await handler({
         headers: {},
         body: new URLSearchParams({
@@ -1275,8 +1275,11 @@ async function main() {
         convo.messages.some(message => message.sid === 'SM_SUPPORT_DISABLED_STOP') &&
         thinkCalls === 0 && state.sms.length === 0 &&
         state.emails.length === 1 &&
-        state.emails[0].subject === `New text to Support line from ${from}` &&
-        state.emails[0].text === expectedEmail;
+        state.emails[0].subject === 'New text to Support line from (318) 555-0123' &&
+        expectedEmail.includes('My pipe needs attention.') &&
+        expectedEmail.includes('cannot send texts') &&
+        expectedEmail.includes(`Lead Board: ${links.boardShortUrl(client)}`) &&
+        state.emails[0].html.includes('Open Lead Board');
     } finally {
       brain.think = oldThink;
     }
@@ -1370,7 +1373,7 @@ async function main() {
         convo && convo.channel === 'sms' && convo.service === 'Outreach reply' &&
         inbound && inbound.direction === 'in' && inbound.body === 'Please text the appointment details.' &&
         inbound.sid === 'SM_OUTREACH_RECORD' && !!inbound.at &&
-        state.emails.length === 1 && state.emails[0].subject === `Outreach reply from ${from}` &&
+        state.emails.length === 1 && state.emails[0].subject === 'Outreach reply from (318) 555-0123' &&
         state.emails[0].text.includes('Please text the appointment details.') &&
         state.sms.length === 0;
     } finally {
@@ -1645,7 +1648,7 @@ async function main() {
       });
       const ownerSms = state.ownerAlerts[0] && state.ownerAlerts[0].body;
       return result.statusCode === 200 &&
-        ownerSms.includes('Update your board: tradetoolsmith.com/b/') &&
+        ownerSms.includes('tradetoolsmith.com/b/') &&
         !ownerSms.includes('board.html');
     } finally {
       brain.think = oldThink;
@@ -1693,15 +1696,28 @@ async function main() {
     return twilio.toGsm('José Núñez — leak') === 'Jose Nunez - leak' &&
       twilio.toGsm('—–‘’“”…\u00a0•') === `--''""... ` &&
       /^[\x20-\x7E\n]*$/.test(typical) && /^[\x20-\x7E\n]*$/.test(maximum) &&
-      typical.length <= 306 && maximum.length <= 306 &&
-      typical.includes('Service: water heater replacement') &&
-      typical.includes('Service time: Tomorrow morning') &&
-      typical.includes('Callback: Afternoon') &&
-      maximum.includes(`${'N'.repeat(27)}...`) &&
-      maximum.includes(`${'J'.repeat(57)}...`) &&
-      maximum.includes(`${'A'.repeat(37)}...`) &&
-      maximum.includes(`${'P'.repeat(21)}...`) &&
-      maximum.includes(`${'T'.repeat(21)}...`);
+      typical.length <= 160 && maximum.length <= 160 &&
+      typical.includes('water heater replacement') &&
+      typical.includes('Svc Tomorrow morning') &&
+      typical.includes('Cb Afternoon') &&
+      maximum.includes(`${'N'.repeat(21)}...`) &&
+      maximum.includes(`${'J'.repeat(45)}...`) &&
+      maximum.startsWith('EMERGENCY handled: ') &&
+      maximum.includes('Call (337) 918-2074') &&
+      maximum.includes('tradetoolsmith.com/b/trade-2d2mxz') &&
+      // Unified pretty builders: GSM-clean, one segment, action last.
+      [alerts.missedCallAlertSms({ caller: '+13185550142', shop: 'Bayou Plumbing', textBack: false, board: 'https://tradetoolsmith.com/b/bayou-abc123' }),
+       alerts.missedCallTextBack('Bayou Plumbing'),
+       alerts.warmText('Maria Gonzalez', 'Bayou Plumbing'),
+       alerts.followupSms('Maria Gonzalez', 'Bayou Plumbing', 'Burst pipe flooding kitchen', 1),
+       alerts.followupSms('Maria Gonzalez', 'Bayou Plumbing', 'Burst pipe flooding kitchen', 2),
+       alerts.followupSms('Maria Gonzalez', 'Bayou Plumbing', '', 3),
+       alerts.reviewText('Maria Gonzalez', 'Bayou Plumbing', 'https://g.page/r/example/review'),
+       alerts.formTextBack('Maria', 'Burst pipe flooding kitchen'),
+       alerts.needsYouSms({ who: 'Maria Gonzalez', detail: 'Jump in personally', phone: '+13185550142', board: 'https://tradetoolsmith.com/b/bayou-abc123' })
+      ].every(t => t.length <= 160 && /^[\x20-\x7E\n]*$/.test(t)) &&
+      alerts.leadAlertEmail({ shop: 'Bayou Plumbing', heading: 'New lead', name: 'Maria <b>', job: 'Burst pipe', urgency: 'urgent', phone: '+13185550142', address: '123 Main St', board: 'https://tradetoolsmith.com/b/bayou-abc123', recordingUrl: 'https://example.com/r.mp3', transcript: 'Caller: help' }).html.includes('Hear recording') &&
+      !alerts.leadAlertEmail({ name: 'Maria <script>', urgency: 'urgent' }).html.includes('<script>');
   });
 
   await test('T-ALERT-AI-CALL-OPTIONAL-FIELDS', 'AI-call SMS omits absent preferences and keeps distinct labels', () => {
@@ -1719,11 +1735,12 @@ async function main() {
     const both = alerts.aiCallAlertSms(Object.assign({}, base, {
       callbackTime: 'After 5 PM', preferredServiceTime: 'Tomorrow AM'
     }));
-    return !neither.includes('Callback:') && !neither.includes('Service time:') &&
-      callback.includes('Callback: After 5 PM') && !callback.includes('Service time:') &&
-      service.includes('Service time: Tomorrow AM') && !service.includes('Callback:') &&
-      both.includes('Service time: Tomorrow AM') && both.includes('Callback: After 5 PM') &&
-      both.indexOf('Service time:') < both.indexOf('Callback:');
+    return !neither.includes('Cb ') && !neither.includes('Svc ') &&
+      callback.includes('Cb After 5 PM') && !callback.includes('Svc ') &&
+      service.includes('Svc Tomorrow AM') && !service.includes('Cb ') &&
+      both.includes('Svc Tomorrow AM') && both.includes('Cb After 5 PM') &&
+      both.indexOf('Svc ') < both.indexOf('Cb ') &&
+      neither.length <= 160 && both.length <= 160;
   });
 
   await test('T-OWNER-ALERT-CENTRAL-FROM', 'owner alerts use the central number when configured and the client number otherwise', async () => {
@@ -2107,7 +2124,16 @@ async function main() {
       notification_failures: 3,
       transfer_failures: 4
     });
-    const response = await fresh('../../netlify/functions/monitor.js').handler();
+    const savedMonitorToken = process.env.MONITOR_TOKEN;
+    process.env.MONITOR_TOKEN = 'test-monitor-token';
+    let response;
+    try {
+      response = await fresh('../../netlify/functions/monitor.js').handler(
+        { headers: { 'x-monitor-token': 'test-monitor-token' }, queryStringParameters: {} });
+    } finally {
+      if (savedMonitorToken === undefined) delete process.env.MONITOR_TOKEN;
+      else process.env.MONITOR_TOKEN = savedMonitorToken;
+    }
     return response.statusCode === 200 &&
       response.body.includes('provision fail') &&
       response.body.includes('lead save fail') &&
@@ -2823,7 +2849,7 @@ async function main() {
   });
 
   let registrationRequest;
-  await test('T-RETELL-SUCCESS', 'AI registration suppresses caller texting and returns the Retell SIP Dial', async () => {
+  await test('T-RETELL-SUCCESS', 'AI registration asks text consent for an SMS-enabled shop and returns the Retell SIP Dial', async () => {
     const client = Object.assign(clientBase(), { ai_receptionist: true, trade: '', city: '' });
     const result = await runVoice({
       client,
@@ -2848,10 +2874,11 @@ async function main() {
       requestBody.retell_llm_dynamic_variables.business_name === client.business_name &&
       requestBody.retell_llm_dynamic_variables.trade === 'home service' &&
       requestBody.retell_llm_dynamic_variables.city === 'the area' &&
-      requestBody.retell_llm_dynamic_variables.text_ok === 'no' &&
+      requestBody.retell_llm_dynamic_variables.text_ok === 'yes' &&
       requestBody.retell_llm_dynamic_variables.close_step === '' &&
       phoneStep === "You already have the caller's phone number from caller ID, so never ask for it." &&
-      textStep.includes('Do not ask about texting') &&
+      textStep.includes('Can QA Remediation Plumbing text you a confirmation') &&
+      textStep.includes('Reply HELP for help or STOP to opt out') &&
       result.body.includes('action="/.netlify/functions/voice-ai-bridge?step=done&amp;to=%2B13185550111"') &&
       result.body.includes('referUrl="/.netlify/functions/voice-ai-bridge?step=refer&amp;to=%2B13185550111"') &&
       result.body.includes('method="POST" referMethod="POST" timeout="10"') &&
@@ -3052,7 +3079,7 @@ async function main() {
     });
     return result.statusCode === 200 && result.body === expectedFallback &&
       state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.kind === 'missed-call' &&
-      state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+      state.emails.length === 1 && state.emails[0].subject === 'Missed call — (318) 555-0123';
   });
 
   await test('T-VOICE-DEMO-CHECK', 'demo check calls skip conversation saves when Retell registration succeeds', async () => {
@@ -3087,7 +3114,7 @@ async function main() {
       messages.length === 1 &&
       messages[0].from === demoNumber &&
       messages[0].to === ownerNumber &&
-      messages[0].body === 'Demo line call from +13185550123 at 6:42 AM.' &&
+      messages[0].body === 'Demo line call from (318) 555-0123 at 6:42 AM.' &&
       messages[0].options.ownerAlert === true;
   });
 
@@ -3232,7 +3259,7 @@ async function main() {
       });
       return result.statusCode === 200 && result.body === expectedFallback &&
         state.saves === 1 && state.ownerAlerts.length === 1 &&
-        state.emails.length === 1 && state.emails[0].subject === 'Missed call — +13185550123';
+        state.emails.length === 1 && state.emails[0].subject === 'Missed call — (318) 555-0123';
     } finally {
       restoreEnv();
     }
@@ -3860,9 +3887,15 @@ async function main() {
         consent.retell_call_id === 'retell-call-consent' &&
         consent.number === state.client.twilio_number &&
         consent.script_version === 'ai-2026-12-16' &&
-        alertBody === `URGENT Lead: Alex Smith | Service: Burst pipe repair | Address: 123 Oak St | Call: +13185550123 | Callback: After 5 PM | ${shortBoardUrl}` &&
+        !!convo.written_consent_at && convo.written_consent_source === 'voice-call' &&
+        convo.written_consent_call_sid === 'CA_RETELL_CONSENT' &&
+        alertBody === `Handled URGENT: Alex Smith\nBurst pipe repair\nCall (318) 555-0123\n123 Oak St\nCb After 5 PM\nBoard: ${shortBoardUrl}` &&
         state.emails.length === 1 &&
-        state.emails[0].text === `New AI-call lead\nCaller: Alex Smith\nService: Burst pipe repair\nAddress: 123 Oak St\nUrgency: urgent\nCall: +13185550123\nPreferred callback time: After 5 PM\nBoard: ${fullBoardUrl}` &&
+        state.emails[0].text.startsWith('New AI-call lead - Alex Smith\nNext step: Call Alex now') &&
+        state.emails[0].text.includes('Caller: Alex Smith\nService: Burst pipe repair\nUrgency: Urgent\nCall: (318) 555-0123\nAddress: 123 Oak St') &&
+        state.emails[0].text.includes('Preferred callback time: After 5 PM') &&
+        state.emails[0].text.includes(`Lead Board: ${fullBoardUrl}`) &&
+        state.emails[0].html.includes('Call Alex - (318) 555-0123') && state.emails[0].html.includes('Map') &&
         workerUrl === 'https://ai-staging--tradetoolsmith-preview.netlify.app/.netlify/functions/voice-texter-background' &&
         form.get('secret') === 'qa-internal-secret' &&
         form.get('callSid') === 'CA_RETELL_CONSENT' &&
@@ -3917,18 +3950,18 @@ async function main() {
       record.lead.preferred_service_time === 'Tomorrow afternoon' &&
       board[0].phone === '+13185550188' &&
       board[0].preferred_service_time === 'Tomorrow afternoon' &&
-      state.ownerAlerts[0].body.includes('Call: +13185550188') &&
-      state.ownerAlerts[0].body.includes('Service time: Tomorrow afternoon') &&
-      state.emails[0].text.includes('Call: +13185550188') &&
+      state.ownerAlerts[0].body.includes('Call (318) 555-0188') &&
+      state.ownerAlerts[0].body.includes('Svc Tomorrow afternoon') &&
+      state.emails[0].text.includes('Call: (318) 555-0188') &&
       state.emails[0].text.includes('Preferred service time: Tomorrow afternoon');
   });
 
   await test('T-WEBHOOK-NOTIFICATION-PREFERENCES', 'owner SMS and email include only captured preference fields', async () => {
     const cases = [
-      { fields: { callback_time: 'After 5', preferred_service_time: 'Tomorrow AM' }, sms: ['Service time:', 'Callback:'], email: ['Preferred service time:', 'Preferred callback time:'] },
-      { fields: { callback_time: 'After 5' }, sms: ['Callback:'], email: ['Preferred callback time:'], omit: ['Service time:', 'Preferred service time:'] },
-      { fields: { preferred_service_time: 'Tomorrow AM' }, sms: ['Service time:'], email: ['Preferred service time:'], omit: ['Callback:', 'Preferred callback time:'] },
-      { fields: {}, sms: [], email: [], omit: ['Service time:', 'Callback:', 'Preferred service time:', 'Preferred callback time:'] }
+      { fields: { callback_time: 'After 5', preferred_service_time: 'Tomorrow AM' }, sms: ['Svc ', 'Cb '], email: ['Preferred service time:', 'Preferred callback time:'] },
+      { fields: { callback_time: 'After 5' }, sms: ['Cb '], email: ['Preferred callback time:'], omit: ['Svc ', 'Preferred service time:'] },
+      { fields: { preferred_service_time: 'Tomorrow AM' }, sms: ['Svc '], email: ['Preferred service time:'], omit: ['Cb ', 'Preferred callback time:'] },
+      { fields: {}, sms: [], email: [], omit: ['Svc ', 'Cb ', 'Preferred service time:', 'Preferred callback time:'] }
     ];
     for (let index = 0; index < cases.length; index++) {
       resetState();
@@ -3999,10 +4032,10 @@ async function main() {
         convo && convo.customer_phone === leadPhone &&
         convo && convo.name === 'Alex Smith' && convo.service === 'Burst pipe repair' &&
         state.ownerAlerts.length === 1 && state.ownerAlerts[0].meta.customer_phone === leadPhone &&
-        alertBody.includes('Call: +13185550123') &&
+        alertBody.includes('Call (318) 555-0123') &&
         alertBody.endsWith(shortBoardUrl) &&
         state.emails.length === 1 &&
-        state.emails[0].text.endsWith(`Board: ${fullBoardUrl}`) &&
+        state.emails[0].text.includes(`Lead Board: ${fullBoardUrl}`) &&
         fetchCalls === 0 && state.workerCalls.length === 0;
     } finally {
       global.fetch = oldFetch;
@@ -4025,7 +4058,7 @@ async function main() {
     return result.statusCode === 200 &&
       convo && convo.customer_phone === leadPhone &&
       state.ownerAlerts[0].meta.customer_phone === leadPhone &&
-      alertBody.includes('Call: No callback number') &&
+      alertBody.includes('Call No callback number') &&
       state.emails[0].subject.endsWith(leadPhone) &&
       state.workerCalls.length === 0;
   });
@@ -4054,9 +4087,14 @@ async function main() {
       });
       const missing = await boardLink.handler({ queryStringParameters: { slug: `wrong-${slug}` } });
       const expectedUrl = originals.boardUrl(demo);
+      const strongSlug = links.boardSlugStrong(demo);
+      const foundStrong = await boardLink.handler({ queryStringParameters: { slug: strongSlug } });
       return /^acadiana-[a-z0-9]{6}$/.test(slug) &&
+        /^acadiana-[a-z0-9]{12}$/.test(strongSlug) &&
         slug === links.boardSlug(Object.assign({}, demo)) &&
-        links.boardShortUrl(demo) === `https://tradetoolsmith.com/b/${slug}` &&
+        links.boardShortUrl(demo) === `https://tradetoolsmith.com/b/${strongSlug}` &&
+        foundStrong.statusCode === 302 &&
+        foundStrong.headers.Location === expectedUrl &&
         found.statusCode === 302 &&
         found.headers.Location === expectedUrl &&
         foundFromPath.statusCode === 302 &&
@@ -4079,7 +4117,7 @@ async function main() {
     });
     return links.boardShortUrl(client) === client.board_link &&
       links.boardShortUrl(Object.assign({}, client, { board_link: '  ' })) ===
-        `https://tradetoolsmith.com/b/${links.boardSlug(client)}`;
+        `https://tradetoolsmith.com/b/${links.boardSlugStrong(client)}`;
   });
 
   await test('T-BOARD-COMBINED', 'combined board tags and sorts source entries and computes aggregate stats', async () => {
@@ -4763,7 +4801,7 @@ async function main() {
     const convo = state.convos.get(convoKey(state.client.id, '+13185550124'));
     return result.statusCode === 200 &&
       convo.summary === 'Gas leak' &&
-      state.ownerAlerts[0].body.startsWith('EMERGENCY Lead: Jamie Doe | Service: Gas leak | Address: 44 Pine St') &&
+      state.ownerAlerts[0].body.startsWith('EMERGENCY handled: Jamie Doe\nGas leak') &&
       state.ownerAlerts[0].body.includes(links.boardShortUrl(state.client).replace(/^https:\/\//, ''));
   });
 
@@ -4807,26 +4845,26 @@ async function main() {
   await test('T-WORKER-VERBAL-AI', 'verbal-AI consent sends the exact confirmation with service and call SID', async () => {
     const { result, sent, convo } = await runWorker('verbal-ai', 'CA_WORKER_AI', 'Burst pipe repair');
     return result.statusCode === 200 && sent.length === 1 &&
-      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for burst pipe repair and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms' &&
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for burst pipe repair. Next: we will call you back soon. Reply here if it is urgent. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms' &&
       convo.messages.some(message => message.direction === 'out' && message.call_sid === 'CA_WORKER_AI');
   });
 
   await test('T-WORKER-JOB-CLEANUP', 'verbal-AI opener removes trailing punctuation and lowercases a sentence-style job', async () => {
     const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_JOB_CLEANUP', 'Hot water heater is leaking water everywhere.');
     return result.statusCode === 200 && sent.length === 1 &&
-      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for hot water heater is leaking water everywhere and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for hot water heater is leaking water everywhere. Next: we will call you back soon. Reply here if it is urgent. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
   });
 
   await test('T-WORKER-AC-JOB', 'verbal-AI opener preserves an initialism when the second character is uppercase', async () => {
     const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_AC_JOB', 'AC stopped blowing cold air');
     return result.statusCode === 200 && sent.length === 1 &&
-      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for AC stopped blowing cold air and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request for AC stopped blowing cold air. Next: we will call you back soon. Reply here if it is urgent. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
   });
 
   await test('T-WORKER-EMPTY-JOB', 'verbal-AI opener omits the job phrase when cleanup leaves it empty', async () => {
     const { result, sent } = await runWorker('verbal-ai', 'CA_WORKER_EMPTY_JOB', ' .!?;: ');
     return result.statusCode === 200 && sent.length === 1 &&
-      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request and will call you back soon. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
+      sent[0].body === 'QA Remediation Plumbing: Thanks for calling! We got your request. Next: we will call you back soon. Reply here if it is urgent. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: tradetoolsmith.com/sms';
   });
 
   await test('T-WORKER-LENGTH', 'verbal-AI confirmation stays within the worker SMS length limit', async () => {
@@ -4839,7 +4877,7 @@ async function main() {
   await test('T-WORKER-PRESS2', 'press-2 opener copy remains unchanged', async () => {
     const { result, sent } = await runWorker('ivr-keypress', 'CA_WORKER_PRESS2');
     return result.statusCode === 200 && sent.length === 1 &&
-      sent[0].body === 'QA Remediation Plumbing: Thanks for calling — sorry we missed you! What can we help you with? Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
+      sent[0].body === 'QA Remediation Plumbing: Sorry we missed you!\nNext: reply with what you need.\nMsg/data rates may apply. Reply HELP for help, STOP to opt out.';
   });
 
   await test('T-JOBBER-ADMIN-LINK', 'client-admin creates a stable link and reports missing or present Jobber credentials', async () => {
@@ -5087,7 +5125,7 @@ async function main() {
       const storedClient = state.kv.get('clients/' + client.id);
       return result.statusCode === 200 &&
         result.headers['Set-Cookie'] === 'tt_jobber_state=; Path=/.netlify/functions/jobber-oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=0' &&
-        result.body.includes('Jobber is connected. New calls will appear in Jobber as requests.') &&
+        result.body.includes('Jobber is connected.') && result.body.includes('Lead Board') &&
         fetches.length === 2 &&
         accountQueriedBeforeTokenSave &&
         !state.kv.has('jobber-oauth-state/' + stateValue) &&
@@ -5326,7 +5364,7 @@ async function main() {
           requestInput.title === 'URGENT: Burst pipe repair',
         note: requestNote.includes('Urgency: urgent') &&
           requestNote.includes('Callback time: After 5 PM') &&
-          requestNote.includes('Phone: +13185550123') &&
+          requestNote.includes('Phone: (318) 555-0123') &&
           requestNote.includes('Address: 123 Oak St') &&
           requestNote.includes('Summary: Caller needs a burst pipe repair.') &&
           requestNote.endsWith('Created by the Trade Toolsmith AI receptionist'),

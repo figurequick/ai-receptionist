@@ -41,7 +41,7 @@ async function ready() {
           content: element.scrollWidth, viewport: element.clientWidth
         }));
         assert.ok(width.content <= width.viewport, `${pathname} overflows at ${viewport.width}px`);
-        assert.equal(await page.locator('#lead').getAttribute('action'), '/thanks.html', pathname);
+        assert.equal(await page.locator('#final-form').getAttribute('action'), '/thanks.html?callback=1', pathname);
       }
       assert.deepEqual(errors, [], `browser errors at ${viewport.width}px`);
       await page.close();

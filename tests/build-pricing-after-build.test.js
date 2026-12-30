@@ -36,8 +36,8 @@ test('site build synchronizes rendered offer prices from OFFERS', t => {
   assert.match(build.stdout, /Pricing output updated/);
 
   const tradePage = fs.readFileSync(path.join(tempRoot, 'site/plumbing.html'), 'utf8');
-  const cardStart = tradePage.indexOf('<div class="amt">');
-  const cardEnd = tradePage.indexOf('</div>', cardStart);
+  const cardStart = tradePage.indexOf('id="pricing-card"');
+  const cardEnd = tradePage.indexOf('data-price="founding_trial_price"', cardStart);
   const foundingCardPrice = tradePage.slice(cardStart, cardEnd);
   assert.match(foundingCardPrice, /data-price="founding_monthly">\$211\.23<\/bdi>/);
   assert.doesNotMatch(foundingCardPrice, /standard_monthly|\$197/);

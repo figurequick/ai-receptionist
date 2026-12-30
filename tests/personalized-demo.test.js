@@ -103,7 +103,9 @@ function loadWebhookWithEffectSpies() {
         aiCallAlertSms: () => {
           webhookEffects.smsFormatting += 1;
           return 'owner alert';
-        }
+        },
+        leadAlertEmail: () => ({ text: 'lead email', html: '<p>lead email</p>' }),
+        sendTeamLeadAlerts: async () => ({ ok: true })
       };
       if (request === '../lib/mail') return {
         send: async () => { webhookEffects.email += 1; },
@@ -393,7 +395,7 @@ test('call reconciliation skips marked personal-demo calls', async () => {
     assert.equal(response.statusCode, 200);
     assert.deepEqual(JSON.parse(response.body), { checked: 2, gaps: 1 });
     assert.equal(sent.length, 1);
-    assert.match(sent[0].text, /\+13185550126/);
+    assert.match(sent[0].text, /\(318\) 555-0126/);
     assert.doesNotMatch(sent[0].text, new RegExp(CHECK_CALLER.replace(/[+]/g, '\\+')));
   } finally {
     Module._load = originalLoad;
@@ -461,8 +463,8 @@ test('call reconciliation continues and alerts when a personal-demo marker read 
     assert.equal(markerReads, 1);
     assert.match(errors.flat().join(' '), /personal demo marker read failed for CA-marker-error/);
     assert.equal(sent.length, 1);
-    assert.match(sent[0].text, new RegExp(CHECK_CALLER.replace(/[+]/g, '\\+')));
-    assert.match(sent[0].text, /\+13185550126/);
+    assert.match(sent[0].text, /\(318\) 555-0123/);
+    assert.match(sent[0].text, /\(318\) 555-0126/);
   } finally {
     Module._load = originalLoad;
     global.fetch = originalFetch;
